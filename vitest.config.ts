@@ -13,5 +13,11 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts"],
     environment: "node",
+    // Content tests check the full article/newsletter data, so run them with
+    // the hidden sections switched on (see src/lib/features.ts).
+    env: {
+      NEXT_PUBLIC_INSIGHTS_ENABLED: "true",
+      NEXT_PUBLIC_NEWSLETTER_ENABLED: "true",
+    },
   },
 });

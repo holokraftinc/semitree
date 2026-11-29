@@ -1,3 +1,5 @@
+import { visibleLink } from "@/lib/features";
+
 /**
  * Semitree information architecture — the single source of truth for the new
  * "India's Semiconductor Ecosystem" section hierarchy.
@@ -53,7 +55,7 @@ const SOON = (label: string, description?: string): IaItem => ({ label, descript
  * The eight primary sections.
  * ------------------------------------------------------------------ */
 
-export const IA_SECTIONS: IaSection[] = [
+const ALL_IA_SECTIONS: IaSection[] = [
   {
     key: "explore",
     href: "/explore",
@@ -269,12 +271,24 @@ export const IA_SECTIONS: IaSection[] = [
   },
 ];
 
+/**
+ * Sections shown on the site. Hidden sections (see lib/features) are dropped,
+ * along with any item or mega-menu entry that links into one.
+ */
+export const IA_SECTIONS: IaSection[] = ALL_IA_SECTIONS.filter(visibleLink).map((s) => ({
+  ...s,
+  items: s.items.filter(visibleLink),
+  menu: s.menu?.map((g) => ({ ...g, items: g.items.filter(visibleLink) })),
+}));
+
 /** Utility links (header/footer), outside the primary section set. */
-export const IA_UTILITIES: IaItem[] = [
+const ALL_IA_UTILITIES: IaItem[] = [
   A("Newsletter", "/newsletter", "Get ecosystem updates."),
   A("Submit an industry problem", "/submit", "Tell us what the ecosystem is missing."),
   A("About", "/about", "What Semitree is and why."),
 ];
+
+export const IA_UTILITIES: IaItem[] = ALL_IA_UTILITIES.filter(visibleLink);
 
 const BY_KEY = new Map(IA_SECTIONS.map((s) => [s.key, s]));
 export function getIaSection(key: string): IaSection | undefined {

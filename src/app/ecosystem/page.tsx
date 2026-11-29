@@ -1,3 +1,4 @@
+import { INSIGHTS_ENABLED } from "@/lib/features";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
@@ -108,7 +109,8 @@ export default function EcosystemPage() {
           <Link href="/supply-chain" className="font-medium text-brand hover:underline">supply chain</Link>,{" "}
           <Link href="/industry/companies" className="font-medium text-brand hover:underline">companies</Link>,{" "}
           <Link href="/india" className="font-medium text-brand hover:underline">India</Link>,{" "}
-          <Link href="/insights" className="font-medium text-brand hover:underline">insights</Link>, and{" "}
+          {INSIGHTS_ENABLED && <><Link href="/insights" className="font-medium text-brand hover:underline">insights</Link>,{" "}</>}
+          and{" "}
           <Link href="/opportunities" className="font-medium text-brand hover:underline">opportunities</Link>.
         </p>
       </Container>

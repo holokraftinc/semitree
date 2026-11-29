@@ -1,3 +1,4 @@
+import { INSIGHTS_ENABLED, visibleLink } from "@/lib/features";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
@@ -13,7 +14,7 @@ export const metadata: Metadata = pageMeta({
   path: "/about",
 });
 
-const OFFERINGS: { title: string; href: string; description: string }[] = [
+const ALL_OFFERINGS: { title: string; href: string; description: string }[] = [
   {
     title: "Learn",
     href: "/semiconductors/learn",
@@ -52,6 +53,8 @@ const OFFERINGS: { title: string; href: string; description: string }[] = [
   },
 ];
 
+const OFFERINGS = ALL_OFFERINGS.filter(visibleLink);
+
 const AUDIENCES = [
   "Complete beginners",
   "Students",
@@ -71,8 +74,10 @@ export default function AboutPage() {
         <h1 className="text-3xl font-bold tracking-tight">About Semitree</h1>
         <p className="max-w-2xl text-lg text-muted-foreground">
           Semitree is a free platform for understanding semiconductors — a place
-          to learn the technology from the ground up, and to stay current with
-          insights, news, articles and analysis about the industry.
+          to learn the technology from the ground up
+          {INSIGHTS_ENABLED
+            ? ", and to stay current with insights, news, articles and analysis about the industry."
+            : "."}
         </p>
       </div>
 
@@ -86,12 +91,16 @@ export default function AboutPage() {
           a chip is designed, made, packaged, and used.
         </p>
         <p>
-          We pair that education with an ongoing stream of{" "}
-          <Link href="/insights" className="font-medium text-brand hover:underline">
-            insights
-          </Link>{" "}
-          — news, explainers, articles, research and industry analysis — so the
-          fundamentals and the fast-moving industry live in the same place.
+          {INSIGHTS_ENABLED && (
+            <>
+              We pair that education with an ongoing stream of{" "}
+              <Link href="/insights" className="font-medium text-brand hover:underline">
+                insights
+              </Link>{" "}
+              — news, explainers, articles, research and industry analysis — so the
+              fundamentals and the fast-moving industry live in the same place.{" "}
+            </>
+          )}
           Semitree also covers a dedicated{" "}
           <Link href="/learn/microfluidics" className="font-medium text-brand hover:underline">
             microfluidics
@@ -176,16 +185,19 @@ export default function AboutPage() {
       <section className="rounded-xl border border-brand/30 bg-brand/5 p-6">
         <h2 className="text-lg font-semibold tracking-tight">Start exploring</h2>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Jump into a learning path, browse the latest insights, or explore
-          everything Semitree offers.
+          {INSIGHTS_ENABLED
+            ? "Jump into a learning path, browse the latest insights, or explore everything Semitree offers."
+            : "Jump into a learning path or explore everything Semitree offers."}
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Link href="/semiconductors/learn" className={buttonClasses()}>
             Start learning →
           </Link>
-          <Link href="/insights" className={buttonClasses("secondary")}>
-            Read insights
-          </Link>
+          {INSIGHTS_ENABLED && (
+            <Link href="/insights" className={buttonClasses("secondary")}>
+              Read insights
+            </Link>
+          )}
           <Link href="/explore" className={buttonClasses("secondary")}>
             Explore Semitree
           </Link>

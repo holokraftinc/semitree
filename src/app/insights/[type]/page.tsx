@@ -1,3 +1,4 @@
+import { INSIGHTS_ENABLED } from "@/lib/features";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
@@ -30,7 +31,7 @@ export async function generateMetadata({
 
 export default async function InsightsTypePage({ params }: { params: Promise<{ type: string }> }) {
   const { type } = await params;
-  if (!isCmsType(type)) notFound();
+  if (!INSIGHTS_ENABLED || !isCmsType(type)) notFound();
   const label = cmsTypeMeta(type).label;
 
   return (

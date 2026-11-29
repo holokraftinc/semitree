@@ -1,3 +1,4 @@
+import { visibleLink } from "@/lib/features";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 
@@ -26,7 +27,7 @@ export function WhatsChanging() {
         </h2>
 
         <ul className="mt-8 flex flex-wrap gap-3">
-          {CATEGORIES.map((c) => (
+          {CATEGORIES.filter(visibleLink).map((c) => (
             <li key={c.label}>
               <Link
                 href={c.href}

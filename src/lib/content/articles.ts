@@ -4,9 +4,11 @@
  * article interlinks to real Semitree entities (lessons, companies, tools,
  * research topics). Content is data; UI components never hardcode it.
  */
+import { INSIGHTS_ENABLED } from "@/lib/features";
 import type { Article, ContentType } from "./types";
 
-export const ARTICLES: Article[] = [
+/** Every authored article, whether or not Insights is currently shown. */
+export const ALL_ARTICLES: Article[] = [
   {
     slug: "how-a-chip-is-made",
     title: "How a chip is made, in ten minutes",
@@ -242,6 +244,9 @@ export const ARTICLES: Article[] = [
     relatedArticles: ["how-a-chip-is-made", "fabless-idm-foundry"],
   },
 ];
+
+/** Articles visible on the site: empty while Insights is hidden (see lib/features). */
+export const ARTICLES: Article[] = INSIGHTS_ENABLED ? ALL_ARTICLES : [];
 
 const BY_SLUG = new Map(ARTICLES.map((a) => [a.slug, a]));
 

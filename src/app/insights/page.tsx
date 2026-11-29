@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { INSIGHTS_ENABLED } from "@/lib/features";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { pageMeta } from "@/lib/seo";
@@ -18,6 +20,7 @@ export const metadata: Metadata = pageMeta({
 });
 
 export default function InsightsPage() {
+  if (!INSIGHTS_ENABLED) notFound();
   const featured = featuredArticle();
   const popular = popularArticles(4).filter((a) => a.slug !== featured?.slug);
 

@@ -1,3 +1,4 @@
+import { HIDDEN_PARAM } from "@/lib/features";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,6 +17,8 @@ import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
 export const dynamicParams = false;
 
 export function generateStaticParams() {
+  // Static export needs at least one param; while hidden it is a 404 placeholder.
+  if (NEWSLETTER_ISSUES.length === 0) return [{ slug: HIDDEN_PARAM }];
   return NEWSLETTER_ISSUES.map((i) => ({ slug: i.slug }));
 }
 

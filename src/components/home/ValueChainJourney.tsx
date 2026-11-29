@@ -1,5 +1,6 @@
 "use client";
 
+import { visibleLink } from "@/lib/features";
 import { useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils/cn";
@@ -38,7 +39,7 @@ const CONNECTIONS = [
   { label: "Insights", href: "/insights" },
   { label: "Projects", href: "/projects" },
   { label: "Opportunities", href: "/opportunities" },
-];
+].filter(visibleLink);
 
 export interface ValueChainJourneyProps {
   nodes?: ValueChainNode[];

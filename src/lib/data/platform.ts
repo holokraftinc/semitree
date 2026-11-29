@@ -1,3 +1,5 @@
+import { visibleLink } from "@/lib/features";
+
 /**
  * Platform-level data for the Semitree homepage & Explore experience.
  *
@@ -23,7 +25,7 @@ export interface Persona {
   recommendations: PlatformLink[];
 }
 
-export const PERSONAS: Persona[] = [
+const ALL_PERSONAS: Persona[] = [
   {
     id: "student",
     label: "Student",
@@ -86,6 +88,12 @@ export const PERSONAS: Persona[] = [
     ],
   },
 ];
+
+/** Personas, minus recommendations that point at hidden sections (see lib/features). */
+export const PERSONAS: Persona[] = ALL_PERSONAS.map((p) => ({
+  ...p,
+  recommendations: p.recommendations.filter(visibleLink),
+}));
 
 /** Popular topics — live microfluidics concepts + planned semiconductor topics. */
 export const POPULAR_TOPICS: PlatformLink[] = [

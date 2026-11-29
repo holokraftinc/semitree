@@ -1,3 +1,4 @@
+import { INSIGHTS_ENABLED } from "@/lib/features";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
@@ -188,8 +189,16 @@ export default function OpportunitiesPage() {
       <p className="text-sm text-muted-foreground">
         Grounded in the <Link href="/supply-chain" className={linkClass}>supply chain</Link>, the{" "}
         <Link href="/industry/companies" className={linkClass}>company registry</Link>, the{" "}
-        <Link href="/india" className={linkClass}>India ecosystem</Link>, and{" "}
-        <Link href="/insights" className={linkClass}>insights</Link>.
+        {INSIGHTS_ENABLED ? (
+          <>
+            <Link href="/india" className={linkClass}>India ecosystem</Link>, and{" "}
+            <Link href="/insights" className={linkClass}>insights</Link>.
+          </>
+        ) : (
+          <>
+            <Link href="/india" className={linkClass}>India ecosystem</Link>.
+          </>
+        )}
       </p>
     </Container>
   );

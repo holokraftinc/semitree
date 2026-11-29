@@ -2,9 +2,11 @@
  * Newsletter archive. Each issue is Semitree's own original recap — evergreen,
  * factual, no fabricated external news. Content is data, not hardcoded in UI.
  */
+import { NEWSLETTER_ENABLED } from "@/lib/features";
 import type { NewsletterIssue } from "./types";
 
-export const NEWSLETTER_ISSUES: NewsletterIssue[] = [
+/** Every authored issue, whether or not the newsletter is currently shown. */
+export const ALL_NEWSLETTER_ISSUES: NewsletterIssue[] = [
   {
     slug: "issue-2-explorers",
     number: 2,
@@ -45,6 +47,9 @@ export const NEWSLETTER_ISSUES: NewsletterIssue[] = [
     relatedResearch: ["euv-lithography"],
   },
 ];
+
+/** Issues visible on the site: empty while the newsletter is hidden (see lib/features). */
+export const NEWSLETTER_ISSUES: NewsletterIssue[] = NEWSLETTER_ENABLED ? ALL_NEWSLETTER_ISSUES : [];
 
 const BY_SLUG = new Map(NEWSLETTER_ISSUES.map((i) => [i.slug, i]));
 

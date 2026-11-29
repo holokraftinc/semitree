@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { NEWSLETTER_ENABLED } from "@/lib/features";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { pageMeta } from "@/lib/seo";
@@ -20,6 +22,7 @@ function formatDate(iso: string): string {
 }
 
 export default function NewsletterPage() {
+  if (!NEWSLETTER_ENABLED) notFound();
   const issues = issuesNewestFirst();
 
   return (

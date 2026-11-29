@@ -14,6 +14,7 @@
  * are intentionally not reproduced here. No sessions are invented.
  */
 
+import { visibleLink } from "@/lib/features";
 import { ARTICLES } from "@/lib/content/articles";
 import type { Article } from "@/lib/content/types";
 
@@ -406,7 +407,7 @@ export const SEMICON_INDIA_2026 = {
     { label: "Insights (news, explainers, research, analysis)", href: "/insights" },
     { label: "Industry directory", href: "/industry" },
     { label: "India ecosystem map", href: "/industry/map/india" },
-  ] as EventLink[],
+  ].filter(visibleLink) as EventLink[],
 
   indiaEcosystem: [
     "SEMICON India 2026 sits within the India Semiconductor Mission (ISM) — the Government of India's initiative (launched 2021, under MeitY) to build a domestic semiconductor and display ecosystem.",

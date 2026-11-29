@@ -1,3 +1,4 @@
+import { visibleLink } from "@/lib/features";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
@@ -222,7 +223,7 @@ export default function TestingIndiaPage() {
             { label: "Packaging", href: "/semiconductors/packaging", note: "Assembly before final test." },
             { label: "Opportunities", href: "/opportunities", note: "Gaps and problems worth solving." },
             { label: "Insights", href: "/insights", note: "India semiconductor developments." },
-          ].map((r) => (
+          ].filter(visibleLink).map((r) => (
             <li key={r.href}>
               <Link href={r.href} className="group block h-full rounded-xl border border-border bg-card p-4 transition-colors hover:border-brand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <span className="block text-sm font-semibold tracking-tight group-hover:text-brand">{r.label} →</span>

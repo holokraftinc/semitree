@@ -1,3 +1,4 @@
+import { INSIGHTS_ENABLED } from "@/lib/features";
 import Link from "next/link";
 import { ArticleCard } from "@/components/content/ArticleCard";
 import { Card } from "@/components/ui/Card";
@@ -65,8 +66,13 @@ export function SemiconCoverage({
         <Card className="p-6">
           <p className="text-sm text-muted-foreground">
             Semitree&rsquo;s coverage will appear here as it is published during the
-            event. In the meantime, browse everything Semitree publishes in{" "}
-            <Link href="/insights" className="font-medium text-brand hover:underline">Insights</Link>.
+            event.
+            {INSIGHTS_ENABLED && (
+              <>
+                {" "}In the meantime, browse everything Semitree publishes in{" "}
+                <Link href="/insights" className="font-medium text-brand hover:underline">Insights</Link>.
+              </>
+            )}
           </p>
         </Card>
       ) : (

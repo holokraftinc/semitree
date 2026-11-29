@@ -1,3 +1,4 @@
+import { visibleLink } from "@/lib/features";
 import Link from "next/link";
 import type { SemiLesson, LessonDeepDive, LessonEquation, DeepDiveLevel } from "@/lib/knowledge/semi-lessons";
 import { lessonNeighbors, getSemiLesson } from "@/lib/knowledge/semi-lessons";
@@ -546,7 +547,7 @@ export function SemiLessonView({ lesson }: { lesson: SemiLesson }) {
       {lesson.connections && lesson.connections.length > 0 && (
         <Section id="connections" title="Explore across Semitree">
           <ul className="flex flex-wrap gap-2">
-            {lesson.connections.map((c) => (
+            {lesson.connections.filter(visibleLink).map((c) => (
               <li key={c.href}>
                 <Link
                   href={c.href}

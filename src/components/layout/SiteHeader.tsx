@@ -1,3 +1,4 @@
+import { NEWSLETTER_ENABLED } from "@/lib/features";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { ButtonLink } from "@/components/ui/Button";
@@ -23,14 +24,16 @@ export function SiteHeader() {
           <SearchDialog />
           {/* Newsletter is the right-side utility CTA. (No auth exists yet, so
               no Login is shown.) Hidden until xl so the primary nav has room. */}
-          <ButtonLink
-            href="/newsletter"
-            size="sm"
-            variant="outline"
-            className="hidden xl:inline-flex"
-          >
-            Newsletter
-          </ButtonLink>
+          {NEWSLETTER_ENABLED && (
+            <ButtonLink
+              href="/newsletter"
+              size="sm"
+              variant="outline"
+              className="hidden xl:inline-flex"
+            >
+              Newsletter
+            </ButtonLink>
+          )}
           <MobileNav />
         </div>
       </Container>

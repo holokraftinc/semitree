@@ -1,3 +1,4 @@
+import { visibleLink } from "@/lib/features";
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
@@ -35,6 +36,8 @@ const SECTIONS = [
   },
 ] as const;
 
+const VISIBLE_SECTIONS = SECTIONS.filter(visibleLink);
+
 export default function HubPage() {
   return (
     <Container className="space-y-8 py-10">
@@ -47,7 +50,7 @@ export default function HubPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {SECTIONS.map((section) => (
+        {VISIBLE_SECTIONS.map((section) => (
           <Card
             key={section.href}
             className="relative transition-shadow hover:shadow-card-hover"

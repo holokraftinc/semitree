@@ -1,5 +1,6 @@
 "use client";
 
+import { NEWSLETTER_ENABLED } from "@/lib/features";
 import { useState } from "react";
 import Link from "next/link";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -184,9 +185,16 @@ export function IndustryProblemForm() {
       {status === "unavailable" && (
         <Alert variant="info" title="Online submission is being connected">
           Your details validated correctly, but the submission channel isn&apos;t live yet. Please
-          check back shortly, or{" "}
-          <Link href="/newsletter" className="font-medium text-brand underline hover:no-underline">get notified</Link>{" "}
-          when it opens. We never record a submission we can&apos;t securely store.
+          check back shortly
+          {NEWSLETTER_ENABLED ? (
+            <>
+              , or{" "}
+              <Link href="/newsletter" className="font-medium text-brand underline hover:no-underline">get notified</Link>{" "}
+              when it opens.
+            </>
+          ) : (
+            "."
+          )} We never record a submission we can&apos;t securely store.
         </Alert>
       )}
 

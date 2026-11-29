@@ -1,3 +1,4 @@
+import { isHiddenHref } from "@/lib/features";
 import type { MetadataRoute } from "next";
 import { SITE } from "@/lib/seo";
 import { TOOLS } from "@/lib/data/tools";
@@ -118,7 +119,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const withTrailingSlash = (p: string) =>
     p === "/" || p.endsWith("/") ? p : `${p}/`;
 
-  return [...staticPaths, ...dynamicPaths].map(({ path, priority }) => ({
+  return [...staticPaths, ...dynamicPaths].filter((p) => !isHiddenHref(p.path)).map(({ path, priority }) => ({
     url: new URL(withTrailingSlash(path), SITE.url).toString(),
     changeFrequency: "monthly",
     priority,

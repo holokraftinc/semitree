@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { INSIGHTS_ENABLED } from "@/lib/features";
 import type { Metadata } from "next";
 import { ClientRedirect } from "@/components/layout/ClientRedirect";
 import { CMS_TYPES, isCmsType } from "@/lib/wordpress/config";
@@ -21,6 +23,7 @@ export async function generateMetadata({
 
 // Legacy /cms/<type> → /insights/<type>, preserving any ?slug= for deep links.
 export default async function CmsTypeRedirect({ params }: { params: Promise<{ type: string }> }) {
+  if (!INSIGHTS_ENABLED) notFound();
   const { type } = await params;
   const to = isCmsType(type) ? `/insights/${type}/` : "/insights/";
   return <ClientRedirect to={to} preserveQuery />;

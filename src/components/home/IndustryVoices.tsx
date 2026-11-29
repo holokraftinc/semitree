@@ -1,3 +1,4 @@
+import { INSIGHTS_ENABLED } from "@/lib/features";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 
@@ -39,9 +40,11 @@ export function IndustryVoices() {
         </ul>
 
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link href="/insights" className="text-sm font-medium text-brand hover:underline">
-            Read insights →
-          </Link>
+          {INSIGHTS_ENABLED && (
+            <Link href="/insights" className="text-sm font-medium text-brand hover:underline">
+              Read insights →
+            </Link>
+          )}
           <Link href="/submit" className="text-sm font-medium text-brand hover:underline">
             Share your perspective →
           </Link>

@@ -1,3 +1,4 @@
+import { visibleLink } from "@/lib/features";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 
@@ -60,7 +61,7 @@ export function SiteFooter() {
                 {section.title}
               </p>
               <ul className="mt-3 space-y-2">
-                {section.links.map((link) => (
+                {section.links.filter(visibleLink).map((link) => (
                   <li key={link.href + link.label}>
                     <Link
                       href={link.href}

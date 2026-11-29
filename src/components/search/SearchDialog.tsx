@@ -1,5 +1,6 @@
 "use client";
 
+import { visibleLink } from "@/lib/features";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -266,7 +267,7 @@ export function SearchDialog() {
                     { label: "Supply chain", href: "/supply-chain" },
                     { label: "Insights", href: "/insights" },
                     { label: "Opportunities", href: "/opportunities" },
-                  ].map((s) => (
+                  ].filter(visibleLink).map((s) => (
                     <Link key={s.href} href={s.href} onClick={close} className="rounded-full border border-border px-3 py-1 text-xs font-medium text-brand transition-colors hover:bg-brand/10">
                       {s.label}
                     </Link>

@@ -8,6 +8,7 @@
  * India projects, and gaps/opportunities are left to the opportunities hub
  * rather than invented per stage.
  */
+import { visibleLink } from "@/lib/features";
 import {
   getStage,
   stageNeighbors,
@@ -156,4 +157,4 @@ export const RELATIONSHIP_CHAIN: RelationStep[] = [
   { lens: "Project", name: "Tata–PSMC fab, Dholera", href: "/india/states/gujarat", detail: "The facility is an announced project tracked in the India ecosystem." },
   { lens: "Investment", name: "≈ ₹91,000 crore", href: "/india#investments-h", detail: "Each project carries announced investment — reported, rounded, not re-verified." },
   { lens: "Insight", name: "India's semiconductor push", href: "/articles/india-semiconductor-overview", detail: "And it all connects back to the insights explaining why this matters." },
-];
+].filter(visibleLink);

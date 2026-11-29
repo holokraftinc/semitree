@@ -1,3 +1,5 @@
+import { visibleLink } from "@/lib/features";
+
 /**
  * Semiconductor Testing — landing-hub information architecture (Phase 2).
  *
@@ -193,7 +195,7 @@ export const TESTING_RELATED: RelatedLink[] = [
   { label: "Supply chain", href: "/supply-chain/testing", note: "The testing stage, end to end." },
   { label: "Companies", href: "/industry/companies", note: "OSAT/ATMP and test-equipment companies." },
   { label: "Insights", href: "/insights", note: "News, explainers, and analysis." },
-];
+].filter(visibleLink);
 
 /** Stable counts for honest summaries (no fabricated numbers). */
 export const TESTING_AVAILABLE_COUNT = TESTING_GROUPS.reduce(

@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { INSIGHTS_ENABLED } from "@/lib/features";
 import type { Metadata } from "next";
 import { ClientRedirect } from "@/components/layout/ClientRedirect";
 import { pageMeta } from "@/lib/seo";
@@ -11,5 +13,6 @@ export const metadata: Metadata = pageMeta({
 });
 
 export default function CmsRedirect() {
+  if (!INSIGHTS_ENABLED) notFound();
   return <ClientRedirect to="/insights/" />;
 }
