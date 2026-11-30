@@ -30,6 +30,8 @@ jobs:
         run: npm run build
         env:
           NEXT_PUBLIC_SITE_URL: https://semitree.in
+          # 3D lab (/lab). Set to "false" to hide it again; see src/lib/features.ts.
+          NEXT_PUBLIC_LAB_ENABLED: "true"
       # Prevent GitHub from running Jekyll (which would drop the _next folder).
       - run: touch out/.nojekyll
       - uses: actions/upload-pages-artifact@v3

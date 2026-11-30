@@ -17,6 +17,14 @@
 export const INSIGHTS_ENABLED = process.env.NEXT_PUBLIC_INSIGHTS_ENABLED === "true";
 export const NEWSLETTER_ENABLED = process.env.NEXT_PUBLIC_NEWSLETTER_ENABLED === "true";
 
+/**
+ * The interactive 3D lab (/lab, built on the engine in src/three) is under
+ * construction and off by default. Off = /lab routes render 404 and are left
+ * out of the sitemap. Turn on with NEXT_PUBLIC_LAB_ENABLED=true at build time.
+ */
+export const LAB_ENABLED = process.env.NEXT_PUBLIC_LAB_ENABLED === "true";
+const LAB_PREFIXES = ["/lab"];
+
 const INSIGHTS_PREFIXES = ["/insights", "/articles", "/blog", "/cms"];
 // /unsubscribe stays live so anyone already subscribed can still opt out.
 const NEWSLETTER_PREFIXES = ["/newsletter"];
@@ -32,6 +40,7 @@ export function isHiddenHref(href: string | undefined | null): boolean {
   if (!href) return false;
   if (!INSIGHTS_ENABLED && matches(href, INSIGHTS_PREFIXES)) return true;
   if (!NEWSLETTER_ENABLED && matches(href, NEWSLETTER_PREFIXES)) return true;
+  if (!LAB_ENABLED && matches(href, LAB_PREFIXES)) return true;
   return false;
 }
 

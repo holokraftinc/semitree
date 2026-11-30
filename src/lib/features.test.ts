@@ -31,4 +31,14 @@ describe("feature flags", () => {
     expect(f.isHiddenHref("/articles/x")).toBe(false);
     expect(f.isHiddenHref("/newsletter")).toBe(true);
   });
+
+  it("hides the 3D lab unless its flag is on", async () => {
+    const off = await load({ NEXT_PUBLIC_LAB_ENABLED: "" });
+    expect(off.LAB_ENABLED).toBe(false);
+    expect(off.isHiddenHref("/lab")).toBe(true);
+    expect(off.isHiddenHref("/lab/engine")).toBe(true);
+    expect(off.isHiddenHref("/laboratory")).toBe(false);
+    const on = await load({ NEXT_PUBLIC_LAB_ENABLED: "true" });
+    expect(on.isHiddenHref("/lab/engine")).toBe(false);
+  });
 });

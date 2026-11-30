@@ -1,3 +1,31 @@
 {
-  "extends": ["next/core-web-vitals", "next/typescript"]
+  "extends": [
+    "next/core-web-vitals",
+    "next/typescript"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "src/three/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@/*",
+                  "next",
+                  "next/*",
+                  "@supabase/*"
+                ],
+                "message": "src/three is a self-contained engine: no app, Next.js, auth or Supabase imports."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

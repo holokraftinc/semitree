@@ -1,0 +1,313 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createEngine, EngineViewport, useExplorer, type Engine, type ExplorationState } from "@/three";
+import { cn } from "@/lib/utils/cn";
+// import { LabButton } from "../engine/ui"; // used by the switched-off sr-only tour button below
+import { ChipExplorerContext, type ChipExplorerContextValue, type ExplainMode } from "./explorerContext";
+import { BottomToolbar, TopBar, ViewportOverlay } from "./ExplorerChrome";
+import { HierarchyTree, LayerControls, LeftPanel, LevelsList } from "./ExplorerPanels";
+import { GUIDE, type GuideContext } from "./guide";
+import { GuidePanel } from "./GuidePanel";
+import { Inspector } from "./Inspector";
+import { journeyLevel, modelForLevel, type Architecture } from "./journey";
+import { decodeShare, guestPersistence, type ChipExploration, type ExplorationPersistence } from "./persistence";
+
+interface Initial {
+  journey: number;
+  architecture: Architecture;
+  state?: ExplorationState;
+}
+
+function readInitial(): Initial {
+  if (typeof window !== "undefined") {
+    const m = window.location.hash.match(/[#&]s=([^&]+)/);
+    const shared = m ? decodeShare(m[1]) : null;
+    if (shared) return { journey: shared.journeyLevel, architecture: shared.architecture, state: shared.engine };
+  }
+  return { journey: 1, architecture: "finfet" };
+}
+
+type MobileTab = "levels" | "parts" | "layers" | "info";
+
+/**
+ * The chip depth explorer: six levels from the processor package to the
+ * nanoscale channel, on the Semitree 3D engine. Works fully as a guest; Save
+ * and Share go through an `ExplorationPersistence` (guest by default).
+ */
+export function ChipExplorer({ persistence = guestPersistence }: { persistence?: ExplorationPersistence }) {
+  const [engine] = useState<Engine>(() => createEngine());
+  const [initial] = useState<Initial>(readInitial);
+  const [journey, setJourney] = useState(initial.journey);
+  const [architecture, setArch] = useState<Architecture>(initial.architecture);
+  const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<ExplainMode>("beginner");
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [guideStep, setGuideStep] = useState(0);
+  const [toast, setToast] = useState<{ text: string; link?: string } | null>(null);
+  const [mobileTab, setMobileTab] = useState<MobileTab | null>(null);
+  const [desktop, setDesktop] = useState(true);
+  const journeyRef = useRef(journey);
+  journeyRef.current = journey;
+  const archRef = useRef(architecture);
+  archRef.current = architecture;
+
+  // Per-step guide memory.
+  const [cameraMoved, setCameraMoved] = useState(false);
+  const [archSeen, setArchSeen] = useState<Set<string>>(() => new Set([initial.architecture]));
+  const [gateSeen, setGateSeen] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const on = () => setDesktop(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+
+  const initialModel = modelForLevel(journeyLevel(initial.journey), initial.architecture);
+
+  // On first load (no shared state), open the right engine level and switch the flow on where useful.
+  const firstLoad = useRef(true);
+  const onLoaded = useCallback(() => {
+    if (!firstLoad.current) return;
+    firstLoad.current = false;
+    if (initial.state) return;
+    const l = journeyLevel(journeyRef.current);
+    if (engine.store.getState().model.levelId !== l.engineLevel) engine.api.setLevel(l.engineLevel);
+    engine.store.getState().setElectronFlow(l.flow);
+  }, [engine, initial.state]);
+
+  const goTo = useCallback(
+    async (target: number) => {
+      const from = journeyLevel(journeyRef.current);
+      const to = journeyLevel(target);
+      if (to.n === from.n || engine.runtime.getState().transitioning) return;
+      setBusy(true);
+      setJourney(to.n);
+      setCameraMoved(false);
+      try {
+        const modelId = modelForLevel(to, archRef.current);
+        const descending = to.n > from.n;
+        await engine.api.transitionTo(modelId, {
+          levelId: to.engineLevel,
+          direction: descending ? "in" : "out",
+          focusId: descending && to.n === from.n + 1 ? from.descendInto : undefined,
+        });
+        engine.store.getState().select(null);
+        engine.store.getState().setElectronFlow(to.flow);
+        if (to.n === 6) setGateSeen((s) => new Set(s).add(engine.store.getState().model.levelId ?? "on"));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [engine],
+  );
+
+  const setArchitecture = useCallback(
+    async (a: Architecture) => {
+      if (a === archRef.current) return;
+      setArch(a);
+      setArchSeen((s) => new Set(s).add(a));
+      if (journeyRef.current !== 5) return;
+      setBusy(true);
+      try {
+        const levelId = engine.store.getState().model.levelId ?? "device";
+        await engine.api.transitionTo(a, { levelId, direction: "in", enterScale: 1.35 });
+        engine.store.getState().setElectronFlow(true);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [engine],
+  );
+
+  const setGate = useCallback(
+    (on: boolean) => {
+      engine.api.setLevel(on ? "on" : "off");
+      engine.store.getState().setElectronFlow(true);
+      setGateSeen((s) => new Set(s).add(on ? "on" : "off"));
+    },
+    [engine],
+  );
+
+  // Guide progress.
+  const data = useExplorerSnapshot(engine);
+  const guideCtx: GuideContext = { journey, data, cameraMoved, architecturesSeen: archSeen, gateStatesSeen: gateSeen };
+  const step = GUIDE[Math.min(guideStep, GUIDE.length - 1)];
+  const stepDone = guideStep < GUIDE.length && step.done(guideCtx);
+  const target = guideOpen && guideStep < GUIDE.length ? step.target(guideCtx) : null;
+
+  const current = (): ChipExploration => ({
+    format: "semitree.chip-explorer",
+    version: 1,
+    journeyLevel: journeyRef.current,
+    architecture: archRef.current,
+    engine: engine.api.exportState(),
+    savedAt: new Date().toISOString(),
+  });
+  const flash = (text: string, link?: string) => {
+    setToast({ text, link });
+    window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), link ? 12000 : 4000);
+  };
+  const onSave = async () => {
+    try {
+      const r = await persistence.save(current());
+      flash(r.ok ? `Saved in ${r.where}. Signing in to keep saves across devices comes in a later phase.` : r.error ?? "Couldn't save.");
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "Couldn't save.");
+    }
+  };
+  const onShare = async () => {
+    try {
+      const url = await persistence.shareUrl(current(), `${window.location.origin}${window.location.pathname}`);
+      try {
+        await navigator.clipboard.writeText(url);
+        flash("Link copied. Anyone with it opens this exact view; nothing is uploaded.", url);
+      } catch {
+        flash("Copy this link to share the view:", url);
+      }
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "Couldn't create a link.");
+    }
+  };
+
+  const ctx: ChipExplorerContextValue = useMemo(
+    () => ({ journey, architecture, busy, goTo, setArchitecture, setGate, mode, setMode, guideOpen, setGuideOpen }),
+    [journey, architecture, busy, goTo, setArchitecture, setGate, mode, guideOpen],
+  );
+
+  // Track the visitor moving the camera (for the first guide step).
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+  const viewportHandlers = {
+    onPointerDown: (e: React.PointerEvent) => (pointer.current = { x: e.clientX, y: e.clientY }),
+    onPointerMove: (e: React.PointerEvent) => {
+      const p = pointer.current;
+      if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) setCameraMoved(true);
+    },
+    onPointerUp: () => (pointer.current = null),
+    onWheel: () => setCameraMoved(true),
+  };
+
+  const selectedId = useStoreSelected(engine);
+  useEffect(() => {
+    if (!desktop && selectedId) setMobileTab("info");
+  }, [desktop, selectedId]);
+
+  return (
+    <ChipExplorerContext.Provider value={ctx}>
+      <EngineViewport
+        engine={engine}
+        modelId={initialModel}
+        initialState={initial.state}
+        debug
+        onModelLoaded={onLoaded}
+        className="flex h-[calc(100dvh-4rem)] min-h-[560px] w-full flex-col"
+        frame={(stage) => (
+      <>
+        <TopBar onSave={onSave} onShare={onShare} />
+        <div className="relative flex min-h-0 flex-1">
+          {desktop && (
+            <aside className="w-[15rem] shrink-0 border-r border-slate-800 bg-slate-950/95 text-slate-200" aria-label="Levels, components and layers">
+              <LeftPanel />
+            </aside>
+          )}
+          {/* The viewport region: the 3D stage fills it, and overlays sit on top. */}
+          <div className="relative min-w-0 flex-1" data-guide="viewport" {...viewportHandlers}>
+            {stage}
+            <div className="pointer-events-none absolute inset-0">
+              <ViewportOverlay />
+              <BottomToolbar />
+              {guideOpen && (
+                <div className="pointer-events-none absolute inset-x-2 bottom-28 flex justify-center sm:bottom-16">
+                  <GuidePanel
+                    step={guideStep}
+                    done={stepDone}
+                    target={target}
+                    onNext={() => setGuideStep((s) => Math.min(GUIDE.length, s + 1))}
+                    onBack={() => setGuideStep((s) => Math.max(0, s - 1))}
+                    onClose={() => setGuideOpen(false)}
+                  />
+                </div>
+              )}
+              {toast && (
+                <div className="pointer-events-auto absolute left-1/2 top-14 w-[min(92%,30rem)] -translate-x-1/2 rounded-lg border border-slate-700 bg-slate-900/95 p-3 text-xs text-slate-200 shadow-2xl" role="status" data-testid="toast">
+                  <p>{toast.text}</p>
+                  {toast.link && <input readOnly value={toast.link} onFocus={(e) => e.target.select()} className="mt-2 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px]" aria-label="Share link" />}
+                  <button type="button" className="mt-2 text-[11px] text-slate-400 hover:text-slate-200" onClick={() => setToast(null)}>
+                    Dismiss
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+          {desktop && (
+            <aside className="w-[17rem] shrink-0 overflow-y-auto overscroll-contain border-l border-slate-800 bg-slate-950/95 text-slate-200" aria-label="Component information">
+              <Inspector />
+            </aside>
+          )}
+        </div>
+        {!desktop && (
+          <div className="border-t border-slate-800 bg-slate-950 text-slate-200">
+            <div role="tablist" aria-label="Explorer panels" className="flex gap-1 p-1">
+              {(["levels", "parts", "layers", "info"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileTab === t}
+                  onClick={() => setMobileTab(mobileTab === t ? null : t)}
+                  className={cn("flex-1 rounded-md px-2 py-1.5 text-xs capitalize", mobileTab === t ? "bg-teal-500/20 text-teal-100" : "text-slate-400")}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            {mobileTab && (
+              <div role="tabpanel" className="max-h-[34dvh] overflow-y-auto overscroll-contain px-3 pb-3">
+                {mobileTab === "levels" && <LevelsList />}
+                {mobileTab === "parts" && <HierarchyTree />}
+                {mobileTab === "layers" && <LayerControls />}
+                {mobileTab === "info" && <Inspector />}
+              </div>
+            )}
+          </div>
+        )}
+        <MobileLoading />
+      </>
+        )}
+      />
+      {/* Switched off: an invisible focusable button duplicated the top bar's "Guided tour" control.
+      {!guideOpen && guideStep === 0 && (
+        <span className="sr-only">
+          <LabButton onClick={() => setGuideOpen(true)}>Start the guided tour</LabButton>
+        </span>
+      )} */}
+    </ChipExplorerContext.Provider>
+  );
+}
+
+/** Re-render on store changes and return the data part (for guide checks). */
+function useExplorerSnapshot(engine: Engine) {
+  const [, force] = useState(0);
+  useEffect(() => engine.store.subscribe(() => force((n) => n + 1)), [engine]);
+  const s = engine.store.getState();
+  return { model: s.model, camera: s.camera, selection: s.selection, layers: s.layers, animation: s.animation, visualization: s.visualization };
+}
+
+function useStoreSelected(engine: Engine) {
+  const [id, setId] = useState<string | null>(engine.store.getState().selection.selectedId);
+  useEffect(() => engine.store.subscribe((s) => setId(s.selection.selectedId)), [engine]);
+  return id;
+}
+
+function MobileLoading() {
+  const status = useExplorer((s) => s.model.status);
+  const error = useExplorer((s) => s.model.error);
+  if (status !== "error") return null;
+  return (
+    <div className="absolute inset-0 grid place-items-center bg-slate-950/80 p-6 text-center text-sm text-rose-200" role="alert">
+      The model couldn&apos;t load: {error}
+    </div>
+  );
+}
