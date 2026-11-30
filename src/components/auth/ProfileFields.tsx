@@ -32,7 +32,17 @@ export async function saveProfile(db: SemitreeSupabase, userId: string, form: Pr
   const { data: free } = await db.rpc("username_available", { p_username: normalizeUsername(form.username) });
   if (free === false) return "That username is taken. Try another.";
   const { error } = await db.from("profiles").update(profileUpdate(form, opts)).eq("id", userId);
-  if (error) return error.code === "23505" ? "That username is taken. Try another." : error.code === "23514" ? "One of the answers is too long or not allowed." : "Your profile couldn't be saved. Please try again.";
+  if (error) {
+    if (error.code === "23505") return "That username is taken. Try another.";
+    if (error.code === "23514") return "One of the answers is too long or not allowed.";
+    // Keep the details for whoever is debugging; show a short code to the user.
+    console.error("Profile save failed", error);
+    // A missing column, enum value or function means the database hasn't had the latest update.
+    const outdated = ["PGRST204", "PGRST202", "42703", "22P02", "42883"].includes(error.code ?? "");
+    return outdated
+      ? `Your profile couldn't be saved because the site's database needs an update (code ${error.code}). Please try again later.`
+      : `Your profile couldn't be saved. Please try again.${error.code ? ` (code ${error.code})` : ""}`;
+  }
   // The old picture is removed only once the new one is saved.
   if (opts.previousAvatar && opts.previousAvatar !== form.avatar_url && ownAvatarPath(opts.previousAvatar, userId)) void removeAvatar(db, userId, opts.previousAvatar);
   return null;
