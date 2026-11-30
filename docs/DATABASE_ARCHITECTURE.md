@@ -1,6 +1,10 @@
 # Semitree — Database Architecture (Supabase)
 
-> **Status:** Phase 0 proposal (2026-11-29). Nothing is applied to any database
+> **Status (2026-11-30):** superseded for the tables by Ankur's Phase 6 brief;
+> the implemented schema, policies and setup are in [SUPABASE.md](./SUPABASE.md).
+> The auth flows in Part B still apply.
+>
+> **Original status:** Phase 0 proposal (2026-11-29). Nothing is applied to any database
 > yet. Covers System 11 (Supabase backend), and the data and auth sides of
 > Systems 9 (authentication), 10 (personal learning workspace) and 12 (sharing)
 > in [MASTER_ARCHITECTURE.md](./MASTER_ARCHITECTURE.md). Supersedes the "future

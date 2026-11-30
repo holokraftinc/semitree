@@ -211,6 +211,14 @@ variables `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 Google and email sign-up/in/out/reset work and create a profile; onboarding
 shows once and can be skipped; RLS tests pass; anonymous visitors unaffected.
 
+> **Phase 6 as briefed (2026-11-30): Supabase database and backend, done on a
+> branch.** Eight tables (profiles, saved_explorations, exploration_notes,
+> bookmarks, learning_progress, exploration_shares, learning_activity,
+> user_preferences) as SQL migrations, RLS on every table, public access only
+> through safe functions, three storage buckets with policies, generated types,
+> a browser client, 69 automated security checks and a manual migration
+> workflow. Not yet applied to a hosted project. See [SUPABASE.md](./SUPABASE.md).
+
 ## Phase 6 — Workspace I: explorations, progress, milestones, bookmarks
 
 **Build** — migrations `0002`/`0003`; `UserDataStore` (Local/Remote);

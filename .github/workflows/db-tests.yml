@@ -1,0 +1,20 @@
+# Runs the Supabase migrations and the database security tests on a throwaway
+# PostgreSQL (no Supabase project and no secrets needed). Never deploys anything.
+name: Database security tests
+
+on:
+  push:
+    paths: ["supabase/**", "scripts/db/**", ".github/workflows/db-tests.yml"]
+  pull_request:
+    paths: ["supabase/**", "scripts/db/**", ".github/workflows/db-tests.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  db-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Migrations and RLS tests
+        run: bash scripts/db/test-local.sh

@@ -25,6 +25,14 @@ export const NEWSLETTER_ENABLED = process.env.NEXT_PUBLIC_NEWSLETTER_ENABLED ===
 export const LAB_ENABLED = process.env.NEXT_PUBLIC_LAB_ENABLED === "true";
 const LAB_PREFIXES = ["/lab"];
 
+/**
+ * Accounts (Supabase Auth and saving to the database) are off until the project
+ * is set up. On only when NEXT_PUBLIC_ACCOUNTS_ENABLED=true and the Supabase URL
+ * and anon key are present (see docs/SUPABASE.md).
+ */
+export const ACCOUNTS_ENABLED =
+  process.env.NEXT_PUBLIC_ACCOUNTS_ENABLED === "true" && !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
 const INSIGHTS_PREFIXES = ["/insights", "/articles", "/blog", "/cms"];
 // /unsubscribe stays live so anyone already subscribed can still opt out.
 const NEWSLETTER_PREFIXES = ["/newsletter"];

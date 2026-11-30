@@ -17,11 +17,14 @@
     "e2e:chip": "node scripts/e2e/lab-chip.e2e.cjs",
     "e2e:electronics": "node scripts/e2e/lab-electronics.e2e.cjs",
     "e2e:manufacturing": "node scripts/e2e/lab-manufacturing.e2e.cjs",
-    "e2e:learn": "node scripts/e2e/learn.e2e.cjs"
+    "e2e:learn": "node scripts/e2e/learn.e2e.cjs",
+    "db:test": "bash scripts/db/test-local.sh"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",
     "@react-three/fiber": "9.8.2",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.119.0",
     "next": "15.5.24",
     "react": "19.0.0",
     "react-dom": "19.0.0",

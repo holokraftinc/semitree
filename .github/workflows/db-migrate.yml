@@ -1,0 +1,40 @@
+# Applies supabase/migrations to the hosted Supabase project. Manual only:
+# Actions → "Apply database migrations" → Run workflow. Start with "dry run" to see what would change.
+# Needs three repository secrets (Settings → Secrets and variables → Actions):
+#   SUPABASE_ACCESS_TOKEN  personal access token from supabase.com/dashboard/account/tokens
+#   SUPABASE_PROJECT_REF   the project id in the project URL (https://<ref>.supabase.co)
+#   SUPABASE_DB_PASSWORD   the database password set when the project was created
+name: Apply database migrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only list the migrations that would be applied"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Security tests on a throwaway database first
+        run: bash scripts/db/test-local.sh
+      - name: Link the project
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: npx --yes supabase@3.1.0 link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}" --password "$SUPABASE_DB_PASSWORD"
+      - name: Push migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: npx --yes supabase@3.1.0 db push --password "$SUPABASE_DB_PASSWORD" ${{ inputs.dry_run && '--dry-run' || '' }}
