@@ -8,9 +8,9 @@ import { cn } from "@/lib/utils/cn";
 import { QuestionCard, type Answered } from "./QuestionCard";
 
 /**
- * Where quiz results go. Anonymous by default (nothing is stored); the
- * account phase wraps the app in a provider with a recorder for the
- * signed-in user.
+ * Where quiz results go. Anonymous by default (nothing is stored); with
+ * accounts on, AuthProvider wraps the site in a provider with a recorder for
+ * the signed-in user.
  */
 const RecorderContext = createContext<LearningRecorder>(anonymousRecorder);
 export function LearningRecorderProvider({ recorder, children }: { recorder: LearningRecorder; children: ReactNode }) {
@@ -76,6 +76,16 @@ export function QuizPlayer({ quiz, sources, from }: { quiz: Quiz; sources: Recor
           {saved ? saved.note : recorder.canSave ? "Saving your result…" : "You're not signed in, so this result isn't saved."}
         </p>
         <div className="flex flex-wrap gap-3">
+          {recorder.requestSave && (
+            <button
+              type="button"
+              onClick={() => recorder.requestSave?.(summarize(quiz, answers))}
+              className="rounded-lg border border-brand px-4 py-1.5 text-sm font-semibold text-brand hover:bg-brand/10"
+              data-testid="quiz-sign-in-to-save"
+            >
+              Sign in to save this result
+            </button>
+          )}
           <button type="button" onClick={restart} className="rounded-lg bg-brand px-4 py-1.5 text-sm font-semibold text-brand-foreground hover:opacity-90" data-testid="quiz-restart">
             Try again
           </button>

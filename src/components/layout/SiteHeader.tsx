@@ -5,6 +5,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { SearchDialog } from "@/components/search/SearchDialog";
 import { MainNav } from "./MainNav";
 import { MobileNav } from "./MobileNav";
+import { UserMenu } from "@/components/auth/UserMenu";
 
 /** Sticky site header: wordmark, primary nav, a CTA, and mobile menu. */
 export function SiteHeader() {
@@ -22,8 +23,9 @@ export function SiteHeader() {
         </div>
         <div className="flex items-center gap-2">
           <SearchDialog />
-          {/* Newsletter is the right-side utility CTA. (No auth exists yet, so
-              no Login is shown.) Hidden until xl so the primary nav has room. */}
+          {/* Newsletter is the right-side utility CTA, hidden until xl so the
+              primary nav has room. Sign in / the account menu shows only when
+              accounts are switched on. */}
           {NEWSLETTER_ENABLED && (
             <ButtonLink
               href="/newsletter"
@@ -34,6 +36,7 @@ export function SiteHeader() {
               Newsletter
             </ButtonLink>
           )}
+          <UserMenu />
           <MobileNav />
         </div>
       </Container>

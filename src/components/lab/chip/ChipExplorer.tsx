@@ -12,7 +12,11 @@ import { GuidePanel } from "./GuidePanel";
 import { Inspector } from "./Inspector";
 import { ARCHITECTURES, JOURNEY, journeyLevel, modelForLevel, type Architecture } from "./journey";
 import { LessonBanner, applyEngineTarget, readLaunch } from "@/components/learn/LabLaunch";
-import { decodeShare, guestPersistence, type ChipExploration, type ExplorationPersistence } from "./persistence";
+import { decodeShare, guestPersistence, isChipExploration, type ChipExploration, type ExplorationPersistence } from "./persistence";
+import { useAuth, usePendingAction } from "@/components/auth/context";
+import { peekPending, samePage } from "@/lib/auth/pending";
+import { currentPath } from "@/lib/auth/routes";
+import { saveChipToAccount } from "./accountPersistence";
 
 interface Initial {
   journey: number;
@@ -22,8 +26,15 @@ interface Initial {
   component?: string;
 }
 
-function readInitial(): Initial {
+function readInitial(start?: ChipExploration): Initial {
+  if (start) return { journey: start.journeyLevel, architecture: start.architecture, state: start.engine };
   if (typeof window !== "undefined") {
+    // Back from signing in to save: reopen the view that was being saved.
+    const pending = peekPending();
+    if (pending?.action === "chip:save" && samePage(pending.returnTo, currentPath()) && isChipExploration(pending.payload)) {
+      const p = pending.payload;
+      return { journey: p.journeyLevel, architecture: p.architecture, state: p.engine };
+    }
     const m = window.location.hash.match(/[#&]s=([^&]+)/);
     const shared = m ? decodeShare(m[1]) : null;
     if (shared) return { journey: shared.journeyLevel, architecture: shared.architecture, state: shared.engine };
@@ -43,9 +54,20 @@ type MobileTab = "levels" | "parts" | "layers" | "info";
  * nanoscale channel, on the Semitree 3D engine. Works fully as a guest; Save
  * and Share go through an `ExplorationPersistence` (guest by default).
  */
-export function ChipExplorer({ persistence = guestPersistence }: { persistence?: ExplorationPersistence }) {
+export function ChipExplorer({
+  persistence = guestPersistence,
+  start,
+  startNote,
+}: {
+  persistence?: ExplorationPersistence;
+  /** A saved or shared exploration to open (from ?saved= or ?share=). */
+  start?: ChipExploration;
+  /** Shown once on load, e.g. whose shared exploration this is, or why it couldn't open. */
+  startNote?: string;
+}) {
   const [engine] = useState<Engine>(() => createEngine());
-  const [initial] = useState<Initial>(readInitial);
+  const [initial] = useState<Initial>(() => readInitial(start));
+  const auth = useAuth();
   const [journey, setJourney] = useState(initial.journey);
   const [architecture, setArch] = useState<Architecture>(initial.architecture);
   const [busy, setBusy] = useState(false);
@@ -159,7 +181,39 @@ export function ChipExplorer({ persistence = guestPersistence }: { persistence?:
     setToast({ text, link });
     window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), link ? 12000 : 4000);
   };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on load
+  useEffect(() => void (startNote && flash(startNote)), []);
+  const saveToAccount = async (e: ChipExploration) => {
+    if (!auth.db) return;
+    const { data, error } = await saveChipToAccount(auth.db, e);
+    flash(error || !data ? "Couldn't save to your account. Please try again." : `Saved to your account as "${data.title}". Find it on your dashboard.`);
+  };
+  // A save started before signing in finishes here once the user is back.
+  usePendingAction("chip:save", async (payload) => {
+    if (isChipExploration(payload)) await saveToAccount(payload);
+  });
+  const saveInBrowser = async (e: ChipExploration, accounts: boolean) => {
+    try {
+      const r = await persistence.save(e);
+      flash(r.ok ? `Saved in ${r.where}.${accounts ? " Sign in to keep saves on every device." : " Signing in to keep saves across devices comes in a later phase."}` : r.error ?? "Couldn't save.");
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "Couldn't save.");
+    }
+  };
   const onSave = async () => {
+    if (auth.status !== "disabled") {
+      // With accounts on, saving goes to the user's account and needs sign-in. A guest can still keep it in this browser.
+      const e = current();
+      if (
+        auth.requireAuth("chip:save", {
+          payload: e,
+          reason: "Sign in to save this view to your account and open it on any device.",
+          alternative: { label: "Or save it in this browser only", run: () => void saveInBrowser(e, true) },
+        })
+      )
+        await saveToAccount(e);
+      return;
+    }
     try {
       const r = await persistence.save(current());
       flash(r.ok ? `Saved in ${r.where}. Signing in to keep saves across devices comes in a later phase.` : r.error ?? "Couldn't save.");

@@ -5,6 +5,7 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { ContinueLearningTracker } from "@/components/platform/ContinueLearningTracker";
 import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
+import { AuthProvider } from "@/components/auth/AuthProvider";
 import { SITE, jsonLdGraph, webSiteLd, organizationLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -58,11 +59,14 @@ export default function RootLayout({
         </a>
         <JsonLd data={jsonLdGraph([webSiteLd(), organizationLd()])} />
         <ContinueLearningTracker />
-        <SiteHeader />
-        <main id="main-content" className="flex-1">
-          {children}
-        </main>
-        <SiteFooter />
+        {/* Accounts (off unless NEXT_PUBLIC_ACCOUNTS_ENABLED): sign-in state, the sign-in dialog and progress sync. */}
+        <AuthProvider>
+          <SiteHeader />
+          <main id="main-content" className="flex-1">
+            {children}
+          </main>
+          <SiteFooter />
+        </AuthProvider>
       </body>
     </html>
   );

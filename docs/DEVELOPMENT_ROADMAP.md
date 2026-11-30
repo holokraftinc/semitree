@@ -219,6 +219,16 @@ shows once and can be skipped; RLS tests pass; anonymous visitors unaffected.
 > a browser client, 69 automated security checks and a manual migration
 > workflow. Not yet applied to a hosted project. See [SUPABASE.md](./SUPABASE.md).
 
+> **Phase 7 as briefed (2026-11-30): sign-in and onboarding, done on a branch.**
+>
+> - Supabase Auth runs in the browser: the site stays static, with PKCE and cookie sessions.
+> - Sign-in by Google, or by email and password with verification, password reset and sign-out.
+> - Protected actions open a sign-in dialog and finish after sign-in. They are saving explorations, notes, bookmarks, quiz results and progress sync.
+> - Five-step onboarding, a dashboard, settings with an avatar, privacy controls and account deletion, and public profiles.
+> - Guests keep everything else. Switched by `NEXT_PUBLIC_ACCOUNTS_ENABLED`.
+>
+> See [ACCOUNTS.md](./ACCOUNTS.md).
+
 ## Phase 6 — Workspace I: explorations, progress, milestones, bookmarks
 
 **Build** — migrations `0002`/`0003`; `UserDataStore` (Local/Remote);

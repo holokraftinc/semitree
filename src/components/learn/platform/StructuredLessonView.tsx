@@ -11,6 +11,7 @@ import { getReference } from "@/lib/learn/curriculum";
 import { ActivityCard, ReferenceList, TermChips, TypeBadges } from "./parts";
 import { LevelScope } from "./LevelScope";
 import { InlineCheck } from "./QuizPlayer";
+import { BookmarkButton, LessonNotes } from "@/components/auth/LessonTools";
 
 function Section({ id, title, children, minLevel }: { id: string; title: string; children: React.ReactNode; minLevel?: string }) {
   return (
@@ -58,6 +59,7 @@ export function StructuredLessonView({ lesson }: { lesson: StructuredLesson }) {
         </div>
         <h1 className="text-3xl font-bold tracking-tight">{lesson.title}</h1>
         <p className="max-w-2xl text-lg text-muted-foreground">{lesson.summary}</p>
+        <BookmarkButton lessonRef={ref} title={lesson.title} />
         {prereqs.length > 0 && (
           <p className="text-sm text-muted-foreground">
             Before this:{" "}
@@ -176,6 +178,8 @@ export function StructuredLessonView({ lesson }: { lesson: StructuredLesson }) {
           <p className="text-xs text-muted-foreground">The 3D models and simulations are simplified teaching aids. Proportions, colours and some thicknesses are not to scale; each lab says what it simplifies.</p>
         </Section>
       </LevelScope>
+
+      <LessonNotes lessonRef={ref} />
 
       <LearningTopicNav
         topicKey={`semiconductors:${lesson.slug}`}

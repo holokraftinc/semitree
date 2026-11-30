@@ -2,10 +2,10 @@
  * Where quiz results go. The brief: record answers and results only for
  * signed-in users; anonymous visitors can try sample quizzes without saving.
  *
- * Accounts (Supabase Auth) are not built yet, so the default recorder is the
- * anonymous one: it never stores anything. A later phase supplies a recorder
- * that writes attempts for the signed-in user (e.g. a `quiz_attempts` table
- * with row-level security) through <LearningRecorderProvider>.
+ * The default recorder is the anonymous one: it never stores anything. With
+ * accounts on, AuthProvider supplies `supabaseRecorder` for a signed-in user
+ * (rows in learning_activity, protected by RLS) through
+ * <LearningRecorderProvider>, and a recorder that offers sign-in otherwise.
  */
 import type { QuizAttempt } from "./quiz";
 
@@ -19,11 +19,16 @@ export interface LearningRecorder {
   /** True only for a signed-in user. */
   readonly canSave: boolean;
   saveAttempt(attempt: QuizAttempt): Promise<SaveOutcome>;
+  /**
+   * When accounts are on but the visitor is signed out: ask them to sign in,
+   * then save this attempt. Absent when there is nothing to offer.
+   */
+  requestSave?(attempt: QuizAttempt): void;
 }
 
 export const anonymousRecorder: LearningRecorder = {
   canSave: false,
   async saveAttempt() {
-    return { saved: false, note: "You're not signed in, so this result isn't saved. Sign-in is coming soon." };
+    return { saved: false, note: "This result isn't saved: accounts aren't available yet." };
   },
 };

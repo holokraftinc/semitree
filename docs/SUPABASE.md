@@ -233,7 +233,9 @@ These are the steps Ankur does in the dashboards. No step needs a secret to be s
    - Add `NEXT_PUBLIC_ACCOUNTS_ENABLED: "true"` plus the two `NEXT_PUBLIC_SUPABASE_*` values to the build step in `.github/workflows/deploy.yml`.
    - Until then the site behaves exactly as now: guest mode, and nothing is sent to Supabase.
 
-## Not in this phase
+## Phase 7
 
-- Sign-in and sign-up screens, the profile and onboarding forms, and the "My explorations" pages.
-- These use the client and helpers above. The quiz recorder (`supabaseRecorder`) is ready to pass to `LearningRecorderProvider`.
+Sign-in, onboarding, the dashboard and account settings are built on this backend: see [ACCOUNTS.md](ACCOUNTS.md).
+
+- Migration 8 (`20261130000800_onboarding.sql`) adds the onboarding fields, the public-field choices, the `avatars` bucket, `username_available()` and `delete_my_account()`.
+- Its checks are in `supabase/tests/002_onboarding.sql`.

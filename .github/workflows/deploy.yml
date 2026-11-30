@@ -32,6 +32,12 @@ jobs:
           NEXT_PUBLIC_SITE_URL: https://semitree.in
           # 3D lab (/lab). Set to "false" to hide it again; see src/lib/features.ts.
           NEXT_PUBLIC_LAB_ENABLED: "true"
+          # Accounts (Phase 7): sign-in, onboarding, dashboard. The two Supabase values are public
+          # (the database rules protect the data); if either secret is missing, accounts stay off.
+          # Set NEXT_PUBLIC_ACCOUNTS_ENABLED to "false" to hide accounts again. See docs/ACCOUNTS.md.
+          NEXT_PUBLIC_ACCOUNTS_ENABLED: "true"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
       # Prevent GitHub from running Jekyll (which would drop the _next folder).
       - run: touch out/.nojekyll
       - uses: actions/upload-pages-artifact@v3

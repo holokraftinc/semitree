@@ -1,0 +1,499 @@
+/* eslint-disable */
+/**
+ * A stand-in for a Supabase project, for the accounts browser test.
+ *
+ * - Database: a throwaway local PostgreSQL with the Supabase shim and all the
+ *   real migrations. Every REST, RPC and storage request runs as the `anon` or
+ *   `authenticated` role with the caller's JWT claims, so Row Level Security,
+ *   the triggers and the security-definer functions are the real ones.
+ * - Auth: enough of the Supabase Auth API for the site's flows (email sign-up
+ *   with confirmation, password sign-in, PKCE code exchange, Google via a fake
+ *   consent redirect, password recovery, user update, sign-out). Emails are not
+ *   sent; the test reads the last link from /__test/emails.
+ *
+ * Not a security boundary and never used outside the test.
+ */
+const http = require("node:http");
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { execFileSync, spawnSync } = require("node:child_process");
+const { Pool } = require("pg");
+
+const ROOT = path.resolve(__dirname, "../..");
+
+// ------------------------------------------------------------------ database
+function pgBin() {
+  if (process.env.PG_BIN) return process.env.PG_BIN;
+  const base = "/usr/lib/postgresql";
+  const v = fs.existsSync(base) ? fs.readdirSync(base).sort((a, b) => Number(b) - Number(a))[0] : null;
+  if (!v) throw new Error("PostgreSQL server binaries not found (set PG_BIN)");
+  return path.join(base, v, "bin");
+}
+
+async function startDatabase() {
+  const bin = pgBin();
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "semitree-e2e-db-"));
+  const asPg = process.getuid && process.getuid() === 0;
+  const run = (cmd, args) => (asPg ? execFileSync("runuser", ["-u", "postgres", "--", path.join(bin, cmd), ...args], { stdio: "pipe" }) : execFileSync(path.join(bin, cmd), args, { stdio: "pipe" }));
+  if (asPg) execFileSync("chown", ["postgres", work]);
+  const port = 54000 + Math.floor(Math.random() * 900);
+  run("initdb", ["-D", `${work}/data`, "-U", "postgres", "-A", "trust"]);
+  run("pg_ctl", ["-D", `${work}/data`, "-o", `-p ${port} -k ${work} -c listen_addresses=''`, "-l", `${work}/log`, "-w", "start"]);
+  const url = `postgresql://postgres@/postgres?host=${work}&port=${port}`;
+  const files = [path.join(ROOT, "supabase/local/supabase-shim.sql"), ...fs.readdirSync(path.join(ROOT, "supabase/migrations")).sort().map((f) => path.join(ROOT, "supabase/migrations", f))];
+  for (const f of files) {
+    const r = spawnSync("psql", [url, "-v", "ON_ERROR_STOP=1", "-q", "-X", "-f", f], { encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`migration ${path.basename(f)} failed: ${r.stderr}`);
+  }
+  const pool = new Pool({ host: work, port, user: "postgres", database: "postgres", max: 8 });
+  const stop = async () => {
+    await pool.end().catch(() => {});
+    try {
+      run("pg_ctl", ["-D", `${work}/data`, "-m", "immediate", "stop"]);
+    } catch {}
+    fs.rmSync(work, { recursive: true, force: true });
+  };
+  return { pool, stop };
+}
+
+// ------------------------------------------------------------------ helpers
+const b64u = (buf) => Buffer.from(buf).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function jwt(claims) {
+  return `${b64u(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b64u(JSON.stringify(claims))}.${b64u(crypto.randomBytes(32))}`;
+}
+function claimsOf(req) {
+  const h = req.headers.authorization || "";
+  const t = h.startsWith("Bearer ") ? h.slice(7) : "";
+  try {
+    const c = JSON.parse(Buffer.from(t.split(".")[1], "base64url").toString());
+    if (c.role === "authenticated" && c.exp * 1000 > Date.now() && sessions.has(c.session_id)) return c;
+  } catch {}
+  return { role: "anon" };
+}
+const IDENT = /^[a-z_][a-z0-9_]*$/;
+const send = (res, status, body, headers = {}) => {
+  const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,PATCH,PUT,DELETE,OPTIONS", "access-control-expose-headers": "*" };
+  if (body === undefined) return res.writeHead(status, { ...cors, ...headers }).end();
+  const isBuf = Buffer.isBuffer(body);
+  res.writeHead(status, { ...cors, "content-type": isBuf ? headers["content-type"] || "application/octet-stream" : "application/json", ...headers }).end(isBuf ? body : JSON.stringify(body));
+};
+const readBody = (req) =>
+  new Promise((r) => {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => r(Buffer.concat(chunks)));
+  });
+const json = (buf) => {
+  try {
+    return buf.length ? JSON.parse(buf.toString()) : {};
+  } catch {
+    return {};
+  }
+};
+
+// ------------------------------------------------------------------ auth state
+const passwords = new Map(); // email -> password
+const sessions = new Map(); // session_id -> user id
+const refreshTokens = new Map(); // refresh token -> session_id
+const reused = new Map(); // spent refresh token -> { at, sid of the session it became }
+const codes = new Map(); // auth code -> { userId, challenge, type }
+const emails = []; // { to, kind, link }
+const unconfirmed = new Set(); // user ids
+const authLog = [];
+
+function createServer(pool, { confirmEmail = true } = {}) {
+  async function asRole(claims, fn) {
+    const c = await pool.connect();
+    try {
+      await c.query("begin");
+      await c.query(`set local role ${claims.role === "authenticated" ? "authenticated" : "anon"}`);
+      await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
+      const out = await fn(c);
+      await c.query("commit");
+      return out;
+    } catch (e) {
+      await c.query("rollback").catch(() => {});
+      throw e;
+    } finally {
+      c.release();
+    }
+  }
+  const pgError = (res, e) => {
+    const code = e.code || "XX000";
+    const status = code === "42501" ? 403 : code === "23505" ? 409 : code.startsWith("23") || code.startsWith("22") ? 400 : code === "P0001" ? 400 : 500;
+    return send(res, status, { code, message: e.message, details: e.detail ?? null, hint: null });
+  };
+
+  async function userRow(id) {
+    const r = await pool.query("select id, email, raw_user_meta_data from auth.users where id = $1", [id]);
+    return r.rows[0];
+  }
+  async function userJson(id) {
+    const u = await userRow(id);
+    if (!u) return null;
+    const meta = u.raw_user_meta_data || {};
+    const providers = meta.__providers || ["email"];
+    return {
+      id: u.id,
+      aud: "authenticated",
+      role: "authenticated",
+      email: u.email,
+      email_confirmed_at: unconfirmed.has(u.id) ? null : new Date().toISOString(),
+      app_metadata: { provider: providers[0], providers },
+      user_metadata: Object.fromEntries(Object.entries(meta).filter(([k]) => !k.startsWith("__"))),
+      identities: providers.map((p) => ({ id: u.id, provider: p, identity_id: crypto.randomUUID() })),
+      created_at: new Date().toISOString(),
+    };
+  }
+  async function sessionFor(userId) {
+    const sid = crypto.randomUUID();
+    sessions.set(sid, userId);
+    const u = await userRow(userId);
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    const access_token = jwt({ sub: userId, role: "authenticated", aud: "authenticated", email: u.email, exp, session_id: sid });
+    const refresh_token = b64u(crypto.randomBytes(16));
+    refreshTokens.set(refresh_token, sid);
+    return { access_token, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token, user: await userJson(userId) };
+  }
+  async function createUser(email, password, meta, providers) {
+    const id = crypto.randomUUID();
+    await pool.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)", [id, email, { ...meta, __providers: providers }]);
+    if (password) passwords.set(email, password);
+    return id;
+  }
+  const findUser = async (email) => (await pool.query("select id from auth.users where lower(email) = lower($1)", [email])).rows[0]?.id;
+  const issueCode = (userId, challenge, type) => {
+    const code = crypto.randomUUID();
+    codes.set(code, { userId, challenge, type });
+    return code;
+  };
+  const withQuery = (url, params) => {
+    const u = new URL(url);
+    for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+    return u.toString();
+  };
+
+  async function auth(req, res, url, body) {
+    const p = url.pathname.replace(/^\/auth\/v1/, "");
+    authLog.push(`${req.method} ${p}${url.searchParams.get("grant_type") ? `?${url.searchParams.get("grant_type")}` : ""}${url.searchParams.get("scope") ? ` scope=${url.searchParams.get("scope")}` : ""}`);
+    if (p === "/settings") return send(res, 200, { external: { google: true, email: true }, disable_signup: false, mailer_autoconfirm: !confirmEmail });
+    if (p === "/signup" && req.method === "POST") {
+      const { email, password, code_challenge } = body;
+      if (!password || password.length < 6) return send(res, 422, { code: "weak_password", msg: "Password should be at least 6 characters." });
+      if (await findUser(email)) {
+        // Real Supabase with confirmations on: an obfuscated user, no email, no error.
+        return send(res, 200, { id: crypto.randomUUID(), email, identities: [], aud: "authenticated", role: "authenticated" });
+      }
+      const id = await createUser(email, password, body.data || {}, ["email"]);
+      if (!confirmEmail) return send(res, 200, await sessionFor(id));
+      unconfirmed.add(id);
+      const redirect = url.searchParams.get("redirect_to") || body.email_redirect_to || body.redirect_to;
+      emails.push({ to: email, kind: "confirm", link: withQuery(redirect, { code: issueCode(id, code_challenge, "signup") }) });
+      return send(res, 200, await userJson(id));
+    }
+    if (p === "/resend" && req.method === "POST") {
+      const id = await findUser(body.email);
+      if (id && unconfirmed.has(id)) emails.push({ to: body.email, kind: "confirm", link: withQuery(url.searchParams.get("redirect_to") || "http://localhost/", { code: issueCode(id, body.code_challenge, "signup") }) });
+      return send(res, 200, {});
+    }
+    if (p === "/recover" && req.method === "POST") {
+      const id = await findUser(body.email);
+      if (id) emails.push({ to: body.email, kind: "recovery", link: withQuery(url.searchParams.get("redirect_to"), { code: issueCode(id, body.code_challenge, "recovery") }) });
+      return send(res, 200, {});
+    }
+    if (p === "/authorize" && req.method === "GET") {
+      // Fake Google consent: always signs in as the Google test user.
+      const redirect = url.searchParams.get("redirect_to");
+      if (url.searchParams.get("provider") !== "google") return send(res, 400, { msg: "provider" });
+      const email = "google.learner@example.test";
+      let id = await findUser(email);
+      if (!id) id = await createUser(email, null, { full_name: "Gita Learner", given_name: "Gita", family_name: "Learner", avatar_url: null }, ["google"]);
+      const code = issueCode(id, url.searchParams.get("code_challenge"), "oauth");
+      res.writeHead(302, { location: withQuery(redirect, { code }) }).end();
+      return;
+    }
+    if (p === "/token" && req.method === "POST") {
+      const grant = url.searchParams.get("grant_type");
+      if (grant === "password") {
+        const id = await findUser(body.email);
+        if (!id || passwords.get(body.email) !== body.password) return send(res, 400, { code: "invalid_credentials", error: "invalid_grant", error_description: "Invalid login credentials", msg: "Invalid login credentials" });
+        if (unconfirmed.has(id)) return send(res, 400, { code: "email_not_confirmed", msg: "Email not confirmed" });
+        return send(res, 200, await sessionFor(id));
+      }
+      if (grant === "pkce") {
+        const c = codes.get(body.auth_code);
+        codes.delete(body.auth_code);
+        if (!c) return send(res, 404, { code: "flow_state_not_found", msg: "invalid flow state, no valid flow state found" });
+        const expected = b64u(crypto.createHash("sha256").update(body.code_verifier || "").digest());
+        if (c.challenge && c.challenge !== expected) return send(res, 400, { code: "bad_code_verifier", msg: "code challenge does not match previously saved code verifier" });
+        if (c.type === "signup") unconfirmed.delete(c.userId);
+        return send(res, 200, await sessionFor(c.userId));
+      }
+      if (grant === "refresh_token") {
+        // Like Supabase, a refresh token may be reused for a few seconds (two tabs refreshing at once).
+        const used = reused.get(body.refresh_token);
+        if (used && Date.now() - used.at < 10000 && sessions.has(used.sid)) return send(res, 200, await sessionFor(sessions.get(used.sid)));
+        const sid = refreshTokens.get(body.refresh_token);
+        if (!sid || !sessions.has(sid)) return send(res, 400, { code: "refresh_token_not_found", msg: "Invalid Refresh Token" });
+        const uid = sessions.get(sid);
+        refreshTokens.delete(body.refresh_token);
+        if (!(await userRow(uid))) return send(res, 403, { code: "user_not_found", msg: "User not found" });
+        const fresh = await sessionFor(uid);
+        reused.set(body.refresh_token, { at: Date.now(), sid: refreshTokens.get(fresh.refresh_token) });
+        sessions.delete(sid);
+        return send(res, 200, fresh);
+      }
+      return send(res, 400, { msg: "unsupported grant" });
+    }
+    const c = claimsOf(req);
+    if (p === "/user" && (req.method === "GET" || req.method === "PUT")) {
+      if (c.role !== "authenticated") return send(res, 401, { code: "no_authorization", msg: "This endpoint requires a valid Bearer token" });
+      const u = await userRow(c.sub);
+      if (!u) return send(res, 403, { code: "user_not_found", msg: "User from sub claim in JWT does not exist" });
+      if (req.method === "PUT" && body.password) {
+        if (passwords.get(u.email) === body.password) return send(res, 422, { code: "same_password", msg: "New password should be different from the old password." });
+        passwords.set(u.email, body.password);
+        const meta = u.raw_user_meta_data || {};
+        const providers = meta.__providers || ["email"];
+        if (!providers.includes("email")) await pool.query("update auth.users set raw_user_meta_data = $2 where id = $1", [u.id, { ...meta, __providers: [...providers, "email"] }]);
+      }
+      return send(res, 200, await userJson(c.sub));
+    }
+    if (p === "/logout" && req.method === "POST") {
+      if (c.role === "authenticated") {
+        if (url.searchParams.get("scope") === "global") for (const [sid, uid] of sessions) uid === c.sub && sessions.delete(sid);
+        else sessions.delete(c.session_id);
+      }
+      return send(res, 204);
+    }
+    return send(res, 404, { msg: `mock auth: ${req.method} ${p} not implemented` });
+  }
+
+  // ---------------------------------------------------------------- REST (PostgREST subset)
+  function parseSelect(s) {
+    if (!s || s === "*") return "*";
+    const cols = s.split(",").map((x) => x.trim()).filter(Boolean);
+    for (const col of cols) if (!IDENT.test(col)) throw Object.assign(new Error(`bad column ${col}`), { code: "42703" });
+    return cols.map((x) => `"${x}"`).join(", ");
+  }
+  function parseFilters(params, values) {
+    const where = [];
+    for (const [k, v] of params) {
+      if (["select", "order", "limit", "offset", "on_conflict", "columns"].includes(k)) continue;
+      if (!IDENT.test(k)) throw Object.assign(new Error(`bad filter ${k}`), { code: "42703" });
+      const dot = v.indexOf(".");
+      const op = v.slice(0, dot);
+      const arg = v.slice(dot + 1);
+      const ops = { eq: "=", neq: "<>", gt: ">", gte: ">=", lt: "<", lte: "<=" };
+      if (ops[op]) {
+        values.push(arg);
+        where.push(`"${k}"::text ${ops[op]} $${values.length}`);
+      } else if (op === "is") where.push(`"${k}" is ${arg === "null" ? "null" : arg === "true" ? "true" : "false"}`);
+      else if (op === "in") {
+        const items = arg.replace(/^\(|\)$/g, "").split(",");
+        const ph = items.map((it) => (values.push(it.replace(/^"|"$/g, "")), `$${values.length}`));
+        where.push(`"${k}"::text in (${ph.join(",")})`);
+      } else throw Object.assign(new Error(`unsupported operator ${op}`), { code: "PGRST100" });
+    }
+    return where.length ? ` where ${where.join(" and ")}` : "";
+  }
+  function parseOrder(o) {
+    if (!o) return "";
+    return (
+      " order by " +
+      o
+        .split(",")
+        .map((part) => {
+          const [col, dir, nulls] = part.split(".");
+          if (!IDENT.test(col)) throw Object.assign(new Error("bad order"), { code: "42703" });
+          return `"${col}" ${dir === "desc" ? "desc" : "asc"}${nulls === "nullslast" ? " nulls last" : nulls === "nullsfirst" ? " nulls first" : ""}`;
+        })
+        .join(", ")
+    );
+  }
+  const wantsObject = (req) => (req.headers.accept || "").includes("application/vnd.pgrst.object+json");
+  function reply(req, res, rows, status = 200) {
+    if (wantsObject(req)) {
+      if (rows.length !== 1) return send(res, 406, { code: "PGRST116", message: "JSON object requested, multiple (or no) rows returned", details: `The result contains ${rows.length} rows` });
+      return send(res, status, rows[0]);
+    }
+    return send(res, status, rows);
+  }
+
+  async function rest(req, res, url, body, claims) {
+    const p = url.pathname.replace(/^\/rest\/v1\//, "");
+    if (p.startsWith("rpc/")) {
+      const fn = p.slice(4);
+      if (!IDENT.test(fn)) return send(res, 404, {});
+      const args = req.method === "GET" ? Object.fromEntries(url.searchParams) : body;
+      const names = Object.keys(args).filter((k) => IDENT.test(k));
+      const values = names.map((k) => (args[k] !== null && typeof args[k] === "object" ? JSON.stringify(args[k]) : args[k]));
+      const call = `public."${fn}"(${names.map((k, i) => `"${k}" => $${i + 1}`).join(", ")})`;
+      return asRole(claims, async (c) => {
+        const info = await c.query("select p.proretset, t.typname, t.typtype from pg_proc p join pg_type t on t.oid = p.prorettype where p.proname = $1 and p.pronamespace = 'public'::regnamespace limit 1", [fn]);
+        const ret = info.rows[0];
+        if (!ret) return send(res, 404, { code: "PGRST202", message: `function ${fn} not found` });
+        if (ret.proretset || ret.typtype === "c") {
+          const r = await c.query(`select * from ${call}`, values);
+          return ret.proretset ? reply(req, res, r.rows) : send(res, 200, r.rows[0] ?? null);
+        }
+        if (ret.typname === "void") {
+          await c.query(`select ${call}`, values);
+          return send(res, 200, null);
+        }
+        const r = await c.query(`select ${call} as v`, values);
+        return send(res, 200, r.rows[0].v);
+      }).catch((e) => pgError(res, e));
+    }
+    if (!IDENT.test(p)) return send(res, 404, {});
+    const table = `public."${p}"`;
+    const values = [];
+    try {
+      if (req.method === "GET") {
+        const where = parseFilters(url.searchParams, values);
+        const limit = url.searchParams.get("limit") ? ` limit ${Number(url.searchParams.get("limit")) | 0}` : "";
+        const sql = `select ${parseSelect(url.searchParams.get("select"))} from ${table}${where}${parseOrder(url.searchParams.get("order"))}${limit}`;
+        const rows = await asRole(claims, (c) => c.query(sql, values).then((r) => r.rows));
+        return reply(req, res, rows);
+      }
+      const returning = (req.headers.prefer || "").includes("return=representation") ? ` returning ${parseSelect(url.searchParams.get("select"))}` : "";
+      if (req.method === "POST") {
+        const list = Array.isArray(body) ? body : [body];
+        const rows = await asRole(claims, async (c) => {
+          const out = [];
+          for (const row of list) {
+            const cols = Object.keys(row).filter((k) => IDENT.test(k));
+            const vals = cols.map((k) => (row[k] !== null && typeof row[k] === "object" ? JSON.stringify(row[k]) : row[k]));
+            const sql = `insert into ${table} (${cols.map((x) => `"${x}"`).join(", ")}) values (${cols.map((_, i) => `$${i + 1}`).join(", ")})${returning}`;
+            const r = await c.query(sql, vals);
+            out.push(...r.rows);
+          }
+          return out;
+        });
+        return returning ? reply(req, res, rows, 201) : send(res, 201);
+      }
+      if (req.method === "PATCH") {
+        const cols = Object.keys(body).filter((k) => IDENT.test(k));
+        for (const k of cols) values.push(body[k] !== null && typeof body[k] === "object" ? JSON.stringify(body[k]) : body[k]);
+        const set = cols.map((k, i) => `"${k}" = $${i + 1}`).join(", ");
+        const where = parseFilters(url.searchParams, values);
+        const rows = await asRole(claims, (c) => c.query(`update ${table} set ${set}${where}${returning}`, values).then((r) => r.rows));
+        return returning ? reply(req, res, rows) : send(res, 204);
+      }
+      if (req.method === "DELETE") {
+        const where = parseFilters(url.searchParams, values);
+        const rows = await asRole(claims, (c) => c.query(`delete from ${table}${where}${returning}`, values).then((r) => r.rows));
+        return returning ? reply(req, res, rows) : send(res, 204);
+      }
+    } catch (e) {
+      return pgError(res, e);
+    }
+    return send(res, 405, {});
+  }
+
+  // ---------------------------------------------------------------- storage
+  const files = new Map(); // bucket/path -> { type, data }
+  function parseMultipartFile(body, boundary) {
+    const sep = Buffer.from(`--${boundary}`);
+    let start = body.indexOf(sep);
+    while (start >= 0) {
+      const next = body.indexOf(sep, start + sep.length);
+      if (next < 0) break;
+      const part = body.subarray(start + sep.length + 2, next - 2);
+      const headEnd = part.indexOf("\r\n\r\n");
+      const head = part.subarray(0, headEnd).toString();
+      if (/filename=/.test(head)) return { type: (head.match(/content-type:\s*([^\r\n]+)/i) || [])[1] || "application/octet-stream", data: part.subarray(headEnd + 4) };
+      start = next;
+    }
+    return null;
+  }
+  async function storage(req, res, url, raw, claims) {
+    const p = decodeURIComponent(url.pathname.replace(/^\/storage\/v1\//, ""));
+    try {
+      let m;
+      if (req.method === "GET" && (m = p.match(/^object\/public\/([^/]+)\/(.+)$/))) {
+        const pub = await pool.query("select public from storage.buckets where id = $1", [m[1]]);
+        const f = files.get(`${m[1]}/${m[2]}`);
+        if (!pub.rows[0]?.public || !f) return send(res, 404, { message: "Object not found" });
+        return send(res, 200, f.data, { "content-type": f.type });
+      }
+      if (req.method === "POST" && (m = p.match(/^object\/list\/([^/]+)$/))) {
+        const { prefix = "" } = json(raw);
+        const rows = await asRole(claims, (c) => c.query("select id, name from storage.objects where bucket_id = $1 and name like $2", [m[1], `${prefix.replace(/\/$/, "")}/%`]).then((r) => r.rows));
+        return send(res, 200, rows.map((r) => ({ id: r.id, name: r.name.slice(prefix.replace(/\/$/, "").length + 1) })));
+      }
+      if (req.method === "POST" && (m = p.match(/^object\/([^/]+)\/(.+)$/))) {
+        const [, bucket, name] = m;
+        const b = await pool.query("select file_size_limit, allowed_mime_types from storage.buckets where id = $1", [bucket]);
+        if (!b.rows[0]) return send(res, 404, { statusCode: "404", error: "Bucket not found", message: "Bucket not found" });
+        let type = req.headers["content-type"] || "application/octet-stream";
+        // storage-js sends a Blob as multipart form data: take the file part and its own type.
+        const mp = type.match(/^multipart\/form-data;\s*boundary=(.+)$/);
+        if (mp) {
+          const file = parseMultipartFile(raw, mp[1]);
+          if (!file) return send(res, 400, { statusCode: "400", error: "invalid", message: "no file in form" });
+          type = file.type;
+          raw = file.data;
+        }
+        if (b.rows[0].allowed_mime_types && !b.rows[0].allowed_mime_types.includes(type)) return send(res, 415, { statusCode: "415", error: "invalid_mime_type", message: `mime type ${type} is not supported` });
+        if (b.rows[0].file_size_limit && raw.length > b.rows[0].file_size_limit) return send(res, 413, { statusCode: "413", error: "Payload too large", message: "The object exceeded the maximum allowed size" });
+        await asRole(claims, (c) => c.query("insert into storage.objects (bucket_id, name, owner) values ($1, $2, $3)", [bucket, name, claims.sub ?? null]));
+        files.set(`${bucket}/${name}`, { type, data: raw });
+        return send(res, 200, { Key: `${bucket}/${name}`, Id: crypto.randomUUID() });
+      }
+      if (req.method === "DELETE" && (m = p.match(/^object\/([^/]+)$/))) {
+        const { prefixes = [] } = json(raw);
+        const rows = await asRole(claims, (c) => c.query("delete from storage.objects where bucket_id = $1 and name = any($2) returning name", [m[1], prefixes]).then((r) => r.rows));
+        for (const r of rows) files.delete(`${m[1]}/${r.name}`);
+        return send(res, 200, rows.map((r) => ({ name: r.name })));
+      }
+    } catch (e) {
+      return send(res, e.code === "42501" ? 403 : 400, { statusCode: e.code === "42501" ? "403" : "400", error: "Unauthorized", message: e.message });
+    }
+    return send(res, 404, { message: `mock storage: ${req.method} ${p} not implemented` });
+  }
+
+  return http.createServer(async (req, res) => {
+    if (req.method === "OPTIONS") return send(res, 204);
+    const url = new URL(req.url, "http://mock");
+    const raw = await readBody(req);
+    try {
+      if (url.pathname === "/__test/emails") return send(res, 200, emails);
+      if (url.pathname === "/__test/sql" && req.method === "POST") {
+        const r = await pool.query(json(raw).sql);
+        return send(res, 200, r.rows);
+      }
+      if (url.pathname.startsWith("/auth/v1/")) return await auth(req, res, url, json(raw));
+      if (url.pathname.startsWith("/rest/v1/")) return await rest(req, res, url, json(raw), claimsOf(req));
+      if (url.pathname.startsWith("/storage/v1/")) return await storage(req, res, url, raw, claimsOf(req));
+      return send(res, 404, { msg: "not found" });
+    } catch (e) {
+      console.error("mock-supabase", e);
+      return send(res, 500, { msg: String(e.message || e) });
+    }
+  });
+}
+
+async function startMockSupabase(port, opts) {
+  const db = await startDatabase();
+  const server = createServer(db.pool, opts);
+  await new Promise((r) => server.listen(port, "127.0.0.1", r));
+  return {
+    url: `http://127.0.0.1:${port}`,
+    emails,
+    debug: () => JSON.stringify({ sessions: sessions.size, log: authLog.slice(-12) }),
+    pool: db.pool,
+    async stop() {
+      await new Promise((r) => server.close(r));
+      await db.stop();
+    },
+  };
+}
+
+module.exports = { startMockSupabase, startDatabase };
+
+if (require.main === module) {
+  startMockSupabase(Number(process.env.PORT || 54398)).then((m) => console.log(`mock Supabase at ${m.url}`));
+}

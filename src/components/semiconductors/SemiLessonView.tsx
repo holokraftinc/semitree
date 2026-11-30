@@ -13,6 +13,7 @@ import { LearningTopicProgress } from "@/components/learn/LearningTopicProgress"
 import { LearningTopicNav } from "@/components/learn/LearningTopicNav";
 import { RelatedRail, type RelatedGroup } from "@/components/platform/RelatedRail";
 import { KnowledgeCheck } from "@/components/semiconductors/KnowledgeCheck";
+import { BookmarkButton, LessonNotes } from "@/components/auth/LessonTools";
 import { LevelScope } from "@/components/learn/platform/LevelScope";
 import { ActivityCard } from "@/components/learn/platform/parts";
 import { extrasFor, getQuiz, quizHref } from "@/lib/learn/curriculum";
@@ -268,6 +269,7 @@ export function SemiLessonView({ lesson }: { lesson: SemiLesson }) {
         </div>
         <h1 className="text-3xl font-bold tracking-tight">{lesson.title}</h1>
         <p className="max-w-2xl text-lg text-muted-foreground">{lesson.summary}</p>
+        <BookmarkButton lessonRef={`semi:${lesson.slug}`} title={lesson.title} />
       </header>
 
       <div id="learning-content">
@@ -636,6 +638,8 @@ export function SemiLessonView({ lesson }: { lesson: SemiLesson }) {
           </Link>
         </div>
       )}
+
+      <LessonNotes lessonRef={`semi:${lesson.slug}`} />
 
       <LearningTopicNav
         topicKey={`semiconductors:${lesson.slug}`}

@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { KIND_LABEL } from "@/lib/learn/quiz";
 import { CATEGORIES, QUIZZES, quizHref } from "@/lib/learn/curriculum";
 import { pageMeta } from "@/lib/seo";
+import { ACCOUNTS_ENABLED } from "@/lib/features";
 
 export const metadata: Metadata = pageMeta({
   title: "Semiconductor quizzes",
@@ -20,7 +21,10 @@ export default function QuizIndexPage() {
         <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Semiconductors", href: "/semiconductors/learn" }, { label: "Quizzes" }]} />
         <h1 className="text-3xl font-bold tracking-tight">Quizzes</h1>
         <p className="max-w-2xl text-muted-foreground">
-          One sample quiz per category. Anyone can take them. Results are only saved for signed-in learners, and sign-in is not available yet, so nothing is stored.
+          One sample quiz per category. Anyone can take them.{" "}
+          {ACCOUNTS_ENABLED
+            ? "Sign in to keep your results and see them on your dashboard."
+            : "Results are only saved for signed-in learners, and sign-in is not available yet, so nothing is stored."}
         </p>
       </div>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
