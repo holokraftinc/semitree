@@ -1,0 +1,59 @@
+{
+  "id": "vlsi-design-sample",
+  "title": "Chip design check",
+  "summary": "From RTL to tape-out.",
+  "category": "vlsi-design",
+  "sample": true,
+  "questions": [
+    {
+      "id": "d1",
+      "kind": "order",
+      "prompt": "Put the design flow in order.",
+      "items": [
+        "Architecture",
+        "RTL design",
+        "Logic synthesis",
+        "Place and route",
+        "Sign-off",
+        "Tape-out"
+      ],
+      "explanation": "Architecture → RTL → synthesis → physical design (place and route) → sign-off → tape-out.",
+      "source": "kahng-2011"
+    },
+    {
+      "id": "d2",
+      "kind": "mcq",
+      "prompt": "What does logic synthesis do?",
+      "options": [
+        "Draws the masks",
+        "Converts RTL into a netlist of standard cells",
+        "Tests the finished chip",
+        "Polishes the wafer"
+      ],
+      "answer": 1,
+      "explanation": "Synthesis maps the RTL description onto a library of standard cells, giving a gate-level netlist.",
+      "source": "weste-harris-2011"
+    },
+    {
+      "id": "d3",
+      "kind": "true-false",
+      "prompt": "Tape-out is the point where the final layout is sent for mask making.",
+      "answer": true,
+      "explanation": "Tape-out hands the final layout (GDSII or OASIS) to the mask shop and foundry."
+    },
+    {
+      "id": "d4",
+      "kind": "mcq",
+      "prompt": "Which language is commonly used to write RTL?",
+      "options": [
+        "Python",
+        "Verilog or VHDL",
+        "SQL",
+        "HTML"
+      ],
+      "answer": 1,
+      "explanation": "Hardware description languages such as Verilog, SystemVerilog and VHDL describe RTL.",
+      "source": "weste-harris-2011"
+    }
+  ]
+}

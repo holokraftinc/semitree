@@ -1,0 +1,76 @@
+{
+  "id": "fundamentals-sample",
+  "title": "Fundamentals check",
+  "summary": "Bands, doping, junctions and the MOSFET.",
+  "category": "fundamentals",
+  "sample": true,
+  "questions": [
+    {
+      "id": "f1",
+      "kind": "mcq",
+      "prompt": "What sets a semiconductor apart from a metal?",
+      "options": [
+        "It cannot conduct at all",
+        "Its conductivity can be controlled over a wide range, for example by doping",
+        "It is always a compound of two elements",
+        "It only conducts when cold"
+      ],
+      "answer": 1,
+      "explanation": "The key property is controllable conductivity, by doping, fields, light or temperature.",
+      "source": "streetman-2015"
+    },
+    {
+      "id": "f2",
+      "kind": "true-false",
+      "prompt": "Adding phosphorus to silicon makes it n-type.",
+      "answer": true,
+      "explanation": "Phosphorus has five valence electrons; the extra one is donated to the conduction band, so phosphorus is a donor.",
+      "source": "streetman-2015"
+    },
+    {
+      "id": "f3",
+      "kind": "mcq",
+      "prompt": "Silicon's bandgap at room temperature is about…",
+      "options": [
+        "0.11 eV",
+        "1.12 eV",
+        "3.4 eV",
+        "11 eV"
+      ],
+      "answer": 1,
+      "explanation": "Silicon's bandgap is about 1.12 eV at 300 K.",
+      "source": "sze-ng-2007"
+    },
+    {
+      "id": "f4",
+      "kind": "identify",
+      "prompt": "Click the heavily doped n⁺ source or drain region.",
+      "scene": {
+        "type": "cross-section",
+        "step": "anneal"
+      },
+      "answer": [
+        "n-plus"
+      ],
+      "explanation": "The source and drain are the n⁺ regions implanted beside the gate and activated by the anneal."
+    },
+    {
+      "id": "f5",
+      "kind": "model",
+      "prompt": "Click the gate of this planar transistor.",
+      "modelId": "planar-mosfet",
+      "answer": [
+        "gate",
+        "gate-metal",
+        "gate-dielectric"
+      ],
+      "explanation": "The gate sits on top of the thin gate dielectric, above the channel.",
+      "level": "device",
+      "lab": {
+        "lab": "transistors",
+        "model": "planar-mosfet",
+        "component": "gate"
+      }
+    }
+  ]
+}

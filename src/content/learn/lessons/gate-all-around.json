@@ -1,0 +1,113 @@
+{
+  "slug": "gate-all-around",
+  "title": "Gate-all-around and nanosheets",
+  "summary": "The next step after FinFET: channels made of stacked sheets or wires, with the gate on all four sides.",
+  "category": "transistors",
+  "prerequisites": [
+    "learn:finfet"
+  ],
+  "analogy": "If a FinFET grips the hose from three sides, a gate-all-around transistor closes a ring all the way round it, and stacks several thin hoses on top of each other to carry more water.",
+  "levels": {
+    "beginner": [
+      "Even FinFETs start to leak as they get smaller. The next design surrounds the channel completely with the gate: gate-all-around (GAA).",
+      "Instead of one fin, the channel is a stack of thin, flat silicon sheets (nanosheets) or round wires (nanowires), each fully wrapped by the gate.",
+      "Nanosheet transistors are entering production at the 3 nm and 2 nm-class generations."
+    ],
+    "intermediate": [
+      "Wrapping the gate around all four sides gives the strongest electrostatic control of any practical silicon transistor, so gate length can shrink further with acceptable leakage.",
+      "Nanowires have the best control but carry little current each. Nanosheets are wider and flatter, so they carry more current, and their width can be chosen per transistor rather than in whole fins.",
+      "Inner spacers between the sheets separate the gate from the source and drain to reduce capacitance."
+    ],
+    "advanced": [
+      "Nanosheets are built from an epitaxial stack of alternating Si and SiGe layers. After the dummy gate is removed, the SiGe is selectively etched away (channel release) and the high-k dielectric and metal gate are deposited around each freed Si sheet, typically by ALD (Loubet et al., 2017).",
+      "Key process challenges include selective SiGe etch, forming inner spacers in the recesses, conformal high-k/metal-gate fill in very narrow gaps, and controlling sheet thickness variation.",
+      "Roadmaps (IRDS) describe stacking n- and p-type nanosheets on top of each other (complementary FET, CFET) as a later step to shrink the cell area further."
+    ]
+  },
+  "blocks": [
+    {
+      "type": "activity",
+      "activity": {
+        "id": "gaa-nanosheet",
+        "title": "Explore a nanosheet transistor",
+        "kind": "3d-model",
+        "summary": "Stacked sheets, inner spacers and the gate around them.",
+        "lab": {
+          "lab": "transistors",
+          "model": "gaa-nanosheet",
+          "component": "nanosheets"
+        },
+        "task": "Select the nanosheets, then find the inner spacers between them."
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "gaa-nanowire",
+        "title": "Compare with nanowires",
+        "kind": "3d-model",
+        "summary": "Round wires instead of flat sheets.",
+        "lab": {
+          "lab": "transistors",
+          "model": "gaa-nanowire",
+          "component": "nanowires"
+        },
+        "task": "Compare the cross-section of a wire with a sheet. Which carries more current?"
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "gaa-c1",
+          "kind": "model",
+          "prompt": "Click one of the nanosheets that form the channel.",
+          "modelId": "gaa-nanosheet",
+          "level": "device",
+          "answer": [
+            "nanosheets",
+            "sheet-1",
+            "sheet-2",
+            "sheet-3"
+          ],
+          "explanation": "The channel is the stack of thin silicon sheets running from source to drain, each wrapped by the gate.",
+          "lab": {
+            "lab": "transistors",
+            "model": "gaa-nanosheet",
+            "component": "nanosheets"
+          }
+        },
+        {
+          "id": "gaa-c2",
+          "kind": "order",
+          "prompt": "Order these transistor architectures from earliest to latest in mainstream production.",
+          "items": [
+            "Planar MOSFET",
+            "FinFET",
+            "Nanosheet (gate-all-around)"
+          ],
+          "explanation": "Planar devices were mainstream until about the 22 nm class, FinFETs followed, and nanosheets enter at the 3 nm and 2 nm classes.",
+          "source": "irds"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "gaa",
+    "nanosheet",
+    "finfet",
+    "ald"
+  ],
+  "takeaways": [
+    "Gate-all-around transistors wrap the gate on every side of the channel.",
+    "Nanosheets carry more current than nanowires and their width can be tuned.",
+    "They are built from Si/SiGe stacks with the SiGe etched away."
+  ],
+  "references": [
+    "loubet-2017",
+    "irds",
+    "hu-2010"
+  ],
+  "quiz": "transistors-sample",
+  "next": "semi:cmos"
+}

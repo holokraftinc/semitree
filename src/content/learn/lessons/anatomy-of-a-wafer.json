@@ -1,0 +1,126 @@
+{
+  "slug": "anatomy-of-a-wafer",
+  "title": "Anatomy of a wafer",
+  "summary": "Diameter, thickness, the notch or flat, dies, scribe lines and edge exclusion: what you see on a silicon wafer and why.",
+  "category": "manufacturing",
+  "prerequisites": [
+    "semi:wafer"
+  ],
+  "analogy": "A wafer is like a sheet of cookie dough before cutting. You fit as many square cookies (dies) as you can, leave thin gaps for the cutter (scribe lines), and the bits at the round edge are wasted.",
+  "levels": {
+    "beginner": [
+      "A wafer is a thin, round, polished slice of single-crystal silicon. Most new chips are made on 300 mm wafers, about the size of a dinner plate.",
+      "Hundreds of identical chips, called dies, are built side by side on one wafer, separated by narrow streets called scribe lines where the wafer is later cut.",
+      "A small notch in the edge shows which way the crystal is oriented, so every machine can line the wafer up the same way."
+    ],
+    "intermediate": [
+      "Standard diameters include 150, 200 and 300 mm. Nominal thicknesses in the SEMI M1 specification are 675 µm, 725 µm and 775 µm respectively, so a 300 mm wafer is thinner, relative to its width, than a sheet of paper.",
+      "200 and 300 mm wafers use a notch; 150 mm and smaller wafers traditionally use a flat ground along one edge.",
+      "Dies that cross the wafer edge, or the edge exclusion ring where processing is less uniform, cannot be good chips. Larger wafers lose a smaller fraction of their area at the edge.",
+      "A quick estimate of the number of dies is the de Vries formula, DPW ≈ πd²/(4S) − πd/√(2S), for wafer diameter d and die area S."
+    ],
+    "advanced": [
+      "The edge is ground to a rounded bevel to prevent chipping and the build-up of films and resist. The edge exclusion (often 2–3 mm on 300 mm wafers) is set by film uniformity, handling contact and lithography focus at the edge.",
+      "Die placement is optimised by shifting the grid offset; reticle field size (26 × 33 mm for most scanners) also constrains die size and the stepping pattern.",
+      "Front-side chips use only the top few micrometres; the thickness is for mechanical stability during processing. Wafers are thinned by back-grinding before packaging, often to around 100 µm or less for stacked dies."
+    ]
+  },
+  "blocks": [
+    {
+      "type": "activity",
+      "activity": {
+        "id": "wafer-explore",
+        "title": "Explore a 300 mm wafer",
+        "kind": "3d-model",
+        "summary": "Dies, scribe lines, edge, notch and surface layers.",
+        "lab": {
+          "lab": "wafer",
+          "model": "wafer-300",
+          "level": "overview"
+        },
+        "task": "Change the die size and watch how many complete dies fit. Then switch to 150 mm and find the flat."
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "wafer-notch",
+        "title": "Find the notch",
+        "kind": "3d-model",
+        "summary": "The orientation mark on the edge.",
+        "lab": {
+          "lab": "wafer",
+          "model": "wafer-300",
+          "level": "notch",
+          "component": "notch"
+        },
+        "task": "Zoom in on the notch. Why does every tool need to know where it is?"
+      }
+    },
+    {
+      "type": "table",
+      "caption": "Nominal wafer dimensions (SEMI M1)",
+      "columns": [
+        "Diameter",
+        "Nominal thickness",
+        "Orientation mark"
+      ],
+      "rows": [
+        [
+          "150 mm",
+          "675 µm",
+          "Flat"
+        ],
+        [
+          "200 mm",
+          "725 µm",
+          "Notch"
+        ],
+        [
+          "300 mm",
+          "775 µm",
+          "Notch"
+        ]
+      ],
+      "source": "semi-m1"
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "wafer-c1",
+          "kind": "mcq",
+          "prompt": "What are scribe lines?",
+          "options": [
+            "Defects on the wafer",
+            "Narrow streets between dies where the wafer is cut",
+            "The wafer's crystal planes",
+            "Copper wires on the die"
+          ],
+          "answer": 1,
+          "explanation": "Scribe lines (streets) separate the dies; saws or lasers cut along them, and test structures are often placed in them.",
+          "source": "quirk-serda-2001"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "wafer",
+    "die",
+    "scribe-line",
+    "notch",
+    "yield"
+  ],
+  "takeaways": [
+    "A wafer holds many identical dies separated by scribe lines.",
+    "The notch or flat records the crystal orientation for every tool.",
+    "Bigger wafers waste a smaller share of their area at the edge."
+  ],
+  "references": [
+    "semi-m1",
+    "quirk-serda-2001",
+    "plummer-2000"
+  ],
+  "quiz": "manufacturing-sample",
+  "next": "semi:oxidation"
+}

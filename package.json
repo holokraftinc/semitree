@@ -16,7 +16,8 @@
     "e2e:lab": "node scripts/e2e/lab-engine.e2e.cjs",
     "e2e:chip": "node scripts/e2e/lab-chip.e2e.cjs",
     "e2e:electronics": "node scripts/e2e/lab-electronics.e2e.cjs",
-    "e2e:manufacturing": "node scripts/e2e/lab-manufacturing.e2e.cjs"
+    "e2e:manufacturing": "node scripts/e2e/lab-manufacturing.e2e.cjs",
+    "e2e:learn": "node scripts/e2e/learn.e2e.cjs"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",

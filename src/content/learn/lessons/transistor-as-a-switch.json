@@ -1,0 +1,114 @@
+{
+  "slug": "transistor-as-a-switch",
+  "title": "The transistor as a switch",
+  "summary": "How the gate voltage creates a conducting channel in a MOSFET, what the threshold voltage means, and how current responds.",
+  "category": "transistors",
+  "prerequisites": [
+    "semi:mosfet"
+  ],
+  "analogy": "A MOSFET is like a tap on a water pipe. The gate is the handle: turn it past a certain point (the threshold) and water (current) starts to flow; turn it further and more flows. The drain voltage is the water pressure pushing it through.",
+  "levels": {
+    "beginner": [
+      "A transistor in a chip works mostly as an electrically controlled switch. It has three main terminals: the source, the drain and the gate.",
+      "When the voltage on the gate is low, no current flows between source and drain: the switch is off. Raise the gate voltage past a certain value and a thin conducting path, the channel, appears under the gate: the switch is on.",
+      "Billions of these switches turning on and off are what computers use to represent and process 1s and 0s."
+    ],
+    "intermediate": [
+      "In an n-channel MOSFET, a positive gate voltage pulls electrons to the surface under the thin gate dielectric. Above the threshold voltage (Vth) the surface inverts from p-type to n-type and forms the channel.",
+      "Below Vth only a small subthreshold current flows, falling about tenfold for every 60 mV or more of gate voltage at room temperature. Above Vth the current rises steeply with gate voltage.",
+      "With a small drain voltage the device acts like a resistor (linear region). As the drain voltage rises, the channel pinches off near the drain and the current levels off (saturation).",
+      "The off-state leakage matters as much as the on current: in a chip with billions of transistors, tiny leakage per device adds up to significant standby power."
+    ],
+    "advanced": [
+      "In the long-channel square-law model, saturation current is I_D ≈ ½·μ·C_ox·(W/L)·(V_GS − V_th)², and in the linear region I_D ≈ μ·C_ox·(W/L)·[(V_GS − V_th)·V_DS − V_DS²/2] (Hu; Sze and Ng).",
+      "The subthreshold swing S = (kT/q)·ln(10)·(1 + C_dep/C_ox) has a thermal limit of about 60 mV per decade at 300 K. Short-channel effects (drain-induced barrier lowering, Vth roll-off) degrade it, which drove the move to multi-gate devices.",
+      "Short-channel devices also show velocity saturation, so the current rises closer to linearly with overdrive than the square law predicts. The explorer's simulator uses the long-channel model with a smoothed subthreshold region and says so."
+    ]
+  },
+  "blocks": [
+    {
+      "type": "diagram",
+      "visualKey": "mosfet",
+      "caption": "Source, drain, gate and the channel that forms under the gate."
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "switch-sim",
+        "title": "Turn the transistor on",
+        "kind": "simulation",
+        "summary": "Change the gate, drain and source voltages and watch the channel and current.",
+        "lab": {
+          "lab": "switching",
+          "preset": "off"
+        },
+        "task": "Raise the gate voltage slowly from 0 V. At what voltage does the channel appear and current start to flow?",
+        "steps": [
+          "Start with the gate at 0 V: the switch is off.",
+          "Raise the gate past the threshold and watch the channel form.",
+          "Raise the drain voltage and watch the current level off in saturation."
+        ]
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "switch-channel",
+        "title": "Find the inversion layer",
+        "kind": "3d-model",
+        "summary": "The thin conducting layer under the gate.",
+        "lab": {
+          "lab": "switching",
+          "preset": "sat",
+          "component": "inversion-layer"
+        },
+        "task": "Select the inversion layer and compare its depth with the gate dielectric thickness."
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "sw-c1",
+          "kind": "mcq",
+          "prompt": "What happens when the gate voltage of an n-channel MOSFET rises above the threshold voltage?",
+          "options": [
+            "The gate starts conducting current",
+            "A conducting channel forms between source and drain",
+            "The drain disconnects",
+            "The substrate melts"
+          ],
+          "answer": 1,
+          "explanation": "Above Vth the surface under the gate inverts and forms a channel; the gate itself stays insulated.",
+          "source": "hu-2010"
+        },
+        {
+          "id": "sw-c2",
+          "kind": "true-false",
+          "prompt": "At room temperature, a conventional MOSFET's off-current can fall by at most about ten times for every 60 mV of gate voltage.",
+          "answer": true,
+          "explanation": "The thermal limit of the subthreshold swing is about 60 mV per decade at 300 K.",
+          "source": "sze-ng-2007"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "mosfet",
+    "threshold-voltage",
+    "channel",
+    "subthreshold-swing",
+    "leakage"
+  ],
+  "takeaways": [
+    "The gate voltage creates or removes a channel between source and drain.",
+    "Above the threshold voltage the transistor conducts; below it only a small leakage current flows.",
+    "Off-state leakage and the 60 mV/decade limit shape every modern transistor design."
+  ],
+  "references": [
+    "hu-2010",
+    "sze-ng-2007"
+  ],
+  "quiz": "transistors-sample",
+  "next": "learn:finfet"
+}

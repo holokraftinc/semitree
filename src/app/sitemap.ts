@@ -5,6 +5,7 @@ import { TOOLS } from "@/lib/data/tools";
 import { LESSONS } from "@/lib/data/lessons";
 import { GLOSSARY } from "@/lib/data/glossary";
 import { SEMI_LESSONS } from "@/lib/knowledge/semi-lessons";
+import { CATEGORIES as LEARN_CATEGORIES, QUIZZES, STRUCTURED_LESSONS } from "@/lib/learn/curriculum";
 import { SEMI_TOOLS } from "@/lib/data/semi-tools";
 import { MFG_PROCESSES } from "@/lib/knowledge/manufacturing";
 import { COMPANIES } from "@/lib/industry/companies";
@@ -78,6 +79,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       path: `/semiconductors/learn/${l.slug}`,
       priority: 0.7,
     })),
+    // Learning platform (src/content/learn).
+    ...STRUCTURED_LESSONS.map((l) => ({ path: `/semiconductors/learn/${l.slug}`, priority: 0.7 })),
+    ...LEARN_CATEGORIES.map((c) => ({ path: `/semiconductors/learn/category/${c.id}`, priority: 0.7 })),
+    { path: "/semiconductors/learn/quiz", priority: 0.5 },
+    ...QUIZZES.map((q) => ({ path: `/semiconductors/learn/quiz/${q.id}`, priority: 0.4 })),
+    { path: "/semiconductors/glossary", priority: 0.7 },
     ...SEMI_TOOLS.map((t) => ({
       path: `/semiconductors/tools/${t.slug}`,
       priority: 0.8,

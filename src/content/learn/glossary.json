@@ -1,0 +1,1731 @@
+[
+  {
+    "id": "semiconductor",
+    "term": "Semiconductor",
+    "definition": "A material whose electrical conductivity lies between a conductor's and an insulator's and can be controlled.",
+    "beginner": "A material that can be made to conduct a lot or very little, on purpose.",
+    "technical": "Conductivity is set by the carrier concentration, which depends on the bandgap, temperature and doping; silicon's intrinsic carrier density is about 10¹⁰ cm⁻³ at 300 K.",
+    "related": [
+      "bandgap",
+      "doping"
+    ],
+    "lessons": [
+      "semi:what-is-a-semiconductor"
+    ],
+    "components": [],
+    "references": [
+      "streetman-2015",
+      "sze-ng-2007"
+    ]
+  },
+  {
+    "id": "bandgap",
+    "term": "Bandgap",
+    "definition": "The energy gap between the valence band and the conduction band of a solid.",
+    "beginner": "The energy an electron needs before it can move freely and carry current.",
+    "technical": "Eg ≈ 1.12 eV for Si at 300 K. Intrinsic carrier density scales as exp(−Eg/2kT). Direct-gap materials emit light efficiently; indirect-gap ones (Si, Ge) do not.",
+    "related": [
+      "semiconductor",
+      "wide-bandgap"
+    ],
+    "lessons": [
+      "semi:bandgap",
+      "learn:semiconductor-materials-compared"
+    ],
+    "components": [],
+    "references": [
+      "sze-ng-2007",
+      "kittel-2005"
+    ]
+  },
+  {
+    "id": "wide-bandgap",
+    "term": "Wide-bandgap semiconductor",
+    "definition": "A semiconductor with a bandgap well above silicon's, such as SiC (≈ 3.3 eV) or GaN (≈ 3.4 eV).",
+    "beginner": "A material that can handle high voltages and heat without leaking.",
+    "technical": "Higher critical field (≈ 3 MV/cm for 4H-SiC versus ≈ 0.3 MV/cm for Si) allows thinner, more heavily doped drift regions and lower on-resistance for power devices.",
+    "related": [
+      "bandgap"
+    ],
+    "lessons": [
+      "learn:semiconductor-materials-compared"
+    ],
+    "components": [],
+    "references": [
+      "sze-ng-2007"
+    ]
+  },
+  {
+    "id": "doping",
+    "term": "Doping",
+    "definition": "Adding small, controlled amounts of impurity atoms to a semiconductor to set its conductivity and type.",
+    "beginner": "Adding a pinch of other atoms so silicon conducts the way we want.",
+    "technical": "Donors (P, As) give n-type, acceptors (B) give p-type; typical concentrations range from about 10¹⁴ to above 10²⁰ cm⁻³. Introduced by ion implantation and activated by annealing.",
+    "related": [
+      "n-type",
+      "p-type",
+      "ion-implantation"
+    ],
+    "lessons": [
+      "semi:doping"
+    ],
+    "components": [
+      {
+        "label": "n⁺ source and drain",
+        "lab": {
+          "lab": "process",
+          "step": "sd-implant"
+        }
+      }
+    ],
+    "references": [
+      "streetman-2015",
+      "plummer-2000"
+    ]
+  },
+  {
+    "id": "n-type",
+    "term": "n-type silicon",
+    "definition": "Silicon doped with donor atoms so that electrons are the majority carriers.",
+    "beginner": "Silicon with extra free electrons.",
+    "technical": "Group-V donors (P, As, Sb) each contribute one electron to the conduction band; n ≈ N_D when fully ionised.",
+    "related": [
+      "doping",
+      "p-type"
+    ],
+    "lessons": [
+      "semi:n-type"
+    ],
+    "components": [
+      {
+        "label": "n⁺ regions",
+        "lab": {
+          "lab": "process",
+          "step": "anneal"
+        }
+      }
+    ],
+    "references": [
+      "streetman-2015"
+    ]
+  },
+  {
+    "id": "p-type",
+    "term": "p-type silicon",
+    "definition": "Silicon doped with acceptor atoms so that holes are the majority carriers.",
+    "beginner": "Silicon with missing electrons (holes) that act like positive charges.",
+    "technical": "Group-III acceptors (mainly B) accept an electron from the valence band, leaving a hole; p ≈ N_A.",
+    "related": [
+      "doping",
+      "n-type"
+    ],
+    "lessons": [
+      "semi:p-type"
+    ],
+    "components": [
+      {
+        "label": "p-type substrate",
+        "lab": {
+          "lab": "transistors",
+          "model": "planar-mosfet",
+          "component": "substrate"
+        }
+      }
+    ],
+    "references": [
+      "streetman-2015"
+    ]
+  },
+  {
+    "id": "pn-junction",
+    "term": "p–n junction",
+    "definition": "The boundary between p-type and n-type regions in one crystal.",
+    "beginner": "Where n-type meets p-type silicon; it lets current flow one way much more easily than the other.",
+    "technical": "A depletion region and built-in potential form at the junction; under forward bias current rises exponentially (ideal diode equation). Junction depth is where donor and acceptor concentrations are equal.",
+    "related": [
+      "doping",
+      "diode"
+    ],
+    "lessons": [
+      "semi:pn-junction",
+      "semi:diode"
+    ],
+    "components": [
+      {
+        "label": "Junction in the doping profile",
+        "lab": {
+          "lab": "process",
+          "step": "anneal"
+        }
+      }
+    ],
+    "references": [
+      "sze-ng-2007"
+    ]
+  },
+  {
+    "id": "diode",
+    "term": "Diode",
+    "definition": "A two-terminal device, usually a p–n junction, that conducts mainly in one direction.",
+    "beginner": "A one-way valve for electric current.",
+    "technical": "I = I_s(e^(qV/nkT) − 1) for an ideal junction diode.",
+    "related": [
+      "pn-junction"
+    ],
+    "lessons": [
+      "semi:diode"
+    ],
+    "components": [],
+    "references": [
+      "sze-ng-2007"
+    ]
+  },
+  {
+    "id": "mosfet",
+    "term": "MOSFET",
+    "definition": "Metal–oxide–semiconductor field-effect transistor: a transistor in which a gate voltage controls a channel between source and drain.",
+    "beginner": "The tiny electric switch that chips are made of.",
+    "technical": "Four terminals (gate, source, drain, body). Long-channel saturation current I_D ≈ ½·μ·C_ox·(W/L)·(V_GS − V_th)².",
+    "related": [
+      "threshold-voltage",
+      "channel",
+      "cmos"
+    ],
+    "lessons": [
+      "semi:mosfet",
+      "learn:transistor-as-a-switch"
+    ],
+    "components": [
+      {
+        "label": "Planar MOSFET",
+        "lab": {
+          "lab": "transistors",
+          "model": "planar-mosfet"
+        }
+      },
+      {
+        "label": "Live switching",
+        "lab": {
+          "lab": "switching",
+          "preset": "sat"
+        }
+      }
+    ],
+    "references": [
+      "hu-2010",
+      "sze-ng-2007"
+    ]
+  },
+  {
+    "id": "threshold-voltage",
+    "term": "Threshold voltage (Vth)",
+    "definition": "The gate voltage at which a MOSFET's channel forms and the device turns on.",
+    "beginner": "How hard you must press the gate before the switch turns on.",
+    "technical": "Set by doping, gate work function, oxide thickness and charges; reduced at short channel lengths by DIBL and Vth roll-off.",
+    "related": [
+      "mosfet",
+      "subthreshold-swing"
+    ],
+    "lessons": [
+      "learn:transistor-as-a-switch"
+    ],
+    "components": [
+      {
+        "label": "Switching simulator",
+        "lab": {
+          "lab": "switching",
+          "preset": "weak"
+        }
+      }
+    ],
+    "references": [
+      "hu-2010"
+    ]
+  },
+  {
+    "id": "channel",
+    "term": "Channel",
+    "definition": "The conducting path between source and drain that the gate turns on and off.",
+    "beginner": "The road the current takes through the transistor.",
+    "technical": "In an nMOSFET above Vth, an inversion layer of electrons a few nanometres thick forms at the surface under the gate dielectric.",
+    "related": [
+      "mosfet",
+      "finfet",
+      "nanosheet"
+    ],
+    "lessons": [
+      "semi:mosfet"
+    ],
+    "components": [
+      {
+        "label": "Inversion layer",
+        "lab": {
+          "lab": "switching",
+          "preset": "sat",
+          "component": "inversion-layer"
+        }
+      },
+      {
+        "label": "Planar channel",
+        "lab": {
+          "lab": "transistors",
+          "model": "planar-mosfet",
+          "component": "channel"
+        }
+      }
+    ],
+    "references": [
+      "hu-2010"
+    ]
+  },
+  {
+    "id": "subthreshold-swing",
+    "term": "Subthreshold swing",
+    "definition": "How much gate voltage it takes to change the off-state current tenfold.",
+    "beginner": "How sharply a transistor turns off.",
+    "technical": "S = (kT/q)·ln10·(1 + C_dep/C_ox), with a thermal limit of about 60 mV/decade at 300 K for conventional MOSFETs.",
+    "related": [
+      "threshold-voltage",
+      "leakage"
+    ],
+    "lessons": [
+      "learn:transistor-as-a-switch"
+    ],
+    "components": [],
+    "references": [
+      "sze-ng-2007"
+    ]
+  },
+  {
+    "id": "leakage",
+    "term": "Leakage current",
+    "definition": "Current that flows through a transistor that is meant to be off, or through its gate dielectric.",
+    "beginner": "Current that sneaks through when the switch should be off.",
+    "technical": "Includes subthreshold, gate-tunnelling and junction leakage; it sets standby power across billions of devices.",
+    "related": [
+      "subthreshold-swing",
+      "high-k"
+    ],
+    "lessons": [
+      "learn:finfet"
+    ],
+    "components": [],
+    "references": [
+      "hu-2010"
+    ]
+  },
+  {
+    "id": "gate-dielectric",
+    "term": "Gate dielectric",
+    "definition": "The thin insulating layer between a transistor's gate and its channel.",
+    "beginner": "The very thin insulating layer that keeps the gate from touching the channel.",
+    "technical": "SiO₂ was replaced at the 45 nm generation by hafnium-based high-k dielectrics on a thin interfacial oxide, to reduce tunnelling leakage at equivalent oxide thickness near 1 nm.",
+    "related": [
+      "high-k",
+      "mosfet"
+    ],
+    "lessons": [
+      "semi:mosfet"
+    ],
+    "components": [
+      {
+        "label": "Gate dielectric (FinFET)",
+        "lab": {
+          "lab": "transistors",
+          "model": "finfet",
+          "component": "gate-dielectric"
+        }
+      },
+      {
+        "label": "Gate dielectric deposition",
+        "lab": {
+          "lab": "process",
+          "step": "gate-dielectric"
+        }
+      }
+    ],
+    "references": [
+      "hu-2010",
+      "plummer-2000"
+    ]
+  },
+  {
+    "id": "high-k",
+    "term": "High-k dielectric",
+    "definition": "An insulator with a higher dielectric constant than SiO₂ (k ≈ 3.9), such as HfO₂ (k ≈ 20–25).",
+    "beginner": "An insulator that works like a thinner one, without leaking as much.",
+    "technical": "Same capacitance at greater physical thickness: EOT = t_high-k × 3.9 / k. Deposited by ALD and paired with metal gates.",
+    "related": [
+      "gate-dielectric",
+      "ald"
+    ],
+    "lessons": [
+      "material:high-k-dielectrics"
+    ],
+    "components": [
+      {
+        "label": "High-k layer",
+        "lab": {
+          "lab": "switching",
+          "preset": "sat",
+          "component": "high-k"
+        }
+      }
+    ],
+    "references": [
+      "hu-2010"
+    ]
+  },
+  {
+    "id": "source-drain",
+    "term": "Source and drain",
+    "definition": "The two heavily doped regions at either end of a transistor's channel.",
+    "beginner": "The entrance and exit for current through the transistor.",
+    "technical": "Formed by implantation (n⁺ for nMOS) self-aligned to the gate and spacers, then activated by annealing; at advanced nodes often raised epitaxial Si or SiGe.",
+    "related": [
+      "doping",
+      "mosfet"
+    ],
+    "lessons": [
+      "semi:mosfet"
+    ],
+    "components": [
+      {
+        "label": "Source (FinFET)",
+        "lab": {
+          "lab": "transistors",
+          "model": "finfet",
+          "component": "source"
+        }
+      },
+      {
+        "label": "Source/drain implant",
+        "lab": {
+          "lab": "process",
+          "step": "sd-implant"
+        }
+      }
+    ],
+    "references": [
+      "plummer-2000"
+    ]
+  },
+  {
+    "id": "cmos",
+    "term": "CMOS",
+    "definition": "Complementary metal–oxide–semiconductor: logic built from n-channel and p-channel MOSFETs in pairs.",
+    "beginner": "A pair of opposite switches, one for each output state, so almost no power is wasted while idle.",
+    "technical": "pMOS pull-up and nMOS pull-down networks; static power is mostly leakage and dynamic power ≈ α·C·V²·f.",
+    "related": [
+      "mosfet",
+      "logic-gate"
+    ],
+    "lessons": [
+      "semi:cmos",
+      "learn:logic-gates-from-transistors"
+    ],
+    "components": [
+      {
+        "label": "CMOS gate view",
+        "lab": {
+          "lab": "logic",
+          "preset": "NOT"
+        }
+      }
+    ],
+    "references": [
+      "weste-harris-2011"
+    ]
+  },
+  {
+    "id": "short-channel-effects",
+    "term": "Short-channel effects",
+    "definition": "Changes in transistor behaviour when the channel is so short that the drain's field affects the source barrier.",
+    "beginner": "When the transistor is so small the gate can't fully switch it off.",
+    "technical": "Includes drain-induced barrier lowering (DIBL), threshold-voltage roll-off and degraded subthreshold swing; mitigated by thinner bodies and multi-gate structures.",
+    "related": [
+      "finfet",
+      "leakage"
+    ],
+    "lessons": [
+      "learn:finfet"
+    ],
+    "components": [],
+    "references": [
+      "hu-2010",
+      "sze-ng-2007"
+    ]
+  },
+  {
+    "id": "finfet",
+    "term": "FinFET",
+    "definition": "A multi-gate transistor whose channel is a thin vertical fin wrapped by the gate on three sides.",
+    "beginner": "A transistor that stands its channel up as a fin so the gate can grip it from three sides.",
+    "technical": "Effective width per fin ≈ 2·H_fin + W_fin; drive is quantised in fins. In volume production from the 22 nm generation.",
+    "related": [
+      "gaa",
+      "short-channel-effects"
+    ],
+    "lessons": [
+      "learn:finfet"
+    ],
+    "components": [
+      {
+        "label": "FinFET fins",
+        "lab": {
+          "lab": "transistors",
+          "model": "finfet",
+          "component": "fins"
+        }
+      }
+    ],
+    "references": [
+      "hisamoto-2000",
+      "hu-2010"
+    ]
+  },
+  {
+    "id": "gaa",
+    "term": "Gate-all-around (GAA)",
+    "definition": "A transistor in which the gate surrounds the channel on all sides.",
+    "beginner": "A transistor where the gate wraps all the way round the channel.",
+    "technical": "Implemented as stacked nanosheets or nanowires released from Si/SiGe superlattices; the strongest electrostatic control of practical silicon devices.",
+    "related": [
+      "nanosheet",
+      "finfet"
+    ],
+    "lessons": [
+      "learn:gate-all-around"
+    ],
+    "components": [
+      {
+        "label": "Nanowire GAA",
+        "lab": {
+          "lab": "transistors",
+          "model": "gaa-nanowire",
+          "component": "nanowires"
+        }
+      }
+    ],
+    "references": [
+      "loubet-2017",
+      "irds"
+    ]
+  },
+  {
+    "id": "nanosheet",
+    "term": "Nanosheet",
+    "definition": "A thin, wide silicon sheet used as a channel in gate-all-around transistors, usually stacked three or more high.",
+    "beginner": "A thin, flat channel; several are stacked and wrapped by the gate.",
+    "technical": "Sheet width is a design variable (unlike fin count). Inner spacers isolate the gate from source/drain between sheets.",
+    "related": [
+      "gaa"
+    ],
+    "lessons": [
+      "learn:gate-all-around"
+    ],
+    "components": [
+      {
+        "label": "Nanosheets",
+        "lab": {
+          "lab": "transistors",
+          "model": "gaa-nanosheet",
+          "component": "nanosheets"
+        }
+      },
+      {
+        "label": "Inner spacers",
+        "lab": {
+          "lab": "transistors",
+          "model": "gaa-nanosheet",
+          "component": "inner-spacers"
+        }
+      }
+    ],
+    "references": [
+      "loubet-2017"
+    ]
+  },
+  {
+    "id": "wafer",
+    "term": "Wafer",
+    "definition": "A thin, polished slice of single-crystal semiconductor on which chips are built.",
+    "beginner": "The thin silicon disc that chips are made on.",
+    "technical": "Standard diameters 150, 200 and 300 mm; SEMI M1 nominal thicknesses 675, 725 and 775 µm.",
+    "related": [
+      "die",
+      "notch",
+      "ingot"
+    ],
+    "lessons": [
+      "semi:wafer",
+      "learn:anatomy-of-a-wafer"
+    ],
+    "components": [
+      {
+        "label": "300 mm wafer",
+        "lab": {
+          "lab": "wafer",
+          "model": "wafer-300"
+        }
+      }
+    ],
+    "references": [
+      "semi-m1"
+    ]
+  },
+  {
+    "id": "ingot",
+    "term": "Ingot",
+    "definition": "A large single crystal of silicon from which wafers are sliced.",
+    "beginner": "A big cylinder of perfect silicon crystal.",
+    "technical": "Grown by the Czochralski method, ground to diameter, given a notch or flat, and sliced by multi-wire saw.",
+    "related": [
+      "czochralski",
+      "wafer"
+    ],
+    "lessons": [
+      "semi:ingot"
+    ],
+    "components": [
+      {
+        "label": "Finished ingot",
+        "lab": {
+          "lab": "process",
+          "step": "ingot"
+        }
+      }
+    ],
+    "references": [
+      "plummer-2000"
+    ]
+  },
+  {
+    "id": "czochralski",
+    "term": "Czochralski (CZ) growth",
+    "definition": "Growing a single crystal by slowly pulling a rotating seed from molten silicon.",
+    "beginner": "Dipping a tiny seed crystal in melted silicon and slowly pulling up a big crystal.",
+    "technical": "A thin Dash neck removes dislocations; pull rate and thermal gradient set diameter and point defects; oxygen dissolves from the quartz crucible.",
+    "related": [
+      "ingot"
+    ],
+    "lessons": [
+      "semi:ingot"
+    ],
+    "components": [
+      {
+        "label": "Crystal puller",
+        "lab": {
+          "lab": "process",
+          "step": "growth"
+        }
+      }
+    ],
+    "references": [
+      "plummer-2000"
+    ]
+  },
+  {
+    "id": "notch",
+    "term": "Notch (and flat)",
+    "definition": "A small mark on a wafer's edge that shows its crystal orientation.",
+    "beginner": "A tiny cut in the edge so machines know which way the wafer is turned.",
+    "technical": "200 and 300 mm wafers use a notch; 150 mm and smaller use a primary flat.",
+    "related": [
+      "wafer"
+    ],
+    "lessons": [
+      "learn:anatomy-of-a-wafer"
+    ],
+    "components": [
+      {
+        "label": "Notch",
+        "lab": {
+          "lab": "wafer",
+          "model": "wafer-300",
+          "level": "notch",
+          "component": "notch"
+        }
+      }
+    ],
+    "references": [
+      "semi-m1"
+    ]
+  },
+  {
+    "id": "die",
+    "term": "Die",
+    "definition": "One individual chip on a wafer, or the piece of silicon cut from it.",
+    "beginner": "One chip on the wafer.",
+    "technical": "Dies are stepped across the wafer in a grid; die size is limited by the lithography field (26 × 33 mm on most scanners).",
+    "related": [
+      "wafer",
+      "scribe-line",
+      "yield"
+    ],
+    "lessons": [
+      "learn:anatomy-of-a-wafer",
+      "semi:die-vs-package"
+    ],
+    "components": [
+      {
+        "label": "A die on the wafer",
+        "lab": {
+          "lab": "wafer",
+          "model": "wafer-300",
+          "level": "dies",
+          "component": "die-featured"
+        }
+      }
+    ],
+    "references": [
+      "quirk-serda-2001"
+    ]
+  },
+  {
+    "id": "scribe-line",
+    "term": "Scribe line",
+    "definition": "The narrow street between dies where the wafer is cut.",
+    "beginner": "The thin gaps between chips where the wafer is sawn.",
+    "technical": "Usually tens to around a hundred micrometres wide; often holds test structures and alignment marks.",
+    "related": [
+      "die",
+      "wafer"
+    ],
+    "lessons": [
+      "learn:anatomy-of-a-wafer"
+    ],
+    "components": [
+      {
+        "label": "Scribe lines",
+        "lab": {
+          "lab": "wafer",
+          "model": "wafer-300",
+          "level": "dies",
+          "component": "scribe-lines"
+        }
+      }
+    ],
+    "references": [
+      "quirk-serda-2001"
+    ]
+  },
+  {
+    "id": "yield",
+    "term": "Yield",
+    "definition": "The fraction of dies (or wafers) that work.",
+    "beginner": "Out of all the chips made, the share that work.",
+    "technical": "Simple Poisson model Y = e^(−D·A) for killer defect density D and die area A; clustering models (Murphy, negative binomial) fit real data better.",
+    "related": [
+      "die",
+      "binning"
+    ],
+    "lessons": [
+      "semi:test-yield-reliability"
+    ],
+    "components": [
+      {
+        "label": "Wafer map",
+        "lab": {
+          "lab": "process",
+          "step": "bins"
+        }
+      }
+    ],
+    "references": [
+      "bushnell-agrawal-2000"
+    ]
+  },
+  {
+    "id": "oxidation",
+    "term": "Thermal oxidation",
+    "definition": "Growing silicon dioxide on silicon by heating it in oxygen or steam.",
+    "beginner": "Heating silicon so its surface turns into glass (silicon dioxide).",
+    "technical": "Deal–Grove kinetics; wet oxidation is much faster than dry; about 0.44 nm of silicon is consumed per nm of oxide.",
+    "related": [
+      "gate-dielectric"
+    ],
+    "lessons": [
+      "semi:oxidation"
+    ],
+    "components": [
+      {
+        "label": "Oxidation step",
+        "lab": {
+          "lab": "process",
+          "step": "oxidize"
+        }
+      }
+    ],
+    "references": [
+      "plummer-2000"
+    ]
+  },
+  {
+    "id": "photoresist",
+    "term": "Photoresist",
+    "definition": "A light-sensitive polymer film used to transfer a pattern onto the wafer.",
+    "beginner": "A light-sensitive coating; light changes it so a pattern can be washed out.",
+    "technical": "Positive resists become soluble where exposed (chemically amplified resists for DUV); thickness set by spin speed.",
+    "related": [
+      "photolithography"
+    ],
+    "lessons": [
+      "semi:photoresist",
+      "material:photoresist"
+    ],
+    "components": [
+      {
+        "label": "Resist coating",
+        "lab": {
+          "lab": "process",
+          "step": "coat"
+        }
+      }
+    ],
+    "references": [
+      "mack-2007"
+    ]
+  },
+  {
+    "id": "photolithography",
+    "term": "Photolithography",
+    "definition": "Printing a pattern onto a resist-coated wafer by shining light through a mask.",
+    "beginner": "Like photography: light through a stencil prints a pattern on the wafer.",
+    "technical": "Resolution ≈ k₁·λ/NA (Rayleigh); i-line 365 nm, KrF 248 nm, ArF 193 nm (dry and immersion), EUV 13.5 nm.",
+    "related": [
+      "photoresist",
+      "euv"
+    ],
+    "lessons": [
+      "semi:lithography"
+    ],
+    "components": [
+      {
+        "label": "Lithography steps",
+        "lab": {
+          "lab": "process",
+          "step": "expose"
+        }
+      }
+    ],
+    "references": [
+      "mack-2007"
+    ]
+  },
+  {
+    "id": "euv",
+    "term": "EUV lithography",
+    "definition": "Lithography with extreme-ultraviolet light of 13.5 nm wavelength.",
+    "beginner": "Printing with very short-wavelength light so features can be tiny.",
+    "technical": "Uses reflective multilayer mirrors and masks in vacuum; NA 0.33 in volume production, with 0.55 high-NA tools being introduced.",
+    "related": [
+      "photolithography"
+    ],
+    "lessons": [
+      "semi:lithography"
+    ],
+    "components": [],
+    "references": [
+      "mack-2007",
+      "irds"
+    ]
+  },
+  {
+    "id": "etching",
+    "term": "Etching",
+    "definition": "Removing material from the wafer, usually where a mask leaves it exposed.",
+    "beginner": "Eating away material where the pattern allows.",
+    "technical": "Wet etching is isotropic; plasma (dry, reactive-ion) etching can be highly anisotropic. Selectivity and etch-stop layers control what is removed.",
+    "related": [
+      "photolithography",
+      "deposition"
+    ],
+    "lessons": [
+      "semi:etching"
+    ],
+    "components": [
+      {
+        "label": "Oxide etch",
+        "lab": {
+          "lab": "process",
+          "step": "etch-oxide"
+        }
+      }
+    ],
+    "references": [
+      "plummer-2000"
+    ]
+  },
+  {
+    "id": "deposition",
+    "term": "Deposition",
+    "definition": "Adding a thin film of material to the wafer.",
+    "beginner": "Coating the wafer with a new thin layer.",
+    "technical": "CVD (LPCVD, PECVD), PVD (sputtering), ALD and electroplating differ in conformality, temperature and film quality.",
+    "related": [
+      "ald",
+      "etching"
+    ],
+    "lessons": [
+      "semi:deposition"
+    ],
+    "components": [
+      {
+        "label": "Polysilicon deposition",
+        "lab": {
+          "lab": "process",
+          "step": "poly"
+        }
+      }
+    ],
+    "references": [
+      "plummer-2000"
+    ]
+  },
+  {
+    "id": "ald",
+    "term": "Atomic layer deposition (ALD)",
+    "definition": "Depositing a film one atomic layer at a time using alternating, self-limiting chemical reactions.",
+    "beginner": "Building a film one atom-thick layer at a time, so it coats every surface evenly.",
+    "technical": "Near-perfect conformality and Å-level thickness control; used for high-k gate dielectrics, spacers and barriers.",
+    "related": [
+      "deposition",
+      "high-k"
+    ],
+    "lessons": [
+      "semi:deposition"
+    ],
+    "components": [
+      {
+        "label": "Gate dielectric by ALD",
+        "lab": {
+          "lab": "process",
+          "step": "gate-dielectric"
+        }
+      }
+    ],
+    "references": [
+      "plummer-2000"
+    ]
+  },
+  {
+    "id": "ion-implantation",
+    "term": "Ion implantation",
+    "definition": "Introducing dopants by firing accelerated ions into the wafer.",
+    "beginner": "Shooting dopant atoms into the silicon like tiny bullets.",
+    "technical": "Energy sets the projected range, dose sets the amount; masks (resist, gate, spacers) block the beam; damage is repaired by annealing.",
+    "related": [
+      "doping",
+      "annealing"
+    ],
+    "lessons": [
+      "semi:ion-implantation"
+    ],
+    "components": [
+      {
+        "label": "Source/drain implant",
+        "lab": {
+          "lab": "process",
+          "step": "sd-implant"
+        }
+      }
+    ],
+    "references": [
+      "plummer-2000"
+    ]
+  },
+  {
+    "id": "annealing",
+    "term": "Annealing",
+    "definition": "Heating the wafer to repair implant damage and activate dopants.",
+    "beginner": "Baking the wafer so implanted atoms settle into the crystal.",
+    "technical": "Rapid thermal and millisecond anneals activate dopants while limiting diffusion (√(D·t)).",
+    "related": [
+      "ion-implantation"
+    ],
+    "lessons": [
+      "semi:ion-implantation"
+    ],
+    "components": [
+      {
+        "label": "Anneal step",
+        "lab": {
+          "lab": "process",
+          "step": "anneal"
+        }
+      }
+    ],
+    "references": [
+      "plummer-2000"
+    ]
+  },
+  {
+    "id": "cmp",
+    "term": "Chemical mechanical polishing (CMP)",
+    "definition": "Flattening the wafer surface with a rotating pad and a chemically active abrasive slurry.",
+    "beginner": "Polishing the wafer flat, like sanding wood with a special paste.",
+    "technical": "Removal rate roughly follows Preston's equation (rate ∝ pressure × velocity); essential for damascene copper and multilevel wiring.",
+    "related": [
+      "damascene"
+    ],
+    "lessons": [
+      "semi:cmp"
+    ],
+    "components": [
+      {
+        "label": "Planarize the oxide",
+        "lab": {
+          "lab": "process",
+          "step": "planarize"
+        }
+      }
+    ],
+    "references": [
+      "plummer-2000"
+    ]
+  },
+  {
+    "id": "interconnect",
+    "term": "Interconnect",
+    "definition": "The wiring that connects transistors on a chip.",
+    "beginner": "The tiny copper wires that link the transistors.",
+    "technical": "10–15 copper levels (BEOL) in low-k dielectric, with tungsten or cobalt contacts to the devices; RC delay rises as wires shrink.",
+    "related": [
+      "via",
+      "damascene",
+      "low-k"
+    ],
+    "lessons": [
+      "semi:metallization",
+      "learn:inside-a-chip"
+    ],
+    "components": [
+      {
+        "label": "Wiring stack",
+        "lab": {
+          "lab": "chip",
+          "level": "die"
+        }
+      }
+    ],
+    "references": [
+      "weste-harris-2011"
+    ]
+  },
+  {
+    "id": "beol",
+    "term": "Back end of line (BEOL)",
+    "definition": "The part of chip fabrication that builds the wiring layers above the transistors.",
+    "beginner": "The steps that build the wires on top of the transistors.",
+    "technical": "Contacts, vias and copper damascene levels in low-k dielectric; the front end of line (FEOL) builds the transistors.",
+    "related": [
+      "interconnect"
+    ],
+    "lessons": [
+      "semi:metallization"
+    ],
+    "components": [
+      {
+        "label": "Copper wiring",
+        "lab": {
+          "lab": "process",
+          "step": "m1-plate"
+        }
+      }
+    ],
+    "references": [
+      "plummer-2000"
+    ]
+  },
+  {
+    "id": "via",
+    "term": "Via",
+    "definition": "A vertical connection between two wiring levels.",
+    "beginner": "A tiny vertical wire that joins one level of wiring to the next.",
+    "technical": "Formed with the wire above in dual damascene; resistance and reliability (electromigration) are key concerns.",
+    "related": [
+      "interconnect",
+      "damascene"
+    ],
+    "lessons": [
+      "semi:metallization"
+    ],
+    "components": [
+      {
+        "label": "Via and metal 2",
+        "lab": {
+          "lab": "process",
+          "step": "via-m2"
+        }
+      }
+    ],
+    "references": [
+      "plummer-2000"
+    ]
+  },
+  {
+    "id": "damascene",
+    "term": "Damascene process",
+    "definition": "Making copper wires by etching trenches in the dielectric, filling them with copper and polishing off the excess.",
+    "beginner": "Carving grooves, filling them with copper, then polishing the top flat.",
+    "technical": "Copper cannot be dry-etched easily, so it is inlaid: trench/via etch → barrier and seed → electroplating → CMP. Dual damascene forms via and wire together.",
+    "related": [
+      "cmp",
+      "via"
+    ],
+    "lessons": [
+      "semi:metallization"
+    ],
+    "components": [
+      {
+        "label": "Copper plating",
+        "lab": {
+          "lab": "process",
+          "step": "m1-plate"
+        }
+      }
+    ],
+    "references": [
+      "plummer-2000"
+    ]
+  },
+  {
+    "id": "low-k",
+    "term": "Low-k dielectric",
+    "definition": "An insulator with a lower dielectric constant than SiO₂, used between wires.",
+    "beginner": "A better insulator between wires, so signals travel faster.",
+    "technical": "Carbon-doped and porous oxides reduce capacitance but are mechanically weaker and sensitive to damage.",
+    "related": [
+      "interconnect"
+    ],
+    "lessons": [
+      "material:low-k-dielectrics"
+    ],
+    "components": [],
+    "references": [
+      "plummer-2000"
+    ]
+  },
+  {
+    "id": "logic-gate",
+    "term": "Logic gate",
+    "definition": "A circuit that computes a Boolean function of its inputs.",
+    "beginner": "A small circuit that makes a yes/no decision from its inputs.",
+    "technical": "In CMOS the basic gates are inverting (NOT, NAND, NOR); others add stages.",
+    "related": [
+      "nand",
+      "cmos"
+    ],
+    "lessons": [
+      "learn:logic-gates-from-transistors"
+    ],
+    "components": [
+      {
+        "label": "Logic gate builder",
+        "lab": {
+          "lab": "logic",
+          "preset": "AND"
+        }
+      }
+    ],
+    "references": [
+      "weste-harris-2011"
+    ]
+  },
+  {
+    "id": "nand",
+    "term": "NAND gate",
+    "definition": "A logic gate whose output is 0 only when all inputs are 1.",
+    "beginner": "A gate that says ‘no’ only when every input says ‘yes’.",
+    "technical": "Series nMOS, parallel pMOS; functionally complete, and the most common gate in standard-cell logic.",
+    "related": [
+      "logic-gate",
+      "cmos"
+    ],
+    "lessons": [
+      "learn:logic-gates-from-transistors"
+    ],
+    "components": [
+      {
+        "label": "NAND gate",
+        "lab": {
+          "lab": "logic",
+          "preset": "NAND"
+        }
+      }
+    ],
+    "references": [
+      "weste-harris-2011"
+    ]
+  },
+  {
+    "id": "alu",
+    "term": "Arithmetic logic unit (ALU)",
+    "definition": "The part of a processor that performs arithmetic and logic operations.",
+    "beginner": "The calculator inside the processor.",
+    "technical": "Takes operands from the register file and produces results and flags; modern cores have several ALUs.",
+    "related": [
+      "register",
+      "instruction-cycle"
+    ],
+    "lessons": [
+      "learn:how-a-processor-runs-an-instruction"
+    ],
+    "components": [
+      {
+        "label": "ALU",
+        "lab": {
+          "lab": "cpu",
+          "component": "c0-alu"
+        }
+      }
+    ],
+    "references": [
+      "hennessy-patterson-2017"
+    ]
+  },
+  {
+    "id": "register",
+    "term": "Register",
+    "definition": "A very small, very fast storage location inside a processor core.",
+    "beginner": "A tiny scratchpad right inside the processor.",
+    "technical": "The register file holds operands and results; access in a single cycle.",
+    "related": [
+      "alu"
+    ],
+    "lessons": [
+      "learn:how-a-processor-runs-an-instruction"
+    ],
+    "components": [
+      {
+        "label": "Registers",
+        "lab": {
+          "lab": "cpu",
+          "component": "c0-registers"
+        }
+      }
+    ],
+    "references": [
+      "hennessy-patterson-2017"
+    ]
+  },
+  {
+    "id": "cache",
+    "term": "Cache",
+    "definition": "Small, fast memory that keeps copies of recently used data near the processor.",
+    "beginner": "A small, quick shelf of things you used recently.",
+    "technical": "Hierarchy L1 (per core, split instruction/data), L2 and shared L3; AMAT = hit time + miss rate × miss penalty.",
+    "related": [
+      "memory-wall",
+      "register"
+    ],
+    "lessons": [
+      "learn:how-a-processor-runs-an-instruction"
+    ],
+    "components": [
+      {
+        "label": "L1 data cache",
+        "lab": {
+          "lab": "cpu",
+          "component": "c0-l1d"
+        }
+      },
+      {
+        "label": "Shared L3",
+        "lab": {
+          "lab": "cpu",
+          "component": "l3-cache"
+        }
+      }
+    ],
+    "references": [
+      "hennessy-patterson-2017"
+    ]
+  },
+  {
+    "id": "instruction-cycle",
+    "term": "Instruction cycle",
+    "definition": "The sequence a processor follows to run each instruction: fetch, decode, execute, memory access, write back.",
+    "beginner": "The repeating steps the processor uses for every instruction.",
+    "technical": "Pipelining overlaps the stages; hazards are handled by forwarding, stalls and branch prediction.",
+    "related": [
+      "alu",
+      "cache"
+    ],
+    "lessons": [
+      "learn:how-a-processor-runs-an-instruction"
+    ],
+    "components": [
+      {
+        "label": "CPU explorer",
+        "lab": {
+          "lab": "cpu",
+          "level": "fetch"
+        }
+      }
+    ],
+    "references": [
+      "hennessy-patterson-2017"
+    ]
+  },
+  {
+    "id": "memory-wall",
+    "term": "Memory wall",
+    "definition": "The growing gap between processor speed and memory latency and bandwidth.",
+    "beginner": "Processors got faster than memory, so they wait for data.",
+    "technical": "Named by Wulf and McKee (1995); addressed by cache hierarchies, prefetching and high-bandwidth memory.",
+    "related": [
+      "cache",
+      "hbm"
+    ],
+    "lessons": [
+      "learn:memory-wall"
+    ],
+    "components": [],
+    "references": [
+      "wulf-mckee-1995"
+    ]
+  },
+  {
+    "id": "rtl",
+    "term": "RTL (register-transfer level)",
+    "definition": "A description of a digital circuit as registers and the logic between them, written in a hardware description language.",
+    "beginner": "The code that describes what a chip does, clock tick by clock tick.",
+    "technical": "Written in Verilog/SystemVerilog or VHDL; verified by simulation, then synthesised to gates.",
+    "related": [
+      "synthesis"
+    ],
+    "lessons": [
+      "semi:rtl"
+    ],
+    "components": [],
+    "references": [
+      "weste-harris-2011"
+    ]
+  },
+  {
+    "id": "synthesis",
+    "term": "Logic synthesis",
+    "definition": "Automatic conversion of RTL into a netlist of standard cells.",
+    "beginner": "Software that turns chip code into actual gates.",
+    "technical": "Optimises for timing, area and power against a cell library and constraints.",
+    "related": [
+      "rtl",
+      "tapeout"
+    ],
+    "lessons": [
+      "semi:synthesis"
+    ],
+    "components": [
+      {
+        "label": "Gates in a circuit",
+        "lab": {
+          "lab": "circuits",
+          "preset": "full-adder"
+        }
+      }
+    ],
+    "references": [
+      "weste-harris-2011",
+      "kahng-2011"
+    ]
+  },
+  {
+    "id": "tapeout",
+    "term": "Tape-out",
+    "definition": "Sending the final, verified chip layout for mask making and fabrication.",
+    "beginner": "Handing the finished chip design to the factory.",
+    "technical": "The layout (GDSII or OASIS) passes sign-off (DRC, LVS, timing, power) before tape-out.",
+    "related": [
+      "synthesis",
+      "pdk"
+    ],
+    "lessons": [
+      "semi:tapeout"
+    ],
+    "components": [],
+    "references": [
+      "kahng-2011"
+    ]
+  },
+  {
+    "id": "pdk",
+    "term": "Process design kit (PDK)",
+    "definition": "The set of models, rules and libraries a foundry provides for designing on its process.",
+    "beginner": "The foundry's rulebook and parts list for designers.",
+    "technical": "Includes SPICE models, design rules, extraction decks, and standard-cell and I/O libraries.",
+    "related": [
+      "foundry",
+      "tapeout"
+    ],
+    "lessons": [
+      "learn:chip-business-models"
+    ],
+    "components": [],
+    "references": [
+      "kahng-2011"
+    ]
+  },
+  {
+    "id": "package",
+    "term": "Package",
+    "definition": "The housing that protects a die and connects it to a circuit board.",
+    "beginner": "The chip's protective case and its connections to the board.",
+    "technical": "Provides mechanical protection, electrical fan-out, power delivery and a heat path; types range from wire-bond leadframes to flip-chip BGA and 2.5D/3D.",
+    "related": [
+      "flip-chip",
+      "interposer"
+    ],
+    "lessons": [
+      "semi:what-is-packaging"
+    ],
+    "components": [
+      {
+        "label": "Processor package",
+        "lab": {
+          "lab": "chip",
+          "level": "package"
+        }
+      }
+    ],
+    "references": [
+      "tummala-2001"
+    ]
+  },
+  {
+    "id": "flip-chip",
+    "term": "Flip-chip",
+    "definition": "Mounting a die face-down so solder bumps connect it directly to the substrate.",
+    "beginner": "Turning the chip upside down and soldering it straight on.",
+    "technical": "C4 bumps (or copper pillars) with underfill; shorter, denser connections than wire bonds and area-array I/O.",
+    "related": [
+      "package",
+      "interposer"
+    ],
+    "lessons": [
+      "semi:flip-chip"
+    ],
+    "components": [
+      {
+        "label": "C4 bumps",
+        "lab": {
+          "lab": "chip",
+          "level": "package",
+          "component": "c4-bumps"
+        }
+      }
+    ],
+    "references": [
+      "tummala-2001"
+    ]
+  },
+  {
+    "id": "interposer",
+    "term": "Interposer",
+    "definition": "A thin layer, often silicon, with fine wiring that connects several dies placed side by side.",
+    "beginner": "A tiny circuit board made of silicon for linking chips side by side.",
+    "technical": "Used in 2.5D packages (e.g. compute die plus HBM); TSVs carry signals down to the package substrate.",
+    "related": [
+      "hbm",
+      "chiplet",
+      "tsv"
+    ],
+    "lessons": [
+      "semi:2-5d"
+    ],
+    "components": [
+      {
+        "label": "Interposer",
+        "lab": {
+          "lab": "chip",
+          "level": "package",
+          "component": "interposer"
+        }
+      }
+    ],
+    "references": [
+      "tummala-2001"
+    ]
+  },
+  {
+    "id": "tsv",
+    "term": "Through-silicon via (TSV)",
+    "definition": "A vertical electrical connection passing through a silicon die or interposer.",
+    "beginner": "A tiny tunnel through the silicon that carries a wire from top to bottom.",
+    "technical": "Enables 3D stacking (HBM) and silicon interposers.",
+    "related": [
+      "interposer",
+      "hbm"
+    ],
+    "lessons": [
+      "semi:3d-ic"
+    ],
+    "components": [
+      {
+        "label": "Interposer TSVs",
+        "lab": {
+          "lab": "chip",
+          "level": "package",
+          "component": "interposer-tsvs"
+        }
+      }
+    ],
+    "references": [
+      "tummala-2001"
+    ]
+  },
+  {
+    "id": "chiplet",
+    "term": "Chiplet",
+    "definition": "A small die designed to be combined with others in one package to form a larger system.",
+    "beginner": "A building block chip that joins others in one package.",
+    "technical": "Splitting a large design improves yield and lets each part use a suitable process; needs die-to-die interfaces and advanced packaging.",
+    "related": [
+      "interposer"
+    ],
+    "lessons": [
+      "semi:chiplets"
+    ],
+    "components": [],
+    "references": [
+      "irds"
+    ]
+  },
+  {
+    "id": "hbm",
+    "term": "High-bandwidth memory (HBM)",
+    "definition": "Stacked DRAM with a very wide interface, placed beside a processor in the same package.",
+    "beginner": "A stack of memory chips right next to the processor, connected by thousands of wires.",
+    "technical": "TSV-stacked DRAM on a base die; 1024-bit interface per stack up to HBM3E (2048 in HBM4); defined by JEDEC standards.",
+    "related": [
+      "memory-wall",
+      "tsv",
+      "interposer"
+    ],
+    "lessons": [
+      "semi:hbm",
+      "learn:memory-wall"
+    ],
+    "components": [
+      {
+        "label": "HBM stack",
+        "lab": {
+          "lab": "chip",
+          "level": "package",
+          "component": "hbm-1"
+        }
+      }
+    ],
+    "references": [
+      "jedec-hbm"
+    ]
+  },
+  {
+    "id": "wafer-probe",
+    "term": "Wafer probe test",
+    "definition": "Electrically testing each die on the wafer before it is cut.",
+    "beginner": "Testing every chip while it's still on the wafer.",
+    "technical": "A probe card contacts the die pads; automatic test equipment runs functional and parametric tests.",
+    "related": [
+      "binning",
+      "yield"
+    ],
+    "lessons": [
+      "semi:wafer-test"
+    ],
+    "components": [
+      {
+        "label": "Probe card",
+        "lab": {
+          "lab": "process",
+          "step": "probe"
+        }
+      }
+    ],
+    "references": [
+      "bushnell-agrawal-2000"
+    ]
+  },
+  {
+    "id": "binning",
+    "term": "Binning",
+    "definition": "Sorting tested dies into categories (bins) by their results.",
+    "beginner": "Sorting chips into good, bad and in-between groups.",
+    "technical": "Bin 1 passes all tests; other bins record functional or parametric failures, or speed grades.",
+    "related": [
+      "wafer-probe",
+      "yield"
+    ],
+    "lessons": [
+      "semi:wafer-test"
+    ],
+    "components": [
+      {
+        "label": "Wafer map",
+        "lab": {
+          "lab": "process",
+          "step": "bins"
+        }
+      }
+    ],
+    "references": [
+      "bushnell-agrawal-2000"
+    ]
+  },
+  {
+    "id": "foundry",
+    "term": "Foundry",
+    "definition": "A company that manufactures chips designed by other companies.",
+    "beginner": "A chip factory that makes other companies' designs.",
+    "technical": "Offers processes with PDKs, multi-project wafers and increasingly advanced packaging.",
+    "related": [
+      "fabless",
+      "idm",
+      "pdk"
+    ],
+    "lessons": [
+      "learn:chip-business-models"
+    ],
+    "components": [],
+    "references": [
+      "bcg-sia-2021"
+    ]
+  },
+  {
+    "id": "fabless",
+    "term": "Fabless company",
+    "definition": "A company that designs chips but outsources their manufacture.",
+    "beginner": "A chip designer without its own factory.",
+    "technical": "Relies on foundries, OSATs, EDA tools and third-party IP.",
+    "related": [
+      "foundry",
+      "eda"
+    ],
+    "lessons": [
+      "learn:chip-business-models"
+    ],
+    "components": [],
+    "references": [
+      "bcg-sia-2021"
+    ]
+  },
+  {
+    "id": "idm",
+    "term": "Integrated device manufacturer (IDM)",
+    "definition": "A company that designs chips and also manufactures them in its own fabs.",
+    "beginner": "A company that both designs and makes its chips.",
+    "technical": "May also use foundries for some products (‘fab-lite’).",
+    "related": [
+      "foundry",
+      "fabless"
+    ],
+    "lessons": [
+      "learn:chip-business-models"
+    ],
+    "components": [],
+    "references": [
+      "bcg-sia-2021"
+    ]
+  },
+  {
+    "id": "osat",
+    "term": "OSAT",
+    "definition": "Outsourced semiconductor assembly and test: companies that package and test chips for others.",
+    "beginner": "Companies that package and test chips made elsewhere.",
+    "technical": "Services from leadframe and wire-bond packages to flip-chip, fan-out and system-in-package.",
+    "related": [
+      "package"
+    ],
+    "lessons": [
+      "learn:chip-business-models"
+    ],
+    "components": [],
+    "references": [
+      "bcg-sia-2021"
+    ]
+  },
+  {
+    "id": "eda",
+    "term": "EDA",
+    "definition": "Electronic design automation: the software used to design and verify chips.",
+    "beginner": "The software tools chip designers use.",
+    "technical": "Covers simulation, synthesis, place and route, verification, extraction and sign-off.",
+    "related": [
+      "synthesis",
+      "tapeout"
+    ],
+    "lessons": [
+      "learn:semiconductor-value-chain"
+    ],
+    "components": [],
+    "references": [
+      "kahng-2011"
+    ]
+  },
+  {
+    "id": "accelerator",
+    "term": "AI accelerator",
+    "definition": "A chip designed to run neural-network computations faster and more efficiently than a general-purpose processor.",
+    "beginner": "A chip built specially to run AI.",
+    "technical": "Uses large arrays of MAC units, reduced precision, large on-chip SRAM and high-bandwidth memory.",
+    "related": [
+      "mac",
+      "systolic-array",
+      "hbm"
+    ],
+    "lessons": [
+      "learn:what-makes-an-ai-chip"
+    ],
+    "components": [
+      {
+        "label": "Compute die with HBM",
+        "lab": {
+          "lab": "chip",
+          "level": "package",
+          "component": "compute-die"
+        }
+      }
+    ],
+    "references": [
+      "jouppi-2017",
+      "sze-dnn-2017"
+    ]
+  },
+  {
+    "id": "mac",
+    "term": "Multiply-accumulate (MAC)",
+    "definition": "The operation a ← a + b × c, the basic step of matrix multiplication.",
+    "beginner": "Multiply two numbers and add the answer to a running total.",
+    "technical": "Neural-network layers are dominated by MACs; throughput is often quoted in operations per second (2 per MAC).",
+    "related": [
+      "accelerator",
+      "systolic-array"
+    ],
+    "lessons": [
+      "learn:what-makes-an-ai-chip"
+    ],
+    "components": [],
+    "references": [
+      "sze-dnn-2017"
+    ]
+  },
+  {
+    "id": "systolic-array",
+    "term": "Systolic array",
+    "definition": "A grid of processing elements in which data flows rhythmically between neighbours.",
+    "beginner": "A grid of tiny calculators passing numbers along like a bucket brigade.",
+    "technical": "Maximises data reuse for matrix multiplication; used in Google's TPU (a 256 × 256 MAC array in the first generation).",
+    "related": [
+      "mac",
+      "accelerator"
+    ],
+    "lessons": [
+      "learn:what-makes-an-ai-chip"
+    ],
+    "components": [],
+    "references": [
+      "jouppi-2017"
+    ]
+  }
+]

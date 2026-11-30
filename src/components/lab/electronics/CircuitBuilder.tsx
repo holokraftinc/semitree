@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLabLaunch } from "@/components/learn/LabLaunch";
 import {
   canConnect,
   circuitTruthTable,
@@ -59,6 +60,7 @@ function loadSaved(): Circuit {
 const KIND_LABEL: Record<string, string> = { input: "Switch", output: "Lamp" };
 
 export function CircuitBuilder() {
+  const launch = useLabLaunch();
   const [circuit, setCircuit] = useState<Circuit>(() => clonePreset(PRESETS[0]));
   const [presetId, setPresetId] = useState<string>(PRESETS[0].id);
   const [prev, setPrev] = useState<Record<string, Level>>({});
@@ -74,8 +76,13 @@ export function CircuitBuilder() {
   useEffect(() => {
     if (loaded.current) return;
     loaded.current = true;
-    setCircuit(loadSaved());
-  }, []);
+    // A lesson link names a preset; it wins over the circuit saved in this browser.
+    const asked = PRESETS.find((p) => p.id === launch.preset);
+    if (asked) {
+      setCircuit(clonePreset(asked));
+      setPresetId(asked.id);
+    } else setCircuit(loadSaved());
+  }, [launch.preset]);
   useEffect(() => {
     try {
       window.localStorage.setItem(STORE_KEY, JSON.stringify(circuit));

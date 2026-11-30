@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { applyEngineTarget, useLabLaunch } from "@/components/learn/LabLaunch";
 import { createEngine, type Engine } from "@/three";
 import { createMachine, formatInstruction, LINE_WORDS, STAGE_NAMES, STAGES, step, type Machine, type StepEvent } from "@/lib/lab/cpu";
 import { cn } from "@/lib/utils/cn";
@@ -47,9 +48,16 @@ export function CpuExplorer() {
     if (r.machine.state.halted) setRunning(false);
   }, []);
 
+  // A lesson can open a level and a block; that replaces the start view until the demo is stepped.
+  const launch = useLabLaunch();
+  const launchPending = useRef(!!(launch.level || launch.component));
   useEffect(() => {
-    if (ready) show(event);
-  }, [ready, event, show]);
+    if (!ready) return;
+    if (launchPending.current && event === START_EVENT) {
+      launchPending.current = false;
+      applyEngineTarget(engine, launch);
+    } else show(event);
+  }, [ready, event, show, engine, launch]);
 
   useEffect(() => {
     if (!running) return;

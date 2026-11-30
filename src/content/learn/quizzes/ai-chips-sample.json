@@ -1,0 +1,62 @@
+{
+  "id": "ai-chips-sample",
+  "title": "AI chips check",
+  "summary": "Compute, memory and packaging for AI.",
+  "category": "ai-chips",
+  "sample": true,
+  "questions": [
+    {
+      "id": "i1",
+      "kind": "mcq",
+      "prompt": "Which operation dominates neural-network computation?",
+      "options": [
+        "Multiply-accumulate",
+        "Sorting",
+        "Division",
+        "String search"
+      ],
+      "answer": 0,
+      "explanation": "Matrix multiplication and convolution are built from MACs.",
+      "source": "sze-dnn-2017"
+    },
+    {
+      "id": "i2",
+      "kind": "true-false",
+      "prompt": "Fetching data from off-chip DRAM typically costs more energy than a multiply-accumulate.",
+      "answer": true,
+      "explanation": "Data movement dominates energy, so accelerators maximise on-chip reuse.",
+      "source": "sze-dnn-2017"
+    },
+    {
+      "id": "i3",
+      "kind": "model",
+      "prompt": "Click one of the HBM memory stacks.",
+      "modelId": "processor-package",
+      "answer": [
+        "hbm-1",
+        "hbm-2"
+      ],
+      "explanation": "The HBM stacks sit beside the compute die on the interposer.",
+      "level": "package",
+      "lab": {
+        "lab": "chip",
+        "level": "package",
+        "component": "hbm-1"
+      }
+    },
+    {
+      "id": "i4",
+      "kind": "mcq",
+      "prompt": "What is a systolic array?",
+      "options": [
+        "A cooling system",
+        "A grid of processing elements that pass data to their neighbours",
+        "A type of memory cell",
+        "A packaging substrate"
+      ],
+      "answer": 1,
+      "explanation": "Data flows rhythmically through a grid of MAC units, as in Google's TPU.",
+      "source": "jouppi-2017"
+    }
+  ]
+}

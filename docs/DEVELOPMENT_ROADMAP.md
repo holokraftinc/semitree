@@ -180,6 +180,17 @@ tests); limitations text shown; experiments emit `onProgress` events.
 
 ## Phase 5 — Supabase backend + authentication
 
+> **Phase 5 as briefed (2026-11-30): learning content platform, done on a
+> branch.** Ankur's Phase 5 brief replaced this plan with a learning platform:
+> ten categories (A–J) of paths, modules, lessons, lab activities and quizzes;
+> three explanation levels; lessons that open the labs at a model, part, level,
+> step or preset; a quiz engine with five question kinds that saves results
+> only for signed-in users (anonymous until accounts exist); a searchable
+> glossary; and content in JSON under `src/content/learn/`. See
+> [LEARNING_PLATFORM.md](./LEARNING_PLATFORM.md). Supabase and accounts below
+> move to the next phase; the quiz save hook (`LearningRecorderProvider`) is
+> ready for them.
+
 **Ankur (dashboards, ~30 min):** confirm the Supabase project (region Mumbai),
 Auth URL configuration, Google OAuth client and provider, GitHub Actions
 variables `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`

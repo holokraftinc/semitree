@@ -378,3 +378,15 @@ are drawn larger than real and labelled. Wafer test statistics are
 illustrative (random defects with assumed kill rates, 2 % parametric fails),
 not fab data. On devices where the engine runs at the low quality tier there
 is no reflection environment, so polished metals look dark.
+
+## As implemented (Phase 5, 2026-11-30)
+
+No engine changes. The learning platform opens labs through a query string
+(`?model=&component=&level=&step=&preset=` plus `from`, `lesson`, `task`),
+built by `labHref` in `src/lib/learn/labLaunch.ts`. Each lab reads it on its
+first render (the labs load with `ssr: false`) and applies it with the public
+API only: the initial model id, `setLevel`, `select` and `focusComponent`
+(`applyEngineTarget` in `src/components/learn/LabLaunch.tsx`). `LabNav` shows
+the lesson strip for every lab that uses it; the chip explorer adds it under
+its top bar. Quiz model questions use a small `EngineViewport` and read the
+answer from `onComponentSelected`. See [LEARNING_PLATFORM.md](./LEARNING_PLATFORM.md).

@@ -1,0 +1,72 @@
+{
+  "id": "chip-architecture-sample",
+  "title": "Chip architecture check",
+  "summary": "Packages, cores, caches and gates.",
+  "category": "chip-architecture",
+  "sample": true,
+  "questions": [
+    {
+      "id": "a1",
+      "kind": "order",
+      "prompt": "Order from largest to smallest.",
+      "items": [
+        "Package",
+        "Die",
+        "Metal wiring level",
+        "Transistor"
+      ],
+      "explanation": "The package is centimetres across, the die millimetres, wires micrometres to nanometres, transistors nanometres."
+    },
+    {
+      "id": "a2",
+      "kind": "order",
+      "prompt": "Put the instruction cycle in order.",
+      "items": [
+        "Fetch",
+        "Decode",
+        "Execute",
+        "Memory access",
+        "Write back"
+      ],
+      "explanation": "The classic five stages.",
+      "source": "hennessy-patterson-2017"
+    },
+    {
+      "id": "a3",
+      "kind": "model",
+      "prompt": "Click the shared L3 cache.",
+      "modelId": "cpu-architecture",
+      "answer": [
+        "l3-cache"
+      ],
+      "explanation": "The last-level (L3) cache is shared by all four cores.",
+      "level": "overview",
+      "lab": {
+        "lab": "cpu",
+        "component": "l3-cache"
+      }
+    },
+    {
+      "id": "a4",
+      "kind": "mcq",
+      "prompt": "A NAND gate outputs 0 when…",
+      "options": [
+        "Any input is 0",
+        "All inputs are 1",
+        "All inputs are 0",
+        "Exactly one input is 1"
+      ],
+      "answer": 1,
+      "explanation": "NAND is NOT-AND: the output is 0 only when every input is 1.",
+      "source": "weste-harris-2011"
+    },
+    {
+      "id": "a5",
+      "kind": "true-false",
+      "prompt": "In a CMOS gate the pull-up and pull-down networks are normally both on at the same time.",
+      "answer": false,
+      "explanation": "In a steady state only one network conducts, which is why CMOS draws almost no static current.",
+      "source": "weste-harris-2011"
+    }
+  ]
+}

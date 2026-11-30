@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { applyEngineTarget, useLabLaunch } from "@/components/learn/LabLaunch";
 import { createEngine, useExplorer, type Engine, type ModelParams } from "@/three";
 import { WAFER_NOMINAL } from "@/three/models/fab/wafer.meta";
 import { cn } from "@/lib/utils/cn";
@@ -74,23 +75,31 @@ export function viewFor(step: ProcessStep, values: FlowValues, cell: FabState | 
 
 export function ProcessExplorer() {
   const [values, setValues] = useState<FlowValues>(() => defaultValues());
+  // A lesson can open a given step (see labHref); otherwise start at the first.
+  const launch = useLabLaunch();
+  const [start] = useState(() => Math.max(0, launch.step ? stepIndex(launch.step) : 0));
+  const runner = useRef(new FlowRunner());
+  const [startView] = useState(() => {
+    const v = defaultValues();
+    const st = ALL_STEPS[start].step;
+    return viewFor(st, v, st.model === "process-cell" ? runner.current.after(v, start) : null, 1, st.model === "wafer-test" ? testResult(v) : null);
+  });
   const [engine] = useState<Engine>(() => {
     const e = createEngine();
-    const v = defaultValues();
-    e.api.setModelParams(viewFor(ALL_STEPS[0].step, v, null, 1, null).params, `crystal-growth-${diameterOf(v)}`);
+    e.api.setModelParams(startView.params, startView.modelId);
     return e;
   });
-  const runner = useRef(new FlowRunner());
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(start);
   const [view, setView] = useState<View>("after");
   const [progress, setProgress] = useState(1);
   const [playing, setPlaying] = useState(false);
   const [mode, setMode] = useState<Mode>("beginner");
-  const [visited, setVisited] = useState<Set<number>>(() => new Set([0]));
+  const [visited, setVisited] = useState<Set<number>>(() => new Set([start]));
   const [done, setDone] = useState(false);
   const [ready, setReady] = useState(false);
   const [switching, setSwitching] = useState(false);
   const toggles = useMaterialToggles();
+  const launched = useRef(false);
 
   const { stage, step } = ALL_STEPS[index];
   const isCell = step.model === "process-cell";
@@ -242,14 +251,20 @@ export function ProcessExplorer() {
       lab="process"
       section={MANUFACTURING_SECTION}
       engine={engine}
-      modelId={`crystal-growth-${diameterOf(defaultValues())}`}
+      modelId={startView.modelId}
       note="One example flow (an n-channel transistor with two copper levels). Real flows have hundreds of steps and differ by product and fab."
       viewportLabel={`${step.title}: 3D view`}
       top={top}
       left={left}
       right={right}
       overlay={overlay}
-      onLoaded={() => setReady(true)}
+      onLoaded={() => {
+        setReady(true);
+        if (launch.component && !launched.current) {
+          launched.current = true;
+          applyEngineTarget(engine, { component: launch.component }, 900);
+        }
+      }}
       mobileTabs={[
         { id: "steps", label: "Steps", content: <div className="space-y-3">{stepList}{params}</div> },
         { id: "explain", label: "Explain", content: explain },

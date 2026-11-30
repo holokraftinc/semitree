@@ -1,0 +1,111 @@
+{
+  "slug": "logic-gates-from-transistors",
+  "title": "Logic gates from transistors",
+  "summary": "How pairs of n-type and p-type transistors make NOT, NAND and NOR gates, and why NAND alone can build any circuit.",
+  "category": "chip-architecture",
+  "prerequisites": [
+    "semi:cmos"
+  ],
+  "analogy": "A CMOS gate is two sets of doors: one set connects the output to the power supply, the other to ground. The inputs decide which set is open, and the two are never open at the same time.",
+  "levels": {
+    "beginner": [
+      "A logic gate takes inputs that are 0 or 1 and produces an output that is 0 or 1. A NOT gate flips its input; a NAND gate outputs 0 only when all of its inputs are 1.",
+      "Inside the chip, each gate is made from a few transistors acting as switches. One group of switches connects the output to the supply voltage (a 1), the other connects it to ground (a 0).",
+      "With enough NAND gates you can build any digital circuit at all, including adders and memory."
+    ],
+    "intermediate": [
+      "In CMOS, p-channel transistors form the pull-up network to VDD and n-channel transistors form the pull-down network to ground. For a NAND, the nMOS devices are in series and the pMOS devices in parallel; for a NOR it is the reverse.",
+      "Because one network is always off in a steady state, a CMOS gate draws almost no static current; power is spent mainly when outputs switch (dynamic power ≈ α·C·V²·f).",
+      "CMOS gates are naturally inverting: the cheapest gates are NOT, NAND and NOR. AND and OR need an extra inverter stage."
+    ],
+    "advanced": [
+      "Series transistors add resistance, so a series stack is sized wider to match the drive of a single device. Because hole mobility is lower than electron mobility, pMOS devices are typically sized larger than nMOS for equal drive, which is one reason NAND is preferred over NOR in standard-cell libraries.",
+      "Logical effort gives a compact delay model: d = g·h + p, where g is the gate's logical effort (NAND2 = 4/3, NOR2 = 5/3 for a 2:1 p/n mobility ratio), h the electrical fan-out and p the parasitic delay (Weste and Harris).",
+      "NAND and NOR are functionally complete: any Boolean function can be built from either alone. Synthesis tools map logic onto a library of optimised cells rather than NAND only."
+    ]
+  },
+  "blocks": [
+    {
+      "type": "diagram",
+      "visualKey": "cmos",
+      "caption": "A CMOS inverter: the pMOS pulls up, the nMOS pulls down."
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "logic-nand",
+        "title": "Build the NAND truth table",
+        "kind": "simulation",
+        "summary": "Flip the inputs and watch which transistors conduct.",
+        "lab": {
+          "lab": "logic",
+          "preset": "NAND"
+        },
+        "task": "Try all four input combinations. When is the output 0, and which transistors are on then?"
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "logic-nand-universal",
+        "title": "Make other gates from NAND",
+        "kind": "guided",
+        "summary": "A circuit made only of NAND gates.",
+        "lab": {
+          "lab": "circuits",
+          "preset": "nand-universal"
+        },
+        "task": "Work out which gate this all-NAND circuit behaves like.",
+        "steps": [
+          "Toggle the input switches.",
+          "Write down the lamp's output for each combination.",
+          "Compare it with the truth tables of NOT, AND and OR."
+        ]
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "logic-c1",
+          "kind": "mcq",
+          "prompt": "In a CMOS NAND gate, how are the nMOS transistors connected?",
+          "options": [
+            "In parallel",
+            "In series",
+            "One of each, in a ring",
+            "They are not used"
+          ],
+          "answer": 1,
+          "explanation": "The output is pulled to ground only when every input is 1, so the nMOS pull-down devices are in series; the pMOS pull-ups are in parallel.",
+          "source": "weste-harris-2011"
+        },
+        {
+          "id": "logic-c2",
+          "kind": "true-false",
+          "prompt": "Any digital circuit can be built from NAND gates alone.",
+          "answer": true,
+          "explanation": "NAND is functionally complete: NOT, AND and OR can all be made from NAND gates.",
+          "source": "weste-harris-2011"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "logic-gate",
+    "nand",
+    "cmos",
+    "mosfet"
+  ],
+  "takeaways": [
+    "CMOS gates use a pMOS pull-up network and an nMOS pull-down network that are never on together.",
+    "NAND puts nMOS in series and pMOS in parallel; NOR is the opposite.",
+    "NAND alone can build any logic, which is why it is called universal."
+  ],
+  "references": [
+    "weste-harris-2011",
+    "rabaey-2003"
+  ],
+  "quiz": "chip-architecture-sample",
+  "next": "semi:logic"
+}

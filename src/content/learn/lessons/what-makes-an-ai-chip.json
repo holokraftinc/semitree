@@ -1,0 +1,96 @@
+{
+  "slug": "what-makes-an-ai-chip",
+  "title": "What makes an AI chip different",
+  "summary": "Why neural networks favour chips with thousands of simple multiply-accumulate units, low-precision arithmetic and huge memory bandwidth.",
+  "category": "ai-chips",
+  "prerequisites": [
+    "learn:how-a-processor-runs-an-instruction"
+  ],
+  "analogy": "A general-purpose processor is like a skilled chef who can cook anything, one dish at a time. An AI accelerator is like a factory line of thousands of workers who can only do one simple step, multiply and add, but all at once.",
+  "levels": {
+    "beginner": [
+      "Most of the work in a neural network is the same simple operation repeated billions of times: multiply two numbers and add the result to a running total.",
+      "AI chips put thousands of small multiply-and-add units side by side so they can all work at the same time.",
+      "They also need to feed those units with data very quickly, so memory close to the chip matters as much as the arithmetic."
+    ],
+    "intermediate": [
+      "Neural-network layers boil down to matrix multiplications and convolutions, which are dominated by multiply-accumulate (MAC) operations and are highly parallel.",
+      "Graphics processors (GPUs) run these on thousands of parallel cores with specialised matrix units; dedicated accelerators such as Google's TPU use large arrays of MAC units arranged as a systolic array, where data flows between neighbouring units (Jouppi et al., 2017).",
+      "Inference often uses lower precision (8-bit integers or 16-bit and 8-bit floating point) because the networks tolerate it; smaller numbers need less silicon area, energy and memory bandwidth per operation.",
+      "Training and serving large models need very high memory bandwidth, which is why many accelerators sit next to stacks of high-bandwidth memory (HBM) on a silicon interposer."
+    ],
+    "advanced": [
+      "The roofline model relates attainable performance to arithmetic intensity (operations per byte moved): low-intensity layers are limited by memory bandwidth, high-intensity ones by compute (Hennessy and Patterson).",
+      "Data movement usually costs much more energy than arithmetic: fetching an operand from off-chip DRAM costs orders of magnitude more than a MAC (Sze et al., 2017). Dataflow choices (weight-stationary, output-stationary and so on) aim to maximise on-chip reuse.",
+      "Large accelerators are now reticle-limited or built from several chiplets, and depend on advanced packaging (2.5D interposers, HBM) and high-speed chip-to-chip links. Specific product specifications change rapidly; check vendors' current documentation."
+    ]
+  },
+  "blocks": [
+    {
+      "type": "activity",
+      "activity": {
+        "id": "ai-hbm-package",
+        "title": "Find the HBM stacks next to the processor",
+        "kind": "3d-model",
+        "summary": "High-bandwidth memory placed beside the compute die on an interposer.",
+        "lab": {
+          "lab": "chip",
+          "level": "package",
+          "component": "hbm-1"
+        },
+        "task": "Find the HBM stacks and the interposer they sit on. Why are they placed so close to the compute die?"
+      }
+    },
+    {
+      "type": "diagram",
+      "visualKey": "2-5d",
+      "caption": "A 2.5D package: dies side by side on a silicon interposer."
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "ai-c1",
+          "kind": "mcq",
+          "prompt": "Which operation dominates the computation in a neural network?",
+          "options": [
+            "Sorting",
+            "Multiply-accumulate",
+            "String matching",
+            "Floating-point division"
+          ],
+          "answer": 1,
+          "explanation": "Matrix multiplications and convolutions are built from multiply-accumulate (MAC) operations.",
+          "source": "sze-dnn-2017"
+        },
+        {
+          "id": "ai-c2",
+          "kind": "true-false",
+          "prompt": "Moving data from off-chip memory usually costs more energy than the arithmetic itself.",
+          "answer": true,
+          "explanation": "A DRAM access costs orders of magnitude more energy than a MAC, so accelerators try to reuse data on chip.",
+          "source": "sze-dnn-2017"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "accelerator",
+    "mac",
+    "systolic-array",
+    "hbm",
+    "interposer"
+  ],
+  "takeaways": [
+    "Neural networks are mostly multiply-accumulate operations, which parallelise very well.",
+    "AI chips use many simple MAC units, lower precision and lots of on-chip memory.",
+    "Memory bandwidth and advanced packaging are as important as raw compute."
+  ],
+  "references": [
+    "jouppi-2017",
+    "sze-dnn-2017",
+    "hennessy-patterson-2017"
+  ],
+  "quiz": "ai-chips-sample",
+  "next": "learn:memory-wall"
+}

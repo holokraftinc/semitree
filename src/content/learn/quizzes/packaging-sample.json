@@ -1,0 +1,59 @@
+{
+  "id": "packaging-sample",
+  "title": "Packaging check",
+  "summary": "From wire bonds to chiplets.",
+  "category": "packaging",
+  "sample": true,
+  "questions": [
+    {
+      "id": "g1",
+      "kind": "model",
+      "prompt": "Click the C4 solder bumps that join the silicon interposer to the package substrate.",
+      "modelId": "processor-package",
+      "answer": [
+        "c4-bumps"
+      ],
+      "explanation": "C4 bumps connect the interposer to the package substrate. The much finer microbumps join the dies to the interposer.",
+      "level": "package",
+      "lab": {
+        "lab": "chip",
+        "level": "package",
+        "component": "c4-bumps"
+      }
+    },
+    {
+      "id": "g2",
+      "kind": "mcq",
+      "prompt": "What is a silicon interposer used for?",
+      "options": [
+        "To cool the die",
+        "To connect dies side by side with very fine wiring",
+        "To store data",
+        "To cut the wafer"
+      ],
+      "answer": 1,
+      "explanation": "In 2.5D packaging, dies sit on an interposer whose fine wiring links them, for example a processor and HBM.",
+      "source": "tummala-2001"
+    },
+    {
+      "id": "g3",
+      "kind": "order",
+      "prompt": "Order these from the die outwards in a flip-chip package.",
+      "items": [
+        "Die",
+        "Solder bumps",
+        "Package substrate",
+        "Solder balls (BGA)",
+        "Circuit board"
+      ],
+      "explanation": "Die → bumps → substrate → BGA balls → board."
+    },
+    {
+      "id": "g4",
+      "kind": "true-false",
+      "prompt": "A through-silicon via (TSV) connects the front and back of a die so dies can be stacked.",
+      "answer": true,
+      "explanation": "TSVs are vertical connections through the silicon, used in 3D stacks such as HBM."
+    }
+  ]
+}

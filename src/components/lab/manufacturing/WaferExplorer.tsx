@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { applyEngineTarget, useLabLaunch } from "@/components/learn/LabLaunch";
 import { createEngine, useEngineApi, useExplorer, useModelDefinition, type Engine } from "@/three";
 import { waferLayout } from "@/three/models/fab/waferLayout";
 import { FILM_DRAWN, WAFER_NOMINAL, type WaferSize } from "@/three/models/fab/wafer.meta";
@@ -41,7 +42,16 @@ const initial = (d: WaferSize): WaferSettings => ({ d, dieW: 10, dieH: 10, scrib
 
 export function WaferExplorer() {
   const [engine] = useState<Engine>(() => createEngine());
-  const [s, setS] = useState<WaferSettings>(() => initial(300));
+  const launch = useLabLaunch();
+  // A lesson can open a given size (model wafer-150/200/300), level and part.
+  const [startSize] = useState<WaferSize>(() => (launch.model === "wafer-150" ? 150 : launch.model === "wafer-200" ? 200 : 300));
+  const [s, setS] = useState<WaferSettings>(() => initial(startSize));
+  const launched = useRef(false);
+  const onLoaded = () => {
+    if (launched.current) return;
+    launched.current = true;
+    applyEngineTarget(engine, launch);
+  };
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"beginner" | "engineering">("beginner");
   const modelId = `wafer-${s.d}`;
@@ -95,7 +105,8 @@ export function WaferExplorer() {
       lab="wafer"
       section={MANUFACTURING_SECTION}
       engine={engine}
-      modelId="wafer-300"
+      modelId={`wafer-${startSize}`}
+      onLoaded={onLoaded}
       note="Diameter, die layout and edge exclusion are to scale; thickness and surface layers are exaggerated."
       viewportLabel={`${s.d} mm wafer 3D model`}
       left={left}

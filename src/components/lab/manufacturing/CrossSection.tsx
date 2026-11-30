@@ -22,6 +22,7 @@ export const SECTION_MATERIALS: Array<{ id: RenderMaterial; label: string; color
   { id: "copper", label: "Copper", color: "#c77a48", group: "Metals" },
 ];
 const COLOR = Object.fromEntries(SECTION_MATERIALS.map((m) => [m.id, m.color])) as Record<RenderMaterial, string>;
+export const MATERIAL_LABEL = Object.fromEntries(SECTION_MATERIALS.map((m) => [m.id, m.label])) as Record<RenderMaterial, string>;
 const LABEL = Object.fromEntries(SECTION_MATERIALS.map((m) => [m.id, m.label])) as Record<RenderMaterial, string>;
 
 export function useMaterialToggles() {
@@ -54,6 +55,8 @@ export function CrossSectionView({
   yRange,
   testId,
   highlightChange,
+  onPick,
+  picked,
 }: {
   state: FabState;
   hidden: Set<RenderMaterial>;
@@ -63,6 +66,10 @@ export function CrossSectionView({
   testId?: string;
   /** Outline regions that differ from this state (for the "after" view). */
   highlightChange?: FabState;
+  /** Make regions clickable (used by quiz questions); called with the material clicked. */
+  onPick?(m: RenderMaterial): void;
+  /** Material to outline as picked. */
+  picked?: RenderMaterial | null;
 }) {
   const rects = useMemo(() => sliceRects(state), [state]);
   const [y0, y1] = yRange;
@@ -80,8 +87,24 @@ export function CrossSectionView({
       {label && <figcaption className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{label}</figcaption>}
       <svg viewBox={`0 0 ${WIDTH} ${h}`} className="w-full rounded border border-slate-800 bg-slate-950" role="img" aria-label={`Cross-section${label ? ` ${label.toLowerCase()}` : ""}: ${desc || "nothing shown"}`} data-materials={[...new Set(shown.map((r) => r.m))].join(" ")}>
         {shown.map((r, k) => (
-          <rect key={k} x={r.x0} y={Y(r.y1)} width={r.x1 - r.x0} height={Math.max(0.5, r.y1 - r.y0)} fill={COLOR[r.m]} shapeRendering="crispEdges" data-m={r.m} />
+          <rect
+            key={k}
+            x={r.x0}
+            y={Y(r.y1)}
+            width={r.x1 - r.x0}
+            height={Math.max(0.5, r.y1 - r.y0)}
+            fill={COLOR[r.m]}
+            fillOpacity={picked && picked !== r.m ? 0.55 : 1}
+            shapeRendering="crispEdges"
+            data-m={r.m}
+            onClick={onPick ? () => onPick(r.m) : undefined}
+            className={onPick ? "cursor-pointer" : undefined}
+          />
         ))}
+        {picked &&
+          shown
+            .filter((r) => r.m === picked)
+            .map((r, k) => <rect key={`p${k}`} x={r.x0} y={Y(r.y1)} width={r.x1 - r.x0} height={Math.max(0.5, r.y1 - r.y0)} fill="none" stroke="#5eead4" strokeWidth={5} pointerEvents="none" />)}
         {changed.map((r, k) => (
           <rect key={`c${k}`} x={r.x0} y={Y(r.y1)} width={r.x1 - r.x0} height={Math.max(0.5, r.y1 - r.y0)} fill="none" stroke="#fde047" strokeWidth={4} strokeDasharray="10 6" />
         ))}

@@ -1,0 +1,125 @@
+{
+  "slug": "chip-business-models",
+  "title": "Fabless, foundry, IDM and OSAT",
+  "summary": "The four main ways semiconductor companies organise themselves, and what each one does.",
+  "category": "supply-chain",
+  "prerequisites": [
+    "learn:semiconductor-value-chain"
+  ],
+  "analogy": "A fabless company is like an architect who designs buildings but hires a construction firm (the foundry) to build them. An IDM is a firm that both designs and builds its own buildings.",
+  "levels": {
+    "beginner": [
+      "Some companies design chips and also make them in their own factories. They are called integrated device manufacturers (IDMs).",
+      "Others only design chips and pay a specialist factory, a foundry, to make them. They are called fabless companies.",
+      "After the wafers are made, outsourced assembly and test companies (OSATs) often cut, package and test the chips."
+    ],
+    "intermediate": [
+      "The foundry model, pioneered in the late 1980s, let design companies avoid the huge cost of building fabs. A foundry manufactures designs from many customers using a shared process and design rules (a process design kit, PDK).",
+      "IDMs keep design and manufacturing together, which helps co-optimise process and product; many IDMs also use foundries for some products (a ‘fab-lite’ approach).",
+      "OSATs provide packaging and test services, from wire-bond packages to advanced flip-chip and fan-out packages. Foundries increasingly offer advanced packaging too.",
+      "Design companies also rely on EDA vendors for software and on IP vendors for reusable blocks such as processor cores, memory interfaces and PHYs."
+    ],
+    "advanced": [
+      "The interface between a fabless company and a foundry is the PDK: device models, design rules, parasitic extraction decks and standard-cell and I/O libraries qualified for a given process. Tape-out hands over the layout; the foundry returns wafers, often with wafer-level test data.",
+      "Shared-mask multi-project wafer (MPW) runs let start-ups, universities and small companies prototype at a fraction of the cost of a full mask set.",
+      "Advanced packaging blurs the boundaries: 2.5D and 3D integration need tight co-design across the die designer, foundry and packaging house."
+    ]
+  },
+  "blocks": [
+    {
+      "type": "table",
+      "caption": "Business models at a glance",
+      "columns": [
+        "Model",
+        "Designs chips",
+        "Runs fabs",
+        "Packages and tests"
+      ],
+      "rows": [
+        [
+          "IDM",
+          "Yes",
+          "Yes",
+          "Often in-house"
+        ],
+        [
+          "Fabless",
+          "Yes",
+          "No (uses foundries)",
+          "Usually outsourced"
+        ],
+        [
+          "Foundry",
+          "No (customers' designs)",
+          "Yes",
+          "Sometimes (advanced packaging)"
+        ],
+        [
+          "OSAT",
+          "No",
+          "No",
+          "Yes (specialists)"
+        ]
+      ],
+      "source": "bcg-sia-2021"
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "business-wafer",
+        "title": "Where a foundry's output ends up",
+        "kind": "3d-model",
+        "summary": "A foundry sells processed wafers; each one is cut into many dies for its fabless customers.",
+        "lab": {
+          "lab": "wafer",
+          "model": "wafer-300",
+          "level": "overview"
+        },
+        "task": "Make the die bigger and watch the die count fall. Fewer dies per wafer means each chip costs its designer more."
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "bm-c1",
+          "kind": "mcq",
+          "prompt": "A company that designs chips but has no fab of its own is called…",
+          "options": [
+            "An IDM",
+            "A fabless company",
+            "An OSAT",
+            "A foundry"
+          ],
+          "answer": 1,
+          "explanation": "Fabless companies design chips and use foundries to manufacture them."
+        },
+        {
+          "id": "bm-c2",
+          "kind": "true-false",
+          "prompt": "A foundry mainly manufactures chips designed by other companies.",
+          "answer": true,
+          "explanation": "That is the foundry model: manufacturing for many customers on shared processes."
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "fabless",
+    "foundry",
+    "idm",
+    "osat",
+    "pdk",
+    "tapeout"
+  ],
+  "takeaways": [
+    "IDMs design and make chips; fabless companies design and use foundries.",
+    "OSATs package and test chips for others.",
+    "The PDK is the contract between designers and the foundry."
+  ],
+  "references": [
+    "bcg-sia-2021",
+    "miller-2022"
+  ],
+  "quiz": "supply-chain-sample"
+}

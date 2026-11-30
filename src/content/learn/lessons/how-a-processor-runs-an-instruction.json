@@ -1,0 +1,115 @@
+{
+  "slug": "how-a-processor-runs-an-instruction",
+  "title": "How a processor runs an instruction",
+  "summary": "Fetch, decode, execute, memory and write-back: follow one instruction through a processor core and its caches.",
+  "category": "chip-architecture",
+  "prerequisites": [
+    "semi:architecture"
+  ],
+  "analogy": "A processor is like a kitchen following a recipe card. It fetches the next line of the recipe, works out what it means, does the cooking step, fetches ingredients from the fridge (memory) if needed, and puts the result on the counter (a register) for the next step.",
+  "levels": {
+    "beginner": [
+      "A program is a long list of simple instructions, like ‘add these two numbers’ or ‘load a value from memory’.",
+      "The processor repeats the same cycle for each instruction: fetch it, decode it, execute it, access memory if needed, and write back the result.",
+      "Memory far away from the processor is slow, so processors keep small, fast copies of recently used data close by. These are called caches."
+    ],
+    "intermediate": [
+      "The control unit fetches the instruction from the instruction cache using the program counter, decodes its fields (operation, source and destination registers), and steers the operands from the register file into the arithmetic logic unit (ALU).",
+      "Loads and stores go to the data cache. A hit returns data in a few cycles; a miss goes to the next cache level and, eventually, to DRAM, which can take hundreds of cycles.",
+      "Real processors pipeline these stages so several instructions are in flight at once, and modern cores also issue several instructions per cycle and execute them out of order."
+    ],
+    "advanced": [
+      "The classic five-stage pipeline (IF, ID, EX, MEM, WB) introduces data and control hazards, handled by forwarding, stalls and branch prediction (Hennessy and Patterson).",
+      "Average memory access time = hit time + miss rate × miss penalty, applied at each cache level. Because DRAM latency has improved far more slowly than processor speed (the ‘memory wall’), cache hierarchy design dominates performance for many workloads.",
+      "Multicore chips keep private L1/L2 caches coherent with a protocol (e.g. MESI variants) over an on-chip interconnect such as a ring or mesh, with a shared last-level cache and memory controllers at the edge.",
+      "The explorer's processor is unpipelined and runs a toy six-instruction set so each stage can be seen on its own; it is a teaching model, not a real microarchitecture."
+    ]
+  },
+  "blocks": [
+    {
+      "type": "activity",
+      "activity": {
+        "id": "cpu-cycle",
+        "title": "Step one instruction through a core",
+        "kind": "simulation",
+        "summary": "Run a short program one stage at a time.",
+        "lab": {
+          "lab": "cpu",
+          "level": "fetch"
+        },
+        "task": "Step through a load instruction and watch whether it hits in the L1 data cache or misses to memory.",
+        "steps": [
+          "Press Step to fetch the first instruction.",
+          "Keep stepping and watch the data move between the registers, ALU and caches.",
+          "Find a load that misses the cache and see how far it travels."
+        ]
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "cpu-alu",
+        "title": "Find the ALU",
+        "kind": "3d-model",
+        "summary": "The part of the core that does arithmetic and logic.",
+        "lab": {
+          "lab": "cpu",
+          "level": "overview",
+          "component": "c0-alu"
+        },
+        "task": "Select the ALU in core 0 and read what it does."
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "cpu-c1",
+          "kind": "order",
+          "prompt": "Put the stages of the instruction cycle in order.",
+          "items": [
+            "Fetch",
+            "Decode",
+            "Execute",
+            "Memory access",
+            "Write back"
+          ],
+          "explanation": "This is the classic five-stage order: fetch, decode, execute, memory, write back.",
+          "source": "hennessy-patterson-2017"
+        },
+        {
+          "id": "cpu-c2",
+          "kind": "mcq",
+          "prompt": "Why do processors have caches?",
+          "options": [
+            "To store the operating system permanently",
+            "To keep recently used data close, because main memory is slow",
+            "To cool the processor",
+            "To translate programs into machine code"
+          ],
+          "answer": 1,
+          "explanation": "DRAM takes many cycles to respond, so small fast caches near the core keep recently used instructions and data.",
+          "source": "hennessy-patterson-2017"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "alu",
+    "cache",
+    "instruction-cycle",
+    "register",
+    "memory-wall"
+  ],
+  "takeaways": [
+    "Every instruction goes through fetch, decode, execute, memory and write-back.",
+    "Caches hide the long delay of main memory by keeping recently used data close to the core.",
+    "Real cores overlap these stages (pipelining) and run several instructions at once."
+  ],
+  "references": [
+    "hennessy-patterson-2017",
+    "wulf-mckee-1995"
+  ],
+  "quiz": "chip-architecture-sample",
+  "next": "learn:logic-gates-from-transistors"
+}

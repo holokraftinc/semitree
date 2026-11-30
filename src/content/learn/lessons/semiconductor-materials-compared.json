@@ -1,0 +1,138 @@
+{
+  "slug": "semiconductor-materials-compared",
+  "title": "Semiconductor materials compared",
+  "summary": "Silicon, germanium, gallium arsenide, gallium nitride and silicon carbide: what their bandgaps mean and where each one is used.",
+  "category": "materials",
+  "prerequisites": [
+    "semi:bandgap"
+  ],
+  "analogy": "Think of the bandgap as the height of a step an electron must climb before it can carry current. A low step (germanium) is easy to climb even by heat alone; a tall step (gallium nitride, silicon carbide) needs much more energy, so the material keeps blocking current at high voltage and temperature.",
+  "levels": {
+    "beginner": [
+      "Most chips are made of silicon, but it is not the only semiconductor. Different materials are good at different jobs.",
+      "The most important difference is the bandgap: how much energy an electron needs before it can move freely and carry current. Materials with a small bandgap switch easily; materials with a large bandgap can handle high voltages and heat.",
+      "Silicon sits in the middle. It is cheap, plentiful (it comes from sand), forms an excellent natural insulator (silicon dioxide) on its surface, and can be made as huge, nearly perfect crystals. That is why almost all processors and memory use it."
+    ],
+    "intermediate": [
+      "At room temperature (300 K) the bandgaps are approximately: germanium 0.66 eV, silicon 1.12 eV, gallium arsenide 1.42 eV, 4H silicon carbide about 3.3 eV and gallium nitride about 3.4 eV (values from standard references such as Sze and Ng).",
+      "Silicon and germanium have an indirect bandgap, so they emit light poorly. Gallium arsenide and gallium nitride have a direct bandgap and are used for LEDs and lasers; GaN made blue and white LEDs practical.",
+      "Wide-bandgap materials (SiC, GaN) tolerate much higher electric fields before breaking down, so power transistors made from them can block high voltages in a thinner layer, with lower losses. They are used in electric-vehicle inverters, fast chargers and RF amplifiers.",
+      "Gallium arsenide has higher electron mobility than silicon, which helps high-frequency (RF) circuits, but it is costlier, wafers are smaller and it lacks a good native oxide for MOS transistors."
+    ],
+    "advanced": [
+      "The intrinsic carrier concentration scales roughly as exp(−Eg/2kT), so a wider bandgap means far fewer thermally generated carriers and lower leakage at high temperature. This is why SiC devices can operate well above the temperatures where silicon devices fail.",
+      "Breakdown field rises steeply with bandgap: roughly 0.3 MV/cm for silicon versus about 3 MV/cm for 4H-SiC. For a given blocking voltage the drift layer can be about ten times thinner and more heavily doped, which lowers on-resistance substantially.",
+      "Silicon's dominance in logic comes from manufacturing as much as physics: 300 mm dislocation-free Czochralski crystals, the high-quality Si/SiO₂ interface (now with high-k dielectrics on top), mature doping and decades of process knowledge. Compound semiconductors are usually grown epitaxially, often on foreign substrates (GaN on Si or SiC), which brings lattice-mismatch defects that must be managed.",
+      "Germanium and SiGe return inside silicon chips: SiGe in the source and drain strains p-channel transistors to raise hole mobility, and SiGe layers are the sacrificial layers in nanosheet stacks."
+    ]
+  },
+  "blocks": [
+    {
+      "type": "table",
+      "caption": "Approximate room-temperature bandgaps and typical uses",
+      "columns": [
+        "Material",
+        "Bandgap (eV, 300 K)",
+        "Gap type",
+        "Typical uses"
+      ],
+      "rows": [
+        [
+          "Germanium (Ge)",
+          "0.66",
+          "Indirect",
+          "Early transistors, infrared detectors, SiGe strain layers"
+        ],
+        [
+          "Silicon (Si)",
+          "1.12",
+          "Indirect",
+          "Logic, memory, most power and analog chips, solar cells"
+        ],
+        [
+          "Gallium arsenide (GaAs)",
+          "1.42",
+          "Direct",
+          "RF front ends, lasers, high-efficiency solar cells"
+        ],
+        [
+          "Silicon carbide (4H-SiC)",
+          "≈ 3.3",
+          "Indirect",
+          "High-voltage power devices (EV inverters, chargers)"
+        ],
+        [
+          "Gallium nitride (GaN)",
+          "≈ 3.4",
+          "Direct",
+          "Blue and white LEDs, RF amplifiers, fast power switches"
+        ]
+      ],
+      "source": "sze-ng-2007"
+    },
+    {
+      "type": "diagram",
+      "visualKey": "energy-bands",
+      "caption": "Bands and the gap between them. The wider the gap, the more energy it takes to free an electron."
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "materials-crystal-growth",
+        "title": "Watch a silicon crystal grow",
+        "kind": "animation",
+        "summary": "Silicon's big advantage is that it can be grown as one huge, nearly perfect crystal.",
+        "lab": {
+          "lab": "process",
+          "step": "growth"
+        },
+        "task": "Press Play and watch the single-crystal ingot grow from the melt. Note how wide and long it is."
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "mat-c1",
+          "kind": "mcq",
+          "prompt": "Which of these has the widest bandgap?",
+          "options": [
+            "Germanium",
+            "Silicon",
+            "Gallium arsenide",
+            "Gallium nitride"
+          ],
+          "answer": 3,
+          "explanation": "GaN's bandgap is about 3.4 eV, against 1.12 eV for silicon and 0.66 eV for germanium.",
+          "source": "sze-ng-2007"
+        },
+        {
+          "id": "mat-c2",
+          "kind": "true-false",
+          "prompt": "Silicon is a good material for LEDs because it has a direct bandgap.",
+          "answer": false,
+          "explanation": "Silicon's bandgap is indirect, so it emits light very inefficiently. Direct-gap materials such as GaN and GaAs are used for LEDs and lasers.",
+          "source": "sze-ng-2007"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "semiconductor",
+    "bandgap",
+    "wide-bandgap",
+    "czochralski"
+  ],
+  "takeaways": [
+    "The bandgap sets how easily a material conducts, how much voltage and heat it tolerates, and whether it emits light well.",
+    "Silicon wins for logic and memory because of cost, crystal quality and its excellent oxide, not because it is best at everything.",
+    "Wide-bandgap SiC and GaN dominate where high voltage, high temperature or high frequency matter."
+  ],
+  "references": [
+    "sze-ng-2007",
+    "streetman-2015",
+    "kittel-2005"
+  ],
+  "quiz": "materials-sample",
+  "next": "semi:silicon"
+}

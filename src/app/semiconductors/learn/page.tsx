@@ -5,11 +5,13 @@ import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { Card } from "@/components/ui/Card";
 import { LEARNING_PATHS, lessonsOfPath } from "@/lib/knowledge/semi-lessons";
 import { pageMeta } from "@/lib/seo";
+import { LAB_ENABLED } from "@/lib/features";
+import { CATEGORIES, categoryCounts, categoryHref, GLOSSARY, QUIZZES } from "@/lib/learn/curriculum";
 
 export const metadata: Metadata = pageMeta({
   title: "Semiconductor learning paths",
   description:
-    "Structured semiconductor learning paths: fundamentals, chip manufacturing, IC design flow, and advanced packaging.",
+    "Semiconductor learning in ten categories, from fundamentals and materials to manufacturing, chip design, packaging and AI chips, with lessons that open interactive 3D labs.",
   path: "/semiconductors/learn",
 });
 
@@ -26,10 +28,50 @@ export default function SemiconductorLearnPage() {
         />
         <h1 className="text-3xl font-bold tracking-tight">Learn semiconductors</h1>
         <p className="max-w-2xl text-muted-foreground">
-          Four structured paths from first principles to advanced packaging.
-          Each lesson links to the next, so you always know where to go.
+          Ten categories, each with learning paths, modules, lessons, lab activities and a quiz. Lessons explain each idea at beginner, intermediate and
+          advanced level and open the matching 3D lab at the right model, part or process step.
+        </p>
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          <Link href="/semiconductors/glossary/" className="font-medium text-brand hover:underline">
+            Glossary · {GLOSSARY.length} terms →
+          </Link>
+          <Link href="/semiconductors/learn/quiz/" className="font-medium text-brand hover:underline">
+            Quizzes · {QUIZZES.length} →
+          </Link>
+          {LAB_ENABLED && (
+            <Link href="/lab/" className="font-medium text-brand hover:underline">
+              3D lab →
+            </Link>
+          )}
         </p>
       </div>
+
+      <section aria-labelledby="categories-h" className="space-y-4">
+        <h2 id="categories-h" className="text-xl font-semibold tracking-tight">
+          Categories
+        </h2>
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="categories">
+          {CATEGORIES.map((c) => {
+            const n = categoryCounts(c);
+            return (
+              <li key={c.id}>
+                <Link href={categoryHref(c.id)} className="group block h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <Card className="h-full p-5 transition-colors group-hover:border-brand/50">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand/10 font-mono font-semibold text-brand">{c.letter}</span>
+                      <span className="font-semibold text-foreground group-hover:text-brand">{c.title}</span>
+                    </div>
+                    <p className="mt-2 text-sm text-muted-foreground">{c.summary}</p>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      {n.modules} modules · {n.lessons} lessons · {n.activities + n.quizzes} activities and quizzes
+                    </p>
+                  </Card>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
 
       {/* Flagship connected journey */}
       <Link
@@ -47,6 +89,10 @@ export default function SemiconductorLearnPage() {
         <p className="mt-3 text-sm font-medium text-brand">Explore the journey →</p>
       </Link>
 
+      <div className="space-y-1">
+        <h2 className="text-xl font-semibold tracking-tight">Core lesson paths</h2>
+        <p className="max-w-2xl text-sm text-muted-foreground">The original step-by-step paths. Their lessons also appear in the categories above.</p>
+      </div>
       <ol className="space-y-6">
         {LEARNING_PATHS.map((path, i) => {
           const lessons = lessonsOfPath(path.id);

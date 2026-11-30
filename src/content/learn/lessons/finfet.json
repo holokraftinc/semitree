@@ -1,0 +1,102 @@
+{
+  "slug": "finfet",
+  "title": "FinFET: standing the channel up",
+  "summary": "Why planar transistors ran into trouble at short lengths, and how wrapping the gate around a vertical fin restored control.",
+  "category": "transistors",
+  "prerequisites": [
+    "learn:transistor-as-a-switch"
+  ],
+  "analogy": "Controlling a planar channel from the top is like pressing a garden hose shut with one finger: at short lengths water still sneaks through underneath. A FinFET is like gripping the hose from three sides with your whole hand.",
+  "levels": {
+    "beginner": [
+      "As transistors shrank, the source and drain came so close together that the gate could no longer fully switch the channel off. Current leaked even when the transistor was meant to be off.",
+      "The FinFET solves this by turning the channel into a thin vertical fin of silicon. The gate wraps over the top and both sides of the fin, so it controls the channel much more tightly.",
+      "FinFETs have been the main transistor in leading-edge chips since the early 2010s, from roughly the 22 nm and 16 nm generations to the 3 nm class."
+    ],
+    "intermediate": [
+      "In a planar MOSFET the gate controls the channel from one side only. At short gate lengths the drain's electric field also lowers the barrier at the source (drain-induced barrier lowering), so the threshold voltage drops and leakage rises.",
+      "A FinFET's channel is a fin a few nanometres wide. Because the gate covers three sides and the fin is thin, every part of the channel is close to the gate, which keeps the subthreshold swing close to its 60 mV/decade limit.",
+      "The effective width of one fin is about twice the fin height plus the fin width. Designers add drive strength in whole fins, so widths are quantised."
+    ],
+    "advanced": [
+      "The concept traces to double-gate devices such as Hisamoto's 1989 DELTA transistor and the self-aligned FinFET reported by Hisamoto et al. in 2000; it entered high-volume production in 2011–2012 (Intel's 22 nm ‘tri-gate’).",
+      "Electrostatic control is often described by a natural length λ that shrinks with thinner bodies and more gates; good short-channel behaviour needs a gate length several times λ. Thin fins give a smaller λ than a planar device's depletion depth.",
+      "Fin-based processes bring their own challenges: fin width and height variation, fin patterning by multiple patterning or spacer-based methods, self-heating in narrow fins, and the parasitic capacitance of the gate wrapping the fin.",
+      "Fin dimensions, counts and pitches differ between foundries and nodes; node names such as ‘5 nm’ are marketing labels, not a physical gate length."
+    ]
+  },
+  "blocks": [
+    {
+      "type": "activity",
+      "activity": {
+        "id": "finfet-model",
+        "title": "Explore a FinFET in 3D",
+        "kind": "3d-model",
+        "summary": "Fins, the gate that wraps them, spacers, source and drain.",
+        "lab": {
+          "lab": "transistors",
+          "model": "finfet",
+          "component": "fins"
+        },
+        "task": "Find the fins, then cut the model open and see how the gate covers three sides of each fin."
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "finfet-vs-planar",
+        "title": "Compare with a planar transistor",
+        "kind": "guided",
+        "summary": "Switch architectures and compare the gate coverage.",
+        "lab": {
+          "lab": "transistors",
+          "model": "planar-mosfet",
+          "component": "channel"
+        },
+        "task": "Compare where the gate touches the channel in the planar device and in the FinFET.",
+        "steps": [
+          "Select the channel of the planar MOSFET.",
+          "Switch to FinFET and select the fins.",
+          "Use the cutaway to compare how much of each channel the gate surrounds."
+        ]
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "fin-c1",
+          "kind": "mcq",
+          "prompt": "Why does a FinFET leak less than a planar transistor of the same short length?",
+          "options": [
+            "It uses a thicker gate oxide",
+            "The gate surrounds the channel on three sides, giving it better control",
+            "It runs at a higher voltage",
+            "Its fins are made of copper"
+          ],
+          "answer": 1,
+          "explanation": "Covering three sides of a thin fin keeps the whole channel close to the gate, which suppresses short-channel leakage.",
+          "source": "hu-2010"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "finfet",
+    "short-channel-effects",
+    "leakage",
+    "gate-dielectric"
+  ],
+  "takeaways": [
+    "Planar transistors lost gate control at short lengths, so leakage rose.",
+    "A FinFET's gate wraps three sides of a thin fin, restoring control.",
+    "Drive strength in a FinFET comes in whole fins."
+  ],
+  "references": [
+    "hisamoto-2000",
+    "hu-2010",
+    "irds"
+  ],
+  "quiz": "transistors-sample",
+  "next": "learn:gate-all-around"
+}

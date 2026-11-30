@@ -1,0 +1,76 @@
+{
+  "id": "transistors-sample",
+  "title": "Transistor technology check",
+  "summary": "Switching, FinFETs and gate-all-around.",
+  "category": "transistors",
+  "sample": true,
+  "questions": [
+    {
+      "id": "t1",
+      "kind": "mcq",
+      "prompt": "What does the threshold voltage describe?",
+      "options": [
+        "The maximum drain current",
+        "The gate voltage at which a conducting channel forms",
+        "The voltage that destroys the gate",
+        "The supply voltage of the chip"
+      ],
+      "answer": 1,
+      "explanation": "Above Vth the surface inverts and a channel connects source and drain.",
+      "source": "hu-2010"
+    },
+    {
+      "id": "t2",
+      "kind": "order",
+      "prompt": "Order these architectures from earliest to latest in mainstream production.",
+      "items": [
+        "Planar MOSFET",
+        "FinFET",
+        "Nanosheet (gate-all-around)"
+      ],
+      "explanation": "Planar → FinFET (from about 22 nm-class) → nanosheet (3 nm and 2 nm-class).",
+      "source": "irds"
+    },
+    {
+      "id": "t3",
+      "kind": "model",
+      "prompt": "Click the fins of this FinFET.",
+      "modelId": "finfet",
+      "answer": [
+        "fins",
+        "fin-1",
+        "fin-2",
+        "fin-3"
+      ],
+      "explanation": "The fins are the vertical silicon channels that the gate wraps on three sides.",
+      "level": "device",
+      "lab": {
+        "lab": "transistors",
+        "model": "finfet",
+        "component": "fins"
+      }
+    },
+    {
+      "id": "t4",
+      "kind": "true-false",
+      "prompt": "In a nanosheet transistor the gate surrounds each sheet on all sides.",
+      "answer": true,
+      "explanation": "That is what gate-all-around means.",
+      "source": "loubet-2017"
+    },
+    {
+      "id": "t5",
+      "kind": "mcq",
+      "prompt": "Why did the industry move from planar transistors to FinFETs?",
+      "options": [
+        "To use less silicon",
+        "Because the gate lost control of very short planar channels, raising leakage",
+        "To make transistors larger",
+        "Because copper could not be used"
+      ],
+      "answer": 1,
+      "explanation": "Short-channel effects raised leakage; wrapping the gate around a fin restored control.",
+      "source": "hu-2010"
+    }
+  ]
+}

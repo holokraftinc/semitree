@@ -1,0 +1,56 @@
+{
+  "id": "testing-sample",
+  "title": "Testing check",
+  "summary": "Inspection, probing and yield.",
+  "category": "testing",
+  "sample": true,
+  "questions": [
+    {
+      "id": "h1",
+      "kind": "mcq",
+      "prompt": "What does a probe card do?",
+      "options": [
+        "Polishes the wafer",
+        "Makes temporary electrical contact with each die so it can be tested",
+        "Packages the die",
+        "Exposes the resist"
+      ],
+      "answer": 1,
+      "explanation": "The probe card's needles touch each die's pads so the tester can run it.",
+      "source": "bushnell-agrawal-2000"
+    },
+    {
+      "id": "h2",
+      "kind": "true-false",
+      "prompt": "Dies cut off by the wafer edge are counted as good dies.",
+      "answer": false,
+      "explanation": "Incomplete edge dies cannot work and are not counted as good."
+    },
+    {
+      "id": "h3",
+      "kind": "order",
+      "prompt": "Order the wafer test flow.",
+      "items": [
+        "Inspect for defects",
+        "Classify the defects",
+        "Probe every die",
+        "Sort the dies into bins"
+      ],
+      "explanation": "Inspection and review find defects; electrical probing then classifies each die."
+    },
+    {
+      "id": "h4",
+      "kind": "mcq",
+      "prompt": "In the simple Poisson yield model Y = e^(−D·A), what happens to yield when the die area doubles?",
+      "options": [
+        "It doubles",
+        "It stays the same",
+        "It falls",
+        "It becomes zero"
+      ],
+      "answer": 2,
+      "explanation": "A larger die is more likely to contain a killer defect, so yield falls.",
+      "source": "bushnell-agrawal-2000"
+    }
+  ]
+}

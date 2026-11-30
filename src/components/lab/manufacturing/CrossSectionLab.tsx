@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useLabLaunch } from "@/components/learn/LabLaunch";
 import { ALL_STEPS, FlowRunner, STAGES, defaultValues } from "@/lib/lab/fab/flow";
 import { LabButton } from "../engine/ui";
 import { LabNav, PanelHeading } from "../electronics/LabNav";
@@ -18,7 +19,9 @@ const FAB_STEPS = ALL_STEPS.map((s, i) => ({ ...s, i })).filter((s) => s.step.fa
 export function CrossSectionLab() {
   const runner = useRef(new FlowRunner(128));
   const values = useMemo(() => defaultValues(), []);
-  const [k, setK] = useState(0);
+  // A lesson can open a given step (see labHref).
+  const launch = useLabLaunch();
+  const [k, setK] = useState(() => Math.max(0, FAB_STEPS.findIndex((s) => s.step.id === launch.step)));
   const toggles = useMaterialToggles();
   const cur = FAB_STEPS[k];
   const before = useMemo(() => runner.current.after(values, cur.i - 1), [values, cur.i]);

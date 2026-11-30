@@ -1,0 +1,539 @@
+{
+  "silicon": {
+    "quiz": "manufacturing-sample",
+    "activities": [
+      {
+        "id": "x-silicon",
+        "title": "Load the polysilicon charge",
+        "kind": "3d-model",
+        "summary": "Ultra-pure polysilicon chunks in the crystal puller.",
+        "lab": {
+          "lab": "process",
+          "step": "feedstock"
+        },
+        "task": "Select the feedstock chunks and read how they were purified."
+      }
+    ]
+  },
+  "ingot": {
+    "quiz": "manufacturing-sample",
+    "activities": [
+      {
+        "id": "x-ingot",
+        "title": "Grow the ingot",
+        "kind": "animation",
+        "summary": "The Czochralski process in 3D.",
+        "lab": {
+          "lab": "process",
+          "step": "growth"
+        },
+        "task": "Change the pull rate and see how it affects the crystal."
+      }
+    ]
+  },
+  "wafer": {
+    "quiz": "manufacturing-sample",
+    "activities": [
+      {
+        "id": "x-wafer",
+        "title": "Explore a wafer in 3D",
+        "kind": "3d-model",
+        "summary": "Dies, notch, edge and thickness.",
+        "lab": {
+          "lab": "wafer",
+          "model": "wafer-300"
+        },
+        "task": "Switch between 150, 200 and 300 mm and compare the die counts."
+      },
+      {
+        "id": "x-wafer-slice",
+        "title": "Slice and polish",
+        "kind": "animation",
+        "summary": "Wire saw, edge rounding, lapping, etching and polishing.",
+        "lab": {
+          "lab": "process",
+          "step": "slice"
+        },
+        "task": "Change the kerf and see how many wafers come from the ingot."
+      }
+    ]
+  },
+  "oxidation": {
+    "quiz": "manufacturing-sample",
+    "activities": [
+      {
+        "id": "x-ox",
+        "title": "Grow an oxide",
+        "kind": "simulation",
+        "summary": "Deal–Grove oxidation in the process explorer.",
+        "lab": {
+          "lab": "process",
+          "step": "oxidize"
+        },
+        "task": "Compare wet and dry oxidation at the same temperature and time."
+      }
+    ]
+  },
+  "deposition": {
+    "quiz": "manufacturing-sample",
+    "activities": [
+      {
+        "id": "x-dep",
+        "title": "Compare deposition techniques",
+        "kind": "simulation",
+        "summary": "LPCVD, ALD, PECVD and PVD on the same structure.",
+        "lab": {
+          "lab": "process",
+          "step": "spacer-film"
+        },
+        "task": "Switch the technique and compare how evenly the film coats the gate's sides."
+      }
+    ]
+  },
+  "photoresist": {
+    "quiz": "manufacturing-sample",
+    "activities": [
+      {
+        "id": "x-resist",
+        "title": "Spin-coat the resist",
+        "kind": "simulation",
+        "summary": "Spin speed sets the resist thickness.",
+        "lab": {
+          "lab": "process",
+          "step": "coat"
+        },
+        "task": "Change the spin speed and read the resist thickness."
+      }
+    ]
+  },
+  "lithography": {
+    "quiz": "manufacturing-sample",
+    "activities": [
+      {
+        "id": "x-litho",
+        "title": "Open the photolithography lab",
+        "kind": "guided",
+        "summary": "Align, expose and develop with different light sources.",
+        "lab": {
+          "lab": "process",
+          "step": "expose"
+        },
+        "task": "Expose with i-line, KrF and ArF light and compare the printed opening.",
+        "steps": [
+          "Change the light source and the numerical aperture.",
+          "Look at the exposed resist in the cross-section.",
+          "Go to Develop and see the pattern that remains."
+        ]
+      },
+      {
+        "id": "x-litho-gate",
+        "title": "Can it print the gate?",
+        "kind": "simulation",
+        "summary": "The gate is the smallest feature in the example flow.",
+        "lab": {
+          "lab": "process",
+          "step": "gate-pattern"
+        },
+        "task": "Try printing the gate with i-line light, then with ArF."
+      }
+    ]
+  },
+  "etching": {
+    "quiz": "manufacturing-sample",
+    "activities": [
+      {
+        "id": "x-etch",
+        "title": "Dry versus wet etch",
+        "kind": "simulation",
+        "summary": "Anisotropic plasma etch against isotropic HF.",
+        "lab": {
+          "lab": "process",
+          "step": "etch-oxide"
+        },
+        "task": "Switch between dry and wet etch and look for undercut beneath the resist."
+      },
+      {
+        "id": "x-etch-section",
+        "title": "See the etch in cross-section",
+        "kind": "guided",
+        "summary": "The same cut before and after the oxide etch, drawn at true horizontal and vertical scale.",
+        "lab": {
+          "lab": "cross-section",
+          "step": "etch-oxide"
+        },
+        "task": "Compare the two sections: where did the oxide go, and what protected the rest?",
+        "steps": [
+          "Look at the Before section: resist covers part of the oxide.",
+          "Look at the After section: the dashed outline shows what changed.",
+          "Switch off the photoresist in the Materials list to see the oxide underneath."
+        ]
+      }
+    ]
+  },
+  "ion-implantation": {
+    "quiz": "manufacturing-sample",
+    "activities": [
+      {
+        "id": "x-implant",
+        "title": "Implant the source and drain",
+        "kind": "simulation",
+        "summary": "Dopant, energy and dose, with a doping profile.",
+        "lab": {
+          "lab": "process",
+          "step": "sd-implant"
+        },
+        "task": "Change the energy and watch the junction depth in the doping chart."
+      }
+    ]
+  },
+  "cmp": {
+    "quiz": "manufacturing-sample",
+    "activities": [
+      {
+        "id": "x-cmp",
+        "title": "Polish the wafer flat",
+        "kind": "animation",
+        "summary": "CMP flattens the deposited oxide.",
+        "lab": {
+          "lab": "process",
+          "step": "planarize"
+        },
+        "task": "Change the pressure and time and see how much oxide is removed."
+      }
+    ]
+  },
+  "metallization": {
+    "quiz": "manufacturing-sample",
+    "activities": [
+      {
+        "id": "x-metal",
+        "title": "Build the copper wiring",
+        "kind": "animation",
+        "summary": "Damascene copper: trench, barrier, plating and CMP.",
+        "lab": {
+          "lab": "process",
+          "step": "m1-trench"
+        },
+        "task": "Step from the trench etch through plating and CMP."
+      },
+      {
+        "id": "x-metal-stack",
+        "title": "See a full wiring stack",
+        "kind": "3d-model",
+        "summary": "Eight metal levels above the transistors.",
+        "lab": {
+          "lab": "chip",
+          "level": "die"
+        },
+        "task": "Explode the stack and compare the metal levels."
+      }
+    ]
+  },
+  "metrology": {
+    "activities": [
+      {
+        "id": "x-metrology",
+        "title": "Scan for defects",
+        "kind": "animation",
+        "summary": "Optical inspection of the finished wafer.",
+        "lab": {
+          "lab": "process",
+          "step": "inspect"
+        },
+        "task": "Change the defect density and watch the inspection."
+      }
+    ]
+  },
+  "wafer-test": {
+    "quiz": "testing-sample",
+    "activities": [
+      {
+        "id": "x-probe",
+        "title": "Probe every die",
+        "kind": "animation",
+        "summary": "A probe card tests each die and fills the wafer map.",
+        "lab": {
+          "lab": "process",
+          "step": "probe"
+        },
+        "task": "Press Play, then change the die size and compare the yield."
+      }
+    ]
+  },
+  "introduction-to-semiconductor-testing": {
+    "quiz": "testing-sample",
+    "activities": [
+      {
+        "id": "x-bins",
+        "title": "Read a wafer map",
+        "kind": "3d-model",
+        "summary": "Pass, fail and parametric bins.",
+        "lab": {
+          "lab": "process",
+          "step": "bins"
+        },
+        "task": "Compare the measured yield with the Poisson estimate."
+      }
+    ]
+  },
+  "mosfet": {
+    "quiz": "transistors-sample",
+    "activities": [
+      {
+        "id": "x-mosfet",
+        "title": "Explore a planar MOSFET",
+        "kind": "3d-model",
+        "summary": "Source, drain, gate, gate dielectric and channel.",
+        "lab": {
+          "lab": "transistors",
+          "model": "planar-mosfet",
+          "component": "gate"
+        },
+        "task": "Find each part, then cut the model open."
+      },
+      {
+        "id": "x-mosfet-switch",
+        "title": "Switch it on",
+        "kind": "simulation",
+        "summary": "Gate voltage, channel and current.",
+        "lab": {
+          "lab": "switching",
+          "preset": "off"
+        },
+        "task": "Raise the gate voltage until the channel forms."
+      }
+    ],
+    "levels": {
+      "beginner": [
+        "A MOSFET is a switch with no moving parts. Put a voltage on the gate and current can flow between the source and the drain; remove it and the current stops.",
+        "The gate never touches the silicon: a very thin insulating layer separates them. The gate's electric field alone pulls charges to the surface and opens the path."
+      ],
+      "advanced": [
+        "Long-channel saturation current: I_D ≈ ½·μ·C_ox·(W/L)·(V_GS − V_th)². At short lengths velocity saturation and DIBL modify this, and the subthreshold swing is limited to about 60 mV/decade at 300 K (Hu; Sze and Ng).",
+        "Modern devices use high-k/metal-gate stacks, strain engineering and multi-gate geometries (FinFET, nanosheet) to keep electrostatic control as gate lengths shrink."
+      ]
+    }
+  },
+  "cmos": {
+    "quiz": "transistors-sample",
+    "activities": [
+      {
+        "id": "x-cmos",
+        "title": "See CMOS inside a gate",
+        "kind": "simulation",
+        "summary": "Which transistors conduct in an inverter.",
+        "lab": {
+          "lab": "logic",
+          "preset": "NOT"
+        },
+        "task": "Flip the input and watch the pMOS and nMOS take turns."
+      }
+    ],
+    "levels": {
+      "beginner": [
+        "CMOS pairs two kinds of transistor that do opposite things. When one is on, the other is off, so the output is always connected to either the supply or ground, and almost no current is wasted."
+      ],
+      "advanced": [
+        "Dynamic power ≈ α·C·V²·f dominates in active logic; static power comes from subthreshold and gate leakage. Supply-voltage scaling stalled near 0.7–1 V as Vth could not fall further without excessive leakage, ending classic Dennard scaling (Dennard et al., 1974)."
+      ]
+    }
+  },
+  "logic": {
+    "quiz": "chip-architecture-sample",
+    "activities": [
+      {
+        "id": "x-logic",
+        "title": "Build gate truth tables",
+        "kind": "simulation",
+        "summary": "NOT to XNOR in the logic gate builder.",
+        "lab": {
+          "lab": "logic",
+          "preset": "AND"
+        },
+        "task": "Fill in the truth table for each gate."
+      },
+      {
+        "id": "x-adder",
+        "title": "Build a full adder",
+        "kind": "simulation",
+        "summary": "Gates combined into arithmetic.",
+        "lab": {
+          "lab": "circuits",
+          "preset": "full-adder"
+        },
+        "task": "Check that the adder gives the right sum and carry for all inputs."
+      }
+    ]
+  },
+  "integrated-circuit": {
+    "quiz": "chip-architecture-sample",
+    "activities": [
+      {
+        "id": "x-ic",
+        "title": "Zoom into a chip",
+        "kind": "guided",
+        "summary": "From the package to one transistor.",
+        "lab": {
+          "lab": "chip",
+          "level": "package"
+        },
+        "task": "Descend through the six levels of the chip explorer."
+      }
+    ],
+    "levels": {
+      "beginner": [
+        "An integrated circuit puts billions of transistors and the wires between them on one small piece of silicon, all made at the same time, instead of wiring separate parts together by hand."
+      ]
+    }
+  },
+  "architecture": {
+    "quiz": "chip-architecture-sample",
+    "activities": [
+      {
+        "id": "x-arch",
+        "title": "Explore a four-core processor",
+        "kind": "3d-model",
+        "summary": "Cores, caches, ring bus and memory controller.",
+        "lab": {
+          "lab": "cpu",
+          "level": "overview"
+        },
+        "task": "Find the shared L3 cache and the memory controller."
+      }
+    ]
+  },
+  "doping": {
+    "quiz": "fundamentals-sample",
+    "activities": [
+      {
+        "id": "x-doping",
+        "title": "Implant and read the profile",
+        "kind": "simulation",
+        "summary": "Donors and acceptors against depth.",
+        "lab": {
+          "lab": "process",
+          "step": "sd-implant"
+        },
+        "task": "Change the dopant and dose and see the junction move."
+      }
+    ]
+  },
+  "pn-junction": {
+    "quiz": "fundamentals-sample",
+    "activities": [
+      {
+        "id": "x-junction",
+        "title": "Find the junction depth",
+        "kind": "simulation",
+        "summary": "Where donors equal acceptors after the anneal.",
+        "lab": {
+          "lab": "process",
+          "step": "anneal"
+        },
+        "task": "Change the anneal temperature and time and watch the junction deepen."
+      }
+    ]
+  },
+  "flip-chip": {
+    "quiz": "packaging-sample",
+    "activities": [
+      {
+        "id": "x-flip",
+        "title": "Explode a flip-chip package",
+        "kind": "3d-model",
+        "summary": "Bumps, underfill and substrate.",
+        "lab": {
+          "lab": "chip",
+          "level": "package",
+          "component": "c4-bumps"
+        },
+        "task": "Select the C4 bumps and the underfill around them."
+      }
+    ]
+  },
+  "substrate": {
+    "quiz": "packaging-sample",
+    "activities": [
+      {
+        "id": "x-sub",
+        "title": "Find the package substrate",
+        "kind": "3d-model",
+        "summary": "Build-up layers around a core.",
+        "lab": {
+          "lab": "chip",
+          "level": "package",
+          "component": "substrate"
+        },
+        "task": "Explode the package and identify the substrate layers."
+      }
+    ]
+  },
+  "2-5d": {
+    "quiz": "packaging-sample",
+    "activities": [
+      {
+        "id": "x-25d",
+        "title": "See an interposer",
+        "kind": "3d-model",
+        "summary": "A compute die and HBM side by side.",
+        "lab": {
+          "lab": "chip",
+          "level": "package",
+          "component": "interposer"
+        },
+        "task": "Select the interposer, then its TSVs."
+      }
+    ]
+  },
+  "hbm": {
+    "quiz": "ai-chips-sample",
+    "activities": [
+      {
+        "id": "x-hbm",
+        "title": "Find the HBM stacks",
+        "kind": "3d-model",
+        "summary": "Memory next to the processor.",
+        "lab": {
+          "lab": "chip",
+          "level": "package",
+          "component": "hbm-1"
+        },
+        "task": "Select an HBM stack and explode the package."
+      }
+    ]
+  },
+  "chiplets": {
+    "quiz": "packaging-sample",
+    "activities": [
+      {
+        "id": "x-chiplet",
+        "title": "Several dies in one package",
+        "kind": "3d-model",
+        "summary": "Compute and memory dies on one interposer.",
+        "lab": {
+          "lab": "chip",
+          "level": "package",
+          "component": "interposer"
+        },
+        "task": "Count the dies that share the interposer."
+      }
+    ]
+  },
+  "die-vs-package": {
+    "quiz": "packaging-sample",
+    "activities": [
+      {
+        "id": "x-diepkg",
+        "title": "Die inside the package",
+        "kind": "3d-model",
+        "summary": "The silicon die under the heat spreader.",
+        "lab": {
+          "lab": "chip",
+          "level": "package",
+          "component": "compute-die"
+        },
+        "task": "Hide the heat spreader and find the die."
+      }
+    ]
+  }
+}

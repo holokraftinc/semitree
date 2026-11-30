@@ -1,0 +1,85 @@
+{
+  "id": "manufacturing-sample",
+  "title": "Manufacturing check",
+  "summary": "From crystal growth to the copper wiring.",
+  "category": "manufacturing",
+  "sample": true,
+  "questions": [
+    {
+      "id": "p1",
+      "kind": "order",
+      "prompt": "Put the lithography steps in order.",
+      "items": [
+        "Coat with photoresist",
+        "Soft bake",
+        "Align the mask",
+        "Expose",
+        "Develop"
+      ],
+      "explanation": "Coat, bake, align, expose, develop: then the pattern is etched or implanted.",
+      "source": "mack-2007"
+    },
+    {
+      "id": "p2",
+      "kind": "identify",
+      "prompt": "Click the photoresist that was exposed to light.",
+      "scene": {
+        "type": "cross-section",
+        "step": "expose"
+      },
+      "answer": [
+        "resist-exposed"
+      ],
+      "explanation": "In a positive resist the exposed areas become soluble and are removed in development."
+    },
+    {
+      "id": "p3",
+      "kind": "mcq",
+      "prompt": "What does chemical mechanical polishing (CMP) do?",
+      "options": [
+        "Adds a new film",
+        "Flattens the wafer surface by polishing with a pad and slurry",
+        "Implants dopants",
+        "Measures film thickness"
+      ],
+      "answer": 1,
+      "explanation": "CMP removes material and flattens the surface so the next layers can be patterned.",
+      "source": "plummer-2000"
+    },
+    {
+      "id": "p4",
+      "kind": "identify",
+      "prompt": "Click the polysilicon gate.",
+      "scene": {
+        "type": "cross-section",
+        "step": "spacer-etch"
+      },
+      "answer": [
+        "poly"
+      ],
+      "explanation": "The polysilicon line is the gate; the nitride spacers sit on its sides."
+    },
+    {
+      "id": "p5",
+      "kind": "order",
+      "prompt": "Order these manufacturing stages.",
+      "items": [
+        "Grow the single-crystal ingot",
+        "Slice and polish wafers",
+        "Build transistors (front end)",
+        "Build the wiring (back end)",
+        "Test the dies"
+      ],
+      "explanation": "Crystal → wafers → front end → back end → test.",
+      "source": "quirk-serda-2001"
+    },
+    {
+      "id": "p6",
+      "kind": "true-false",
+      "prompt": "A wet (HF) oxide etch removes material equally in all directions, so it undercuts the resist.",
+      "answer": true,
+      "explanation": "Wet etching is isotropic; dry plasma etching can be strongly directional.",
+      "source": "plummer-2000"
+    }
+  ]
+}

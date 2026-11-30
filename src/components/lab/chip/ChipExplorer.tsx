@@ -10,13 +10,16 @@ import { HierarchyTree, LayerControls, LeftPanel, LevelsList } from "./ExplorerP
 import { GUIDE, type GuideContext } from "./guide";
 import { GuidePanel } from "./GuidePanel";
 import { Inspector } from "./Inspector";
-import { journeyLevel, modelForLevel, type Architecture } from "./journey";
+import { ARCHITECTURES, JOURNEY, journeyLevel, modelForLevel, type Architecture } from "./journey";
+import { LessonBanner, applyEngineTarget, readLaunch } from "@/components/learn/LabLaunch";
 import { decodeShare, guestPersistence, type ChipExploration, type ExplorationPersistence } from "./persistence";
 
 interface Initial {
   journey: number;
   architecture: Architecture;
   state?: ExplorationState;
+  /** Part to select once loaded (from a lesson link). */
+  component?: string;
 }
 
 function readInitial(): Initial {
@@ -24,6 +27,11 @@ function readInitial(): Initial {
     const m = window.location.hash.match(/[#&]s=([^&]+)/);
     const shared = m ? decodeShare(m[1]) : null;
     if (shared) return { journey: shared.journeyLevel, architecture: shared.architecture, state: shared.engine };
+    // A lesson link: ?level=<journey id>&model=<architecture>&component=<part> (see labHref).
+    const l = readLaunch();
+    const lvl = JOURNEY.find((j) => j.id === l.level);
+    const arch = ARCHITECTURES.find((a) => a.id === l.model)?.id;
+    if (lvl || arch || l.component) return { journey: lvl?.n ?? 1, architecture: arch ?? "finfet", component: l.component };
   }
   return { journey: 1, architecture: "finfet" };
 }
@@ -76,7 +84,8 @@ export function ChipExplorer({ persistence = guestPersistence }: { persistence?:
     const l = journeyLevel(journeyRef.current);
     if (engine.store.getState().model.levelId !== l.engineLevel) engine.api.setLevel(l.engineLevel);
     engine.store.getState().setElectronFlow(l.flow);
-  }, [engine, initial.state]);
+    if (initial.component) applyEngineTarget(engine, { component: initial.component });
+  }, [engine, initial.state, initial.component]);
 
   const goTo = useCallback(
     async (target: number) => {
@@ -206,6 +215,7 @@ export function ChipExplorer({ persistence = guestPersistence }: { persistence?:
         frame={(stage) => (
       <>
         <TopBar onSave={onSave} onShare={onShare} />
+        <LessonBanner />
         <div className="relative flex min-h-0 flex-1">
           {desktop && (
             <aside className="w-[15rem] shrink-0 border-r border-slate-800 bg-slate-950/95 text-slate-200" aria-label="Levels, components and layers">

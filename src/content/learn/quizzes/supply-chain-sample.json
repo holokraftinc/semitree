@@ -1,0 +1,55 @@
+{
+  "id": "supply-chain-sample",
+  "title": "Supply chain check",
+  "summary": "Stages and business models.",
+  "category": "supply-chain",
+  "sample": true,
+  "questions": [
+    {
+      "id": "s1",
+      "kind": "mcq",
+      "prompt": "A company that designs chips but has no fab is…",
+      "options": [
+        "An IDM",
+        "A fabless company",
+        "An OSAT",
+        "A foundry"
+      ],
+      "answer": 1,
+      "explanation": "Fabless companies design and use foundries to make their chips."
+    },
+    {
+      "id": "s2",
+      "kind": "order",
+      "prompt": "Put the main stages of the chain in order.",
+      "items": [
+        "Chip design",
+        "Wafer fabrication",
+        "Assembly and packaging",
+        "Final test"
+      ],
+      "explanation": "Design, fabrication, assembly and packaging, then final test.",
+      "source": "bcg-sia-2021"
+    },
+    {
+      "id": "s3",
+      "kind": "true-false",
+      "prompt": "OSAT companies mainly provide packaging and test services.",
+      "answer": true,
+      "explanation": "OSAT stands for outsourced semiconductor assembly and test."
+    },
+    {
+      "id": "s4",
+      "kind": "mcq",
+      "prompt": "What does a foundry give designers so they can design for its process?",
+      "options": [
+        "A process design kit (PDK)",
+        "A finished chip",
+        "A circuit board",
+        "A wafer saw"
+      ],
+      "answer": 0,
+      "explanation": "The PDK holds device models, design rules and libraries for the process."
+    }
+  ]
+}

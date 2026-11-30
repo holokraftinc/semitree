@@ -1,0 +1,72 @@
+{
+  "id": "materials-sample",
+  "title": "Materials check",
+  "summary": "Substrates, films and their properties.",
+  "category": "materials",
+  "sample": true,
+  "questions": [
+    {
+      "id": "m1",
+      "kind": "mcq",
+      "prompt": "Which material is used for high-voltage power devices in electric-vehicle inverters because of its wide bandgap?",
+      "options": [
+        "Germanium",
+        "Silicon carbide",
+        "Copper",
+        "Polysilicon"
+      ],
+      "answer": 1,
+      "explanation": "4H-SiC has a bandgap of about 3.3 eV and a breakdown field roughly ten times silicon's.",
+      "source": "sze-ng-2007"
+    },
+    {
+      "id": "m2",
+      "kind": "true-false",
+      "prompt": "Copper wiring needs a barrier layer because copper diffuses into silicon and dielectrics.",
+      "answer": true,
+      "explanation": "Copper diffuses readily and degrades transistors and insulators, so it is enclosed by a barrier such as TaN/Ta.",
+      "source": "plummer-2000"
+    },
+    {
+      "id": "m3",
+      "kind": "identify",
+      "prompt": "Click the low-k dielectric between the copper wires.",
+      "scene": {
+        "type": "cross-section",
+        "step": "via-m2"
+      },
+      "answer": [
+        "imd"
+      ],
+      "explanation": "The inter-metal dielectric (low-k) insulates the copper levels and lowers wire capacitance."
+    },
+    {
+      "id": "m4",
+      "kind": "mcq",
+      "prompt": "Why are high-k gate dielectrics used instead of only silicon dioxide?",
+      "options": [
+        "They conduct better",
+        "They give the same capacitance with a physically thicker layer, cutting tunnelling leakage",
+        "They are cheaper",
+        "They reflect light for lithography"
+      ],
+      "answer": 1,
+      "explanation": "A higher dielectric constant allows a thicker film for the same capacitance, which reduces gate leakage.",
+      "source": "hu-2010"
+    },
+    {
+      "id": "m5",
+      "kind": "identify",
+      "prompt": "Click the tungsten contact plugs.",
+      "scene": {
+        "type": "cross-section",
+        "step": "w-cmp"
+      },
+      "answer": [
+        "tungsten",
+        "liner"
+      ],
+      "explanation": "Tungsten fills the contact holes between the first copper level and the transistor."
+    }
+  ]
+}

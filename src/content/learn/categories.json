@@ -1,0 +1,1039 @@
+[
+  {
+    "id": "fundamentals",
+    "letter": "A",
+    "title": "Semiconductor Fundamentals",
+    "summary": "What a semiconductor is, how doping and junctions work, and how a transistor switches.",
+    "paths": [
+      {
+        "id": "fundamentals-core",
+        "title": "From atoms to the integrated circuit",
+        "summary": "From what a semiconductor is up to the CMOS integrated circuit.",
+        "modules": [
+          {
+            "id": "materials-that-conduct",
+            "title": "Why some materials conduct",
+            "summary": "Conductors, insulators, energy bands and the bandgap.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:what-is-a-semiconductor"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:conductors-vs-semiconductors"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:energy-bands"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:bandgap"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:intrinsic-semiconductor"
+              }
+            ]
+          },
+          {
+            "id": "doping-and-junctions",
+            "title": "Doping and junctions",
+            "summary": "Adding impurities to make n-type and p-type silicon, and joining them.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:doping"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:n-type"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:p-type"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:pn-junction"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:diode"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "fund-implant",
+                  "title": "See dopants form a junction",
+                  "kind": "simulation",
+                  "summary": "Implant arsenic into p-type silicon and read the doping profile.",
+                  "lab": {
+                    "lab": "process",
+                    "step": "sd-implant"
+                  },
+                  "task": "Change the implant energy and dose and watch the junction depth move in the doping chart."
+                }
+              }
+            ]
+          },
+          {
+            "id": "switches-to-chips",
+            "title": "From switches to chips",
+            "summary": "The MOSFET, CMOS and the integrated circuit.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:mosfet"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:cmos"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:integrated-circuit"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "fund-switch",
+                  "title": "Switch a transistor on and off",
+                  "kind": "simulation",
+                  "summary": "The gate voltage creates the channel.",
+                  "lab": {
+                    "lab": "switching",
+                    "preset": "off"
+                  },
+                  "task": "Raise the gate voltage until the channel forms."
+                }
+              },
+              {
+                "type": "quiz",
+                "ref": "fundamentals-sample"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "materials",
+    "letter": "B",
+    "title": "Semiconductor Materials",
+    "summary": "Silicon and its rivals, the films built on it, and the materials of packaging.",
+    "paths": [
+      {
+        "id": "materials-core",
+        "title": "Materials of the chip",
+        "summary": "Why silicon, and what else goes into a chip.",
+        "modules": [
+          {
+            "id": "substrates",
+            "title": "Substrates",
+            "summary": "The crystal the chip is built in.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:semiconductor-materials-compared"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:silicon"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:silicon-wafers"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:soi"
+              }
+            ]
+          },
+          {
+            "id": "films",
+            "title": "Insulators and conductors on the wafer",
+            "summary": "Oxides, nitrides, high-k and low-k dielectrics, and the metals.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "material:silicon-dioxide"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:silicon-nitride"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:high-k-dielectrics"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:low-k-dielectrics"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:copper"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:tungsten"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:aluminum"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "mat-section",
+                  "title": "Spot the materials in a cross-section",
+                  "kind": "guided",
+                  "summary": "Every material of the example transistor, one at a time.",
+                  "lab": {
+                    "lab": "cross-section",
+                    "step": "via-m2"
+                  },
+                  "task": "Switch materials off one by one and name what each layer does.",
+                  "steps": [
+                    "Hide the dielectrics to reveal the copper and tungsten.",
+                    "Hide the metals and find the gate dielectric and polysilicon.",
+                    "Find the n⁺ source and drain in the silicon."
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "process-materials",
+            "title": "Process materials",
+            "summary": "Resists, gases, slurries and chemicals that are used up in the fab.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "material:photoresist"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:developers"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:deposition-precursors"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:process-gases"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:etch-chemistry"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:cmp-slurries"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:cmp-pads"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:cleaning-chemicals"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:specialty-process-materials"
+              },
+              {
+                "type": "quiz",
+                "ref": "materials-sample"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "materials-packaging",
+        "title": "Packaging materials",
+        "summary": "What holds, connects and cools the die.",
+        "modules": [
+          {
+            "id": "package-materials",
+            "title": "Package materials",
+            "summary": "Substrates, solder, bumps, underfill, mould and thermal materials.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "material:package-substrates"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:solder-materials"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:bump-materials"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:underfill"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:molding-compounds"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:die-attach-materials"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:bonding-materials"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:thermal-interface-materials"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:heat-spreader-materials"
+              },
+              {
+                "type": "lesson",
+                "ref": "material:packaging-dielectric-materials"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "chip-architecture",
+    "letter": "C",
+    "title": "Chip Architecture",
+    "summary": "How a chip is organised, from the package to the processor core and its logic gates.",
+    "paths": [
+      {
+        "id": "architecture-core",
+        "title": "How a chip is organised",
+        "summary": "Zoom in from the package, then follow an instruction through a core.",
+        "modules": [
+          {
+            "id": "structure",
+            "title": "The physical chip",
+            "summary": "Package, die, wiring stack and transistors.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:inside-a-chip"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:integrated-circuit"
+              }
+            ]
+          },
+          {
+            "id": "processor",
+            "title": "The processor",
+            "summary": "Cores, caches and the instruction cycle.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:architecture"
+              },
+              {
+                "type": "lesson",
+                "ref": "learn:how-a-processor-runs-an-instruction"
+              }
+            ]
+          },
+          {
+            "id": "logic",
+            "title": "Logic",
+            "summary": "Gates built from transistors, and circuits built from gates.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:logic-gates-from-transistors"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:logic"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "arch-adder",
+                  "title": "Build a half adder",
+                  "kind": "simulation",
+                  "summary": "Two gates that add two bits.",
+                  "lab": {
+                    "lab": "circuits",
+                    "preset": "half-adder"
+                  },
+                  "task": "Toggle the inputs and check the sum and carry against binary addition."
+                }
+              },
+              {
+                "type": "quiz",
+                "ref": "chip-architecture-sample"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "transistors",
+    "letter": "D",
+    "title": "Transistor Technology",
+    "summary": "How the transistor switches and how its shape evolved: planar, FinFET and gate-all-around.",
+    "paths": [
+      {
+        "id": "transistor-evolution",
+        "title": "The transistor and its evolution",
+        "summary": "From the planar MOSFET to nanosheets.",
+        "modules": [
+          {
+            "id": "switch",
+            "title": "The switch",
+            "summary": "How a MOSFET turns on and off.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:mosfet"
+              },
+              {
+                "type": "lesson",
+                "ref": "learn:transistor-as-a-switch"
+              }
+            ]
+          },
+          {
+            "id": "architectures",
+            "title": "Architectures",
+            "summary": "Planar, FinFET, nanowire and nanosheet.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:finfet"
+              },
+              {
+                "type": "lesson",
+                "ref": "learn:gate-all-around"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "tr-compare",
+                  "title": "Compare all four architectures",
+                  "kind": "guided",
+                  "summary": "One model after another in the transistor explorer.",
+                  "lab": {
+                    "lab": "transistors",
+                    "model": "planar-mosfet"
+                  },
+                  "task": "Switch between the four architectures and compare how much of the channel the gate surrounds.",
+                  "steps": [
+                    "Start with the planar MOSFET and select its channel.",
+                    "Switch to the FinFET, then the nanowire and the nanosheet.",
+                    "Read the comparison table in the side panel."
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "cmos",
+            "title": "CMOS",
+            "summary": "n- and p-type transistors working as a pair.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:cmos"
+              },
+              {
+                "type": "quiz",
+                "ref": "transistors-sample"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "manufacturing",
+    "letter": "E",
+    "title": "Semiconductor Manufacturing",
+    "summary": "From sand to a tested wafer: crystal growth, wafering and the front-end and back-end process steps.",
+    "paths": [
+      {
+        "id": "manufacturing-core",
+        "title": "Chip manufacturing",
+        "summary": "The journey from sand to a packaged, tested chip.",
+        "modules": [
+          {
+            "id": "crystal-and-wafer",
+            "title": "Crystal and wafer",
+            "summary": "Purify silicon, grow the crystal and make wafers.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:silicon"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:ingot"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:wafer"
+              },
+              {
+                "type": "lesson",
+                "ref": "learn:anatomy-of-a-wafer"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "mfg-cz",
+                  "title": "Grow a crystal",
+                  "kind": "animation",
+                  "summary": "The Czochralski puller in 3D.",
+                  "lab": {
+                    "lab": "process",
+                    "step": "growth"
+                  },
+                  "task": "Press Play and watch the crystal grow from the melt."
+                }
+              }
+            ]
+          },
+          {
+            "id": "front-end",
+            "title": "Front end: building the transistors",
+            "summary": "Oxidation, lithography, etching, deposition and doping.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:oxidation"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:deposition"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:photoresist"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:lithography"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:etching"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:ion-implantation"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "mfg-litho",
+                  "title": "Run the lithography steps",
+                  "kind": "guided",
+                  "summary": "Coat, bake, align, expose and develop in the process explorer.",
+                  "lab": {
+                    "lab": "process",
+                    "step": "coat"
+                  },
+                  "task": "Go through the five lithography steps and change the light source to see what it can print.",
+                  "steps": [
+                    "Coat the wafer and change the spin speed.",
+                    "Expose with i-line, KrF and ArF light and compare.",
+                    "Develop and look at the opening in the resist."
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "back-end",
+            "title": "Back end: wiring",
+            "summary": "CMP and metallization.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:cmp"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:metallization"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "mfg-damascene",
+                  "title": "Build copper wiring",
+                  "kind": "animation",
+                  "summary": "Trench, barrier, copper plating and CMP.",
+                  "lab": {
+                    "lab": "process",
+                    "step": "m1-plate"
+                  },
+                  "task": "Play the copper fill and then the CMP step that follows."
+                }
+              }
+            ]
+          },
+          {
+            "id": "test-and-package",
+            "title": "Measure, test and package",
+            "summary": "Metrology, wafer test, dicing, packaging and final test.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:metrology"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:wafer-test"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:dicing"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:packaging"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:final-test"
+              },
+              {
+                "type": "quiz",
+                "ref": "manufacturing-sample"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "manufacturing-equipment",
+        "title": "Manufacturing equipment",
+        "summary": "The machines behind each step.",
+        "modules": [
+          {
+            "id": "fab-tools",
+            "title": "Fab tools",
+            "summary": "Lithography, deposition, etch, implant, thermal, CMP, metrology and inspection.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "equipment:lithography"
+              },
+              {
+                "type": "lesson",
+                "ref": "equipment:deposition"
+              },
+              {
+                "type": "lesson",
+                "ref": "equipment:etching"
+              },
+              {
+                "type": "lesson",
+                "ref": "equipment:ion-implantation"
+              },
+              {
+                "type": "lesson",
+                "ref": "equipment:thermal"
+              },
+              {
+                "type": "lesson",
+                "ref": "equipment:cmp"
+              },
+              {
+                "type": "lesson",
+                "ref": "equipment:metrology"
+              },
+              {
+                "type": "lesson",
+                "ref": "equipment:inspection"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vlsi-design",
+    "letter": "F",
+    "title": "VLSI and Chip Design",
+    "summary": "How an idea becomes a manufacturable chip: architecture, RTL, synthesis, physical design and sign-off.",
+    "paths": [
+      {
+        "id": "design-flow",
+        "title": "IC design flow",
+        "summary": "How an idea becomes a manufacturable chip, step by step.",
+        "modules": [
+          {
+            "id": "front-end-design",
+            "title": "Front-end design",
+            "summary": "Architecture, RTL, logic, synthesis and verification.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:architecture"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:rtl"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:logic"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:synthesis"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:verification"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "vlsi-mux",
+                  "title": "Try a multiplexer",
+                  "kind": "simulation",
+                  "summary": "A circuit block that synthesis would build from gates.",
+                  "lab": {
+                    "lab": "circuits",
+                    "preset": "mux"
+                  },
+                  "task": "Use the select input to choose which data input reaches the output."
+                }
+              }
+            ]
+          },
+          {
+            "id": "back-end-design",
+            "title": "Physical design and tape-out",
+            "summary": "Place and route, physical design, sign-off and tape-out.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:place-and-route"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:physical-design"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:signoff"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:tapeout"
+              },
+              {
+                "type": "quiz",
+                "ref": "vlsi-design-sample"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "packaging",
+    "letter": "G",
+    "title": "Advanced Packaging",
+    "summary": "How a die is protected, connected and cooled, from wire bonds to chiplets and 3D stacks.",
+    "paths": [
+      {
+        "id": "packaging-core",
+        "title": "Packaging",
+        "summary": "From what packaging is up to chiplets, 3D stacks and HBM.",
+        "modules": [
+          {
+            "id": "packaging-basics",
+            "title": "Packaging basics",
+            "summary": "Why packages exist and what they are made of.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:what-is-packaging"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:why-packaging"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:die-vs-package"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:substrate"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:electrical-connections"
+              }
+            ]
+          },
+          {
+            "id": "connections",
+            "title": "Connecting the die",
+            "summary": "Wire bonding, flip-chip and traditional packages.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:wire-bonding"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:flip-chip"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:traditional-packaging"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:wafer-level-packaging"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "pkg-flipchip",
+                  "title": "Explode a flip-chip package",
+                  "kind": "3d-model",
+                  "summary": "Bumps, underfill, substrate and balls.",
+                  "lab": {
+                    "lab": "chip",
+                    "level": "package",
+                    "component": "c4-bumps"
+                  },
+                  "task": "Explode the package and follow the path from the die through the bumps and substrate to the solder balls."
+                }
+              }
+            ]
+          },
+          {
+            "id": "advanced",
+            "title": "Advanced packaging",
+            "summary": "2.5D, 3D, chiplets and HBM.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:2-5d"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:3d-ic"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:chiplets"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:hbm"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:advanced-packaging"
+              },
+              {
+                "type": "quiz",
+                "ref": "packaging-sample"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "testing",
+    "letter": "H",
+    "title": "Testing and Validation",
+    "summary": "Finding defects, testing every die and sorting good from bad.",
+    "paths": [
+      {
+        "id": "testing-core",
+        "title": "Semiconductor testing",
+        "summary": "From first principles through test equipment and methods.",
+        "modules": [
+          {
+            "id": "testing-basics",
+            "title": "Why and how chips are tested",
+            "summary": "Test, equipment and methods.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:introduction-to-semiconductor-testing"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:test-equipment"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:test-methods"
+              }
+            ]
+          },
+          {
+            "id": "wafer-test",
+            "title": "Wafer test and yield",
+            "summary": "Probing, binning, yield and reliability.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:wafer-test"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:test-yield-reliability"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:advanced-testing"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:final-test"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "test-probe",
+                  "title": "Probe a wafer",
+                  "kind": "animation",
+                  "summary": "A probe card tests every die and the map fills in.",
+                  "lab": {
+                    "lab": "process",
+                    "step": "probe"
+                  },
+                  "task": "Press Play, then compare the yield with the Poisson estimate."
+                }
+              },
+              {
+                "type": "quiz",
+                "ref": "testing-sample"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "supply-chain",
+    "letter": "I",
+    "title": "Semiconductor Supply Chain",
+    "summary": "Who does what, from materials and equipment to design, fabrication, assembly and test.",
+    "paths": [
+      {
+        "id": "supply-chain-core",
+        "title": "The global supply chain",
+        "summary": "The stages and the companies' roles.",
+        "modules": [
+          {
+            "id": "value-chain",
+            "title": "The value chain",
+            "summary": "The stages from materials to finished product.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:semiconductor-value-chain"
+              }
+            ]
+          },
+          {
+            "id": "business-models",
+            "title": "Business models",
+            "summary": "Fabless, foundry, IDM and OSAT.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:chip-business-models"
+              },
+              {
+                "type": "quiz",
+                "ref": "supply-chain-sample"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ai-chips",
+    "letter": "J",
+    "title": "AI Chips and Advanced Computing",
+    "summary": "Why AI needs different chips: parallel arithmetic, memory bandwidth and advanced packaging.",
+    "paths": [
+      {
+        "id": "ai-core",
+        "title": "AI hardware",
+        "summary": "From the multiply-accumulate to HBM and chiplets.",
+        "modules": [
+          {
+            "id": "ai-compute",
+            "title": "Compute for AI",
+            "summary": "What makes an AI chip different.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:what-makes-an-ai-chip"
+              }
+            ]
+          },
+          {
+            "id": "ai-memory",
+            "title": "Memory and packaging",
+            "summary": "The memory wall, HBM and chiplets.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:memory-wall"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:hbm"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:chiplets"
+              },
+              {
+                "type": "quiz",
+                "ref": "ai-chips-sample"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

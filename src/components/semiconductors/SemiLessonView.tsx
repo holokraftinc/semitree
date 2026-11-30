@@ -13,6 +13,10 @@ import { LearningTopicProgress } from "@/components/learn/LearningTopicProgress"
 import { LearningTopicNav } from "@/components/learn/LearningTopicNav";
 import { RelatedRail, type RelatedGroup } from "@/components/platform/RelatedRail";
 import { KnowledgeCheck } from "@/components/semiconductors/KnowledgeCheck";
+import { LevelScope } from "@/components/learn/platform/LevelScope";
+import { ActivityCard } from "@/components/learn/platform/parts";
+import { extrasFor, getQuiz, quizHref } from "@/lib/learn/curriculum";
+import { LEVELS } from "@/lib/learn/types";
 import {
   relatedToolsForLesson,
   companiesForLesson,
@@ -20,9 +24,9 @@ import {
   supplyStageForLesson,
 } from "@/lib/knowledge/lesson-connections";
 
-function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+function Section({ id, title, children, minLevel }: { id: string; title: string; children: React.ReactNode; minLevel?: "intermediate" | "advanced" }) {
   return (
-    <section aria-labelledby={`${id}-h`} className="space-y-3">
+    <section aria-labelledby={`${id}-h`} className="space-y-3" data-min-level={minLevel}>
       <h2 id={`${id}-h`} className="text-xl font-semibold tracking-tight">{title}</h2>
       {children}
     </section>
@@ -220,6 +224,8 @@ export function SemiLessonView({ lesson }: { lesson: SemiLesson }) {
   const index = path ? path.lessonSlugs.indexOf(lesson.slug) + 1 : undefined;
   const total = path?.lessonSlugs.length;
   const journeyNext = lesson.journeyNext ? getSemiLesson(lesson.journeyNext) : undefined;
+  const extras = extrasFor(lesson.slug);
+  const quiz = extras.quiz ? getQuiz(extras.quiz) : undefined;
 
   // Derived cross-entity connections (reverse lookups; empty groups are hidden).
   const topicTools = relatedToolsForLesson(lesson.slug);
@@ -264,7 +270,8 @@ export function SemiLessonView({ lesson }: { lesson: SemiLesson }) {
         <p className="max-w-2xl text-lg text-muted-foreground">{lesson.summary}</p>
       </header>
 
-      <div id="learning-content" className="space-y-10">
+      <div id="learning-content">
+      <LevelScope initial="all">
       {/* Quick start */}
       {lesson.quickStart && lesson.quickStart.length > 0 && (
         <Card className="border-brand/30 bg-brand/5 p-5">
@@ -327,12 +334,23 @@ export function SemiLessonView({ lesson }: { lesson: SemiLesson }) {
         </div>
       </Section>
 
+      {extras.levels && (
+        <div className="space-y-4">
+          {LEVELS.filter((lv) => extras.levels?.[lv.id]?.length).map((lv) => (
+            <Card key={lv.id} className="space-y-2 p-5" data-only-level={lv.id}>
+              <p className="text-xs font-semibold uppercase tracking-wide text-brand">In short · {lv.label}</p>
+              <Paras items={extras.levels![lv.id]!} />
+            </Card>
+          ))}
+        </div>
+      )}
+
       {lesson.howItWorks && lesson.howItWorks.length > 0 && (
-        <Section id="how-it-works" title="How it works"><Paras items={lesson.howItWorks} /></Section>
+        <Section id="how-it-works" minLevel="intermediate" title="How it works"><Paras items={lesson.howItWorks} /></Section>
       )}
 
       {lesson.steps && lesson.steps.length > 0 && (
-        <Section id="steps" title="Step-by-step process">
+        <Section id="steps" minLevel="intermediate" title="Step-by-step process">
           <ol className="space-y-3">
             {lesson.steps.map((s, i) => (
               <li key={s.name} className="flex gap-3">
@@ -347,19 +365,19 @@ export function SemiLessonView({ lesson }: { lesson: SemiLesson }) {
       )}
 
       {lesson.science && lesson.science.length > 0 && (
-        <Section id="science" title="The physics, chemistry & engineering behind it"><Paras items={lesson.science} /></Section>
+        <Section id="science" minLevel="advanced" title="The physics, chemistry & engineering behind it"><Paras items={lesson.science} /></Section>
       )}
 
       {lesson.equipment && lesson.equipment.length > 0 && (
-        <Section id="equipment" title="Equipment"><NamedGrid items={lesson.equipment} /></Section>
+        <Section id="equipment" minLevel="intermediate" title="Equipment"><NamedGrid items={lesson.equipment} /></Section>
       )}
 
       {lesson.materials && lesson.materials.length > 0 && (
-        <Section id="materials" title="Materials"><NamedGrid items={lesson.materials} /></Section>
+        <Section id="materials" minLevel="intermediate" title="Materials"><NamedGrid items={lesson.materials} /></Section>
       )}
 
       {lesson.parameters && lesson.parameters.length > 0 && (
-        <Section id="parameters" title="Process parameters that matter">
+        <Section id="parameters" minLevel="intermediate" title="Process parameters that matter">
           <NamedGrid items={lesson.parameters} />
           {lesson.parametersNote && (
             <Alert variant="info" title="A note on numbers">{lesson.parametersNote}</Alert>
@@ -377,6 +395,15 @@ export function SemiLessonView({ lesson }: { lesson: SemiLesson }) {
         </figure>
       </Section>
 
+      {/* Lab activities for this lesson (src/content/learn/lesson-extras.json) */}
+      {extras.activities && extras.activities.length > 0 && (
+        <Section id="labs" title="Try it in the lab">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {extras.activities.map((a) => <ActivityCard key={a.id} activity={a} lesson={{ slug: lesson.slug, title: lesson.title }} />)}
+          </div>
+        </Section>
+      )}
+
       {/* Key terminology */}
       <Section id="terminology" title="Key terminology">
         <dl className="grid gap-3 sm:grid-cols-2">
@@ -391,7 +418,7 @@ export function SemiLessonView({ lesson }: { lesson: SemiLesson }) {
 
       {/* Formula */}
       {lesson.formula && (
-        <Section id="formula" title="Formula">
+        <Section id="formula" minLevel="intermediate" title="Formula">
           <FormulaBlock expression={lesson.formula.expression} caption={lesson.formula.caption} />
         </Section>
       )}
@@ -416,7 +443,7 @@ export function SemiLessonView({ lesson }: { lesson: SemiLesson }) {
       </Section>
 
       {lesson.defects && lesson.defects.length > 0 && (
-        <Section id="defects" title="Defects & failure modes">
+        <Section id="defects" minLevel="intermediate" title="Defects & failure modes">
           <Alert variant="warning" title="What can go wrong:">
             <ul className="ml-4 list-disc space-y-1">
               {lesson.defects.map((d, i) => <li key={i}>{d}</li>)}
@@ -426,23 +453,23 @@ export function SemiLessonView({ lesson }: { lesson: SemiLesson }) {
       )}
 
       {lesson.metrology && lesson.metrology.length > 0 && (
-        <Section id="metrology" title="Measurement & metrology"><Paras items={lesson.metrology} /></Section>
+        <Section id="metrology" minLevel="advanced" title="Measurement & metrology"><Paras items={lesson.metrology} /></Section>
       )}
 
       {lesson.yieldImpact && lesson.yieldImpact.length > 0 && (
-        <Section id="yield" title="Yield impact"><Paras items={lesson.yieldImpact} /></Section>
+        <Section id="yield" minLevel="intermediate" title="Yield impact"><Paras items={lesson.yieldImpact} /></Section>
       )}
 
       {lesson.designImplications && lesson.designImplications.length > 0 && (
-        <Section id="design" title="Design implications"><Bullets items={lesson.designImplications} /></Section>
+        <Section id="design" minLevel="advanced" title="Design implications"><Bullets items={lesson.designImplications} /></Section>
       )}
 
       {lesson.industryContext && lesson.industryContext.length > 0 && (
-        <Section id="industry" title="Manufacturing & industry context"><Paras items={lesson.industryContext} /></Section>
+        <Section id="industry" minLevel="intermediate" title="Manufacturing & industry context"><Paras items={lesson.industryContext} /></Section>
       )}
 
       {lesson.deepDives && lesson.deepDives.length > 0 && (
-        <section aria-labelledby="deep-dives-h" className="space-y-4">
+        <section aria-labelledby="deep-dives-h" className="space-y-4" data-min-level="advanced">
           <div className="space-y-1">
             <h2 id="deep-dives-h" className="text-xl font-semibold tracking-tight">
               Go deeper: engineering &amp; research
@@ -459,7 +486,7 @@ export function SemiLessonView({ lesson }: { lesson: SemiLesson }) {
       )}
 
       {lesson.researcherNotes && lesson.researcherNotes.length > 0 && (
-        <details className="group rounded-xl border border-border bg-muted/20 p-5">
+        <details className="group rounded-xl border border-border bg-muted/20 p-5" data-min-level="advanced">
           <summary className="cursor-pointer list-none text-lg font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <span className="inline-flex items-center gap-2">
               <span aria-hidden="true" className="text-brand transition-transform group-open:rotate-90">▸</span>
@@ -508,6 +535,14 @@ export function SemiLessonView({ lesson }: { lesson: SemiLesson }) {
       {/* Knowledge check (optional, client-only MCQs) */}
       {lesson.knowledgeCheck && lesson.knowledgeCheck.length > 0 && (
         <KnowledgeCheck questions={lesson.knowledgeCheck} />
+      )}
+
+      {quiz && (
+        <Link href={quizHref(quiz.id)} className="group block rounded-xl border border-border bg-card p-5 hover:border-brand/50" data-testid="lesson-quiz">
+          <p className="text-xs font-semibold uppercase tracking-wide text-info">Quiz · {quiz.questions.length} questions</p>
+          <p className="mt-1 font-semibold text-foreground group-hover:text-brand">{quiz.title} →</p>
+          <p className="text-sm text-muted-foreground">{quiz.summary}</p>
+        </Link>
       )}
 
       {/* Contextual "learn the concept → try the related tool" CTA */}
@@ -564,6 +599,7 @@ export function SemiLessonView({ lesson }: { lesson: SemiLesson }) {
       {/* Derived cross-entity connections (tools, companies, insights, supply chain) */}
       <RelatedRail groups={relatedGroups} />
 
+      </LevelScope>
       </div>
 
       {/* Manufacturing-journey CTA — recap + why the next topic matters */}

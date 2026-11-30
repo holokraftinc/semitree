@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useLabLaunch } from "@/components/learn/LabLaunch";
 import { CMOS, GATES, GATE_TYPES, simulateCmos, truthTable, type Bit, type GateType } from "@/lib/lab/logic";
 import { cn } from "@/lib/utils/cn";
 import { LabButton } from "../engine/ui";
@@ -9,7 +10,8 @@ import { GateSymbol, levelColor, StageSchematic } from "./LogicSchematics";
 
 /** Lab 3: logic gates, truth tables and their CMOS transistor implementations. */
 export function LogicGateLab() {
-  const [type, setType] = useState<GateType>("NAND");
+  const launch = useLabLaunch();
+  const [type, setType] = useState<GateType>(() => (launch.preset && launch.preset in GATES ? (launch.preset as GateType) : "NAND"));
   const [inputs, setInputs] = useState<Bit[]>([1, 0]);
   const [view, setView] = useState<"both" | "gate" | "transistors">("both");
   const [highlight, setHighlight] = useState(true);

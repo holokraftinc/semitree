@@ -130,3 +130,13 @@ html {
     }
   }
 }
+
+/* Learning platform: explanation levels (see src/components/learn/platform/LevelScope.tsx). */
+[data-level="beginner"] [data-min-level="intermediate"],
+[data-level="beginner"] [data-min-level="advanced"],
+[data-level="intermediate"] [data-min-level="advanced"],
+[data-level="beginner"] [data-only-level]:not([data-only-level="beginner"]),
+[data-level="intermediate"] [data-only-level]:not([data-only-level="intermediate"]),
+[data-level="advanced"] [data-only-level]:not([data-only-level="advanced"]) {
+  display: none;
+}

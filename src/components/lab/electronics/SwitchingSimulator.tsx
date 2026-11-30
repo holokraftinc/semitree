@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { applyEngineTarget, useLabLaunch } from "@/components/learn/LabLaunch";
 import { createEngine, type Engine } from "@/three";
 import { DEFAULT_DEVICE as DEV, formatCurrent, modelSwing, operatingPoint, VOLTAGE_RANGE, visualFor, type OperatingPoint } from "@/lib/lab/switching";
 import { cn } from "@/lib/utils/cn";
@@ -39,7 +40,8 @@ const REGION_TEXT: Record<OperatingPoint["region"], { title: string; body: strin
 
 export function SwitchingSimulator() {
   const [engine] = useState<Engine>(() => createEngine());
-  const [v, setV] = useState<Volts>(PRESETS[3].v);
+  const launch = useLabLaunch();
+  const [v, setV] = useState<Volts>(() => (PRESETS.find((p) => p.id === launch.preset) ?? PRESETS[3]).v);
   const [speed, setSpeed] = useState(1);
   const [ready, setReady] = useState(false);
   const op = useMemo(() => operatingPoint(v.vg, v.vd, v.vs), [v]);
@@ -50,7 +52,8 @@ export function SwitchingSimulator() {
     if (s.model.levelId !== "live") engine.api.setLevel("live");
     s.setElectronFlow(true);
     setReady(true);
-  }, [engine]);
+    if (launch.component) applyEngineTarget(engine, { component: launch.component });
+  }, [engine, launch]);
 
   // Drive the 3D view from the operating point.
   useEffect(() => {

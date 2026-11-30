@@ -1,0 +1,104 @@
+{
+  "slug": "inside-a-chip",
+  "title": "Inside a chip: from package to transistor",
+  "summary": "Zoom from the package you can hold, through the silicon die and its wiring, down to a single transistor.",
+  "category": "chip-architecture",
+  "prerequisites": [
+    "semi:integrated-circuit"
+  ],
+  "analogy": "A chip is like a city seen from a plane, then from a rooftop, then on the street. The package is the city wall and roads out, the metal layers are the road network stacked in many levels, and the transistors are the buildings at street level.",
+  "levels": {
+    "beginner": [
+      "What you see on a circuit board is the package: a protective case with metal contacts underneath. The actual chip, the die, is a thin piece of silicon inside it.",
+      "On top of the die are many layers of tiny copper wires, stacked like floors of a building. They connect billions of transistors, which sit at the very bottom, in the silicon itself.",
+      "Each level is about a thousand times smaller than the one before it: millimetres for the package, micrometres for wires, nanometres for transistors."
+    ],
+    "intermediate": [
+      "A modern processor package has a heat spreader on top, a thermal interface material between it and the die, the die itself soldered face-down to a package substrate with small solder bumps (flip-chip), and a grid of solder balls (BGA) that connects the substrate to the board.",
+      "The die has two parts: the front end of line (FEOL), where transistors are formed in the silicon, and the back end of line (BEOL), a stack of roughly 10 to 15 copper wiring levels separated by insulating dielectric and connected by vias. Lower levels are narrow and dense; upper levels are thicker for power and long distances.",
+      "Some advanced packages place several dies side by side on a silicon interposer, for example a processor next to stacks of high-bandwidth memory."
+    ],
+    "advanced": [
+      "The BEOL pitch hierarchy follows RC delay: resistance grows as wires shrink, so the tightest pitches are used only for short local routes, while global and power routes use thick upper metals. Copper needs a barrier (typically Ta/TaN) to keep it from diffusing into the dielectric, and low-k dielectrics reduce capacitance at the cost of mechanical strength.",
+      "Contacts from the first metal to the transistors are usually tungsten or, at newer nodes, cobalt or ruthenium, because copper's barrier takes too much of a very narrow hole.",
+      "Heat flows mostly up through the die, thermal interface and spreader. Backside power delivery, now entering production, moves the power network under the transistors to free the front-side wiring for signals.",
+      "Exact layer counts, pitches and materials are product- and foundry-specific; the explorer's models show the structure, not one company's design."
+    ]
+  },
+  "blocks": [
+    {
+      "type": "activity",
+      "activity": {
+        "id": "inside-chip-tour",
+        "title": "Descend through the chip",
+        "kind": "guided",
+        "summary": "Six levels from the package to the channel of one transistor.",
+        "lab": {
+          "lab": "chip",
+          "level": "package"
+        },
+        "task": "Go down one level at a time and note the scale at each step.",
+        "steps": [
+          "Rotate the package and find the heat spreader, substrate and solder balls.",
+          "Go down to the die and its metal stack.",
+          "Go down to a single transistor, then to its channel."
+        ]
+      }
+    },
+    {
+      "type": "diagram",
+      "visualKey": "die-vs-package",
+      "caption": "The die is the silicon chip; the package protects it and connects it to the board."
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "inside-chip-interconnect",
+        "title": "Look at the wiring stack",
+        "kind": "3d-model",
+        "summary": "The copper levels above the transistors.",
+        "lab": {
+          "lab": "chip",
+          "level": "die"
+        },
+        "task": "Explode the stack and compare the thin lower metal levels with the thick upper ones."
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "inside-c1",
+          "kind": "order",
+          "prompt": "Order these from largest to smallest.",
+          "items": [
+            "Package",
+            "Die",
+            "Metal wiring level",
+            "Transistor"
+          ],
+          "explanation": "Package (centimetres) → die (millimetres) → wiring (micrometres to nanometres) → transistor (nanometres)."
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "die",
+    "package",
+    "interconnect",
+    "beol",
+    "flip-chip"
+  ],
+  "takeaways": [
+    "A chip has three main scales: the package, the die's wiring stack, and the transistors at the bottom.",
+    "Wiring levels get thicker and wider towards the top, where they carry power and long-distance signals.",
+    "The package protects the die, spreads its heat and connects it to the board."
+  ],
+  "references": [
+    "weste-harris-2011",
+    "tummala-2001",
+    "plummer-2000"
+  ],
+  "quiz": "chip-architecture-sample",
+  "next": "learn:how-a-processor-runs-an-instruction"
+}

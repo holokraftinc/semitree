@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { applyEngineTarget, useLabLaunch } from "@/components/learn/LabLaunch";
 import { createEngine, useEngineApi, useExplorer, useModelDefinition, type Engine } from "@/three";
 import { LabButton } from "../engine/ui";
 import { PartInspector } from "../chip/Inspector";
@@ -67,7 +68,10 @@ const ANATOMY = (channel: string) => [
 
 export function TransistorExplorer() {
   const [engine] = useState<Engine>(() => createEngine());
-  const [arch, setArch] = useState<TransistorId>("finfet");
+  const launch = useLabLaunch();
+  // A lesson can open a given architecture, level and part (see labHref).
+  const [initial] = useState<TransistorId>(() => TRANSISTORS.find((t) => t.id === launch.model)?.id ?? "finfet");
+  const [arch, setArch] = useState<TransistorId>(initial);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"beginner" | "engineering">("beginner");
   const info = TRANSISTORS.find((t) => t.id === arch)!;
@@ -84,6 +88,13 @@ export function TransistorExplorer() {
     },
     [arch, busy, engine],
   );
+
+  const launched = useRef(false);
+  const onLoaded = useCallback(() => {
+    if (launched.current) return;
+    launched.current = true;
+    applyEngineTarget(engine, launch);
+  }, [engine, launch]);
 
   const picker = <ArchitecturePicker arch={arch} busy={busy} onChoose={choose} />;
   const left = (
@@ -112,8 +123,9 @@ export function TransistorExplorer() {
     <ThreeLab
       lab="transistors"
       engine={engine}
-      // Fixed: later architecture changes go through transitionTo, not a prop change.
-      modelId="finfet"
+      // Fixed after mount: later architecture changes go through transitionTo, not a prop change.
+      modelId={initial}
+      onLoaded={onLoaded}
       note="Proportions are indicative; current animations are illustrations, not simulations."
       viewportLabel={`${info.label} 3D model`}
       left={left}

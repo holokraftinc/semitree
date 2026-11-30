@@ -5,12 +5,15 @@ import { SemiLessonView } from "@/components/semiconductors/SemiLessonView";
 import { TrackView } from "@/components/analytics/TrackView";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SEMI_LESSONS, getSemiLesson } from "@/lib/knowledge/semi-lessons";
+import { STRUCTURED_LESSONS, getCategory, getStructuredLesson } from "@/lib/learn/curriculum";
+import { StructuredLessonView } from "@/components/learn/platform/StructuredLessonView";
 import { pageMeta, jsonLdGraph, breadcrumbLd, learningResourceLd } from "@/lib/seo";
 
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return SEMI_LESSONS.map((l) => ({ slug: l.slug }));
+  // Existing lessons plus the learning-platform lessons in src/content/learn/lessons.
+  return [...SEMI_LESSONS, ...STRUCTURED_LESSONS].map((l) => ({ slug: l.slug }));
 }
 
 export async function generateMetadata({
@@ -19,7 +22,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const lesson = getSemiLesson(slug);
+  const lesson = getSemiLesson(slug) ?? getStructuredLesson(slug);
   if (!lesson) return { title: "Lesson not found" };
   return pageMeta({
     title: `${lesson.title} · Semiconductors`,
@@ -34,6 +37,29 @@ export default async function SemiLessonPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  const structured = getStructuredLesson(slug);
+  if (structured) {
+    const path = `/semiconductors/learn/${slug}`;
+    const category = getCategory(structured.category);
+    return (
+      <Container className="py-10">
+        <TrackView event="lesson_opened" payload={{ lesson: `learn:${slug}` }} />
+        <JsonLd
+          data={jsonLdGraph([
+            breadcrumbLd([
+              { name: "Home", path: "/" },
+              { name: "Learn", path: "/learn" },
+              { name: "Semiconductors", path: "/semiconductors/learn" },
+              ...(category ? [{ name: category.title, path: `/semiconductors/learn/category/${category.id}` }] : []),
+              { name: structured.title, path },
+            ]),
+            learningResourceLd({ name: structured.title, description: structured.summary, path, level: 0 }),
+          ])}
+        />
+        <StructuredLessonView lesson={structured} />
+      </Container>
+    );
+  }
   const lesson = getSemiLesson(slug);
   if (!lesson) notFound();
 

@@ -1,0 +1,86 @@
+{
+  "slug": "memory-wall",
+  "title": "The memory wall and high-bandwidth memory",
+  "summary": "Why processors wait for memory, and how stacking DRAM next to the processor (HBM) widens the path.",
+  "category": "ai-chips",
+  "prerequisites": [
+    "learn:what-makes-an-ai-chip"
+  ],
+  "analogy": "If the processor is a very fast cook, memory is the pantry. Making the cook faster does not help if ingredients arrive through a single narrow door. HBM is like putting a wide pantry right next to the stove with many doors.",
+  "levels": {
+    "beginner": [
+      "Processors have become much faster over the years, but main memory has not kept up. Processors often sit idle, waiting for data.",
+      "High-bandwidth memory (HBM) stacks several memory chips on top of each other and places the stack right beside the processor, connected by thousands of short wires.",
+      "This gives far more data per second than ordinary memory on a separate circuit board."
+    ],
+    "intermediate": [
+      "Wulf and McKee called this gap the ‘memory wall’ in 1995: processor performance had been improving much faster than DRAM latency.",
+      "HBM stacks DRAM dies connected vertically by through-silicon vias (TSVs) on a base die, with a very wide interface (1024 bits per stack from the first HBM generation through HBM3E; HBM4 doubles it) running at a moderate data rate, instead of a narrow, very fast one.",
+      "Because the interface is so wide, the stacks must sit very close to the processor on a silicon interposer or another fine-pitch bridge, which is one reason AI chips depend on 2.5D packaging."
+    ],
+    "advanced": [
+      "Bandwidth per stack = interface width × data rate per pin. Successive HBM generations (HBM2, HBM2E, HBM3, HBM3E) raised the per-pin rate while keeping the wide interface; check the current JEDEC documents for exact figures.",
+      "Wide, short interconnects lower the energy per bit compared with board-level DRAM, but bring thermal and yield challenges: stacked DRAM is sensitive to heat from the neighbouring compute die, and a defective stack can scrap an expensive package (known-good-die testing matters).",
+      "Other responses to the memory wall include larger on-chip SRAM caches, compute-in-memory research and new interconnect standards, but HBM is the mainstream choice for high-end accelerators today."
+    ]
+  },
+  "blocks": [
+    {
+      "type": "activity",
+      "activity": {
+        "id": "hbm-model",
+        "title": "Look at HBM in the package",
+        "kind": "3d-model",
+        "summary": "The memory stacks beside the compute die.",
+        "lab": {
+          "lab": "chip",
+          "level": "package",
+          "component": "hbm-2"
+        },
+        "task": "Select the HBM stack and then the interposer. Explode the package to see the layers."
+      }
+    },
+    {
+      "type": "diagram",
+      "visualKey": "3d-ic",
+      "caption": "Stacked dies connected by through-silicon vias."
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "hbm-c1",
+          "kind": "mcq",
+          "prompt": "How does HBM achieve its high bandwidth?",
+          "options": [
+            "A single very fast serial link",
+            "A very wide interface with many connections to a nearby stack",
+            "Storing data on the processor's registers",
+            "Using optical fibres"
+          ],
+          "answer": 1,
+          "explanation": "HBM uses a very wide interface (1024 bits per stack up to HBM3E) over short connections to stacked DRAM placed next to the processor.",
+          "source": "jedec-hbm"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "memory-wall",
+    "hbm",
+    "tsv",
+    "interposer"
+  ],
+  "takeaways": [
+    "Processors have outpaced memory, so they often wait for data.",
+    "HBM stacks DRAM with TSVs and uses a very wide, short interface.",
+    "That needs advanced packaging, such as silicon interposers."
+  ],
+  "references": [
+    "wulf-mckee-1995",
+    "jedec-hbm",
+    "hennessy-patterson-2017"
+  ],
+  "quiz": "ai-chips-sample",
+  "next": "semi:hbm"
+}

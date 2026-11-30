@@ -1,0 +1,82 @@
+{
+  "slug": "semiconductor-value-chain",
+  "title": "The semiconductor value chain",
+  "summary": "From raw materials and equipment through design, wafer fabrication, assembly and test to the final product, and why no single country does it all.",
+  "category": "supply-chain",
+  "analogy": "Making a chip is like making a film. Some companies write the script (design), others own the studios and cameras (fabs and equipment), others edit and package it (assembly and test), and the materials and tools come from specialists around the world.",
+  "levels": {
+    "beginner": [
+      "A chip passes through many hands before it reaches a phone or a car. The main stages are: design, making the wafers (fabrication), cutting, packaging and testing the chips (assembly and test), and finally building them into products.",
+      "Each stage needs its own suppliers: design software, pure chemicals and gases, silicon wafers, and extremely precise machines.",
+      "Different countries and companies specialise in different stages, so the chain stretches across the world."
+    ],
+    "intermediate": [
+      "Upstream are materials (silicon wafers, photoresists, specialty gases, CMP slurries), manufacturing equipment (lithography, deposition, etch, metrology) and design tools (EDA) and reusable design blocks (IP).",
+      "Design turns a specification into a layout (GDSII or OASIS file). Front-end fabrication builds the transistors and wiring on the wafer; back-end assembly and test (often by OSAT companies) dices, packages and tests the chips.",
+      "Some stages are highly concentrated. Industry studies such as the 2021 BCG and SIA report identify many points where one region holds most of the global capacity, which is why supply-chain resilience has become a policy priority in many countries, including India."
+    ],
+    "advanced": [
+      "Capital intensity differs by stage: leading-edge fabs cost many billions of dollars and need years to build, while design is labour- and IP-intensive, and assembly and test sit in between. This shapes where new entrants can start.",
+      "Bottlenecks include leading-edge lithography tools, advanced-node foundry capacity, certain specialty chemicals and gases, and advanced packaging capacity (e.g. 2.5D interposers for AI accelerators).",
+      "Lead times compound across the chain: a wafer may spend two to three months in the fab, then weeks in assembly and test, so demand shocks take a long time to work through. Specific market-share figures change quickly; consult current industry reports rather than fixed numbers."
+    ]
+  },
+  "blocks": [
+    {
+      "type": "diagram",
+      "visualKey": "wafer-to-package",
+      "caption": "The physical path: wafer, die, package, tested chip."
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "value-chain-fab",
+        "title": "See what happens inside the fab",
+        "kind": "animation",
+        "summary": "The fabrication stage, step by step.",
+        "lab": {
+          "lab": "process",
+          "step": "oxidize"
+        },
+        "task": "Walk through a few fab steps. Each needs its own equipment and materials suppliers."
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "vc-c1",
+          "kind": "order",
+          "prompt": "Put the main stages of the chain in order.",
+          "items": [
+            "Chip design",
+            "Wafer fabrication",
+            "Assembly and packaging",
+            "Final test",
+            "Built into a product"
+          ],
+          "explanation": "Design comes first, then fabrication, then assembly and packaging, then final test before the chip is shipped to product makers.",
+          "source": "bcg-sia-2021"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "foundry",
+    "fabless",
+    "osat",
+    "eda"
+  ],
+  "takeaways": [
+    "The chain runs from materials, equipment and design tools through design, fabrication, assembly and test.",
+    "Different regions specialise in different stages, which creates concentration risks.",
+    "Fabs are the most capital-intensive stage; design is the most IP-intensive."
+  ],
+  "references": [
+    "bcg-sia-2021",
+    "miller-2022",
+    "quirk-serda-2001"
+  ],
+  "quiz": "supply-chain-sample",
+  "next": "learn:chip-business-models"
+}
