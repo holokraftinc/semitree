@@ -11,7 +11,20 @@ import { JOURNEY, journeyLevel } from "./journey";
 import { niceLength } from "./scale";
 
 /** Top navigation: branding, current model and level, guide, save and share. */
-export function TopBar({ onSave, onShare }: { onSave: () => void; onShare: () => void }) {
+export function TopBar({
+  onSave,
+  onShare,
+  onNotes,
+  notesOpen = false,
+  saveTitle = "Save this view in this browser",
+}: {
+  onSave: () => void;
+  onShare: () => void;
+  /** Shown only when accounts are on. */
+  onNotes?: () => void;
+  notesOpen?: boolean;
+  saveTitle?: string;
+}) {
   const def = useModelDefinition();
   const { journey, guideOpen, setGuideOpen } = useChipExplorer();
   const level = journeyLevel(journey);
@@ -39,7 +52,12 @@ export function TopBar({ onSave, onShare }: { onSave: () => void; onShare: () =>
           <span className="sm:hidden">Tour</span>
           <span className="hidden sm:inline">Guided tour</span>
         </LabButton>
-        <LabButton onClick={onSave} title="Save this view in this browser">
+        {onNotes && (
+          <LabButton active={notesOpen} onClick={onNotes} title="Your notes on this chip" aria-expanded={notesOpen} data-testid="notes-button">
+            Notes
+          </LabButton>
+        )}
+        <LabButton onClick={onSave} title={saveTitle} data-testid="save-button">
           Save
         </LabButton>
         <LabButton onClick={onShare} title="Copy a link to this view">

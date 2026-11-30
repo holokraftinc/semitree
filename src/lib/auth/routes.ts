@@ -18,6 +18,8 @@ export const ROUTES = {
   settings: "/account/settings/",
   checkEmail: "/account/check-email/",
   profile: "/profile/",
+  library: "/dashboard/library/",
+  notes: "/dashboard/notes/",
 } as const;
 
 /** Pages a signed-in user should never be sent back to after signing in. */

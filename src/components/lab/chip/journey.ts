@@ -110,3 +110,37 @@ export function modelForLevel(level: JourneyLevel, arch: Architecture): string {
 export function journeyLevel(n: number): JourneyLevel {
   return JOURNEY[Math.min(JOURNEY.length, Math.max(1, n)) - 1];
 }
+
+/** The explorer's engine models, by id, in journey order (for names in the library and notes). */
+export const CHIP_MODELS: { id: string; name: string }[] = [
+  { id: "processor-package", name: "Processor package" },
+  { id: "die-stack", name: "Silicon die" },
+  { id: "planar-mosfet", name: "Planar MOSFET" },
+  { id: "finfet", name: "FinFET" },
+  { id: "gaa-nanosheet", name: "Gate-all-around transistor" },
+  { id: "nano-channel", name: "Nanoscale channel" },
+];
+
+export const chipModelName = (id: string | null | undefined): string => CHIP_MODELS.find((m) => m.id === id)?.name ?? (id ? id : "Chip");
+
+/** The journey level (and architecture) that shows an engine model at an engine level. */
+export function journeyFor(modelId: string, levelId?: string | null): { level: JourneyLevel; architecture: Architecture } | null {
+  const arch = ARCHITECTURES.find((a) => a.id === modelId)?.id;
+  const matches = JOURNEY.filter((j) => (j.modelId === "architecture" ? !!arch : j.modelId === modelId));
+  if (!matches.length) return null;
+  const level = matches.find((j) => j.engineLevel === levelId) ?? matches[0];
+  return { level, architecture: arch ?? "finfet" };
+}
+
+/** A link that opens the explorer on a model, optionally focused on one of its parts. */
+export function chipHref(t: { modelId: string; levelId?: string | null; componentId?: string | null }): string {
+  const j = journeyFor(t.modelId, t.levelId);
+  const q = new URLSearchParams();
+  if (j) {
+    q.set("level", j.level.id);
+    if (j.level.modelId === "architecture") q.set("model", j.architecture);
+  }
+  if (t.componentId) q.set("component", t.componentId);
+  const s = q.toString();
+  return s ? `/lab/chip/?${s}` : "/lab/chip/";
+}

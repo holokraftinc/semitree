@@ -395,6 +395,7 @@ function createServer(pool, { confirmEmail = true } = {}) {
 
   // ---------------------------------------------------------------- storage
   const files = new Map(); // bucket/path -> { type, data }
+  const signed = new Map(); // token -> bucket/path
   function parseMultipartFile(body, boundary) {
     const sep = Buffer.from(`--${boundary}`);
     let start = body.indexOf(sep);
@@ -418,6 +419,36 @@ function createServer(pool, { confirmEmail = true } = {}) {
         const f = files.get(`${m[1]}/${m[2]}`);
         if (!pub.rows[0]?.public || !f) return send(res, 404, { message: "Object not found" });
         return send(res, 200, f.data, { "content-type": f.type });
+      }
+      // Signed links for private files (only objects the caller may read get one).
+      if (req.method === "POST" && (m = p.match(/^object\/sign\/([^/]+)$/))) {
+        const { paths = [] } = json(raw);
+        const ok = await asRole(claims, (c) => c.query("select name from storage.objects where bucket_id = $1 and name = any($2)", [m[1], paths]).then((r) => new Set(r.rows.map((x) => x.name))));
+        return send(
+          res,
+          200,
+          paths.map((path) => {
+            if (!ok.has(path)) return { path, signedURL: null, error: "Either the object does not exist or you do not have access to it" };
+            const token = crypto.randomBytes(12).toString("hex");
+            signed.set(token, `${m[1]}/${path}`);
+            return { path, signedURL: `/object/sign/${m[1]}/${path}?token=${token}`, error: null };
+          }),
+        );
+      }
+      if (req.method === "GET" && (m = p.match(/^object\/sign\/([^/]+)\/(.+)$/))) {
+        const key = `${m[1]}/${m[2]}`;
+        const f = signed.get(url.searchParams.get("token") || "") === key ? files.get(key) : null;
+        if (!f) return send(res, 400, { message: "Invalid signature" });
+        return send(res, 200, f.data, { "content-type": f.type });
+      }
+      if (req.method === "POST" && p === "object/copy") {
+        const { bucketId, sourceKey, destinationKey } = json(raw);
+        const readable = await asRole(claims, (c) => c.query("select 1 from storage.objects where bucket_id = $1 and name = $2", [bucketId, sourceKey]).then((r) => r.rowCount === 1));
+        const f = files.get(`${bucketId}/${sourceKey}`);
+        if (!readable || !f) return send(res, 404, { statusCode: "404", error: "not_found", message: "Object not found" });
+        await asRole(claims, (c) => c.query("insert into storage.objects (bucket_id, name, owner) values ($1, $2, $3)", [bucketId, destinationKey, claims.sub ?? null]));
+        files.set(`${bucketId}/${destinationKey}`, f);
+        return send(res, 200, { Key: `${bucketId}/${destinationKey}` });
       }
       if (req.method === "POST" && (m = p.match(/^object\/list\/([^/]+)$/))) {
         const { prefix = "" } = json(raw);

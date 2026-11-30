@@ -311,6 +311,9 @@ const PASSWORD = "chips4ever";
     await go(page, "/lab/chip/");
     await page.waitForFunction(() => window.__semitreeEngine?.store.getState().model.status === "loaded", null, { timeout: 60000 });
     await page.getByRole("button", { name: /^save/i }).first().click();
+    // Signed in, Save asks for a title (and offers a picture) before saving to the library.
+    await page.waitForSelector("[data-testid=save-dialog]");
+    await page.click("[data-testid=save-submit]");
     await page.waitForSelector("text=Saved to your account", { timeout: 15000 });
     const rows = await sql("select id, model_id, snapshot->'app'->>'journeyLevel' as lvl from public.saved_explorations");
     assert(rows.length === 1, `rows: ${rows.length}`);

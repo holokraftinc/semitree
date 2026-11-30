@@ -73,6 +73,12 @@ export function UserMenu() {
           <Link role="menuitem" href={ROUTES.dashboard} className={item} onClick={() => setOpen(false)} data-testid="menu-dashboard">
             My dashboard
           </Link>
+          <Link role="menuitem" href={ROUTES.library} className={item} onClick={() => setOpen(false)} data-testid="menu-library">
+            My chip library
+          </Link>
+          <Link role="menuitem" href={ROUTES.notes} className={item} onClick={() => setOpen(false)} data-testid="menu-notes">
+            My notes
+          </Link>
           <Link role="menuitem" href={ROUTES.settings} className={item} onClick={() => setOpen(false)}>
             Account settings
           </Link>

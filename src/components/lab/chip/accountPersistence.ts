@@ -47,14 +47,24 @@ export function chipFromSnapshot(snapshot: unknown): ChipExploration | null {
   return { format: "semitree.chip-explorer", version: 1, journeyLevel, architecture, engine: engine as ExplorationState, savedAt: new Date().toISOString() };
 }
 
-export type OpenResult = { ok: true; exploration: ChipExploration; title: string; author?: string | null } | { ok: false; error: string };
+export interface SavedMeta {
+  id: string;
+  title: string;
+  description: string | null;
+  revision: number;
+  thumbnail: string | null;
+}
+
+export type OpenResult = { ok: true; exploration: ChipExploration; title: string; author?: string | null; saved?: SavedMeta } | { ok: false; error: string };
 
 /** ?saved=<id>: one of the signed-in user's own explorations (RLS returns nothing for anyone else's). */
 export async function openSaved(db: SemitreeSupabase, id: string): Promise<OpenResult> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, error: "That saved exploration link isn't valid." };
-  const { data } = await db.from("saved_explorations").select("title, snapshot").eq("id", id).maybeSingle();
-  const e = data ? chipFromSnapshot(data.snapshot) : null;
-  return e ? { ok: true, exploration: e, title: data!.title } : { ok: false, error: "This saved exploration wasn't found in your account." };
+  const { data } = await db.from("saved_explorations").select("id, title, description, revision, thumbnail_url, snapshot").eq("id", id).maybeSingle();
+  if (!data) return { ok: false, error: "This saved exploration wasn't found in your account." };
+  const e = chipFromSnapshot(data.snapshot);
+  if (!e) return { ok: false, error: "This saved exploration was made with a format this site can't open." };
+  return { ok: true, exploration: e, title: data.title, saved: { id: data.id, title: data.title, description: data.description, revision: data.revision, thumbnail: data.thumbnail_url } };
 }
 
 /** ?share=<slug>: anyone, signed in or not, through get_shared_exploration(). */

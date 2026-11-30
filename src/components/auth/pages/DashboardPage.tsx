@@ -166,13 +166,15 @@ function Dashboard({ lessons }: { lessons: LessonIndex }) {
             title="Saved explorations"
             testid="dash-explorations"
             action={
-              <Link href="/lab/chip/" className="text-sm text-brand hover:underline">
-                Open the chip explorer →
+              <Link href={ROUTES.library} className="text-sm text-brand hover:underline" data-testid="dash-library-link">
+                My chip library →
               </Link>
             }
           >
             {data.explorations.length === 0 ? (
-              <Empty>Nothing saved yet. In the chip explorer, press Save to keep a view here.</Empty>
+              <Empty>
+                Nothing saved yet. In the <Link href="/lab/chip/" className="text-brand hover:underline">chip explorer</Link>, press Save to keep a view here.
+              </Empty>
             ) : (
               <ul className="divide-y divide-border">
                 {data.explorations.map((e) => {
@@ -250,9 +252,17 @@ function Dashboard({ lessons }: { lessons: LessonIndex }) {
             )}
           </Section>
 
-          <Section title="Notes" testid="dash-notes">
+          <Section
+            title="Notes"
+            testid="dash-notes"
+            action={
+              <Link href={ROUTES.notes} className="text-sm text-brand hover:underline" data-testid="dash-notes-link">
+                All my notes →
+              </Link>
+            }
+          >
             {data.notes.length === 0 ? (
-              <Empty>Write notes at the end of any lesson. They are private to you.</Empty>
+              <Empty>Write notes at the end of any lesson, or press Notes in the chip explorer. They are private to you.</Empty>
             ) : (
               <ul className="space-y-3">
                 {data.notes.map((n) => {

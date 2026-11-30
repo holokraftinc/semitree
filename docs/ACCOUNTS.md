@@ -47,6 +47,7 @@ those names. They are set in `.github/workflows/deploy.yml`.
 | `/account/` | Dashboard: saved explorations (open, share, stop sharing), learning progress, bookmarks, notes and quiz results |
 | `/account/settings/` | Profile, picture, privacy, password (or set one for Google accounts), sign out on this device or everywhere, and delete the account |
 | `/profile/?u=<username>` | Public profile. It shows only what the owner made public. |
+| `/dashboard/library/`, `/dashboard/notes/` | The chip library and all notes (Phase 8, see [LIBRARY.md](LIBRARY.md)). `/dashboard/` goes to `/account/`. |
 
 Account pages are client pages.
 
@@ -68,6 +69,7 @@ Without signing in, these all work:
 | Action | Where | Gate |
 |---|---|---|
 | Save an exploration | chip explorer, Save | `chip:save` |
+| Notes on a chip or a part | chip explorer, Notes | `chip:notes` |
 | Bookmark a lesson | lesson header | `lesson:bookmark:<ref>` |
 | Personal notes | "My notes" at the end of each lesson | `lesson:note:<ref>` |
 | Save a quiz result | quiz result, "Sign in to save this result" | `quiz:save` |
@@ -153,7 +155,7 @@ These are set in the dashboards, and no secret goes in the repository.
 | Command | What it checks |
 |---|---|
 | `npx vitest run src/lib/auth` | Redirect safety, pending actions, the profile form rules, messages, progress mapping, avatar paths, and the chip explorer save format |
-| `npm run db:test` | 85 database checks, including the 16 for Phase 7 |
+| `npm run db:test` | 102 database checks, including the 16 for Phase 7 |
 | `npm run build:accounts-e2e && npm run e2e:accounts` | The browser test, described below |
 
 The browser test runs the site against `scripts/e2e/mock-supabase.cjs`, a

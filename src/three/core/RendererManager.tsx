@@ -36,7 +36,7 @@ export function RendererManager({ engine, children }: { engine: Engine; children
         powerPreference: "high-performance",
         alpha: false,
         stencil: false,
-        // Allows screenshots / thumbnails later without a second render.
+        // Thumbnails render a frame and copy it straight away (engine.api.captureImage), so the buffer needn't be kept.
         preserveDrawingBuffer: false,
       }}
       onCreated={({ gl, invalidate }) => {
@@ -51,10 +51,25 @@ export function RendererManager({ engine, children }: { engine: Engine; children
       style={{ touchAction: "none" }}
     >
       <ContextLossGuard engine={engine} />
+      <RenderNow engine={engine} />
       <AdaptiveResolution engine={engine} min={minDpr} max={maxDpr} />
       {children}
     </Canvas>
   );
+}
+
+/** Lets the engine render a frame on demand (for captureImage). */
+function RenderNow({ engine }: { engine: Engine }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  useEffect(() => {
+    engine.internal.renderNow = () => gl.render(scene, camera);
+    return () => {
+      engine.internal.renderNow = null;
+    };
+  }, [engine, gl, scene, camera]);
+  return null;
 }
 
 function ContextLossGuard({ engine }: { engine: Engine }) {

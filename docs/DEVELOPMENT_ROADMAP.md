@@ -229,6 +229,15 @@ shows once and can be skipped; RLS tests pass; anonymous visitors unaffected.
 >
 > See [ACCOUNTS.md](./ACCOUNTS.md).
 
+> **Phase 8 as briefed (2026-11-30): personal chip library and notes, done on a branch.**
+>
+> - Save the full explorer view with a picture to a library at `/dashboard/library/` (search, filters, sort, rename, duplicate, delete, share).
+> - Restore checks the view against today's models, migrates it where a model changed, and says what differs.
+> - Private Markdown notes on a chip, a part or a lesson, in the 3D explorer and at `/dashboard/notes/`.
+> - Autosave with retry, offline drafts and revision checks, so an older write never overwrites a newer one.
+>
+> See [LIBRARY.md](./LIBRARY.md).
+
 ## Phase 6 — Workspace I: explorations, progress, milestones, bookmarks
 
 **Build** — migrations `0002`/`0003`; `UserDataStore` (Local/Remote);

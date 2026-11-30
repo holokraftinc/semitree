@@ -288,7 +288,7 @@ let base;
     }
     const res = await text(page, "[data-testid=quiz-result] h2");
     assert(res === `You scored ${quiz.questions.length} of ${quiz.questions.length}`, res);
-    await page.waitForFunction(() => /not signed in/.test(document.querySelector("[data-testid=save-note]").textContent));
+    await page.waitForFunction(() => /not signed in|isn.t saved/.test(document.querySelector("[data-testid=save-note]").textContent));
     await shot(page, "quiz-result");
     return `${res}; kinds ${[...new Set(quiz.questions.map((q) => q.kind))].join(", ")}`;
   });

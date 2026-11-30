@@ -42,6 +42,9 @@ export type Database = {
           is_pinned: boolean;
           created_at: string;
           updated_at: string;
+          model_id: string | null;
+          level_id: string | null;
+          revision: number;
         };
         Insert: {
           id?: string;
@@ -54,6 +57,9 @@ export type Database = {
           is_pinned?: boolean;
           created_at?: string;
           updated_at?: string;
+          model_id?: string | null;
+          level_id?: string | null;
+          revision?: number;
         };
         Update: {
           id?: string;
@@ -66,6 +72,9 @@ export type Database = {
           is_pinned?: boolean;
           created_at?: string;
           updated_at?: string;
+          model_id?: string | null;
+          level_id?: string | null;
+          revision?: number;
         };
         Relationships: [
           { foreignKeyName: "exploration_notes_exploration_id_fkey"; columns: ["exploration_id"]; isOneToOne: false; referencedRelation: "saved_explorations"; referencedColumns: ["id"] },
@@ -286,6 +295,7 @@ export type Database = {
           thumbnail_url: string | null;
           created_at: string;
           updated_at: string;
+          revision: number;
         };
         Insert: {
           id?: string;
@@ -304,6 +314,7 @@ export type Database = {
           thumbnail_url?: string | null;
           created_at?: string;
           updated_at?: string;
+          revision?: number;
         };
         Update: {
           id?: string;
@@ -322,6 +333,7 @@ export type Database = {
           thumbnail_url?: string | null;
           created_at?: string;
           updated_at?: string;
+          revision?: number;
         };
         Relationships: [];
       };

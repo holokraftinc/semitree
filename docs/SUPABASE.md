@@ -239,3 +239,10 @@ Sign-in, onboarding, the dashboard and account settings are built on this backen
 
 - Migration 8 (`20261130000800_onboarding.sql`) adds the onboarding fields, the public-field choices, the `avatars` bucket, `username_available()` and `delete_my_account()`.
 - Its checks are in `supabase/tests/002_onboarding.sql`.
+
+## Phase 8
+
+The chip library and notes are built on this backend: see [LIBRARY.md](LIBRARY.md).
+
+- Migration 9 (`20261201000900_library_notes.sql`) lets notes belong to a chip or a part, adds a `revision` to notes and saved explorations so that a stale write can never overwrite newer content, and stops shares from showing the owner's private description.
+- Its checks are in `supabase/tests/003_library_notes.sql`.

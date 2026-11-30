@@ -16,7 +16,19 @@ import { decodeShare, guestPersistence, isChipExploration, type ChipExploration,
 import { useAuth, usePendingAction } from "@/components/auth/context";
 import { peekPending, samePage } from "@/lib/auth/pending";
 import { currentPath } from "@/lib/auth/routes";
-import { saveChipToAccount } from "./accountPersistence";
+import { chipTitle, saveChipToAccount } from "./accountPersistence";
+import { createSaved, updateSaved, uploadThumbnail, removeThumbnail } from "./library";
+import { NotesPanel } from "./NotesPanel";
+import { SaveDialog, type SaveChoice } from "./SaveDialog";
+
+/** The saved exploration that is open (from the library), so Save can update it. */
+export interface OpenSaved {
+  id: string;
+  title: string;
+  description: string | null;
+  revision: number;
+  thumbnail: string | null;
+}
 
 interface Initial {
   journey: number;
@@ -31,7 +43,7 @@ function readInitial(start?: ChipExploration): Initial {
   if (typeof window !== "undefined") {
     // Back from signing in to save: reopen the view that was being saved.
     const pending = peekPending();
-    if (pending?.action === "chip:save" && samePage(pending.returnTo, currentPath()) && isChipExploration(pending.payload)) {
+    if ((pending?.action === "chip:save" || pending?.action === "chip:notes") && samePage(pending.returnTo, currentPath()) && isChipExploration(pending.payload)) {
       const p = pending.payload;
       return { journey: p.journeyLevel, architecture: p.architecture, state: p.engine };
     }
@@ -58,12 +70,15 @@ export function ChipExplorer({
   persistence = guestPersistence,
   start,
   startNote,
+  startSaved,
 }: {
   persistence?: ExplorationPersistence;
   /** A saved or shared exploration to open (from ?saved= or ?share=). */
   start?: ChipExploration;
   /** Shown once on load, e.g. whose shared exploration this is, or why it couldn't open. */
   startNote?: string;
+  /** Set when `start` is one of the user's own saved explorations. */
+  startSaved?: OpenSaved;
 }) {
   const [engine] = useState<Engine>(() => createEngine());
   const [initial] = useState<Initial>(() => readInitial(start));
@@ -74,7 +89,16 @@ export function ChipExplorer({
   const [mode, setMode] = useState<ExplainMode>("beginner");
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideStep, setGuideStep] = useState(0);
-  const [toast, setToast] = useState<{ text: string; link?: string } | null>(null);
+  const [toast, setToast] = useState<{ text: string; link?: string; href?: { label: string; to: string } } | null>(null);
+  const [saved, setSaved] = useState<OpenSaved | null>(startSaved ?? null);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [lesson] = useState(() => {
+    const from = readLaunch().context;
+    return from.from ? { ref: `learn:${from.from}`, title: from.title } : null;
+  });
   const [mobileTab, setMobileTab] = useState<MobileTab | null>(null);
   const [desktop, setDesktop] = useState(true);
   const journeyRef = useRef(journey);
@@ -177,21 +201,62 @@ export function ChipExplorer({
     engine: engine.api.exportState(),
     savedAt: new Date().toISOString(),
   });
-  const flash = (text: string, link?: string) => {
-    setToast({ text, link });
-    window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), link ? 12000 : 4000);
+  const flash = (text: string, link?: string, href?: { label: string; to: string }) => {
+    setToast({ text, link, href });
+    window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), link || href ? 12000 : Math.min(15000, Math.max(4000, text.length * 60)));
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on load
   useEffect(() => void (startNote && flash(startNote)), []);
+  const library = { label: "Open my library", to: "/dashboard/library/" };
   const saveToAccount = async (e: ChipExploration) => {
     if (!auth.db) return;
     const { data, error } = await saveChipToAccount(auth.db, e);
-    flash(error || !data ? "Couldn't save to your account. Please try again." : `Saved to your account as "${data.title}". Find it on your dashboard.`);
+    if (data) setSaved({ id: data.id, title: data.title, description: null, revision: 1, thumbnail: null });
+    flash(error || !data ? "Couldn't save to your account. Please try again." : `Saved to your account as "${data.title}". Find it in your library.`, undefined, data ? library : undefined);
   };
   // A save started before signing in finishes here once the user is back.
   usePendingAction("chip:save", async (payload) => {
     if (isChipExploration(payload)) await saveToAccount(payload);
   });
+  usePendingAction("chip:notes", () => setNotesOpen(true));
+
+  /** Save from the dialog: a new exploration, or the open one updated (only if unchanged elsewhere). */
+  const saveFromDialog = async (c: SaveChoice) => {
+    const db = auth.db;
+    const userId = auth.user?.id;
+    if (!db || !userId) return;
+    setSaveBusy(true);
+    setSaveError(null);
+    const e = current();
+    const picture = c.thumbnail ? engine.api.captureImage({ width: 480, aspect: 16 / 10 }) : null;
+    const thumb = picture ? await uploadThumbnail(db, userId, picture) : null;
+    try {
+      if (c.mode === "update" && saved) {
+        const r = await updateSaved(db, saved.id, saved.revision, e, { title: c.title, description: c.description, thumbnailPath: c.thumbnail ? thumb ?? saved.thumbnail : null });
+        if (!r.ok) {
+          await removeThumbnail(db, thumb);
+          setSaveError(r.conflict ? "This exploration was changed in another tab or device since you opened it, so it wasn't overwritten. Choose “Save as a new exploration” to keep this view." : r.error);
+          return;
+        }
+        if (saved.thumbnail && saved.thumbnail !== r.row.thumbnail_url) await removeThumbnail(db, saved.thumbnail);
+        setSaved({ id: r.row.id, title: r.row.title, description: r.row.description, revision: r.row.revision, thumbnail: r.row.thumbnail_url });
+        setSaveOpen(false);
+        flash(`Saved changes to "${r.row.title}".`, undefined, library);
+        return;
+      }
+      const { data, error } = await createSaved(db, e, { title: c.title, description: c.description, thumbnailPath: thumb });
+      if (error || !data) {
+        await removeThumbnail(db, thumb);
+        setSaveError("Couldn't save to your account. Please check your connection and try again.");
+        return;
+      }
+      setSaved({ id: data.id, title: data.title, description: data.description, revision: data.revision, thumbnail: data.thumbnail_url });
+      setSaveOpen(false);
+      flash(`Saved to your account as "${data.title}". Find it in your library.`, undefined, library);
+    } finally {
+      setSaveBusy(false);
+    }
+  };
   const saveInBrowser = async (e: ChipExploration, accounts: boolean) => {
     try {
       const r = await persistence.save(e);
@@ -210,8 +275,10 @@ export function ChipExplorer({
           reason: "Sign in to save this view to your account and open it on any device.",
           alternative: { label: "Or save it in this browser only", run: () => void saveInBrowser(e, true) },
         })
-      )
-        await saveToAccount(e);
+      ) {
+        setSaveError(null);
+        setSaveOpen(true);
+      }
       return;
     }
     try {
@@ -268,7 +335,13 @@ export function ChipExplorer({
         className="flex h-[calc(100dvh-4rem)] min-h-[560px] w-full flex-col"
         frame={(stage) => (
       <>
-        <TopBar onSave={onSave} onShare={onShare} />
+        <TopBar
+          onSave={onSave}
+          onShare={onShare}
+          saveTitle={auth.status === "disabled" ? "Save this view in this browser" : "Save this view to your library"}
+          notesOpen={notesOpen}
+          onNotes={auth.status === "disabled" ? undefined : () => setNotesOpen((o) => !o)}
+        />
         <LessonBanner />
         <div className="relative flex min-h-0 flex-1">
           {desktop && (
@@ -294,11 +367,39 @@ export function ChipExplorer({
                   />
                 </div>
               )}
+              {notesOpen && auth.status !== "disabled" && (
+                <NotesPanel
+                  db={auth.db}
+                  signedIn={auth.status === "signed-in"}
+                  onSignIn={() => {
+                    if (auth.requireAuth("chip:notes", { payload: current(), reason: "Sign in to keep private notes on this chip and its parts." })) setNotesOpen(true);
+                  }}
+                  explorationId={saved?.id ?? null}
+                  lesson={lesson}
+                  onClose={() => setNotesOpen(false)}
+                />
+              )}
+              {saveOpen && (
+                <SaveDialog
+                  initialTitle={saved?.title ?? chipTitle({ journeyLevel: journeyRef.current, architecture: archRef.current })}
+                  initialDescription={saved?.description ?? ""}
+                  existingTitle={saved?.title}
+                  busy={saveBusy}
+                  error={saveError}
+                  onSubmit={(c) => void saveFromDialog(c)}
+                  onClose={() => setSaveOpen(false)}
+                />
+              )}
               {toast && (
                 <div className="pointer-events-auto absolute left-1/2 top-14 w-[min(92%,30rem)] -translate-x-1/2 rounded-lg border border-slate-700 bg-slate-900/95 p-3 text-xs text-slate-200 shadow-2xl" role="status" data-testid="toast">
                   <p>{toast.text}</p>
+                  {toast.href && (
+                    <a href={toast.href.to} className="mt-2 block w-fit text-teal-300 underline" data-testid="toast-link">
+                      {toast.href.label}
+                    </a>
+                  )}
                   {toast.link && <input readOnly value={toast.link} onFocus={(e) => e.target.select()} className="mt-2 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px]" aria-label="Share link" />}
-                  <button type="button" className="mt-2 text-[11px] text-slate-400 hover:text-slate-200" onClick={() => setToast(null)}>
+                  <button type="button" className="mt-2 block text-[11px] text-slate-400 hover:text-slate-200" onClick={() => setToast(null)}>
                     Dismiss
                   </button>
                 </div>

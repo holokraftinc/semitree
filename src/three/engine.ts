@@ -117,6 +117,11 @@ export interface EngineApi {
    * fade, swap the model, then glide in from the matching scale. Resolves when done.
    */
   transitionTo(modelId: string, opts?: TransitionOptions): Promise<void>;
+  /**
+   * A picture of the current view (for thumbnails), as a data URL, cropped to
+   * `aspect` and scaled to `width` CSS px. Null before the canvas is ready.
+   */
+  captureImage(opts?: { width?: number; aspect?: number; type?: "image/webp" | "image/png" | "image/jpeg"; quality?: number }): string | null;
 }
 
 export interface Engine {
@@ -136,6 +141,8 @@ export interface Engine {
     pendingImport: ExplorationState | null;
     pendingImportResolve: ((o: ImportOutcome) => void) | null;
     applyImport: (state: ExplorationState) => ImportOutcome;
+    /** Render one frame right now (set by the renderer). */
+    renderNow: (() => void) | null;
   };
 }
 
@@ -167,6 +174,7 @@ export function createEngine(opts: { models?: ModelManager } = {}): Engine {
     pendingImport: null,
     pendingImportResolve: null,
     applyImport: () => ({ ok: false, error: "Engine not ready." }),
+    renderNow: null,
   };
 
   const def = () => {
@@ -360,6 +368,33 @@ export function createEngine(opts: { models?: ModelManager } = {}): Engine {
         await wait(700);
       } finally {
         runtime.setState({ transitioning: false, fade: false });
+      }
+    },
+    captureImage(o = {}) {
+      const gl = internal.gl;
+      if (!gl || !internal.renderNow || typeof document === "undefined") return null;
+      // The drawing buffer is only valid right after a render, so render and copy in one go.
+      internal.renderNow();
+      const src = gl.domElement;
+      const sw = src.width, sh = src.height;
+      if (!sw || !sh) return null;
+      const aspect = o.aspect ?? 16 / 10;
+      let cw = sw, ch = Math.round(sw / aspect);
+      if (ch > sh) {
+        ch = sh;
+        cw = Math.round(sh * aspect);
+      }
+      const width = Math.min(o.width ?? 480, cw);
+      const out = document.createElement("canvas");
+      out.width = width;
+      out.height = Math.round(width / aspect);
+      const ctx = out.getContext("2d");
+      if (!ctx) return null;
+      ctx.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, out.width, out.height);
+      try {
+        return out.toDataURL(o.type ?? "image/webp", o.quality ?? 0.82);
+      } catch {
+        return null;
       }
     },
     rendererInfo() {
