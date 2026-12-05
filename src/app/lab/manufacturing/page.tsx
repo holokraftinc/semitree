@@ -10,7 +10,8 @@ import { MANUFACTURING_LABS } from "@/components/lab/manufacturing/labs";
 export const metadata: Metadata = pageMeta({
   title: "Wafer manufacturing lab",
   description: "Interactive wafer, process and cross-section labs.",
-  path: "/lab/manufacturing/",
+  // The lab's home is now /labs/manufacturing/; this hub stays for old links.
+  path: "/labs/manufacturing/",
 });
 
 /** Lab group hub, in the site's card style. Hidden unless the lab switch is on. */

@@ -11,7 +11,7 @@ import { CATEGORIES, categoryCounts, categoryHref, GLOSSARY, QUIZZES } from "@/l
 export const metadata: Metadata = pageMeta({
   title: "Semiconductor learning paths",
   description:
-    "Semiconductor learning in ten categories, from fundamentals and materials to manufacturing, chip design, packaging and AI chips, with lessons that open interactive 3D labs.",
+    "Semiconductor learning in eleven categories, from fundamentals and materials to manufacturing, chip design, packaging and AI chips, with lessons that open interactive 3D labs.",
   path: "/semiconductors/learn",
 });
 
@@ -28,7 +28,7 @@ export default function SemiconductorLearnPage() {
         />
         <h1 className="text-3xl font-bold tracking-tight">Learn semiconductors</h1>
         <p className="max-w-2xl text-muted-foreground">
-          Ten categories, each with learning paths, modules, lessons, lab activities and a quiz. Lessons explain each idea at beginner, intermediate and
+          Eleven categories, each with learning paths, modules, lessons, lab activities and a quiz. Lessons explain each idea at beginner, intermediate and
           advanced level and open the matching 3D lab at the right model, part or process step.
         </p>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -39,7 +39,7 @@ export default function SemiconductorLearnPage() {
             Quizzes · {QUIZZES.length} →
           </Link>
           {LAB_ENABLED && (
-            <Link href="/lab/" className="font-medium text-brand hover:underline">
+            <Link href="/labs/" className="font-medium text-brand hover:underline">
               3D lab →
             </Link>
           )}

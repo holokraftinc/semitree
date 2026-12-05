@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { LESSON_FILES, QUIZ_FILES } from "@/content/learn";
-import { CATEGORIES, GLOSSARY, QUIZZES, STRUCTURED_LESSONS, resolveLesson } from "./curriculum";
+import { CATEGORIES, GLOSSARY, QUIZZES, STRUCTURED_LESSONS, getReference, resolveLesson } from "./curriculum";
 import { checkTarget, validateCurriculum } from "./validate";
 import { labHref, parseLaunch } from "./labLaunch";
 import { grade, orderScore, shuffled, summarize, type ProcessOrder, type Quiz } from "./quiz";
@@ -42,8 +42,8 @@ describe("learning content", () => {
     expect(QUIZZES.length).toBe(QUIZ_FILES.length);
   });
 
-  it("covers the ten categories with paths, modules and a sample quiz each", () => {
-    expect(CATEGORIES.map((c) => c.letter).join("")).toBe("ABCDEFGHIJ");
+  it("covers the eleven categories (A to I from the brief, then J and K) with paths, modules and a sample quiz each", () => {
+    expect(CATEGORIES.map((c) => c.letter).join("")).toBe("ABCDEFGHIJK");
     for (const c of CATEGORIES) {
       const items = c.paths.flatMap((p) => p.modules.flatMap((m) => m.items));
       expect(items.some((i) => i.type === "lesson"), c.id).toBe(true);
@@ -120,4 +120,29 @@ describe("quiz engine", () => {
     expect(anonymousRecorder.canSave).toBe(false);
     expect((await anonymousRecorder.saveAttempt(a)).saved).toBe(false);
   });
+
+  it("offers beginner, intermediate and advanced paths", () => {
+    const paths = CATEGORIES.flatMap((c) => c.paths);
+    for (const lv of ["beginner", "intermediate", "advanced"]) expect(paths.some((p) => p.level === lv), lv).toBe(true);
+  });
+
+  it("has the three example 10-step paths", () => {
+    const featured = CATEGORIES.flatMap((c) => c.paths).filter((p) => p.featured && p.id.startsWith("path-"));
+    expect(featured.map((p) => p.id).sort()).toEqual(["path-beginner", "path-manufacturing", "path-vlsi"]);
+    for (const p of featured) expect(p.modules.length, p.id).toBe(10);
+  });
+
+  it("links the manufacturing path steps to the manufacturing lab lessons", () => {
+    const mfg = CATEGORIES.flatMap((c) => c.paths).find((p) => p.id === "path-manufacturing")!;
+    const labs = mfg.modules.flatMap((m) => m.items).flatMap((i) => (i.type === "activity" ? [labHref(i.activity.lab)] : []));
+    expect(labs).toContain("/labs/manufacturing/photolithography/");
+    expect(labs.length).toBe(10);
+  });
+
+  it("gives every India lesson sources that are web pages", () => {
+    const india = STRUCTURED_LESSONS.filter((l) => l.category === "india");
+    expect(india.length).toBeGreaterThanOrEqual(5);
+    for (const l of india) for (const r of l.references) expect(getReference(r)?.url, `${l.slug} ${r}`).toMatch(/^https:\/\//);
+  });
 });
+

@@ -1,0 +1,118 @@
+{
+  "slug": "verilog-introduction",
+  "title": "An introduction to Verilog",
+  "summary": "How hardware is described in text: modules, ports, continuous assignments and clocked blocks.",
+  "category": "vlsi-design",
+  "prerequisites": [
+    "semi:rtl",
+    "learn:flip-flops"
+  ],
+  "analogy": "Verilog is like an architect's drawing written as text. It is not a list of steps for a computer to run; it describes parts that all exist and work at the same time.",
+  "levels": {
+    "beginner": [
+      "Verilog is a hardware description language (HDL). Engineers write Verilog to describe the circuit they want, and tools turn it into gates.",
+      "A design is split into modules. Each module has inputs and outputs (ports), like a component with pins.",
+      "Unlike a software program, every line of a module describes hardware that works in parallel."
+    ],
+    "intermediate": [
+      "`assign` creates combinational logic that always follows its inputs, for example `assign sum = a ^ b;`.",
+      "An `always @(posedge clk)` block describes registers: assignments inside it with `<=` (non-blocking) happen together at the clock edge.",
+      "Testbenches are Verilog modules that drive inputs and check outputs in simulation; they are used to verify the design but are not turned into hardware."
+    ],
+    "advanced": [
+      "Only a synthesizable subset of Verilog becomes gates. Delays (`#10`), most system tasks and unbounded loops are for simulation only (IEEE Std 1364-2005).",
+      "Use non-blocking assignments (`<=`) for sequential logic and blocking (`=`) for combinational `always @*` blocks. Mixing them causes simulation and synthesis to disagree.",
+      "SystemVerilog (IEEE 1800) extends Verilog with types, interfaces and assertions and is now common for both design and verification; VHDL is the other widely used HDL."
+    ]
+  },
+  "example": {
+    "title": "Designing a chip block",
+    "body": "An engineer designing a small accelerator writes its datapath and controller in Verilog, simulates it with a testbench, then runs synthesis to produce a netlist of standard cells for the target process."
+  },
+  "blocks": [
+    {
+      "type": "code",
+      "language": "verilog",
+      "caption": "A half adder in Verilog: two continuous assignments.",
+      "code": "module half_adder (\n  input  wire a,\n  input  wire b,\n  output wire sum,\n  output wire carry\n);\n  assign sum   = a ^ b;\n  assign carry = a & b;\nendmodule"
+    },
+    {
+      "type": "code",
+      "language": "verilog",
+      "caption": "A 2-to-1 multiplexer: sel chooses which input reaches y.",
+      "code": "module mux2 (\n  input  wire a,\n  input  wire b,\n  input  wire sel,\n  output wire y\n);\n  assign y = sel ? b : a;\nendmodule"
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "vl-half",
+        "title": "Build the half adder you just described",
+        "kind": "simulation",
+        "summary": "Compare the code with the gate circuit.",
+        "lab": {
+          "lab": "circuits",
+          "preset": "half-adder"
+        },
+        "task": "Match each assign statement to a gate in the circuit."
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "vl-mux",
+        "title": "Run the multiplexer",
+        "kind": "simulation",
+        "summary": "The same mux as the Verilog above.",
+        "lab": {
+          "lab": "circuits",
+          "preset": "mux"
+        },
+        "task": "Toggle sel and check that y follows a when sel = 0 and b when sel = 1."
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "vl-c1",
+          "kind": "mcq",
+          "prompt": "What does `assign y = a & b;` describe?",
+          "options": [
+            "A flip-flop",
+            "An AND gate whose output always follows a and b",
+            "A loop",
+            "A testbench"
+          ],
+          "answer": 1,
+          "explanation": "A continuous assignment describes combinational logic.",
+          "source": "ieee-1364-2005"
+        },
+        {
+          "id": "vl-c2",
+          "kind": "true-false",
+          "prompt": "Every Verilog statement can be turned into hardware by synthesis.",
+          "answer": false,
+          "explanation": "Only a synthesizable subset maps to gates; delays and many simulation constructs do not.",
+          "source": "ieee-1364-2005"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "verilog",
+    "rtl",
+    "synthesis"
+  ],
+  "takeaways": [
+    "Verilog describes hardware as modules with ports.",
+    "assign describes combinational logic; clocked always blocks describe registers.",
+    "Only the synthesizable subset becomes gates."
+  ],
+  "references": [
+    "ieee-1364-2005",
+    "harris-harris-2012",
+    "mano-ciletti-2018"
+  ],
+  "quiz": "vlsi-design-sample",
+  "next": "semi:synthesis"
+}

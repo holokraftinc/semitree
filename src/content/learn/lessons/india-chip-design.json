@@ -1,0 +1,112 @@
+{
+  "slug": "india-chip-design",
+  "title": "Chip design in India",
+  "summary": "India's chip design base, the Design Linked Incentive, the Chips to Startup programme and the SCL fab used by Indian institutes.",
+  "prerequisites": [
+    "semi:rtl"
+  ],
+  "analogy": "Designing a chip is like writing the plans for a building that someone else will construct. A country can be very good at writing plans even before it has its own builders.",
+  "levels": {
+    "beginner": [
+      "Chip design means deciding what a chip does and drawing it down to the transistors. It needs skilled engineers and expensive software tools, but no factory.",
+      "The government's Design Linked Incentive (DLI) scheme helps Indian companies design chips, systems-on-chip and IP, with money and access to design tools.",
+      "The Chips to Startup (C2S) programme aims to train 85,000 engineers in semiconductor design over ten years."
+    ],
+    "intermediate": [
+      "The DLI, announced in the 2021 programme, offers up to 50 % of eligible design expenditure plus a deployment-linked incentive of 6 % to 4 % of net sales over five years (PIB, 2021). ISM describes it as covering integrated circuits, chipsets, systems-on-chip, systems and IP cores.",
+      "Design infrastructure (EDA tools, design kits, fabrication runs) is shared with academic institutions and start-ups. By May 2026 the government reported support reaching 315 institutions and 104 start-ups.",
+      "Indian institutes can fabricate test chips at the government-owned Semi-Conductor Laboratory (SCL) in Mohali; IIT Madras's SHAKTI processors have been made on its 180 nm process (Wikipedia, a weaker source)."
+    ],
+    "advanced": [
+      "A design start needs a process design kit (PDK) from the target foundry, licensed EDA tools for synthesis, place-and-route and sign-off, and a multi-project wafer (MPW) or full mask set to fabricate.",
+      "Incentives tied to sales (deployment-linked) reward designs that reach production, not only tape-outs, which is why the DLI pairs expenditure support with a net-sales incentive.",
+      "Open instruction-set architectures such as RISC-V, used by the SHAKTI project, reduce licensing barriers for academic and start-up processor designs."
+    ]
+  },
+  "example": {
+    "title": "From classroom to tape-out",
+    "body": "A student team writes a small RISC-V core in Verilog, verifies it in simulation, runs synthesis and place-and-route with the shared tools, and sends it for fabrication on a multi-project wafer, as institutions supported under C2S do."
+  },
+  "blocks": [
+    {
+      "type": "diagram",
+      "visualKey": "cmos",
+      "caption": "Design ends at the transistor level: every gate in the netlist becomes CMOS transistors like these."
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "ind-design-cpu",
+        "title": "Explore a processor design",
+        "kind": "3d-model",
+        "summary": "See the blocks a design team draws.",
+        "lab": {
+          "lab": "cpu",
+          "level": "overview"
+        },
+        "task": "Name the blocks of one core. Which would a small start-up design first?"
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "ind-design-logic",
+        "title": "From design to gates",
+        "kind": "simulation",
+        "summary": "The netlist is made of gates like this.",
+        "lab": {
+          "lab": "logic",
+          "preset": "NAND"
+        },
+        "task": "A synthesized design is mostly standard cells such as NAND. Check its truth table."
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "ind-d-c1",
+          "kind": "mcq",
+          "prompt": "What is the training target of the Chips to Startup programme?",
+          "options": [
+            "8,500 engineers",
+            "85,000 engineers",
+            "850,000 engineers",
+            "1 million engineers"
+          ],
+          "answer": 1,
+          "explanation": "C2S targets 85,000 engineers in semiconductor design over ten years.",
+          "source": "c2s-programme"
+        },
+        {
+          "id": "ind-d-c2",
+          "kind": "true-false",
+          "prompt": "The Design Linked Incentive supports companies designing ICs, systems-on-chip and IP cores.",
+          "answer": true,
+          "explanation": "ISM lists ICs, chipsets, SoCs, systems and IP cores.",
+          "source": "ism-dli"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "dli",
+    "eda",
+    "pdk",
+    "fabless"
+  ],
+  "takeaways": [
+    "Chip design needs engineers and tools, not a fab.",
+    "DLI supports Indian design companies; C2S trains engineers.",
+    "SCL Mohali gives Indian institutes a domestic fab for test chips."
+  ],
+  "references": [
+    "ism-dli",
+    "c2s-programme",
+    "pib-ism-2021",
+    "pib-ism-2026",
+    "scl-mohali"
+  ],
+  "next": "learn:india-fabs-and-materials",
+  "category": "india"
+}

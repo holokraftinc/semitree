@@ -1,0 +1,202 @@
+{
+  "slug": "india-semiconductor-mission",
+  "title": "The India Semiconductor Mission",
+  "summary": "Why India set up a national semiconductor programme, what it supports, and which projects it has approved.",
+  "prerequisites": [
+    "learn:semiconductor-value-chain"
+  ],
+  "analogy": "Building a chip industry is like starting a new city: you need the factories, the roads and power, the suppliers and the trained people at the same time. The mission is the plan that pays part of the cost of each piece.",
+  "levels": {
+    "beginner": [
+      "In December 2021 the Government of India approved a programme of Rs 76,000 crore (more than 10 billion US dollars) to build a semiconductor and display industry in the country. It is run by the India Semiconductor Mission (ISM).",
+      "The programme helps companies pay for chip factories (fabs), factories that assemble and test chips, and companies that design chips.",
+      "By May 2026 the government had approved 12 semiconductor projects across several states, worth about Rs 1.64 lakh crore in total."
+    ],
+    "intermediate": [
+      "The 2021 programme offers fiscal support of up to 50 % of project cost for silicon fabs and display fabs, 30 % of capital expenditure for compound semiconductor, silicon photonics, sensor and ATMP/OSAT units, and a Design Linked Incentive for chip design (PIB, 15 December 2021).",
+      "It also covers the modernisation of the Semi-Conductor Laboratory (SCL) in Mohali and set up ISM as a dedicated, independent body to run the schemes.",
+      "Approvals came in steps: three units in February 2024 (one fab, two assembly units), Kaynes Semicon in September 2024, HCL–Foxconn in May 2025, four projects in August 2025 and two more in May 2026."
+    ],
+    "advanced": [
+      "The mix of approvals shows the strategy: one mature-node logic fab (Tata–PSMC, 28 nm and above), compound-semiconductor and power-device lines (SiC, GaN, power discretes), advanced-packaging substrates (glass) and several ATMP/OSAT units. Assembly and test needs less capital and can start production sooner than a leading-edge fab.",
+      "Capacity is stated in different units by segment: fabs in wafer starts per month (WSPM), assembly units in chips per day or per year. Comparing them needs care, because one wafer yields hundreds to thousands of dies.",
+      "The May 2026 release also reports that design infrastructure support reached 315 academic institutions and 104 start-ups, linking the manufacturing incentives with the design and skills programmes."
+    ]
+  },
+  "example": {
+    "title": "From approval to product",
+    "body": "The Tata–PSMC fab approved in February 2024 at Dholera, Gujarat, is planned for 50,000 wafer starts a month at 28 nm and above, for chips such as power-management ICs (PIB). Chips from it could then be packaged at one of the approved Indian assembly units."
+  },
+  "blocks": [
+    {
+      "type": "table",
+      "caption": "Projects approved under the India Semiconductor Mission (as stated in the releases)",
+      "columns": [
+        "Approved",
+        "Project",
+        "Place",
+        "What"
+      ],
+      "rows": [
+        [
+          "Feb 2024",
+          "Tata Electronics with PSMC (fab)",
+          "Dholera, Gujarat",
+          "Wafer fab, 50,000 wafer starts/month, 28 nm and above"
+        ],
+        [
+          "Feb 2024",
+          "Tata Semiconductor Assembly and Test",
+          "Morigaon, Assam",
+          "ATMP, 48 million chips/day, wire bond, flip chip, ISIP"
+        ],
+        [
+          "Feb 2024",
+          "CG Power with Renesas and Stars Microelectronics",
+          "Sanand, Gujarat",
+          "ATMP, 15 million chips/day"
+        ],
+        [
+          "Sep 2024",
+          "Kaynes Semicon",
+          "Sanand, Gujarat",
+          "ATMP, about 6 million chips/day"
+        ],
+        [
+          "May 2025",
+          "HCL–Foxconn joint venture",
+          "Near Jewar airport, Uttar Pradesh",
+          "Display driver chips, 20,000 wafers/month"
+        ],
+        [
+          "Aug 2025",
+          "SiCSem",
+          "Bhubaneswar, Odisha",
+          "Silicon carbide (SiC) devices"
+        ],
+        [
+          "Aug 2025",
+          "3D Glass Solutions",
+          "Bhubaneswar, Odisha",
+          "Glass substrates and advanced packaging"
+        ],
+        [
+          "Aug 2025",
+          "Continental Device India (CDIL)",
+          "Mohali, Punjab",
+          "Power discretes (MOSFET, IGBT, diodes) in Si and SiC"
+        ],
+        [
+          "Aug 2025",
+          "Advanced System in Package Technologies (ASIP) with APACT",
+          "Andhra Pradesh",
+          "Semiconductor packaging"
+        ],
+        [
+          "May 2026",
+          "Crystal Matrix",
+          "Dholera, Gujarat",
+          "GaN compound semiconductors for mini/micro-LED, with ATMP"
+        ],
+        [
+          "May 2026",
+          "Suchi Semicon",
+          "Surat, Gujarat",
+          "OSAT for discrete semiconductors"
+        ]
+      ],
+      "source": "pib-ism-2026"
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "ism-package",
+        "title": "See what an assembly unit makes",
+        "kind": "3d-model",
+        "summary": "Most approved units assemble and test chips. Open a package.",
+        "lab": {
+          "lab": "chip",
+          "level": "package"
+        },
+        "task": "Find the parts an ATMP unit puts together: die, bumps, substrate and lid."
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "ism-wafer",
+        "title": "See what a fab makes",
+        "kind": "3d-model",
+        "summary": "A fab like the one planned at Dholera turns out patterned wafers.",
+        "lab": {
+          "lab": "wafer",
+          "model": "wafer-300",
+          "level": "dies"
+        },
+        "task": "Count roughly how many dies fit on a 300 mm wafer. Why are fab capacities given in wafers, not chips?"
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "ism-c1",
+          "kind": "mcq",
+          "prompt": "How much did the 2021 programme commit?",
+          "options": [
+            "Rs 7,600 crore",
+            "Rs 76,000 crore",
+            "Rs 7.6 lakh crore",
+            "Rs 760 crore"
+          ],
+          "answer": 1,
+          "explanation": "The Cabinet approved Rs 76,000 crore (over 10 billion US dollars) in December 2021.",
+          "source": "pib-ism-2021"
+        },
+        {
+          "id": "ism-c2",
+          "kind": "mcq",
+          "prompt": "Which project approved in February 2024 is a wafer fab?",
+          "options": [
+            "Tata Electronics with PSMC at Dholera",
+            "CG Power at Sanand",
+            "Tata assembly unit in Assam",
+            "Kaynes Semicon"
+          ],
+          "answer": 0,
+          "explanation": "The Dholera project is the fab; the Assam and Sanand units are assembly and test (ATMP).",
+          "source": "pib-ism-2024"
+        },
+        {
+          "id": "ism-c3",
+          "kind": "true-false",
+          "prompt": "Assembly units report capacity in chips per day, while fabs report wafers per month.",
+          "answer": true,
+          "explanation": "Each segment uses its own unit; one wafer holds many dies.",
+          "source": "pib-ism-2024"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "ism",
+    "atmp",
+    "osat",
+    "foundry"
+  ],
+  "takeaways": [
+    "The India Semiconductor Mission runs a Rs 76,000 crore programme approved in 2021.",
+    "It supports fabs, compound semiconductors, ATMP/OSAT and chip design.",
+    "12 projects were approved by May 2026, most of them assembly and test units."
+  ],
+  "references": [
+    "pib-ism-2021",
+    "pib-ism-2024",
+    "pmindia-kaynes-2024",
+    "pmindia-hcl-foxconn-2025",
+    "pib-ism-2025",
+    "pib-ism-2026"
+  ],
+  "next": "learn:india-chip-design",
+  "category": "india"
+}

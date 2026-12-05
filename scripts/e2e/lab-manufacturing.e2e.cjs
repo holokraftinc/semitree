@@ -1,6 +1,6 @@
 /* eslint-disable */
 /**
- * Browser acceptance test for the Phase 4 manufacturing lab (/lab/manufacturing).
+ * Browser acceptance test for the manufacturing lab (/labs/manufacturing; old /lab/manufacturing routes kept).
  *
  *   NEXT_PUBLIC_LAB_ENABLED=true npm run build && npm run e2e:manufacturing
  *
@@ -120,16 +120,30 @@ const thickest = (p, m) => {
   console.log("Hubs");
   await step("lab hub links to the manufacturing lab", async () => {
     await page.goto(base + "/lab/");
-    assert((await page.locator('a[href="/lab/manufacturing/"]').count()) === 1, "no link");
+    assert((await page.locator('a[href="/labs/manufacturing/"]').count()) >= 1, "no link");
   });
-  await step("manufacturing hub lists three labs", async () => {
-    await page.goto(base + "/lab/manufacturing/");
-    for (const p of ["wafer", "process", "cross-section"]) assert((await page.locator(`a[href="/lab/manufacturing/${p}/"]`).count()) === 1, `missing ${p}`);
+  await step("manufacturing hub lists fourteen lessons, three explorers and the flow disclaimer", async () => {
+    await page.goto(base + "/labs/manufacturing/");
+    for (const p of ["wafer", "process", "cross-section"]) assert((await page.locator(`main a[href="/labs/manufacturing/${p}/"]`).count()) === 1, `missing ${p}`);
+    const lessons = await page.locator("main a[href^='/labs/manufacturing/']").count();
+    assert(lessons === 17, `${lessons} links`);
+    assert(/not a production recipe/.test(await text(page, "[data-testid=flow-disclaimer]")), "disclaimer");
     await shot(page, "hub");
+    return `${lessons - 3} lessons + 3 explorers`;
+  });
+  await step("old hub and routes still work and point to the new ones", async () => {
+    await page.goto(base + "/lab/manufacturing/");
+    const canon = await page.locator("link[rel=canonical]").getAttribute("href");
+    assert(/\/labs\/manufacturing\/$/.test(canon), canon);
+    for (const p of ["wafer", "process", "cross-section"]) {
+      const html = fs.readFileSync(path.join(OUT, `lab/manufacturing/${p}/index.html`), "utf8");
+      assert(html.includes(`/labs/manufacturing/${p}/`), `${p} canonical`);
+    }
+    return canon;
   });
 
   console.log("Wafer explorer");
-  await page.goto(base + "/lab/manufacturing/wafer/");
+  await page.goto(base + "/labs/manufacturing/wafer/");
   await settled(page, "wafer-300");
   await step("300 mm wafer loads with dies, notch, edge and films", async () => {
     const def = await ev(page, (e) => [...e.scene.components.keys()]);
@@ -190,7 +204,7 @@ const thickest = (p, m) => {
   });
 
   console.log("Process explorer: the full journey");
-  await page.goto(base + "/lab/manufacturing/process/");
+  await page.goto(base + "/labs/manufacturing/process/");
   await settled(page, "crystal-growth-300");
   await page.waitForTimeout(800);
   await step("starts at stage 1 with the crucible cut open", async () => {
@@ -368,7 +382,7 @@ const thickest = (p, m) => {
   });
 
   console.log("Cross-section lab");
-  await page.goto(base + "/lab/manufacturing/cross-section/");
+  await page.goto(base + "/labs/manufacturing/cross-section/");
   await page.waitForSelector("[data-testid=xs-after]");
   await step("scrubber covers every fab step and both sections line up", async () => {
     const max = Number(await page.locator("[data-testid=xs-scrub]").getAttribute("max"));
@@ -399,13 +413,113 @@ const thickest = (p, m) => {
     assert(t1 !== t2, "titles");
   });
 
+  console.log("Fourteen lessons");
+  const LESSONS = [
+    ["silicon-purification", "Pure polysilicon feedstock"],
+    ["crystal-growth", "Melt the charge and add dopant"],
+    ["wafer-slicing", "Grind the ingot and mark its orientation"],
+    ["wafer-polishing", "Grind both faces flat"],
+    ["oxidation", "Grow the field oxide"],
+    ["photolithography", "Spin-coat photoresist"],
+    ["etching", "Etch the oxide window"],
+    ["deposition", "Deposit the gate dielectric (ALD)"],
+    ["ion-implantation", "Implant the source and drain"],
+    ["doping", "Anneal to activate"],
+    ["cmp", "Deposit the insulator"],
+    ["metallization", "Open the contact holes"],
+    ["inspection", "Scan for defects"],
+    ["wafer-testing", "Probe every die"],
+  ];
+  await step("every lesson opens on its own first step with 3D, explanations, materials, equipment and purpose", async () => {
+    const done = [];
+    for (const [id, first] of LESSONS) {
+      await page.goto(base + `/labs/manufacturing/${id}/`);
+      await settled(page);
+      const title = await text(page, "[data-testid=step-title]");
+      assert(title === first, `${id}: starts at ${title}`);
+      assert((await page.locator(`[data-testid=module-strip] a[aria-current=page]`).getAttribute("href")) === `/labs/manufacturing/${id}/`, `${id}: strip`);
+      const k = await text(page, "[data-testid=knowledge]");
+      for (const h of ["Process purpose", "In simple terms", "Engineering view", "Materials", "Equipment"]) assert(k.includes(h), `${id} lacks ${h}`);
+      assert((await text(page, "[data-testid=variation]")).length > 60, `${id} variation`);
+      assert((await text(page, "[data-testid=explain-beginner]")).length > 30, `${id} beginner`);
+      assert(await page.locator("[data-testid=prev]").isDisabled(), `${id}: Back should stop at the lesson start`);
+      const loaded = await ev(page, (e) => e.store.getState().model.id);
+      done.push(`${id}:${loaded}`);
+    }
+    return done.join(" · ");
+  });
+  await step("lesson: before/after and the process animation", async () => {
+    await page.goto(base + "/labs/manufacturing/etching/");
+    await settled(page, "process-cell");
+    await page.getByRole("radio", { name: "Before" }).click();
+    await page.waitForTimeout(400);
+    const before = await materials(page, "section-after");
+    await page.getByRole("radio", { name: "After" }).click();
+    await page.click("[data-testid=play]");
+    await page.waitForTimeout(800);
+    const during = await text(page, "[data-testid=section-after]");
+    await page.waitForTimeout(3200);
+    const after = await materials(page, "section-after");
+    assert(/During/.test(during), `no animation: ${during.slice(0, 60)}`);
+    assert(before.includes("resist") && after.includes("resist"), `${before} / ${after}`);
+    await page.click("[data-testid=next]");
+    const last = await text(page, "[data-testid=step-title]");
+    assert(last === "Strip the resist", last);
+    assert(/Check/.test(await text(page, "[data-testid=next]")), "last step offers the check");
+    return `play shows progress; ${before.length} → ${after.length} materials`;
+  });
+  await step("photolithography lab: inspect wafer, resist, mask, exposure and developed pattern", async () => {
+    await page.goto(base + "/labs/manufacturing/photolithography/");
+    await settled(page, "process-cell");
+    const got = [];
+    for (const [t, step, part] of [["wafer", "Spin-coat photoresist", "p-substrate"], ["photoresist", "Spin-coat photoresist", "photoresist"], ["mask", "Align the mask", "photomask"], ["exposure", "Expose", "exposed-resist"], ["pattern", "Develop", "photoresist"]]) {
+      await page.click(`[data-testid=litho-${t}]`);
+      await page.waitForFunction((c) => window.__semitreeEngine.store.getState().selection.selectedId === c, part, { timeout: 12000 });
+      const title = await text(page, "[data-testid=step-title]");
+      assert(title === step, `${t}: step ${title}`);
+      assert((await text(page, "[data-testid=litho-text]")).length > 30, `${t}: text`);
+      got.push(`${t} → ${part}`);
+      if (t === "exposure") await shot(page, "litho-exposure");
+    }
+    const after = await materials(page, "section-after");
+    assert(!after.includes("resist-exposed"), "developed pattern still has exposed resist");
+    return got.join(", ");
+  });
+  await step("knowledge check after the lesson: three questions, scored and recorded", async () => {
+    await page.evaluate(() => {
+      localStorage.removeItem("semitree.lab-quiz-attempts");
+      window.__quizEvents = 0;
+      window.addEventListener("semitree:quiz-attempt", () => window.__quizEvents++);
+    });
+    await page.click("[data-testid=step-develop]");
+    await page.click("[data-testid=next]");
+    await page.waitForSelector("[data-testid=module-check]");
+    const q1 = await text(page, "[data-testid=module-check] legend, [data-testid=module-check] fieldset");
+    assert(/purpose of photoresist/.test(q1), q1.slice(0, 80));
+    for (let i = 0; i < 3; i++) {
+      await page.locator("[data-testid=module-check] [data-testid=option]").nth(1).click();
+      await page.waitForSelector("[data-testid=feedback]");
+      await page.click("[data-testid=quiz-next]");
+    }
+    await page.waitForSelector("[data-testid=quiz-result]");
+    const score = await text(page, "[data-testid=quiz-result] h2");
+    const note = await text(page, "[data-testid=save-note]");
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("semitree.lab-quiz-attempts") || "[]"));
+    const events = await page.evaluate(() => window.__quizEvents);
+    assert(stored.length === 1 && stored[0].quizId === "fab-photolithography" && stored[0].total === 3 && events === 1, JSON.stringify({ stored, events }));
+    assert(/kept in this browser/.test(note), note);
+    await shot(page, "litho-quiz");
+    assert((await page.locator("[data-testid=next-lesson]").getAttribute("href")) === "/labs/manufacturing/etching/", "next lesson link");
+    return `${score}; stored ${stored[0].quizId} ${stored[0].score}/${stored[0].total}; "${note}"`;
+  });
+
   console.log("Phone");
   const mctx = await browser.newContext({ ...devices["iPhone 13"] });
   const m = await mctx.newPage();
   m.on("pageerror", (e) => errors.push(`mobile pageerror: ${e.message}`));
   for (const lab of ["wafer", "process", "cross-section"]) {
     await step(`phone: ${lab} fits without sideways scroll`, async () => {
-      await m.goto(base + `/lab/manufacturing/${lab}/`);
+      await m.goto(base + `/labs/manufacturing/${lab}/`);
       if (lab === "wafer") await settled(m, "wafer-300");
       else if (lab === "process") await settled(m, "crystal-growth-300");
       else await m.waitForTimeout(1500);

@@ -8,6 +8,7 @@ import { SEMI_LESSONS } from "@/lib/knowledge/semi-lessons";
 import { CATEGORIES as LEARN_CATEGORIES, QUIZZES, STRUCTURED_LESSONS } from "@/lib/learn/curriculum";
 import { SEMI_TOOLS } from "@/lib/data/semi-tools";
 import { MFG_PROCESSES } from "@/lib/knowledge/manufacturing";
+import { FAB_MODULES } from "@/lib/labs/fabModules";
 import { COMPANIES } from "@/lib/industry/companies";
 import { SUPPLY_STAGES } from "@/lib/knowledge/supply-chain";
 import { RESEARCH_TOPICS } from "@/lib/research/registry";
@@ -58,7 +59,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/india", priority: 0.9 },
     { path: "/opportunities", priority: 0.7 },
     { path: "/opportunities/careers", priority: 0.6 },
-    ...(LAB_ENABLED ? [{ path: "/lab", priority: 0.8 }, { path: "/labs/inside-a-chip", priority: 0.8 }, { path: "/lab/electronics", priority: 0.6 }, ...["transistor", "transistor-simulator", "logic-gates", "circuit-builder", "cpu"].map((l) => ({ path: `/labs/${l}`, priority: 0.7 })), { path: "/lab/manufacturing", priority: 0.6 }] : []),
+    ...(LAB_ENABLED ? [{ path: "/lab", priority: 0.8 }, { path: "/labs/inside-a-chip", priority: 0.8 }, { path: "/lab/electronics", priority: 0.6 }, ...["transistor", "transistor-simulator", "logic-gates", "circuit-builder", "cpu"].map((l) => ({ path: `/labs/${l}`, priority: 0.7 })), { path: "/labs/manufacturing", priority: 0.8 }, ...["wafer", "process", "cross-section", ...FAB_MODULES.map((m) => m.id)].map((l) => ({ path: `/labs/manufacturing/${l}`, priority: 0.6 }))] : []),
     { path: "/projects", priority: 0.7 },
     { path: "/submit", priority: 0.4 },
     { path: "/research", priority: 0.7 },

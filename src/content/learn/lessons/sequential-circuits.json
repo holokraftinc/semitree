@@ -1,0 +1,152 @@
+{
+  "slug": "sequential-circuits",
+  "title": "Sequential circuits and memory",
+  "summary": "Circuits with memory: feedback, latches, the clock and finite state machines.",
+  "category": "vlsi-design",
+  "prerequisites": [
+    "learn:combinational-circuits"
+  ],
+  "analogy": "A combination lock remembers which numbers you have already dialled. What it does next depends on both the new number and that memory. Sequential circuits work the same way.",
+  "levels": {
+    "beginner": [
+      "A sequential circuit remembers. Its outputs depend on the present inputs and on what happened before.",
+      "Memory comes from feedback: connecting a gate's output back to an input lets the circuit hold a value. The simplest memory element is the SR latch built from two cross-coupled gates.",
+      "Most chips use a clock, a signal that ticks on and off billions of times a second, so all the memory elements update together."
+    ],
+    "intermediate": [
+      "An SR latch made of two NOR gates is set by S = 1, reset by R = 1 and holds its value when both are 0. S = R = 1 is not allowed because both outputs go to 0 and the next state is unpredictable.",
+      "A finite state machine (FSM) is state registers plus combinational logic that computes the next state and the outputs. In a Moore machine the outputs depend only on the state; in a Mealy machine they also depend on the inputs.",
+      "Synchronous design updates all state on a clock edge, so designers only have to check that combinational logic settles within one clock period."
+    ],
+    "advanced": [
+      "Each register needs its input stable for a setup time before the clock edge and a hold time after it. The clock period must cover clock-to-Q delay + logic delay + setup time, minus any useful clock skew (Harris and Harris).",
+      "Signals arriving from another clock domain can violate setup or hold and leave a flip-flop metastable. Synchronizers (typically two flip-flops in series) reduce the failure probability to an acceptable mean time between failures.",
+      "State encoding (binary, one-hot or Gray) trades flip-flop count against next-state logic and switching power; synthesis tools can re-encode FSMs automatically."
+    ]
+  },
+  "example": {
+    "title": "A traffic-light controller",
+    "body": "A traffic light is a finite state machine. Its states are green, amber and red; a timer and a pedestrian button are the inputs; on each tick the logic decides whether to stay or move to the next state."
+  },
+  "blocks": [
+    {
+      "type": "gate",
+      "gate": "NOR",
+      "caption": "Two cross-coupled NOR gates form an SR latch."
+    },
+    {
+      "type": "table",
+      "caption": "SR latch (NOR) behaviour",
+      "columns": [
+        "S",
+        "R",
+        "Next Q",
+        "Meaning"
+      ],
+      "rows": [
+        [
+          "0",
+          "0",
+          "Q (unchanged)",
+          "Hold"
+        ],
+        [
+          "1",
+          "0",
+          "1",
+          "Set"
+        ],
+        [
+          "0",
+          "1",
+          "0",
+          "Reset"
+        ],
+        [
+          "1",
+          "1",
+          "Not allowed",
+          "Invalid"
+        ]
+      ],
+      "source": "mano-ciletti-2018"
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "sq-latch",
+        "title": "Store a bit in an SR latch",
+        "kind": "guided",
+        "summary": "Set, reset and hold a value.",
+        "lab": {
+          "lab": "circuits",
+          "preset": "sr-latch"
+        },
+        "task": "Make the latch remember a 1, then release the set input and check that it still holds.",
+        "steps": [
+          "Press S to set the latch.",
+          "Release S and check the output stays at 1.",
+          "Press R to reset it to 0."
+        ]
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "sq-registers",
+        "title": "See where a processor keeps its state",
+        "kind": "3d-model",
+        "summary": "Registers hold the state of each core.",
+        "lab": {
+          "lab": "cpu",
+          "level": "overview",
+          "component": "c0-registers"
+        },
+        "task": "Find the register file of core 0. Why must it be next to the ALU?"
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "sq-c1",
+          "kind": "mcq",
+          "prompt": "What gives a sequential circuit its memory?",
+          "options": [
+            "A faster clock",
+            "Feedback from outputs back to inputs",
+            "More inputs",
+            "Higher supply voltage"
+          ],
+          "answer": 1,
+          "explanation": "Feeding outputs back lets the circuit hold a state after the inputs change.",
+          "source": "mano-ciletti-2018"
+        },
+        {
+          "id": "sq-c2",
+          "kind": "true-false",
+          "prompt": "In a NOR SR latch, S = 0 and R = 0 makes the latch hold its value.",
+          "answer": true,
+          "explanation": "With both inputs 0 the cross-coupled gates keep their previous state.",
+          "source": "mano-ciletti-2018"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "sequential-logic",
+    "latch",
+    "register"
+  ],
+  "takeaways": [
+    "Sequential circuits remember past inputs through feedback.",
+    "A clock makes all state update together.",
+    "A finite state machine is registers plus next-state logic."
+  ],
+  "references": [
+    "mano-ciletti-2018",
+    "harris-harris-2012"
+  ],
+  "quiz": "vlsi-design-sample",
+  "next": "learn:flip-flops"
+}

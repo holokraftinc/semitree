@@ -1,0 +1,148 @@
+{
+  "slug": "flip-flops",
+  "title": "Flip-flops and registers",
+  "summary": "Edge-triggered D flip-flops, how they make registers and counters, and the timing rules they impose.",
+  "category": "vlsi-design",
+  "prerequisites": [
+    "learn:sequential-circuits"
+  ],
+  "analogy": "A flip-flop is like a camera: it takes a snapshot of its input at the exact moment the shutter (the clock edge) clicks and shows that picture until the next click.",
+  "levels": {
+    "beginner": [
+      "A D flip-flop copies its input D to its output Q at the moment the clock rises, and holds it until the next rising edge.",
+      "Putting several flip-flops side by side makes a register that stores a whole number. Processors keep their working values in registers.",
+      "Connecting flip-flops through an adder makes a counter that goes up by one on every clock tick."
+    ],
+    "intermediate": [
+      "A latch is transparent while its enable is high; a flip-flop samples only at the clock edge. A common D flip-flop is built from two latches in a master–slave arrangement with opposite enables.",
+      "Registers can include an enable (load only when asked) and a reset that sets a known starting value. Shift registers pass bits from one flip-flop to the next on each clock.",
+      "In hardware description languages, a flip-flop is written as an assignment inside a block triggered by the clock edge."
+    ],
+    "advanced": [
+      "Flip-flop timing is described by setup time, hold time and clock-to-Q delay. Setup violations are fixed by a slower clock or faster logic; hold violations are fixed by adding delay, because a slower clock does not help.",
+      "Flip-flops are a large share of a chip's clock power. Clock gating disables the clock to idle registers, and is often inserted automatically by synthesis from enable conditions (Weste and Harris).",
+      "Scan design replaces flip-flops with scan flip-flops that can be chained into shift registers, so testers can load and read internal state for manufacturing test."
+    ]
+  },
+  "example": {
+    "title": "The program counter",
+    "body": "A processor's program counter is a register of flip-flops. On each clock edge it loads the address of the next instruction, either the current address plus the instruction size or a jump target chosen by a multiplexer."
+  },
+  "blocks": [
+    {
+      "type": "code",
+      "language": "verilog",
+      "caption": "A D flip-flop in Verilog: q takes the value of d on every rising clock edge.",
+      "code": "module dff (\n  input  wire clk,\n  input  wire d,\n  output reg  q\n);\n  always @(posedge clk)\n    q <= d;\nendmodule"
+    },
+    {
+      "type": "table",
+      "caption": "Latch and flip-flop compared",
+      "columns": [
+        "",
+        "Latch",
+        "Flip-flop"
+      ],
+      "rows": [
+        [
+          "Responds",
+          "While enable is active (level-sensitive)",
+          "Only at the clock edge (edge-triggered)"
+        ],
+        [
+          "Built from",
+          "Gates with feedback",
+          "Two latches (master and slave)"
+        ],
+        [
+          "Typical use",
+          "Special timing designs",
+          "Registers, counters, state machines"
+        ]
+      ],
+      "source": "harris-harris-2012"
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "ff-latch",
+        "title": "Compare with the level-sensitive latch",
+        "kind": "guided",
+        "summary": "The latch reacts as long as an input is active.",
+        "lab": {
+          "lab": "circuits",
+          "preset": "sr-latch"
+        },
+        "task": "Notice that the latch changes immediately. A flip-flop would wait for the clock edge.",
+        "steps": [
+          "Set and reset the latch.",
+          "Ask: when exactly does the output change?"
+        ]
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "ff-regs",
+        "title": "Registers in a processor",
+        "kind": "3d-model",
+        "summary": "Follow data into the register file during execute.",
+        "lab": {
+          "lab": "cpu",
+          "level": "execute",
+          "component": "c0-registers"
+        },
+        "task": "Watch the execute stage. Which values are read from registers, and where does the result go?"
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "ff-c1",
+          "kind": "mcq",
+          "prompt": "When does a positive-edge D flip-flop change its output?",
+          "options": [
+            "Whenever D changes",
+            "When the clock rises from 0 to 1",
+            "When the clock is 0",
+            "Never"
+          ],
+          "answer": 1,
+          "explanation": "It samples D only on the rising edge of the clock.",
+          "source": "harris-harris-2012"
+        },
+        {
+          "id": "ff-c2",
+          "kind": "mcq",
+          "prompt": "How is a hold-time violation fixed?",
+          "options": [
+            "Slow down the clock",
+            "Add delay to the short data path",
+            "Raise the clock frequency",
+            "Remove the reset"
+          ],
+          "answer": 1,
+          "explanation": "Hold depends on the shortest path, not the clock period, so the fix is to add delay to that path.",
+          "source": "weste-harris-2011"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "flip-flop",
+    "register",
+    "latch"
+  ],
+  "takeaways": [
+    "A D flip-flop samples its input on the clock edge.",
+    "Registers and counters are built from flip-flops.",
+    "Setup and hold times set the timing rules of synchronous design."
+  ],
+  "references": [
+    "harris-harris-2012",
+    "weste-harris-2011"
+  ],
+  "quiz": "vlsi-design-sample",
+  "next": "semi:rtl"
+}

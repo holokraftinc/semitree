@@ -1727,5 +1727,258 @@
     "references": [
       "jouppi-2017"
     ]
+  },
+  {
+    "id": "boolean-algebra",
+    "term": "Boolean algebra",
+    "definition": "The algebra of two-valued variables with the operations AND, OR and NOT.",
+    "beginner": "Rules for combining true and false, which is what logic gates do.",
+    "technical": "Laws such as De Morgan's theorem allow simplification and mapping of logic onto NAND/NOR cells.",
+    "related": [
+      "logic-gate",
+      "nand"
+    ],
+    "lessons": [
+      "learn:boolean-algebra"
+    ],
+    "components": [
+      {
+        "label": "NAND gate",
+        "lab": {
+          "lab": "logic",
+          "preset": "NAND"
+        }
+      }
+    ],
+    "references": [
+      "mano-ciletti-2018"
+    ]
+  },
+  {
+    "id": "combinational-logic",
+    "term": "Combinational logic",
+    "definition": "Logic whose outputs depend only on the present inputs.",
+    "beginner": "A circuit with no memory: same inputs, same answer.",
+    "technical": "Adders, multiplexers and decoders; delay is set by the longest path from input to output.",
+    "related": [
+      "logic-gate",
+      "multiplexer",
+      "alu"
+    ],
+    "lessons": [
+      "learn:combinational-circuits"
+    ],
+    "components": [
+      {
+        "label": "Half adder",
+        "lab": {
+          "lab": "circuits",
+          "preset": "half-adder"
+        }
+      }
+    ],
+    "references": [
+      "harris-harris-2012"
+    ]
+  },
+  {
+    "id": "multiplexer",
+    "term": "Multiplexer (mux)",
+    "definition": "A circuit that selects one of several inputs and passes it to the output.",
+    "beginner": "A selector switch controlled by a signal.",
+    "technical": "A 2-to-1 mux computes Y = S′·A + S·B; used to route data in datapaths.",
+    "related": [
+      "combinational-logic"
+    ],
+    "lessons": [
+      "learn:combinational-circuits",
+      "learn:verilog-introduction"
+    ],
+    "components": [
+      {
+        "label": "Multiplexer circuit",
+        "lab": {
+          "lab": "circuits",
+          "preset": "mux"
+        }
+      }
+    ],
+    "references": [
+      "harris-harris-2012"
+    ]
+  },
+  {
+    "id": "sequential-logic",
+    "term": "Sequential logic",
+    "definition": "Logic whose outputs depend on the present inputs and on stored state.",
+    "beginner": "A circuit with memory.",
+    "technical": "State registers plus next-state logic, normally updated on a clock edge (a finite state machine).",
+    "related": [
+      "latch",
+      "flip-flop",
+      "register"
+    ],
+    "lessons": [
+      "learn:sequential-circuits"
+    ],
+    "components": [
+      {
+        "label": "SR latch",
+        "lab": {
+          "lab": "circuits",
+          "preset": "sr-latch"
+        }
+      }
+    ],
+    "references": [
+      "mano-ciletti-2018"
+    ]
+  },
+  {
+    "id": "latch",
+    "term": "Latch",
+    "definition": "A level-sensitive storage element built from gates with feedback.",
+    "beginner": "The simplest circuit that can remember one bit.",
+    "technical": "An SR latch from cross-coupled NOR gates holds its state when S = R = 0.",
+    "related": [
+      "flip-flop",
+      "sequential-logic"
+    ],
+    "lessons": [
+      "learn:sequential-circuits",
+      "learn:flip-flops"
+    ],
+    "components": [
+      {
+        "label": "SR latch",
+        "lab": {
+          "lab": "circuits",
+          "preset": "sr-latch"
+        }
+      }
+    ],
+    "references": [
+      "mano-ciletti-2018"
+    ]
+  },
+  {
+    "id": "flip-flop",
+    "term": "Flip-flop",
+    "definition": "An edge-triggered storage element that samples its input at a clock edge.",
+    "beginner": "A one-bit memory that takes a snapshot on each clock tick.",
+    "technical": "Characterised by setup time, hold time and clock-to-Q delay; registers are groups of flip-flops.",
+    "related": [
+      "latch",
+      "register"
+    ],
+    "lessons": [
+      "learn:flip-flops"
+    ],
+    "components": [
+      {
+        "label": "Registers in a core",
+        "lab": {
+          "lab": "cpu",
+          "level": "overview",
+          "component": "c0-registers"
+        }
+      }
+    ],
+    "references": [
+      "harris-harris-2012"
+    ]
+  },
+  {
+    "id": "verilog",
+    "term": "Verilog",
+    "definition": "A hardware description language used to describe and simulate digital circuits.",
+    "beginner": "A way of writing a circuit as text.",
+    "technical": "Standardised as IEEE 1364; only a synthesizable subset is turned into gates by synthesis tools.",
+    "related": [
+      "rtl",
+      "synthesis"
+    ],
+    "lessons": [
+      "learn:verilog-introduction"
+    ],
+    "components": [
+      {
+        "label": "Half adder",
+        "lab": {
+          "lab": "circuits",
+          "preset": "half-adder"
+        }
+      }
+    ],
+    "references": [
+      "ieee-1364-2005"
+    ]
+  },
+  {
+    "id": "ism",
+    "term": "India Semiconductor Mission (ISM)",
+    "definition": "The Government of India body that runs the programme to build a semiconductor and display industry.",
+    "beginner": "India's national chip programme.",
+    "technical": "Set up under the Rs 76,000 crore programme approved in December 2021; offers fiscal support for fabs, compound semiconductors, ATMP/OSAT and design.",
+    "related": [
+      "atmp",
+      "dli",
+      "osat"
+    ],
+    "lessons": [
+      "learn:india-semiconductor-mission"
+    ],
+    "components": [],
+    "references": [
+      "pib-ism-2021"
+    ]
+  },
+  {
+    "id": "atmp",
+    "term": "ATMP",
+    "definition": "Assembly, testing, marking and packaging of chips after fabrication.",
+    "beginner": "The factory step that puts a chip into its package and tests it.",
+    "technical": "Includes die attach, wire bond or flip chip, moulding, marking and final test; OSAT is the outsourced form.",
+    "related": [
+      "osat",
+      "package",
+      "flip-chip"
+    ],
+    "lessons": [
+      "learn:india-atmp-osat"
+    ],
+    "components": [
+      {
+        "label": "Flip-chip bumps",
+        "lab": {
+          "lab": "chip",
+          "level": "package",
+          "component": "c4-bumps"
+        }
+      }
+    ],
+    "references": [
+      "pib-ism-2024"
+    ]
+  },
+  {
+    "id": "dli",
+    "term": "Design Linked Incentive (DLI)",
+    "definition": "An Indian government scheme that supports companies designing integrated circuits, SoCs and IP.",
+    "beginner": "Money and tools for companies that design chips in India.",
+    "technical": "Offers support of up to 50 % of eligible design expenditure and a deployment-linked incentive on net sales (PIB, 2021).",
+    "related": [
+      "ism",
+      "fabless",
+      "eda"
+    ],
+    "lessons": [
+      "learn:india-chip-design"
+    ],
+    "components": [],
+    "references": [
+      "ism-dli",
+      "pib-ism-2021"
+    ]
   }
 ]

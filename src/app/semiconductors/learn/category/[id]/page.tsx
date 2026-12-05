@@ -53,10 +53,13 @@ export default async function CategoryPage({ params }: { params: Promise<{ id: s
       </div>
 
       {c.paths.map((p, pi) => (
-        <section key={p.id} aria-labelledby={`path-${p.id}`} className="space-y-4">
+        <section key={p.id} id={`path-${p.id}`} aria-labelledby={`path-h-${p.id}`} className="scroll-mt-24 space-y-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Learning path {pi + 1}</p>
-            <h2 id={`path-${p.id}`} className="text-xl font-semibold tracking-tight">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Learning path {pi + 1} · <span className="capitalize text-brand">{p.level}</span>
+              {p.featured ? ` · ${p.modules.length} steps` : ""}
+            </p>
+            <h2 id={`path-h-${p.id}`} className="text-xl font-semibold tracking-tight">
               {p.title}
             </h2>
             <p className="text-sm text-muted-foreground">{p.summary}</p>

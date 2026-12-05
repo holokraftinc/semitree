@@ -1,0 +1,120 @@
+{
+  "slug": "india-atmp-osat",
+  "title": "Assembly, testing and packaging (ATMP/OSAT) in India",
+  "summary": "Why most of India's approved projects package and test chips, and where those plants are.",
+  "prerequisites": [
+    "semi:what-is-packaging"
+  ],
+  "analogy": "If the fab bakes the chip, the assembly plant puts it in a sturdy box with handles, then checks that each one works before it is shipped.",
+  "levels": {
+    "beginner": [
+      "ATMP means assembly, testing, marking and packaging. OSAT means outsourced semiconductor assembly and test, a company that does this work for others.",
+      "A bare chip (die) is tiny and fragile. Packaging connects it to the outside world and protects it; testing finds the ones that do not work.",
+      "Micron's assembly and test plant in Sanand, Gujarat opened in 2026, and several more Indian assembly plants are under construction."
+    ],
+    "intermediate": [
+      "Approved assembly projects include Tata's unit at Morigaon/Jagiroad, Assam (48 million chips a day, with wire bond, flip chip and integrated systems packaging), CG Power with Renesas and Stars Microelectronics at Sanand (15 million a day) and Kaynes Semicon at Sanand (about 6 million a day).",
+      "Micron's Sanand plant turns DRAM and NAND wafers from Micron's fabs into finished, tested memory and storage products (Evertiq, 2026).",
+      "Later approvals added ASIP (Andhra Pradesh, with APACT of Korea) and Suchi Semicon (Surat) for discrete semiconductors."
+    ],
+    "advanced": [
+      "Wire bonding connects die pads to the package with fine wires; flip chip turns the die over and connects it with solder bumps for shorter, denser connections. Integrated systems packaging puts several dies and passives in one package.",
+      "Assembly and test require less capital than a fab and can be built faster, which is one reason they lead national programmes. Advanced packaging (2.5D, 3D, chiplets) is now also a performance driver, not only a protective step.",
+      "Final test sorts parts into bins by speed and function; test data feeds back to the fab to improve yield."
+    ]
+  },
+  "example": {
+    "title": "A memory card",
+    "body": "The memory in a phone or SSD is packaged and tested before it reaches the product. That is the kind of work Micron's Sanand plant does: it receives finished wafers and ships tested memory products."
+  },
+  "blocks": [
+    {
+      "type": "diagram",
+      "visualKey": "wafer-to-package",
+      "caption": "From wafer to package: dicing, die attach, connection, moulding and test."
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "ind-osat-bumps",
+        "title": "Look at flip-chip bumps",
+        "kind": "3d-model",
+        "summary": "Flip chip is one of the platforms planned in Assam.",
+        "lab": {
+          "lab": "chip",
+          "level": "package",
+          "component": "c4-bumps"
+        },
+        "task": "Find the solder bumps between the die and the substrate."
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "ind-osat-probe",
+        "title": "Test the dies on a wafer",
+        "kind": "guided",
+        "summary": "Testing sorts good dies from bad before packaging.",
+        "lab": {
+          "lab": "fab",
+          "preset": "wafer-testing"
+        },
+        "task": "Run the probe test and see how dies are binned."
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "ind-o-c1",
+          "kind": "mcq",
+          "prompt": "What does ATMP stand for?",
+          "options": [
+            "Advanced transistor manufacturing process",
+            "Assembly, testing, marking and packaging",
+            "Automated test and measurement platform",
+            "Analogue timing and memory process"
+          ],
+          "answer": 1,
+          "explanation": "ATMP is assembly, testing, marking and packaging.",
+          "source": "pib-ism-2021"
+        },
+        {
+          "id": "ind-o-c2",
+          "kind": "mcq",
+          "prompt": "What does Micron's Sanand plant do?",
+          "options": [
+            "Grows silicon crystals",
+            "Makes lithography machines",
+            "Assembles and tests DRAM and NAND products",
+            "Designs processors"
+          ],
+          "answer": 2,
+          "explanation": "It turns memory wafers into finished, tested products.",
+          "source": "evertiq-micron-2026"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "atmp",
+    "osat",
+    "flip-chip",
+    "package"
+  ],
+  "takeaways": [
+    "ATMP/OSAT packages and tests chips after the fab.",
+    "Most approved Indian projects are assembly and test units.",
+    "Micron's Sanand plant opened in 2026; others are under construction."
+  ],
+  "references": [
+    "pib-ism-2024",
+    "pmindia-kaynes-2024",
+    "evertiq-micron-2026",
+    "tata-osat",
+    "pib-ism-2025",
+    "pib-ism-2026"
+  ],
+  "next": "learn:india-equipment-and-skills",
+  "category": "india"
+}

@@ -20,7 +20,8 @@ export type CategoryId =
   | "packaging"
   | "testing"
   | "supply-chain"
-  | "ai-chips";
+  | "ai-chips"
+  | "india";
 
 export type ExplanationLevel = "beginner" | "intermediate" | "advanced";
 export const LEVELS: Array<{ id: ExplanationLevel; label: string; about: string }> = [
@@ -84,6 +85,10 @@ export interface LearningPath {
   id: string;
   title: string;
   summary: string;
+  /** Who the path is for: beginner, intermediate or advanced. */
+  level: ExplanationLevel;
+  /** A featured step-by-step path (shown numbered on /learn). */
+  featured?: boolean;
   modules: Module[];
 }
 
@@ -99,7 +104,11 @@ export type LessonBlock =
   | { type: "diagram"; visualKey: LessonVisualKey; caption: string }
   | { type: "activity"; activity: Activity }
   | { type: "check"; questions: Question[] }
-  | { type: "table"; caption: string; columns: string[]; rows: string[][]; source: string };
+  | { type: "table"; caption: string; columns: string[]; rows: string[][]; source: string }
+  /** A logic gate drawn with its truth table (types from src/lib/lab/logic.ts). */
+  | { type: "gate"; gate: "NOT" | "AND" | "OR" | "NAND" | "NOR" | "XOR" | "XNOR"; caption: string }
+  /** A short code listing (e.g. Verilog). Illustrative, not a full design. */
+  | { type: "code"; language: "verilog"; caption: string; code: string };
 
 /** A lesson written for this platform, with all three explanation levels. */
 export interface StructuredLesson {
@@ -111,6 +120,8 @@ export interface StructuredLesson {
   levels: Record<ExplanationLevel, string[]>;
   /** An everyday analogy (shown at beginner level). */
   analogy?: string;
+  /** A practical, real-world example of the idea. */
+  example?: { title: string; body: string };
   blocks: LessonBlock[];
   /** Glossary entry ids. */
   keyTerms: string[];

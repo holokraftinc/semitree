@@ -1,0 +1,114 @@
+{
+  "slug": "digital-electronics",
+  "title": "Digital electronics: information as 0 and 1",
+  "summary": "Why chips work with two voltage levels, how a transistor acts as the switch behind every bit, and how bits become numbers.",
+  "category": "vlsi-design",
+  "prerequisites": [
+    "learn:transistor-as-a-switch"
+  ],
+  "analogy": "A light switch is either on or off. You never have to ask how much on it is, so it is easy to read even if the wiring is a little noisy. Digital circuits use the same idea with voltages.",
+  "levels": {
+    "beginner": [
+      "Digital electronics represents information with just two values, written 0 and 1. In a circuit, 0 is a low voltage close to ground and 1 is a high voltage close to the supply.",
+      "Because there are only two values, a small amount of electrical noise does not change the meaning of a signal. This is what makes digital chips reliable.",
+      "A group of bits can stand for a number, a letter or a pixel colour. Eight bits (a byte) can hold 256 different values."
+    ],
+    "intermediate": [
+      "A logic family defines voltage ranges rather than exact values: an input below V_IL is read as 0 and above V_IH as 1, and an output drives below V_OL or above V_OH. The gap between output and input limits is the noise margin.",
+      "In CMOS, every gate restores its output to the supply rails. A slightly degraded input still produces a clean output, so signals do not decay as they pass through many gates.",
+      "Binary numbers use place values of powers of two. Unsigned n-bit numbers cover 0 to 2ⁿ − 1; two's complement represents negative numbers so the same adder works for subtraction."
+    ],
+    "advanced": [
+      "The voltage transfer characteristic of a CMOS inverter has a high-gain region around the switching threshold. Gain above one in that region is what regenerates signals and gives the noise margins NM_L = V_IL − V_OL and NM_H = V_OH − V_IH (Weste and Harris).",
+      "Digital abstraction hides analogue behaviour that still matters at speed: rise and fall times, crosstalk between wires and supply noise all eat into timing and noise margins and are checked in sign-off.",
+      "Lowering the supply voltage cuts dynamic power roughly with V², but shrinks noise margins and slows gates, which is why supply voltage is a central design trade-off."
+    ]
+  },
+  "example": {
+    "title": "A phone's touch screen",
+    "body": "Each touch sensor's analogue reading is converted to a number by an analogue-to-digital converter. From then on the processor works only with 0s and 1s, so the reading can be filtered, stored and sent without picking up more noise."
+  },
+  "blocks": [
+    {
+      "type": "diagram",
+      "visualKey": "cmos",
+      "caption": "A CMOS inverter: one transistor pulls the output up to 1, the other pulls it down to 0."
+    },
+    {
+      "type": "gate",
+      "gate": "NOT",
+      "caption": "The simplest digital circuit: a NOT gate (inverter) and its truth table."
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "de-switch",
+        "title": "Switch a transistor fully on and off",
+        "kind": "simulation",
+        "summary": "Move the gate voltage and see the channel open and close.",
+        "lab": {
+          "lab": "switching",
+          "preset": "off"
+        },
+        "task": "Start in the off state, then raise the gate voltage until the transistor is fully on. Which states would a digital circuit use?"
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "de-not",
+        "title": "Try the inverter",
+        "kind": "simulation",
+        "summary": "Flip the input of a NOT gate.",
+        "lab": {
+          "lab": "logic",
+          "preset": "NOT"
+        },
+        "task": "Set the input to 0 and to 1 and note which transistor conducts each time."
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "de-c1",
+          "kind": "mcq",
+          "prompt": "Why are digital signals robust against noise?",
+          "options": [
+            "They use very high voltages",
+            "Only two levels must be told apart, and each gate restores clean levels",
+            "They never change",
+            "They are stored on disk"
+          ],
+          "answer": 1,
+          "explanation": "With two well separated levels and gates that restore them, small noise does not change the value.",
+          "source": "weste-harris-2011"
+        },
+        {
+          "id": "de-c2",
+          "kind": "true-false",
+          "prompt": "An 8-bit unsigned number can represent 256 different values.",
+          "answer": true,
+          "explanation": "2⁸ = 256 values, from 0 to 255.",
+          "source": "harris-harris-2012"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "logic-gate",
+    "cmos",
+    "mosfet"
+  ],
+  "takeaways": [
+    "Digital circuits use two voltage levels, 0 and 1.",
+    "Noise margins and signal restoration make digital logic reliable.",
+    "Groups of bits encode numbers, text and images."
+  ],
+  "references": [
+    "harris-harris-2012",
+    "weste-harris-2011"
+  ],
+  "quiz": "vlsi-design-sample",
+  "next": "learn:boolean-algebra"
+}

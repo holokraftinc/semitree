@@ -11,6 +11,8 @@ import { getReference } from "@/lib/learn/curriculum";
 import { ActivityCard, ReferenceList, TermChips, TypeBadges } from "./parts";
 import { LevelScope } from "./LevelScope";
 import { InlineCheck } from "./QuizPlayer";
+import { GateSymbol } from "@/components/lab/electronics/LogicSchematics";
+import { GATES, truthTable } from "@/lib/lab/logic";
 import { BookmarkButton, LessonNotes } from "@/components/auth/LessonTools";
 
 function Section({ id, title, children, minLevel }: { id: string; title: string; children: React.ReactNode; minLevel?: string }) {
@@ -97,7 +99,65 @@ export function StructuredLessonView({ lesson }: { lesson: StructuredLesson }) {
           </div>
         </Section>
 
+        {lesson.example && (
+          <Section id="example" title="Practical example">
+            <Card className="space-y-1 p-4" data-testid="lesson-example">
+              <p className="font-semibold">{lesson.example.title}</p>
+              <p className="text-sm leading-relaxed text-muted-foreground">{lesson.example.body}</p>
+            </Card>
+          </Section>
+        )}
+
         {lesson.blocks.map((b, k) => {
+          if (b.type === "gate") {
+            const rows = truthTable(b.gate);
+            const last = rows[rows.length - 1];
+            return (
+              <figure key={k} className="grid gap-4 rounded-lg border border-border bg-muted/30 p-5 sm:grid-cols-2" data-testid={`gate-${b.gate}`}>
+                <GateSymbol type={b.gate} inputs={last.inputs} output={last.output} />
+                <div>
+                  <table className="w-full max-w-xs border-collapse text-center font-mono text-sm">
+                    <thead>
+                      <tr className="bg-muted/50">
+                        {last.inputs.map((_, i) => (
+                          <th key={i} scope="col" className="p-2">
+                            {String.fromCharCode(65 + i)}
+                          </th>
+                        ))}
+                        <th scope="col" className="border-l border-border p-2">
+                          Output
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r, i) => (
+                        <tr key={i} className="border-t border-border">
+                          {r.inputs.map((v, j) => (
+                            <td key={j} className="p-2">
+                              {v}
+                            </td>
+                          ))}
+                          <td className="border-l border-border p-2 font-semibold">{r.output}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <figcaption className="text-center text-sm text-muted-foreground sm:col-span-2">
+                  {b.caption} ({GATES[b.gate].name})
+                </figcaption>
+              </figure>
+            );
+          }
+          if (b.type === "code")
+            return (
+              <figure key={k} className="space-y-2">
+                <pre className="overflow-x-auto rounded-lg border border-border bg-muted/40 p-4 font-mono text-sm leading-relaxed" tabIndex={0}>
+                  <code>{b.code}</code>
+                </pre>
+                <figcaption className="text-xs text-muted-foreground">{b.caption} Illustrative code for learning, not a complete design.</figcaption>
+              </figure>
+            );
           if (b.type === "diagram")
             return (
               <figure key={k} className="rounded-lg border border-border bg-muted/30 p-5">

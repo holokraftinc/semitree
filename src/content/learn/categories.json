@@ -6,6 +6,197 @@
     "summary": "What a semiconductor is, how doping and junctions work, and how a transistor switches.",
     "paths": [
       {
+        "id": "path-beginner",
+        "title": "Beginner path: from sand to a working chip",
+        "summary": "Ten steps from what a semiconductor is to how a chip runs a program. No prior knowledge needed.",
+        "level": "beginner",
+        "featured": true,
+        "modules": [
+          {
+            "id": "bp-1-what",
+            "title": "1. What is a semiconductor?",
+            "summary": "Materials between conductors and insulators.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:what-is-a-semiconductor"
+              }
+            ]
+          },
+          {
+            "id": "bp-2-cond",
+            "title": "2. Conductors and insulators",
+            "summary": "Why some materials conduct and others do not.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:conductors-vs-semiconductors"
+              }
+            ]
+          },
+          {
+            "id": "bp-3-si",
+            "title": "3. Silicon",
+            "summary": "The material almost every chip is made from.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:silicon"
+              }
+            ]
+          },
+          {
+            "id": "bp-4-pn-types",
+            "title": "4. P-type and N-type",
+            "summary": "Doping silicon to carry electrons or holes.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:n-type"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:p-type"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "bp-dope",
+                  "title": "See dopants form a junction",
+                  "kind": "simulation",
+                  "summary": "Implant arsenic into p-type silicon.",
+                  "lab": {
+                    "lab": "process",
+                    "step": "sd-implant"
+                  },
+                  "task": "Change the implant dose and watch the junction depth."
+                }
+              }
+            ]
+          },
+          {
+            "id": "bp-5-pn",
+            "title": "5. The PN junction",
+            "summary": "Joining the two types.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:pn-junction"
+              }
+            ]
+          },
+          {
+            "id": "bp-6-diode",
+            "title": "6. Diodes",
+            "summary": "A one-way valve for current.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:diode"
+              }
+            ]
+          },
+          {
+            "id": "bp-7-tr",
+            "title": "7. Transistors",
+            "summary": "A switch controlled by a voltage.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:mosfet"
+              },
+              {
+                "type": "lesson",
+                "ref": "learn:transistor-as-a-switch"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "bp-switch",
+                  "title": "Switch a transistor on and off",
+                  "kind": "simulation",
+                  "summary": "Move the gate voltage.",
+                  "lab": {
+                    "lab": "switching",
+                    "preset": "off"
+                  },
+                  "task": "Find the voltage where the transistor turns on."
+                }
+              }
+            ]
+          },
+          {
+            "id": "bp-8-gates",
+            "title": "8. Logic gates",
+            "summary": "Switches combined into decisions.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:logic-gates-from-transistors"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "bp-nand",
+                  "title": "Build the NAND truth table",
+                  "kind": "simulation",
+                  "summary": "Flip the inputs of a NAND gate.",
+                  "lab": {
+                    "lab": "logic",
+                    "preset": "NAND"
+                  },
+                  "task": "Find the only input that makes the output 0."
+                }
+              }
+            ]
+          },
+          {
+            "id": "bp-9-ic",
+            "title": "9. Integrated circuits",
+            "summary": "Billions of transistors on one piece of silicon.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:integrated-circuit"
+              }
+            ]
+          },
+          {
+            "id": "bp-10-chip",
+            "title": "10. How a chip works",
+            "summary": "From the package to one instruction.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:inside-a-chip"
+              },
+              {
+                "type": "lesson",
+                "ref": "learn:how-a-processor-runs-an-instruction"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "bp-chip",
+                  "title": "Open the chip",
+                  "kind": "3d-model",
+                  "summary": "Go from package to die to transistor.",
+                  "lab": {
+                    "lab": "chip",
+                    "level": "package"
+                  },
+                  "task": "Zoom from the package down to a transistor."
+                }
+              },
+              {
+                "type": "quiz",
+                "ref": "fundamentals-sample"
+              }
+            ]
+          }
+        ]
+      },
+      {
         "id": "fundamentals-core",
         "title": "From atoms to the integrated circuit",
         "summary": "From what a semiconductor is up to the CMOS integrated circuit.",
@@ -115,7 +306,8 @@
               }
             ]
           }
-        ]
+        ],
+        "level": "beginner"
       }
     ]
   },
@@ -254,7 +446,8 @@
               }
             ]
           }
-        ]
+        ],
+        "level": "intermediate"
       },
       {
         "id": "materials-packaging",
@@ -308,91 +501,14 @@
               }
             ]
           }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "chip-architecture",
-    "letter": "C",
-    "title": "Chip Architecture",
-    "summary": "How a chip is organised, from the package to the processor core and its logic gates.",
-    "paths": [
-      {
-        "id": "architecture-core",
-        "title": "How a chip is organised",
-        "summary": "Zoom in from the package, then follow an instruction through a core.",
-        "modules": [
-          {
-            "id": "structure",
-            "title": "The physical chip",
-            "summary": "Package, die, wiring stack and transistors.",
-            "items": [
-              {
-                "type": "lesson",
-                "ref": "learn:inside-a-chip"
-              },
-              {
-                "type": "lesson",
-                "ref": "semi:integrated-circuit"
-              }
-            ]
-          },
-          {
-            "id": "processor",
-            "title": "The processor",
-            "summary": "Cores, caches and the instruction cycle.",
-            "items": [
-              {
-                "type": "lesson",
-                "ref": "semi:architecture"
-              },
-              {
-                "type": "lesson",
-                "ref": "learn:how-a-processor-runs-an-instruction"
-              }
-            ]
-          },
-          {
-            "id": "logic",
-            "title": "Logic",
-            "summary": "Gates built from transistors, and circuits built from gates.",
-            "items": [
-              {
-                "type": "lesson",
-                "ref": "learn:logic-gates-from-transistors"
-              },
-              {
-                "type": "lesson",
-                "ref": "semi:logic"
-              },
-              {
-                "type": "activity",
-                "activity": {
-                  "id": "arch-adder",
-                  "title": "Build a half adder",
-                  "kind": "simulation",
-                  "summary": "Two gates that add two bits.",
-                  "lab": {
-                    "lab": "circuits",
-                    "preset": "half-adder"
-                  },
-                  "task": "Toggle the inputs and check the sum and carry against binary addition."
-                }
-              },
-              {
-                "type": "quiz",
-                "ref": "chip-architecture-sample"
-              }
-            ]
-          }
-        ]
+        ],
+        "level": "advanced"
       }
     ]
   },
   {
     "id": "transistors",
-    "letter": "D",
+    "letter": "C",
     "title": "Transistor Technology",
     "summary": "How the transistor switches and how its shape evolved: planar, FinFET and gate-all-around.",
     "paths": [
@@ -465,7 +581,229 @@
               }
             ]
           }
+        ],
+        "level": "advanced"
+      }
+    ]
+  },
+  {
+    "id": "vlsi-design",
+    "letter": "D",
+    "title": "VLSI and Chip Design",
+    "summary": "How an idea becomes a manufacturable chip: architecture, RTL, synthesis, physical design and sign-off.",
+    "paths": [
+      {
+        "id": "path-vlsi",
+        "title": "VLSI path: from logic to physical design",
+        "summary": "Ten steps from digital electronics to place and route.",
+        "level": "intermediate",
+        "featured": true,
+        "modules": [
+          {
+            "id": "vp-1-digital",
+            "title": "1. Digital electronics",
+            "summary": "Information as 0 and 1.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:digital-electronics"
+              }
+            ]
+          },
+          {
+            "id": "vp-2-boolean",
+            "title": "2. Boolean algebra",
+            "summary": "The algebra behind logic.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:boolean-algebra"
+              }
+            ]
+          },
+          {
+            "id": "vp-3-gates",
+            "title": "3. Logic gates",
+            "summary": "Gates made from transistors.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:logic-gates-from-transistors"
+              }
+            ]
+          },
+          {
+            "id": "vp-4-comb",
+            "title": "4. Combinational circuits",
+            "summary": "Adders and multiplexers.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:combinational-circuits"
+              }
+            ]
+          },
+          {
+            "id": "vp-5-seq",
+            "title": "5. Sequential circuits",
+            "summary": "Feedback and memory.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:sequential-circuits"
+              }
+            ]
+          },
+          {
+            "id": "vp-6-ff",
+            "title": "6. Flip-flops",
+            "summary": "Edge-triggered registers.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:flip-flops"
+              }
+            ]
+          },
+          {
+            "id": "vp-7-rtl",
+            "title": "7. RTL concepts",
+            "summary": "Describing behaviour between registers.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:rtl"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "vp-mux",
+                  "title": "Try a multiplexer",
+                  "kind": "simulation",
+                  "summary": "A small RTL block as a circuit.",
+                  "lab": {
+                    "lab": "circuits",
+                    "preset": "mux"
+                  },
+                  "task": "Toggle the select input."
+                }
+              }
+            ]
+          },
+          {
+            "id": "vp-8-verilog",
+            "title": "8. Verilog introduction",
+            "summary": "Describing hardware in text.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:verilog-introduction"
+              }
+            ]
+          },
+          {
+            "id": "vp-9-synth",
+            "title": "9. Synthesis",
+            "summary": "From RTL to a gate netlist.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:synthesis"
+              }
+            ]
+          },
+          {
+            "id": "vp-10-pd",
+            "title": "10. Physical design overview",
+            "summary": "Placing and routing the cells.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:physical-design"
+              },
+              {
+                "type": "quiz",
+                "ref": "vlsi-design-sample"
+              }
+            ]
+          }
         ]
+      },
+      {
+        "id": "design-flow",
+        "title": "IC design flow",
+        "summary": "How an idea becomes a manufacturable chip, step by step.",
+        "modules": [
+          {
+            "id": "front-end-design",
+            "title": "Front-end design",
+            "summary": "Architecture, RTL, logic, synthesis and verification.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:architecture"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:rtl"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:logic"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:synthesis"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:verification"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "vlsi-mux",
+                  "title": "Try a multiplexer",
+                  "kind": "simulation",
+                  "summary": "A circuit block that synthesis would build from gates.",
+                  "lab": {
+                    "lab": "circuits",
+                    "preset": "mux"
+                  },
+                  "task": "Use the select input to choose which data input reaches the output."
+                }
+              }
+            ]
+          },
+          {
+            "id": "back-end-design",
+            "title": "Physical design and tape-out",
+            "summary": "Place and route, physical design, sign-off and tape-out.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:place-and-route"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:physical-design"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:signoff"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:tapeout"
+              },
+              {
+                "type": "quiz",
+                "ref": "vlsi-design-sample"
+              }
+            ]
+          }
+        ],
+        "level": "intermediate"
       }
     ]
   },
@@ -475,6 +813,269 @@
     "title": "Semiconductor Manufacturing",
     "summary": "From sand to a tested wafer: crystal growth, wafering and the front-end and back-end process steps.",
     "paths": [
+      {
+        "id": "path-manufacturing",
+        "title": "Manufacturing path: from silicon to tested wafer",
+        "summary": "Ten steps through the wafer fabrication flow, each with a 3D lesson.",
+        "level": "intermediate",
+        "featured": true,
+        "modules": [
+          {
+            "id": "mp-1-silicon",
+            "title": "1. Silicon",
+            "summary": "How sand becomes electronic-grade silicon.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:silicon"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "mp-silicon",
+                  "title": "Run the silicon lesson in 3D",
+                  "kind": "guided",
+                  "summary": "How sand becomes electronic-grade silicon.",
+                  "lab": {
+                    "lab": "fab",
+                    "preset": "silicon-purification"
+                  },
+                  "task": "Follow the silicon from quartzite to polysilicon."
+                }
+              }
+            ]
+          },
+          {
+            "id": "mp-2-crystal",
+            "title": "2. Crystal growth",
+            "summary": "Growing a single-crystal ingot.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:ingot"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "mp-crystal",
+                  "title": "Run the crystal growth lesson in 3D",
+                  "kind": "guided",
+                  "summary": "Growing a single-crystal ingot.",
+                  "lab": {
+                    "lab": "fab",
+                    "preset": "crystal-growth"
+                  },
+                  "task": "Watch the ingot grow from the seed."
+                }
+              }
+            ]
+          },
+          {
+            "id": "mp-3-wafer",
+            "title": "3. Wafer preparation",
+            "summary": "Slicing, grinding and polishing.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:wafer"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "mp-wafer",
+                  "title": "Run the wafer preparation lesson in 3D",
+                  "kind": "guided",
+                  "summary": "Slicing, grinding and polishing.",
+                  "lab": {
+                    "lab": "fab",
+                    "preset": "wafer-slicing"
+                  },
+                  "task": "Find where the notch and flat go."
+                }
+              }
+            ]
+          },
+          {
+            "id": "mp-4-litho",
+            "title": "4. Photolithography",
+            "summary": "Printing the pattern.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:lithography"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "mp-litho",
+                  "title": "Run the photolithography lesson in 3D",
+                  "kind": "guided",
+                  "summary": "Printing the pattern.",
+                  "lab": {
+                    "lab": "fab",
+                    "preset": "photolithography"
+                  },
+                  "task": "Step through coat, expose and develop."
+                }
+              }
+            ]
+          },
+          {
+            "id": "mp-5-etch",
+            "title": "5. Etching",
+            "summary": "Removing what the pattern uncovers.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:etching"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "mp-etch",
+                  "title": "Run the etching lesson in 3D",
+                  "kind": "guided",
+                  "summary": "Removing what the pattern uncovers.",
+                  "lab": {
+                    "lab": "fab",
+                    "preset": "etching"
+                  },
+                  "task": "Compare what is removed with what is protected."
+                }
+              }
+            ]
+          },
+          {
+            "id": "mp-6-dep",
+            "title": "6. Deposition",
+            "summary": "Adding thin films.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:deposition"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "mp-dep",
+                  "title": "Run the deposition lesson in 3D",
+                  "kind": "guided",
+                  "summary": "Adding thin films.",
+                  "lab": {
+                    "lab": "fab",
+                    "preset": "deposition"
+                  },
+                  "task": "See which films are added."
+                }
+              }
+            ]
+          },
+          {
+            "id": "mp-7-dope",
+            "title": "7. Doping",
+            "summary": "Placing dopants by implantation.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:ion-implantation"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "mp-dope",
+                  "title": "Run the doping lesson in 3D",
+                  "kind": "guided",
+                  "summary": "Placing dopants by implantation.",
+                  "lab": {
+                    "lab": "fab",
+                    "preset": "ion-implantation"
+                  },
+                  "task": "Change dose and energy."
+                }
+              }
+            ]
+          },
+          {
+            "id": "mp-8-cmp",
+            "title": "8. CMP",
+            "summary": "Polishing the surface flat.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:cmp"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "mp-cmp",
+                  "title": "Run the cmp lesson in 3D",
+                  "kind": "guided",
+                  "summary": "Polishing the surface flat.",
+                  "lab": {
+                    "lab": "fab",
+                    "preset": "cmp"
+                  },
+                  "task": "Watch the surface before and after."
+                }
+              }
+            ]
+          },
+          {
+            "id": "mp-9-metal",
+            "title": "9. Metallization",
+            "summary": "Building copper wiring.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:metallization"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "mp-metal",
+                  "title": "Run the metallization lesson in 3D",
+                  "kind": "guided",
+                  "summary": "Building copper wiring.",
+                  "lab": {
+                    "lab": "fab",
+                    "preset": "metallization"
+                  },
+                  "task": "Follow the damascene process."
+                }
+              }
+            ]
+          },
+          {
+            "id": "mp-10-test",
+            "title": "10. Testing",
+            "summary": "Probing the finished wafer.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:wafer-test"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "mp-test",
+                  "title": "Run the testing lesson in 3D",
+                  "kind": "guided",
+                  "summary": "Probing the finished wafer.",
+                  "lab": {
+                    "lab": "fab",
+                    "preset": "wafer-testing"
+                  },
+                  "task": "Run the probe test and see the bins."
+                }
+              },
+              {
+                "type": "quiz",
+                "ref": "manufacturing-sample"
+              }
+            ]
+          }
+        ]
+      },
       {
         "id": "manufacturing-core",
         "title": "Chip manufacturing",
@@ -627,7 +1228,8 @@
               }
             ]
           }
-        ]
+        ],
+        "level": "intermediate"
       },
       {
         "id": "manufacturing-equipment",
@@ -673,96 +1275,14 @@
               }
             ]
           }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "vlsi-design",
-    "letter": "F",
-    "title": "VLSI and Chip Design",
-    "summary": "How an idea becomes a manufacturable chip: architecture, RTL, synthesis, physical design and sign-off.",
-    "paths": [
-      {
-        "id": "design-flow",
-        "title": "IC design flow",
-        "summary": "How an idea becomes a manufacturable chip, step by step.",
-        "modules": [
-          {
-            "id": "front-end-design",
-            "title": "Front-end design",
-            "summary": "Architecture, RTL, logic, synthesis and verification.",
-            "items": [
-              {
-                "type": "lesson",
-                "ref": "semi:architecture"
-              },
-              {
-                "type": "lesson",
-                "ref": "semi:rtl"
-              },
-              {
-                "type": "lesson",
-                "ref": "semi:logic"
-              },
-              {
-                "type": "lesson",
-                "ref": "semi:synthesis"
-              },
-              {
-                "type": "lesson",
-                "ref": "semi:verification"
-              },
-              {
-                "type": "activity",
-                "activity": {
-                  "id": "vlsi-mux",
-                  "title": "Try a multiplexer",
-                  "kind": "simulation",
-                  "summary": "A circuit block that synthesis would build from gates.",
-                  "lab": {
-                    "lab": "circuits",
-                    "preset": "mux"
-                  },
-                  "task": "Use the select input to choose which data input reaches the output."
-                }
-              }
-            ]
-          },
-          {
-            "id": "back-end-design",
-            "title": "Physical design and tape-out",
-            "summary": "Place and route, physical design, sign-off and tape-out.",
-            "items": [
-              {
-                "type": "lesson",
-                "ref": "semi:place-and-route"
-              },
-              {
-                "type": "lesson",
-                "ref": "semi:physical-design"
-              },
-              {
-                "type": "lesson",
-                "ref": "semi:signoff"
-              },
-              {
-                "type": "lesson",
-                "ref": "semi:tapeout"
-              },
-              {
-                "type": "quiz",
-                "ref": "vlsi-design-sample"
-              }
-            ]
-          }
-        ]
+        ],
+        "level": "advanced"
       }
     ]
   },
   {
     "id": "packaging",
-    "letter": "G",
+    "letter": "F",
     "title": "Advanced Packaging",
     "summary": "How a die is protected, connected and cooled, from wire bonds to chiplets and 3D stacks.",
     "paths": [
@@ -867,13 +1387,14 @@
               }
             ]
           }
-        ]
+        ],
+        "level": "advanced"
       }
     ]
   },
   {
     "id": "testing",
-    "letter": "H",
+    "letter": "G",
     "title": "Testing and Validation",
     "summary": "Finding defects, testing every die and sorting good from bad.",
     "paths": [
@@ -942,13 +1463,14 @@
               }
             ]
           }
-        ]
+        ],
+        "level": "intermediate"
       }
     ]
   },
   {
     "id": "supply-chain",
-    "letter": "I",
+    "letter": "H",
     "title": "Semiconductor Supply Chain",
     "summary": "Who does what, from materials and equipment to design, fabrication, assembly and test.",
     "paths": [
@@ -983,13 +1505,169 @@
               }
             ]
           }
+        ],
+        "level": "beginner"
+      }
+    ]
+  },
+  {
+    "id": "india",
+    "letter": "I",
+    "title": "Semiconductor Industry in India",
+    "summary": "India's semiconductor mission, chip design, fabs and materials, assembly and test, equipment and careers, each sourced from government or company announcements.",
+    "paths": [
+      {
+        "id": "india-ecosystem",
+        "title": "India's semiconductor ecosystem",
+        "summary": "The mission, design, fabs and materials, ATMP/OSAT, equipment and skills.",
+        "level": "intermediate",
+        "featured": true,
+        "modules": [
+          {
+            "id": "in-1-mission",
+            "title": "1. The India Semiconductor Mission",
+            "summary": "The programme and its approved projects.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:india-semiconductor-mission"
+              }
+            ]
+          },
+          {
+            "id": "in-2-design",
+            "title": "2. Chip design",
+            "summary": "DLI, C2S and design infrastructure.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:india-chip-design"
+              }
+            ]
+          },
+          {
+            "id": "in-3-fabs",
+            "title": "3. Fabs and materials",
+            "summary": "Dholera, SiC, GaN and glass substrates.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:india-fabs-and-materials"
+              }
+            ]
+          },
+          {
+            "id": "in-4-atmp",
+            "title": "4. Assembly, test and packaging",
+            "summary": "ATMP and OSAT plants.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:india-atmp-osat"
+              }
+            ]
+          },
+          {
+            "id": "in-5-skills",
+            "title": "5. Equipment, skills and careers",
+            "summary": "Equipment makers, roles and training.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:india-equipment-and-skills"
+              },
+              {
+                "type": "quiz",
+                "ref": "india-sample"
+              }
+            ]
+          }
         ]
       }
     ]
   },
   {
-    "id": "ai-chips",
+    "id": "chip-architecture",
     "letter": "J",
+    "title": "Chip Architecture",
+    "summary": "How a chip is organised, from the package to the processor core and its logic gates.",
+    "paths": [
+      {
+        "id": "architecture-core",
+        "title": "How a chip is organised",
+        "summary": "Zoom in from the package, then follow an instruction through a core.",
+        "modules": [
+          {
+            "id": "structure",
+            "title": "The physical chip",
+            "summary": "Package, die, wiring stack and transistors.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:inside-a-chip"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:integrated-circuit"
+              }
+            ]
+          },
+          {
+            "id": "processor",
+            "title": "The processor",
+            "summary": "Cores, caches and the instruction cycle.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "semi:architecture"
+              },
+              {
+                "type": "lesson",
+                "ref": "learn:how-a-processor-runs-an-instruction"
+              }
+            ]
+          },
+          {
+            "id": "logic",
+            "title": "Logic",
+            "summary": "Gates built from transistors, and circuits built from gates.",
+            "items": [
+              {
+                "type": "lesson",
+                "ref": "learn:logic-gates-from-transistors"
+              },
+              {
+                "type": "lesson",
+                "ref": "semi:logic"
+              },
+              {
+                "type": "activity",
+                "activity": {
+                  "id": "arch-adder",
+                  "title": "Build a half adder",
+                  "kind": "simulation",
+                  "summary": "Two gates that add two bits.",
+                  "lab": {
+                    "lab": "circuits",
+                    "preset": "half-adder"
+                  },
+                  "task": "Toggle the inputs and check the sum and carry against binary addition."
+                }
+              },
+              {
+                "type": "quiz",
+                "ref": "chip-architecture-sample"
+              }
+            ]
+          }
+        ],
+        "level": "intermediate"
+      }
+    ]
+  },
+  {
+    "id": "ai-chips",
+    "letter": "K",
     "title": "AI Chips and Advanced Computing",
     "summary": "Why AI needs different chips: parallel arithmetic, memory bandwidth and advanced packaging.",
     "paths": [
@@ -1032,7 +1710,8 @@
               }
             ]
           }
-        ]
+        ],
+        "level": "advanced"
       }
     ]
   }

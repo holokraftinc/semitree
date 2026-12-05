@@ -1,0 +1,114 @@
+{
+  "slug": "india-equipment-and-skills",
+  "title": "Equipment, skills and careers in India",
+  "summary": "Semiconductor equipment makers' work in India, the skills the industry needs and how to start a career.",
+  "prerequisites": [
+    "learn:india-semiconductor-mission"
+  ],
+  "analogy": "A fab is only as good as its machines and the people who run them. Equipment makers build the machines; engineers and technicians keep them running and design the chips they make.",
+  "levels": {
+    "beginner": [
+      "Fabs use hundreds of very precise machines for lithography, etching, deposition and testing. A few global companies make most of them.",
+      "Equipment makers have large engineering teams in India. Applied Materials announced a collaborative engineering centre in Bengaluru in 2023, and Lam Research announced a silicon component plant in India in 2026.",
+      "The industry needs chip designers, process and equipment engineers, test engineers and technicians. Programmes like Chips to Startup train students for these roles."
+    ],
+    "intermediate": [
+      "Applied Materials said it would invest 400 million US dollars over four years in its Bengaluru centre for developing and commercialising technologies for semiconductor manufacturing equipment, with suppliers and research institutions on one site.",
+      "Lam Research announced at SEMICON India 2026 an investment of about Rs 10,000 crore in a facility for silicon components, covering silicon ingot production and processing, mainly for export to its global operations (YourStory).",
+      "Typical roles: design (RTL, verification, physical design), fab (process, equipment, yield, metrology), assembly and test (packaging, test engineering) and supply chain."
+    ],
+    "advanced": [
+      "Building equipment, and the silicon parts that go into it, locally shortens the supply chain for fabs in the region; the announced facility's output is mainly for Lam's global operations.",
+      "Equipment engineering combines vacuum, plasma, optics, robotics and controls; process engineering needs device physics, statistics (SPC, design of experiments) and data analysis.",
+      "Design roles map onto the flow on this site: architecture → RTL → verification → synthesis → physical design → sign-off. Each has its own tools and skills."
+    ]
+  },
+  "example": {
+    "title": "A day in a fab",
+    "body": "An etch process engineer checks overnight metrology data, sees the etch depth drifting, traces it to a tool setting and schedules a fix before more wafers are affected."
+  },
+  "blocks": [
+    {
+      "type": "diagram",
+      "visualKey": "deposit-etch-cycle",
+      "caption": "Deposition and etch tools, among the main equipment in a fab, repeat this cycle many times."
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "ind-eq-etch",
+        "title": "Run the etch lesson",
+        "kind": "guided",
+        "summary": "Etch tools are one of the largest equipment categories.",
+        "lab": {
+          "lab": "fab",
+          "preset": "etching"
+        },
+        "task": "See how the etch removes only the unprotected film."
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "ind-eq-deposition",
+        "title": "Run the deposition lesson",
+        "kind": "guided",
+        "summary": "Deposition tools add the films.",
+        "lab": {
+          "lab": "fab",
+          "preset": "deposition"
+        },
+        "task": "Which films are added and why?"
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "ind-e-c1",
+          "kind": "mcq",
+          "prompt": "Where is Applied Materials' collaborative engineering centre in India?",
+          "options": [
+            "Hyderabad",
+            "Bengaluru",
+            "Pune",
+            "Chennai"
+          ],
+          "answer": 1,
+          "explanation": "It announced the centre in Bangalore (Bengaluru) in June 2023.",
+          "source": "applied-bangalore-2023"
+        },
+        {
+          "id": "ind-e-c2",
+          "kind": "mcq",
+          "prompt": "What will Lam Research's announced Indian facility make?",
+          "options": [
+            "Lithography lenses",
+            "Silicon components",
+            "Finished processors",
+            "Packaging substrates"
+          ],
+          "answer": 1,
+          "explanation": "The facility is for silicon components, including ingot production and processing.",
+          "source": "lam-india-2026"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "etching",
+    "deposition",
+    "photolithography"
+  ],
+  "takeaways": [
+    "Equipment makers are investing in engineering and components in India.",
+    "The industry needs design, fab, test and equipment skills.",
+    "Training programmes such as C2S prepare engineers for these roles."
+  ],
+  "references": [
+    "applied-bangalore-2023",
+    "lam-india-2026",
+    "c2s-programme"
+  ],
+  "category": "india"
+}

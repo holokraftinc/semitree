@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { applyEngineTarget, useLabLaunch } from "@/components/learn/LabLaunch";
 import { createEngine, useExplorer, type Engine, type ModelParams } from "@/three";
@@ -17,6 +18,9 @@ import { ThreeLab } from "../electronics/ThreeLab";
 import { CrossSectionView, MaterialToggles, presentMaterials, sectionRange, useMaterialToggles } from "./CrossSection";
 import { DopingProfile } from "./DopingProfile";
 import { MANUFACTURING_SECTION } from "./labs";
+import { FAB_MODULES, LITHO_TARGETS, fabModule, fabModuleHref, type FabModule } from "@/lib/labs/fabModules";
+import { withLocalRecord } from "@/lib/labs/quizRecords";
+import { LearningRecorderProvider, QuizPlayer, useLearningRecorder } from "@/components/learn/platform/QuizPlayer";
 
 type View = "before" | "after";
 type Mode = "beginner" | "engineering";
@@ -73,11 +77,24 @@ export function viewFor(step: ProcessStep, values: FlowValues, cell: FabState | 
   };
 }
 
-export function ProcessExplorer() {
+/** Step indices a lesson covers (the whole flow when there is no lesson). */
+const scopeOf = (lesson?: FabModule) => (lesson ? lesson.steps.map((id) => stepIndex(id)) : ALL_STEPS.map((_, i) => i));
+
+/**
+ * The manufacturing flow explorer. With `lesson`, it is one of the fourteen
+ * lessons of /labs/manufacturing: navigation stays inside the lesson's steps,
+ * the knowledge panel describes the lesson, and finishing opens its knowledge check.
+ */
+export function ProcessExplorer({ moduleId }: { moduleId?: string } = {}) {
+  const lesson = moduleId ? fabModule(moduleId) : undefined;
   const [values, setValues] = useState<FlowValues>(() => defaultValues());
+  const scope = useMemo(() => scopeOf(lesson), [lesson]);
   // A lesson can open a given step (see labHref); otherwise start at the first.
   const launch = useLabLaunch();
-  const [start] = useState(() => Math.max(0, launch.step ? stepIndex(launch.step) : 0));
+  const [start] = useState(() => {
+    const asked = launch.step ? stepIndex(launch.step) : -1;
+    return scope.includes(asked) ? asked : scope[0];
+  });
   const runner = useRef(new FlowRunner());
   const [startView] = useState(() => {
     const v = defaultValues();
@@ -162,8 +179,8 @@ export function ProcessExplorer() {
   }, [playing]);
 
   const go = (i: number) => {
-    if (i < 0) return;
-    if (i >= ALL_STEPS.length) {
+    if (i < scope[0]) return;
+    if (i > scope[scope.length - 1]) {
       setDone(true);
       return;
     }
@@ -181,9 +198,9 @@ export function ProcessExplorer() {
   const range = useMemo(() => sectionRange([before, after]), [before, after]);
   const materials = useMemo(() => presentMaterials([before, after]), [before, after]);
 
-  const stepList = <StepList stage={stage} index={index} visited={visited} go={go} />;
+  const stepList = lesson ? <ModuleStepList lesson={lesson} index={index} visited={visited} go={go} openCheck={() => setDone(true)} /> : <StepList stage={stage} index={index} visited={visited} go={go} />;
   const params = <StepParams step={step} values={values} setParam={setParam} reset={resetParams} disabled={playing} />;
-  const explain = <Explanation stage={stage} step={step} mode={mode} setMode={setMode} readouts={readouts} />;
+  const explain = <Explanation stage={stage} step={step} mode={mode} setMode={setMode} readouts={readouts} eyebrow={lesson ? `Lesson ${lesson.n} · ${lesson.short}` : undefined} />;
   const section = isCell ? (
     <section className="space-y-2 border-b border-border p-3" aria-label="Cross-section before and after">
       <PanelHeading>How the wafer changed</PanelHeading>
@@ -202,7 +219,8 @@ export function ProcessExplorer() {
       {test && <TestSummary test={test} step={step} />}
     </section>
   );
-  const knowledge = <Knowledge stage={stage} />;
+  const knowledge = lesson ? <ModuleKnowledge lesson={lesson} /> : <Knowledge stage={stage} />;
+  const litho = lesson?.id === "photolithography" ? <LithoInspect engine={engine} index={index} go={go} /> : null;
 
   const left = (
     <div className="space-y-4">
@@ -216,19 +234,22 @@ export function ProcessExplorer() {
   );
   const right = (
     <div>
+      {litho}
       {explain}
       {section}
       {knowledge}
       <PartInspector mode={mode} setMode={setMode} eyebrow={`Stage ${stage.n} · ${stage.short}`} title={step.title} summary="Click any part in the view to see what it is and what it's made of." />
     </div>
   );
-  const top = <StageStrip index={index} visited={visited} go={go} />;
+  const top = lesson ? <ModuleStrip current={lesson.id} /> : <StageStrip index={index} visited={visited} go={go} />;
   const overlay = (
     <>
       <StepBar
         stage={stage}
         step={step}
         index={index}
+        scope={scope}
+        lesson={lesson}
         view={view}
         setView={(v) => {
           setPlaying(false);
@@ -243,7 +264,8 @@ export function ProcessExplorer() {
         }}
         go={go}
       />
-      {done && <Completion values={values} visited={visited} close={() => setDone(false)} restart={() => { setDone(false); go(0); }} />}
+      {done && !lesson && <Completion values={values} visited={visited} close={() => setDone(false)} restart={() => { setDone(false); go(0); }} />}
+      {done && lesson && <ModuleCheck lesson={lesson} close={() => setDone(false)} />}
     </>
   );
   return (
@@ -252,7 +274,7 @@ export function ProcessExplorer() {
       section={MANUFACTURING_SECTION}
       engine={engine}
       modelId={startView.modelId}
-      note="One example flow (an n-channel transistor with two copper levels). Real flows have hundreds of steps and differ by product and fab."
+      note={lesson ? `Lesson ${lesson.n} of ${FAB_MODULES.length}, on one example flow. Real flows differ by product and fab.` : "One example flow (an n-channel transistor with two copper levels). Real flows have hundreds of steps and differ by product and fab."}
       viewportLabel={`${step.title}: 3D view`}
       top={top}
       left={left}
@@ -267,6 +289,7 @@ export function ProcessExplorer() {
       }}
       mobileTabs={[
         { id: "steps", label: "Steps", content: <div className="space-y-3">{stepList}{params}</div> },
+        ...(litho ? [{ id: "inspect", label: "Inspect", content: litho }] : []),
         { id: "explain", label: "Explain", content: explain },
         { id: "section", label: "Change", content: section },
         { id: "know", label: "Knowledge", content: knowledge },
@@ -350,6 +373,8 @@ function StepBar({
   stage,
   step,
   index,
+  scope,
+  lesson,
   view,
   setView,
   playing,
@@ -360,6 +385,8 @@ function StepBar({
   stage: Stage;
   step: ProcessStep;
   index: number;
+  scope: number[];
+  lesson?: FabModule;
   view: View;
   setView(v: View): void;
   playing: boolean;
@@ -367,21 +394,22 @@ function StepBar({
   play(): void;
   go(i: number): void;
 }) {
-  const last = index === ALL_STEPS.length - 1;
+  const last = index === scope[scope.length - 1];
+  const pos = scope.indexOf(index);
   return (
     <div className="pointer-events-auto absolute left-1/2 top-2 w-[min(40rem,calc(100%-1rem))] -translate-x-1/2 rounded-lg border border-border bg-card/90 p-2 text-foreground shadow-xl backdrop-blur" data-testid="step-bar">
       <div className="flex items-center gap-2">
-        <LabButton onClick={() => go(index - 1)} disabled={index === 0} aria-label="Previous step" data-testid="prev">
+        <LabButton onClick={() => go(index - 1)} disabled={index === scope[0]} aria-label="Previous step" data-testid="prev">
           ‹ Back
         </LabButton>
         <div className="min-w-0 flex-1 text-center">
           <p className="truncate text-[11px] text-muted-foreground">
-            Stage {stage.n} · step {stage.steps.indexOf(step) + 1} of {stage.steps.length}
+            {lesson ? `${lesson.title} · step ${pos + 1} of ${scope.length}` : `Stage ${stage.n} · step ${stage.steps.indexOf(step) + 1} of ${stage.steps.length}`}
           </p>
           <p className="truncate text-sm font-semibold text-foreground" data-testid="step-title">{step.title}</p>
         </div>
-        <LabButton onClick={() => go(index + 1)} aria-label={last ? "Finish the journey" : "Next step"} data-testid="next" active>
-          {last ? "Finish" : "Next ›"}
+        <LabButton onClick={() => go(index + 1)} aria-label={last ? (lesson ? "Finish and take the knowledge check" : "Finish the journey") : "Next step"} data-testid="next" active>
+          {last ? (lesson ? "Check ›" : "Finish") : "Next ›"}
         </LabButton>
       </div>
       <p className="mt-1.5 text-[11px] leading-relaxed text-foreground/85" data-testid="step-instruction">{step.instruction}</p>
@@ -445,12 +473,12 @@ function Param({ p, value, onChange, disabled }: { p: ParamSpec; value: ParamVal
   );
 }
 
-function Explanation({ stage, step, mode, setMode, readouts }: { stage: Stage; step: ProcessStep; mode: Mode; setMode(m: Mode): void; readouts: Array<{ label: string; value: string }> }) {
+function Explanation({ stage, step, mode, setMode, readouts, eyebrow }: { stage: Stage; step: ProcessStep; mode: Mode; setMode(m: Mode): void; readouts: Array<{ label: string; value: string }>; eyebrow?: string }) {
   return (
     <section className="space-y-2 border-b border-border p-3" aria-label="Explanation" data-testid="explanation">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[11px] uppercase tracking-wider text-brand/80">Stage {stage.n} · {stage.short}</p>
+          <p className="text-[11px] uppercase tracking-wider text-brand/80">{eyebrow ?? `Stage ${stage.n} · ${stage.short}`}</p>
           <h2 className="text-sm font-semibold text-foreground">{step.title}</h2>
         </div>
         <Segmented label="Explanation level" value={mode} onChange={setMode} options={[{ value: "beginner", label: "Beginner" }, { value: "engineering", label: "Engineer" }]} />
@@ -571,5 +599,177 @@ function Completion({ values, visited, close, restart }: { values: FlowValues; v
         </div>
       </div>
     </div>
+  );
+}
+
+/* ------------------------------ Lesson mode ------------------------------ */
+
+/** The fourteen lessons as links (each lesson has its own page). */
+function ModuleStrip({ current }: { current: string }) {
+  return (
+    <nav aria-label="Manufacturing lessons" className="border-b border-border bg-background px-2 py-1.5">
+      <ol className="flex gap-1 overflow-x-auto" data-testid="module-strip">
+        {FAB_MODULES.map((m) => (
+          <li key={m.id} className="shrink-0">
+            <Link
+              href={fabModuleHref(m.id)}
+              aria-current={m.id === current ? "page" : undefined}
+              title={m.title}
+              className={cn("flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px]", m.id === current ? "border-brand/70 bg-brand/10 text-brand" : "border-border text-foreground/85 hover:bg-muted")}
+            >
+              <span className="font-mono text-[10px] text-muted-foreground">{m.n}</span>
+              {m.short}
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+function ModuleStepList({ lesson, index, visited, go, openCheck }: { lesson: FabModule; index: number; visited: Set<number>; go(i: number): void; openCheck(): void }) {
+  const seen = lesson.steps.filter((id) => visited.has(stepIndex(id))).length;
+  return (
+    <section data-testid="module-steps">
+      <p className="text-[11px] uppercase tracking-wider text-brand/80">
+        Lesson {lesson.n} of {FAB_MODULES.length}
+      </p>
+      <h2 className="text-sm font-semibold text-foreground">{lesson.title}</h2>
+      <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{lesson.purpose}</p>
+      <ol className="mt-2 space-y-0.5" aria-label={`Steps in ${lesson.title}`}>
+        {lesson.steps.map((id, k) => {
+          const i = stepIndex(id);
+          return (
+            <li key={id}>
+              <button
+                type="button"
+                onClick={() => go(i)}
+                aria-current={i === index ? "step" : undefined}
+                data-testid={`step-${id}`}
+                className={cn("flex w-full items-start gap-2 rounded px-1.5 py-1 text-left text-[11px]", i === index ? "bg-brand/15 text-brand" : "text-foreground/85 hover:bg-muted")}
+              >
+                <span className={cn("mt-px w-4 shrink-0 text-right font-mono", visited.has(i) ? "text-brand" : "text-muted-foreground")}>{visited.has(i) ? "✓" : k + 1}</span>
+                <span>{ALL_STEPS[i].step.title}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="mt-2 text-[11px] text-muted-foreground" data-testid="journey-progress">
+        {seen} of {lesson.steps.length} steps visited
+      </p>
+      <LabButton onClick={openCheck} className="mt-2 h-7 w-full text-[11px]" data-testid="open-check">
+        Knowledge check ({lesson.quiz.questions.length} questions)
+      </LabButton>
+    </section>
+  );
+}
+
+function ModuleKnowledge({ lesson }: { lesson: FabModule }) {
+  const list = (items: string[]) => (
+    <ul className="list-disc space-y-0.5 pl-4">
+      {items.map((x) => (
+        <li key={x}>{x}</li>
+      ))}
+    </ul>
+  );
+  return (
+    <section className="space-y-2 border-b border-border p-3 text-[11px] leading-relaxed text-foreground/85" aria-label="About this lesson" data-testid="knowledge">
+      <PanelHeading>About {lesson.title.toLowerCase()}</PanelHeading>
+      <KnowledgeItem title="Process purpose">{lesson.purpose}</KnowledgeItem>
+      <KnowledgeItem title="In simple terms">{lesson.beginner}</KnowledgeItem>
+      <KnowledgeItem title="Engineering view">{lesson.engineering}</KnowledgeItem>
+      <KnowledgeItem title="Materials">{list(lesson.materials)}</KnowledgeItem>
+      <KnowledgeItem title="Equipment">{list(lesson.equipment)}</KnowledgeItem>
+      <p className="rounded-md border border-warning/30 bg-warning/5 p-2 text-warning/90" data-testid="variation">
+        <span className="font-semibold">Not every flow is the same. </span>
+        {lesson.variation}
+      </p>
+    </section>
+  );
+}
+
+/** Knowledge check at the end of a lesson. Results go to the site's recorder (signed-in users) and are kept in this browser. */
+function ModuleCheck({ lesson, close }: { lesson: FabModule; close(): void }) {
+  const site = useLearningRecorder();
+  const recorder = useMemo(() => withLocalRecord(site), [site]);
+  const next = FAB_MODULES.find((m) => m.n === lesson.n + 1);
+  return (
+    <div className="pointer-events-auto absolute inset-0 z-10 grid place-items-center bg-background/80 p-4" role="dialog" aria-modal="true" aria-labelledby="module-check-title" data-testid="module-check">
+      <div className="max-h-full w-full max-w-xl overflow-y-auto rounded-lg border border-border bg-card p-4 text-foreground shadow-2xl">
+        <div className="mb-3 flex items-start justify-between gap-2">
+          <div>
+            <p className="text-[11px] uppercase tracking-wider text-brand/80">Lesson {lesson.n} · knowledge check</p>
+            <h2 id="module-check-title" className="text-lg font-semibold text-foreground">
+              {lesson.title}
+            </h2>
+          </div>
+          <LabButton onClick={close} data-testid="close-check">
+            Back to the lesson
+          </LabButton>
+        </div>
+        <LearningRecorderProvider recorder={recorder}>
+          <QuizPlayer quiz={lesson.quiz} sources={{}} />
+        </LearningRecorderProvider>
+        <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3 text-xs">
+          <Link href="/labs/manufacturing/" className="text-brand underline underline-offset-2">
+            All lessons
+          </Link>
+          {next && (
+            <Link href={fabModuleHref(next.id)} className="ml-auto font-semibold text-brand underline underline-offset-2" data-testid="next-lesson">
+              Next lesson: {next.title} ›
+            </Link>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Photolithography lesson: inspect the wafer, resist, mask, exposure and developed pattern, each at the step that shows it. */
+function LithoInspect({ engine, index, go }: { engine: Engine; index: number; go(i: number): void }) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const pending = useRef<string | null>(null);
+  const status = useExplorer((s) => s.model.status);
+  const modelId = useExplorer((s) => s.model.id);
+  // Select the part once the step's view is on screen.
+  useEffect(() => {
+    const id = pending.current;
+    if (!id || status !== "loaded" || modelId !== "process-cell") return;
+    let tries = 0;
+    const t = window.setInterval(() => {
+      if (engine.runtime.getState().transitioning && ++tries < 20) return;
+      window.clearInterval(t);
+      pending.current = null;
+      engine.api.select(id);
+      engine.api.focusComponent(id);
+    }, 300);
+    return () => window.clearInterval(t);
+  }, [engine, status, modelId, index, picked]);
+  const target = LITHO_TARGETS.find((t) => t.id === picked);
+  return (
+    <section className="space-y-2 border-b border-border p-3" aria-label="Inspect the pattern transfer" data-testid="litho-inspect">
+      <PanelHeading>Inspect the pattern transfer</PanelHeading>
+      <div className="flex flex-wrap gap-1">
+        {LITHO_TARGETS.map((t) => (
+          <LabButton
+            key={t.id}
+            className="h-7 px-2 text-[11px]"
+            active={picked === t.id}
+            data-testid={`litho-${t.id}`}
+            onClick={() => {
+              pending.current = t.component;
+              setPicked(t.id);
+              go(stepIndex(t.step));
+            }}
+          >
+            {t.label}
+          </LabButton>
+        ))}
+      </div>
+      <p className="text-[11px] leading-relaxed text-foreground/85" data-testid="litho-text">
+        {target ? target.text : "Pick an item to jump to the step that shows it and select it in 3D. Use Before and After, or Play, to watch each change."}
+      </p>
+    </section>
   );
 }
