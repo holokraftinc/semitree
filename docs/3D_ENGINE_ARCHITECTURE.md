@@ -436,3 +436,38 @@ processor package model has refs on its main parts.
 `NEXT_PUBLIC_LAB_ENABLED=true npm run build && npm run e2e:lab` (25 checks,
 including per-layer separation, the cross-section slab, the info panel tabs and
 modes, labels and measurements, v2 export and v1 import).
+
+## As implemented (Phase 3 "Inside a Chip" brief, 2026-12-05)
+
+The flagship lab lives at **`/labs/inside-a-chip/`**. It is the chip depth
+explorer from 2026-11 (`src/components/lab/chip`), extended rather than rebuilt.
+`/lab/chip/` still opens the same explorer (canonical points to the new route),
+so old links, saves and shares keep working. `/labs/` sends visitors to `/lab/`.
+
+- **Levels:** unchanged six levels (package, thermal, interconnects, die,
+  transistor, nanoscale) on four detailed models joined by scale transitions.
+- **Guided tour:** ten steps in `guide.ts` (identify the package, follow the heat
+  path, remove the heat spreader, identify the die, inspect package routing,
+  enter the die, separate the wiring, explore a transistor, identify its gate,
+  understand switching). On `/labs/inside-a-chip/` it opens on a fresh visit.
+  Each step can name a `part`: the engine draws it with the new **hint**
+  highlight (`store.hint(id)`, `HighlightKind "hint"`, dashed label) until the
+  step is done.
+- **Information:** `ComponentInfoPanel` with `CHIP_INFO_TABS` (Overview,
+  Function, Material, Manufacturing, Engineering, India) and the
+  beginner/engineering switch.
+- **India connections:** `src/lib/india/chipConnections.ts` maps parts to
+  value-chain segments (assembly and test, advanced packaging, wafer fab, chip
+  design). Each activity has a public source and the check date; parts with no
+  verified link say so (the board), and the transistor tabs say plainly that no
+  announced Indian fab plans FinFET or GAA nodes. `chipConnections.test.ts`
+  covers every component of the six models.
+- **Completion:** passing the last step builds a `LabCompletion`
+  (`src/lib/labs/completion.ts`: steps done or skipped, levels visited,
+  duration) and hands it to a `LabProgressRecorder`. The default keeps the last
+  20 in localStorage and fires `semitree:lab-completed`; a Supabase recorder can
+  replace it. The tour step also goes into the exploration state
+  (`lesson: { lessonId: "lab:inside-a-chip", step }`).
+
+Verify: `NEXT_PUBLIC_LAB_ENABLED=true npm run build && npm run e2e:chip`
+(23 checks, the whole ten-step tour on desktop plus the phone layout).

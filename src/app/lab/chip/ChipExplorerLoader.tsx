@@ -8,7 +8,7 @@ import type { SavedMeta } from "@/components/lab/chip/accountPersistence";
 
 const loading = () => (
   <div className="grid h-[calc(100dvh-4rem)] min-h-[560px] place-items-center text-sm text-muted-foreground" role="status">
-    Loading the chip explorer…
+    Loading Inside a Chip…
   </div>
 );
 
@@ -22,7 +22,7 @@ type Start = { exploration?: ChipExploration; note?: string; saved?: SavedMeta }
  * ?share=<slug> opens a shared one (no sign-in needed). Both are fetched
  * before the explorer starts, so it opens straight at that view.
  */
-export function ChipExplorerLoader() {
+export function ChipExplorerLoader({ guideOnStart = false }: { guideOnStart?: boolean } = {}) {
   const { status, db } = useAuth();
   const [start, setStart] = useState<Start | undefined>(undefined);
 
@@ -64,5 +64,5 @@ export function ChipExplorerLoader() {
 
   if (start === undefined) return loading();
   // Remount when an exploration arrives later (e.g. after signing in from the header).
-  return <ChipExplorer key={start?.exploration ? "opened" : "default"} start={start?.exploration} startNote={start?.note} startSaved={start?.saved} />;
+  return <ChipExplorer key={start?.exploration ? "opened" : "default"} start={start?.exploration} startNote={start?.note} startSaved={start?.saved} guideOnStart={guideOnStart} />;
 }

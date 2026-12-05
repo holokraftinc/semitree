@@ -21,6 +21,7 @@ import { createSaved, updateSaved, uploadThumbnail, removeThumbnail } from "./li
 import { NotesPanel } from "./NotesPanel";
 import { SaveDialog, type SaveChoice } from "./SaveDialog";
 import { useLabTheme } from "@/components/lab/useLabTheme";
+import { browserLabRecorder, buildCompletion, type LabProgressRecorder, type RecordOutcome } from "@/lib/labs/completion";
 
 /** The saved exploration that is open (from the library), so Save can update it. */
 export interface OpenSaved {
@@ -72,7 +73,15 @@ export function ChipExplorer({
   start,
   startNote,
   startSaved,
+  guideOnStart = false,
+  recorder = browserLabRecorder,
+  labId = "inside-a-chip",
 }: {
+  /** Open the guided tour when the page opens (the Inside a Chip route does). */
+  guideOnStart?: boolean;
+  /** Where the completion event goes (this browser by default; Supabase later). */
+  recorder?: LabProgressRecorder;
+  labId?: string;
   persistence?: ExplorationPersistence;
   /** A saved or shared exploration to open (from ?saved= or ?share=). */
   start?: ChipExploration;
@@ -88,7 +97,8 @@ export function ChipExplorer({
   const [architecture, setArch] = useState<Architecture>(initial.architecture);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<ExplainMode>("beginner");
-  const [guideOpen, setGuideOpen] = useState(false);
+  // The tour opens by itself only on a fresh visit, not when a lesson, save or share link opens a specific view.
+  const [guideOpen, setGuideOpen] = useState(() => guideOnStart && !start && !initial.state && !initial.component && initial.journey === 1);
   const [guideStep, setGuideStep] = useState(0);
   const [toast, setToast] = useState<{ text: string; link?: string; href?: { label: string; to: string } } | null>(null);
   const [saved, setSaved] = useState<OpenSaved | null>(startSaved ?? null);
@@ -106,6 +116,13 @@ export function ChipExplorer({
   journeyRef.current = journey;
   const archRef = useRef(architecture);
   archRef.current = architecture;
+
+  // Completion tracking: steps done, levels visited, and the completion event.
+  const [doneSteps, setDoneSteps] = useState<Set<string>>(() => new Set());
+  const [levelsVisited, setLevelsVisited] = useState<Set<number>>(() => new Set([initial.journey]));
+  const [startedAt] = useState(() => Date.now());
+  const [completion, setCompletion] = useState<{ done: number; total: number; levels: number; outcome: RecordOutcome } | null>(null);
+  useEffect(() => setLevelsVisited((v) => (v.has(journey) ? v : new Set(v).add(journey))), [journey]);
 
   // Per-step guide memory.
   const [cameraMoved, setCameraMoved] = useState(false);
@@ -193,6 +210,28 @@ export function ChipExplorer({
   const step = GUIDE[Math.min(guideStep, GUIDE.length - 1)];
   const stepDone = guideStep < GUIDE.length && step.done(guideCtx);
   const target = guideOpen && guideStep < GUIDE.length ? step.target(guideCtx) : null;
+  const hintPart = guideOpen && guideStep < GUIDE.length && !stepDone ? step.part?.(guideCtx) ?? null : null;
+
+  // Remember finished steps (a skipped step stays "not done" in the completion event).
+  useEffect(() => {
+    if (stepDone) setDoneSteps((d) => (d.has(step.id) ? d : new Set(d).add(step.id)));
+  }, [stepDone, step.id]);
+  // Point at the next part in 3D (cleared when the step is done or the tour closes).
+  useEffect(() => {
+    const current = engine.store.getState().selection.hintId ?? null;
+    const want = hintPart && engine.scene.components.has(hintPart) ? hintPart : null;
+    if (current !== want) engine.store.getState().hint(want);
+  });
+  // The tour step travels with saved and exported views (exploration format v2).
+  useEffect(() => {
+    engine.api.setLesson(guideOpen || guideStep > 0 ? `lab:${labId}` : null, guideOpen || guideStep > 0 ? Math.min(guideStep, GUIDE.length) : null);
+  }, [engine, guideOpen, guideStep, labId]);
+  // Completion event when the last step is passed.
+  const finishTour = useCallback(async (doneIds: Set<string>) => {
+    const c = buildCompletion({ labId, stepIds: GUIDE.map((g) => g.id), doneIds, levelsVisited, startedAt });
+    const outcome = await recorder.record(c);
+    setCompletion({ done: c.steps.filter((x) => x.done).length, total: c.steps.length, levels: c.levelsVisited.length, outcome });
+  }, [labId, levelsVisited, startedAt, recorder]);
 
   const current = (): ChipExploration => ({
     format: "semitree.chip-explorer",
@@ -364,7 +403,19 @@ export function ChipExplorer({
                     step={guideStep}
                     done={stepDone}
                     target={target}
-                    onNext={() => setGuideStep((s) => Math.min(GUIDE.length, s + 1))}
+                    completion={completion}
+                    onRestart={() => {
+                      setGuideStep(0);
+                      setDoneSteps(new Set());
+                      setCompletion(null);
+                    }}
+                    onNext={() => {
+                      const next = Math.min(GUIDE.length, guideStep + 1);
+                      const done = stepDone ? new Set(doneSteps).add(step.id) : doneSteps;
+                      setDoneSteps(done);
+                      setGuideStep(next);
+                      if (next === GUIDE.length && guideStep < GUIDE.length) void finishTour(done);
+                    }}
                     onBack={() => setGuideStep((s) => Math.max(0, s - 1))}
                     onClose={() => setGuideOpen(false)}
                   />

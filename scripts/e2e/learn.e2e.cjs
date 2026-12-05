@@ -108,10 +108,12 @@ async function checkLaunch(page, href, slug) {
       notes.push(`part ${s}`);
     }
     const m = await modelState(page);
-    if (q.model && lab !== "/lab/chip/") assert(m.id === q.model, `model ${m.id}, wanted ${q.model}`);
-    if (lab === "/lab/chip/" && q.model) notes.push(`arch ${q.model}`);
-    if (q.level && lab !== "/lab/chip/") assert(m.levelId === q.level, `level ${m.levelId}, wanted ${q.level}`);
-    if (lab === "/lab/chip/" && q.level) {
+    // Inside a Chip (was /lab/chip/, still an alias) takes journey levels and architectures, not engine ids.
+    const chip = lab === "/lab/chip/" || lab === "/labs/inside-a-chip/";
+    if (q.model && !chip) assert(m.id === q.model, `model ${m.id}, wanted ${q.model}`);
+    if (chip && q.model) notes.push(`arch ${q.model}`);
+    if (q.level && !chip) assert(m.levelId === q.level, `level ${m.levelId}, wanted ${q.level}`);
+    if (chip && q.level) {
       const want = { package: "processor-package", thermal: "processor-package", interconnect: "processor-package", die: "die-stack", nano: "nano-channel" }[q.level];
       if (want) assert(m.id === want, `chip level ${q.level} shows ${m.id}`);
     }

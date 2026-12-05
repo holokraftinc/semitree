@@ -43,7 +43,7 @@ export interface LabInfo {
 }
 
 export const LABS: Record<LabId, LabInfo> = {
-  chip: { id: "chip", title: "Chip depth explorer", href: "/lab/chip/", kind: "3d", accepts: ["level", "model", "component"], models: ["planar-mosfet", "finfet", "gaa-nanosheet"] },
+  chip: { id: "chip", title: "Inside a Chip", href: "/labs/inside-a-chip/", kind: "3d", accepts: ["level", "model", "component"], models: ["planar-mosfet", "finfet", "gaa-nanosheet"] },
   transistors: { id: "transistors", title: "Transistor explorer", href: "/lab/electronics/transistors/", kind: "3d", accepts: ["model", "component", "level"], models: ["planar-mosfet", "finfet", "gaa-nanowire", "gaa-nanosheet"] },
   switching: { id: "switching", title: "Switching simulator", href: "/lab/electronics/switching/", kind: "3d", accepts: ["preset", "component"], models: ["nano-channel"] },
   logic: { id: "logic", title: "Logic gate builder", href: "/lab/electronics/logic/", kind: "2d", accepts: ["preset"] },

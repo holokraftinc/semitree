@@ -44,8 +44,23 @@ describe("chip explorer journey", () => {
 });
 
 describe("guided tour", () => {
-  it("follows the six steps of the brief", () => {
-    expect(GUIDE.map((s) => s.id)).toEqual(["explore", "lid", "die", "metal", "transistor", "switching"]);
+  it("has the ten steps of the Inside a Chip brief (8–10 asked for)", () => {
+    expect(GUIDE.map((s) => s.id)).toEqual(["explore", "heat", "lid", "die", "routing", "enter-die", "metal", "transistor", "gate", "switching"]);
+  });
+  it("points at the next part in 3D only on the right level", () => {
+    expect(stepById("heat").part!(ctx(2, data()))).toBe("tim");
+    expect(stepById("heat").part!(ctx(1, data()))).toBeNull();
+    expect(stepById("gate").part!(ctx(5, data()))).toBe("gate");
+    expect(stepById("routing").target(ctx(2, data()))).toBe("next-level");
+    expect(stepById("routing").target(ctx(5, data()))).toBe("level-3");
+  });
+  it("new steps check the right parts on the right level", () => {
+    expect(stepById("heat").done(ctx(2, data({ selected: "tim" })))).toBe(true);
+    expect(stepById("heat").done(ctx(1, data({ selected: "tim" })))).toBe(false);
+    expect(stepById("routing").done(ctx(3, data({ selected: "substrate-routing" })))).toBe(true);
+    expect(stepById("enter-die").done(ctx(4, data({ selected: "devices" })))).toBe(true);
+    expect(stepById("gate").done(ctx(5, data({ selected: "gate-metal" })))).toBe(true);
+    expect(stepById("gate").done(ctx(5, data({ selected: "source" })))).toBe(false);
   });
   it("step 1 needs the camera moved on level 1", () => {
     const s = stepById("explore");
@@ -68,7 +83,8 @@ describe("guided tour", () => {
   });
   it("step 4 points to the next level, then to Explode", () => {
     const s = stepById("metal");
-    expect(s.target(ctx(2, data()))).toBe("next-level");
+    expect(s.target(ctx(3, data()))).toBe("next-level");
+    expect(s.target(ctx(2, data()))).toBe("level-4");
     expect(s.target(ctx(4, data()))).toBe("explode");
     expect(s.done(ctx(4, data({ explosion: 1 })))).toBe(true);
     expect(s.done(ctx(4, data({ levelId: "separated" })))).toBe(true);

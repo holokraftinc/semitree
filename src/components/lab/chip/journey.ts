@@ -133,6 +133,12 @@ export function journeyFor(modelId: string, levelId?: string | null): { level: J
 }
 
 /** A link that opens the explorer on a model, optionally focused on one of its parts. */
+/**
+ * Home of the explorer: the Inside a Chip lab. The original /lab/chip/ route
+ * still opens the same explorer, so old links, saves and shares keep working.
+ */
+export const INSIDE_A_CHIP_PATH = "/labs/inside-a-chip/";
+
 export function chipHref(t: { modelId: string; levelId?: string | null; componentId?: string | null }): string {
   const j = journeyFor(t.modelId, t.levelId);
   const q = new URLSearchParams();
@@ -142,5 +148,5 @@ export function chipHref(t: { modelId: string; levelId?: string | null; componen
   }
   if (t.componentId) q.set("component", t.componentId);
   const s = q.toString();
-  return s ? `/lab/chip/?${s}` : "/lab/chip/";
+  return s ? `${INSIDE_A_CHIP_PATH}?${s}` : INSIDE_A_CHIP_PATH;
 }

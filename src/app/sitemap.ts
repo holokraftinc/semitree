@@ -58,7 +58,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/india", priority: 0.9 },
     { path: "/opportunities", priority: 0.7 },
     { path: "/opportunities/careers", priority: 0.6 },
-    ...(LAB_ENABLED ? [{ path: "/lab", priority: 0.8 }, { path: "/lab/electronics", priority: 0.6 }, { path: "/lab/manufacturing", priority: 0.6 }] : []),
+    ...(LAB_ENABLED ? [{ path: "/lab", priority: 0.8 }, { path: "/labs/inside-a-chip", priority: 0.8 }, { path: "/lab/electronics", priority: 0.6 }, { path: "/lab/manufacturing", priority: 0.6 }] : []),
     { path: "/projects", priority: 0.7 },
     { path: "/submit", priority: 0.4 },
     { path: "/research", priority: 0.7 },

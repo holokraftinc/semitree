@@ -47,7 +47,7 @@ export function TopBar({
       <span className="hidden h-5 w-px bg-border sm:block" aria-hidden />
       <div className="min-w-0 flex-1 text-xs leading-tight">
         <p className="truncate text-muted-foreground">
-          Chip depth explorer · <span className="text-foreground" data-testid="current-model">{def?.name ?? "Loading…"}</span>
+          Inside a Chip · <span className="text-foreground" data-testid="current-model">{def?.name ?? "Loading…"}</span>
         </p>
         <p className="truncate font-medium text-brand" data-testid="current-level">
           Level {level.n} of 6 · {level.title}

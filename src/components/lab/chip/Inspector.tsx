@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils/cn";
 import { LabButton, Segmented } from "../engine/ui";
 import { useChipExplorer } from "./explorerContext";
 import { journeyLevel } from "./journey";
+import { CHIP_INFO_TABS, ComponentInfoPanel, type InfoTab } from "../engine/ComponentInfoPanel";
+import { IndiaConnection } from "./IndiaConnection";
 
 export const FIDELITY_TEXT: Record<Fidelity, { label: string; detail: string }> = {
   schematic: { label: "Schematic", detail: "Arrangement is right; sizes and proportions are not to scale." },
@@ -26,7 +28,17 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export function Inspector() {
   const { mode, setMode, journey } = useChipExplorer();
   const level = journeyLevel(journey);
-  return <PartInspector mode={mode} setMode={setMode} eyebrow={`Level ${level.n} of 6`} title={level.title} summary={level.summary} />;
+  return (
+    <PartInspector
+      mode={mode}
+      setMode={setMode}
+      eyebrow={`Level ${level.n} of 6`}
+      title={level.title}
+      summary={level.summary}
+      tabs={CHIP_INFO_TABS}
+      renderIndia={(modelId, componentId) => <IndiaConnection modelId={modelId} componentId={componentId} />}
+    />
+  );
 }
 
 /**
@@ -39,7 +51,12 @@ export function PartInspector({
   eyebrow,
   title,
   summary,
+  tabs,
+  renderIndia,
 }: {
+  /** When set, a selected part is shown in the tabbed ComponentInfoPanel with these tabs. */
+  tabs?: Array<{ id: InfoTab; label: string }>;
+  renderIndia?: (modelId: string, componentId: string) => React.ReactNode;
   mode: "beginner" | "engineering";
   setMode(m: "beginner" | "engineering"): void;
   eyebrow?: string;
@@ -71,6 +88,14 @@ export function PartInspector({
         <p className="text-[11px] text-muted-foreground">
           <span className="font-medium text-warning/90">{fid.label}.</span> {def.fidelityNote}
         </p>
+      </div>
+    );
+  }
+
+  if (tabs) {
+    return (
+      <div className="p-3">
+        <ComponentInfoPanel mode={mode} setMode={setMode} tabs={tabs} renderIndia={renderIndia} onClose={() => api.select(null)} />
       </div>
     );
   }
