@@ -155,7 +155,8 @@ let base;
     await page.goto(base + "/semiconductors/learn/");
     const cards = await page.locator("[data-testid=categories] a").count();
     assert(cards === 10, `${cards} categories`);
-    assert((await page.locator('a[href^="/semiconductors/learn/journey"]').count()) === 1, "journey card gone");
+    // Scoped to the page body: since the Phase 1 revamp the footer links to the journey as well.
+    assert((await page.locator('main a[href^="/semiconductors/learn/journey"]').count()) === 1, "journey card gone");
     assert((await page.getByText("Core lesson paths").count()) === 1, "original paths gone");
     await shot(page, "hub", true);
     return `${cards} categories`;
