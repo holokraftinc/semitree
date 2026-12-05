@@ -33,21 +33,21 @@ export function CrossSectionLab() {
   const doping = cur.i >= ALL_STEPS.findIndex((s) => s.step.level === "implant");
 
   return (
-    <div className="min-h-[calc(100dvh-4rem)] bg-slate-950 text-slate-200">
+    <div className="min-h-[calc(100dvh-4rem)] bg-background text-foreground">
       <LabNav current="cross-section" section={MANUFACTURING_SECTION} note="A simplified 2.5-D process emulator, not a TCAD simulation." />
       <div className="mx-auto grid max-w-6xl gap-4 p-4 lg:grid-cols-[1fr_18rem]">
         <div className="space-y-3">
-          <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-            <p className="text-[11px] uppercase tracking-wider text-teal-300/80">
+          <div className="rounded-lg border border-border bg-card/60 p-3">
+            <p className="text-[11px] uppercase tracking-wider text-brand/80">
               Stage {cur.stage.n} · {cur.stage.short} · step {k + 1} of {FAB_STEPS.length}
             </p>
-            <h2 className="text-base font-semibold text-slate-50" data-testid="xs-title">
+            <h2 className="text-base font-semibold text-foreground" data-testid="xs-title">
               {cur.step.title}
             </h2>
-            <label htmlFor="xs-scrub" className="mt-2 block text-xs text-slate-400">
+            <label htmlFor="xs-scrub" className="mt-2 block text-xs text-muted-foreground">
               Step through the flow
             </label>
-            <input id="xs-scrub" type="range" min={0} max={FAB_STEPS.length - 1} step={1} value={k} onChange={(e) => setK(Number(e.target.value))} className="w-full accent-teal-400" data-testid="xs-scrub" aria-valuetext={cur.step.title} />
+            <input id="xs-scrub" type="range" min={0} max={FAB_STEPS.length - 1} step={1} value={k} onChange={(e) => setK(Number(e.target.value))} className="w-full accent-brand" data-testid="xs-scrub" aria-valuetext={cur.step.title} />
             <div className="mt-1 flex flex-wrap gap-1" aria-label="Jump to a stage">
               {STAGES.filter((st) => FAB_STEPS.some((s) => s.stage.n === st.n)).map((st) => (
                 <LabButton key={st.id} className="h-6 px-2 text-[11px]" active={cur.stage.n === st.n} onClick={() => setK(FAB_STEPS.findIndex((s) => s.stage.n === st.n))}>
@@ -64,12 +64,12 @@ export function CrossSectionLab() {
               </LabButton>
             </div>
           </div>
-          <p className="text-xs leading-relaxed text-slate-300" data-testid="xs-change">{cur.step.change}</p>
+          <p className="text-xs leading-relaxed text-foreground/85" data-testid="xs-change">{cur.step.change}</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <CrossSectionView state={before} hidden={toggles.hidden} label="Before this step" yRange={range} testId="xs-before" />
             <CrossSectionView state={after} hidden={toggles.hidden} label="After this step" yRange={range} testId="xs-after" highlightChange={before} />
           </div>
-          <p className="text-[11px] text-slate-500">Yellow dashes outline what this step added or reshaped.</p>
+          <p className="text-[11px] text-muted-foreground">Yellow dashes outline what this step added or reshaped.</p>
         </div>
         <aside className="space-y-4" aria-label="Materials">
           <section>
@@ -77,7 +77,7 @@ export function CrossSectionLab() {
             <MaterialToggles materials={materials} {...toggles} />
           </section>
           {doping && <DopingProfile state={after} />}
-          <p className="text-[11px] leading-relaxed text-slate-500">
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
             The cut is 1.6 µm wide and drawn at equal horizontal and vertical scale. Films thinner than 8 nm are drawn at 8 nm so they stay visible. Only one
             example device is built; open the process explorer to change the settings of each step.
           </p>

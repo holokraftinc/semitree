@@ -25,10 +25,10 @@ export function LogicGateLab() {
   const toggle = (i: number) => setInputs((v) => v.map((x, k) => (k === i ? ((1 - x) as Bit) : x)));
 
   return (
-    <div className="flex min-h-[calc(100dvh-4rem)] flex-col bg-[#070b14] text-slate-200">
+    <div className="flex min-h-[calc(100dvh-4rem)] flex-col bg-background text-foreground">
       <LabNav current="logic" note="Switch-level logic model: ideal 0/1 signals, no voltages or timing." />
       <div className="grid flex-1 gap-0 lg:grid-cols-[15rem_minmax(0,1fr)_19rem]">
-        <aside className="space-y-4 border-b border-slate-800 p-3 lg:border-b-0 lg:border-r" aria-label="Gate and inputs">
+        <aside className="space-y-4 border-b border-border p-3 lg:border-b-0 lg:border-r" aria-label="Gate and inputs">
           <section>
             <PanelHeading>Gate</PanelHeading>
             <div className="grid grid-cols-4 gap-1 lg:grid-cols-2" role="radiogroup" aria-label="Logic gate">
@@ -53,7 +53,7 @@ export function LogicGateLab() {
                     aria-label={`Input ${name}`}
                     data-testid={`input-${name}`}
                     onClick={() => toggle(i)}
-                    className={cn("flex h-16 w-16 flex-col items-center justify-center rounded-lg border text-sm font-semibold transition-colors", v ? "border-teal-400/70 bg-teal-500/20 text-teal-100" : "border-slate-600 bg-slate-800 text-slate-300")}
+                    className={cn("flex h-16 w-16 flex-col items-center justify-center rounded-lg border text-sm font-semibold transition-colors", v ? "border-brand/70 bg-brand/10 text-brand" : "border-border bg-muted text-foreground/85")}
                   >
                     <span>{name}</span>
                     <span className="font-mono text-lg">{v}</span>
@@ -62,13 +62,13 @@ export function LogicGateLab() {
               })}
               <div className="ml-auto flex flex-col items-center justify-center" aria-live="polite">
                 <span
-                  className={cn("grid h-12 w-12 place-items-center rounded-full border-2 font-mono text-lg font-bold", output ? "border-teal-300 bg-teal-400/30 text-teal-50 shadow-[0_0_18px_rgba(45,212,191,0.55)]" : "border-slate-600 bg-slate-900 text-slate-400")}
+                  className={cn("grid h-12 w-12 place-items-center rounded-full border-2 font-mono text-lg font-bold", output ? "border-brand bg-brand/30 text-brand" : "border-border bg-card text-muted-foreground")}
                   data-testid="gate-output"
                   aria-label={`Output Y = ${output}`}
                 >
                   {output}
                 </span>
-                <span className="mt-1 text-[11px] text-slate-400">Output Y</span>
+                <span className="mt-1 text-[11px] text-muted-foreground">Output Y</span>
               </div>
             </div>
           </section>
@@ -81,8 +81,8 @@ export function LogicGateLab() {
                 </LabButton>
               ))}
             </div>
-            <label className="mt-2 flex items-center gap-2 text-xs text-slate-300">
-              <input type="checkbox" checked={highlight} onChange={(e) => setHighlight(e.target.checked)} className="accent-teal-400" />
+            <label className="mt-2 flex items-center gap-2 text-xs text-foreground/85">
+              <input type="checkbox" checked={highlight} onChange={(e) => setHighlight(e.target.checked)} className="accent-brand" />
               Highlight signal paths
             </label>
           </section>
@@ -91,30 +91,30 @@ export function LogicGateLab() {
 
         <main className="min-w-0 space-y-4 p-3" aria-label="Gate views">
           <div>
-            <h1 className="text-lg font-semibold text-slate-50">{gate.name}</h1>
-            <p className="text-sm text-slate-300">
-              <span className="font-mono text-teal-200">{gate.expression}</span> · {gate.summary}
+            <h1 className="text-lg font-semibold text-foreground">{gate.name}</h1>
+            <p className="text-sm text-foreground/85">
+              <span className="font-mono text-brand">{gate.expression}</span> · {gate.summary}
             </p>
           </div>
           {view !== "transistors" && (
-            <section className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+            <section className="rounded-lg border border-border bg-background/60 p-3">
               <PanelHeading>Gate symbol</PanelHeading>
               <GateSymbol type={type} inputs={ins} output={output} />
             </section>
           )}
           {view !== "gate" && (
-            <section className="rounded-lg border border-slate-800 bg-slate-950/60 p-3" aria-label="Transistor-level implementation">
+            <section className="rounded-lg border border-border bg-background/60 p-3" aria-label="Transistor-level implementation">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <PanelHeading>Inside the gate: static CMOS, {impl.transistorCount} transistors</PanelHeading>
-                <span className="text-[11px] text-slate-500">Signals: {Object.entries(sim.signals).map(([k, v]) => `${k} = ${String(v)}`).join(" · ")}</span>
+                <span className="text-[11px] text-muted-foreground">Signals: {Object.entries(sim.signals).map(([k, v]) => `${k} = ${String(v)}`).join(" · ")}</span>
               </div>
               <div className="flex flex-wrap items-start gap-4 overflow-x-auto">
                 {sim.stages.map((r) => (
                   <StageSchematic key={r.stage.out} result={r} signals={sim.signals} highlight={highlight} />
                 ))}
               </div>
-              <p className="mt-2 text-xs text-slate-300">{impl.note}</p>
-              <p className="mt-1 text-xs text-slate-400" data-testid="cmos-status">
+              <p className="mt-2 text-xs text-foreground/85">{impl.note}</p>
+              <p className="mt-1 text-xs text-muted-foreground" data-testid="cmos-status">
                 {sim.stages
                   .map((r) => `${r.stage.out}: ${r.pullUpOn ? "pull-up pMOS network connects it to VDD, so it is 1" : "pull-down nMOS network connects it to ground, so it is 0"}.`)
                   .join(" ")}
@@ -123,11 +123,11 @@ export function LogicGateLab() {
           )}
         </main>
 
-        <aside className="space-y-4 border-t border-slate-800 p-3 lg:border-l lg:border-t-0" aria-label="Truth table">
+        <aside className="space-y-4 border-t border-border p-3 lg:border-l lg:border-t-0" aria-label="Truth table">
           <section>
             <PanelHeading>Truth table</PanelHeading>
             <table className="w-full text-center font-mono text-sm" data-testid="truth-table">
-              <thead className="text-xs text-slate-400">
+              <thead className="text-xs text-muted-foreground">
                 <tr>
                   {Array.from({ length: gate.arity }, (_, i) => (
                     <th key={i} className="py-1 font-medium">
@@ -145,7 +145,7 @@ export function LogicGateLab() {
                       key={row.inputs.join("")}
                       aria-current={current ? "true" : undefined}
                       onClick={() => setInputs([...row.inputs, ...inputs.slice(row.inputs.length)] as Bit[])}
-                      className={cn("cursor-pointer", current ? "bg-teal-500/15 text-teal-50" : "text-slate-300 hover:bg-slate-800")}
+                      className={cn("cursor-pointer", current ? "bg-brand/15 text-brand" : "text-foreground/85 hover:bg-muted")}
                       title="Set these inputs"
                     >
                       {row.inputs.map((v, i) => (
@@ -161,13 +161,13 @@ export function LogicGateLab() {
                 })}
               </tbody>
             </table>
-            <p className="mt-1 text-[11px] text-slate-500">Click a row to set those inputs.</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Click a row to set those inputs.</p>
           </section>
-          <section className="space-y-2 text-xs text-slate-300">
+          <section className="space-y-2 text-xs text-foreground/85">
             <PanelHeading>How CMOS gates work</PanelHeading>
             <p>Each gate has a pull-up network of pMOS transistors to VDD and a pull-down network of nMOS transistors to ground. An nMOS switches on when its gate is 1; a pMOS when its gate is 0.</p>
             <p>The two networks are complementary: for every input pattern exactly one conducts, so the output is always driven to 1 or 0 and almost no current flows once it settles. That is why CMOS uses so little power when idle.</p>
-            <p className="text-slate-400">Single CMOS stages invert, which is why NAND and NOR need 4 transistors while AND and OR need 6.</p>
+            <p className="text-muted-foreground">Single CMOS stages invert, which is why NAND and NOR need 4 transistors while AND and OR need 6.</p>
           </section>
         </aside>
       </div>
@@ -183,7 +183,7 @@ function Legend() {
   return (
     <section aria-label="Legend">
       <PanelHeading>Key</PanelHeading>
-      <ul className="space-y-1 text-[11px] text-slate-400">
+      <ul className="space-y-1 text-[11px] text-muted-foreground">
         {items.map(([k, label]) => (
           <li key={k} className="flex items-center gap-2">
             <span className="inline-block h-0.5 w-5 rounded" style={{ background: levelColor(Number(k) as Bit) }} />
@@ -191,7 +191,7 @@ function Legend() {
           </li>
         ))}
         <li className="flex items-center gap-2">
-          <span className="inline-block h-0.5 w-5 rounded bg-slate-300" />
+          <span className="inline-block h-0.5 w-5 rounded bg-muted-foreground" />
           Transistor on, not carrying the output
         </li>
       </ul>

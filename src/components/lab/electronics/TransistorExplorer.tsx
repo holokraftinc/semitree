@@ -178,7 +178,7 @@ function Anatomy({ channel }: { channel: string }) {
   const api = useEngineApi();
   const selected = useExplorer((s) => s.selection.selectedId);
   return (
-    <section className="border-b border-slate-800 p-3" aria-label="Find a part">
+    <section className="border-b border-border p-3" aria-label="Find a part">
       <PanelHeading>Find a part</PanelHeading>
       <div className="flex flex-wrap gap-1">
         {ANATOMY(channel).map((p) => (
@@ -202,10 +202,10 @@ function Anatomy({ channel }: { channel: string }) {
 
 function Comparison({ arch }: { arch: TransistorId }) {
   return (
-    <section className="border-b border-slate-800 p-3" aria-label="Architecture comparison">
+    <section className="border-b border-border p-3" aria-label="Architecture comparison">
       <PanelHeading>Gate control compared</PanelHeading>
       <table className="w-full text-[11px]">
-        <thead className="text-left text-slate-500">
+        <thead className="text-left text-muted-foreground">
           <tr>
             <th className="pb-1 font-medium">Type</th>
             <th className="pb-1 font-medium">Gate wraps</th>
@@ -214,7 +214,7 @@ function Comparison({ arch }: { arch: TransistorId }) {
         </thead>
         <tbody>
           {TRANSISTORS.map((t) => (
-            <tr key={t.id} className={t.id === arch ? "text-teal-100" : "text-slate-400"} aria-current={t.id === arch ? "true" : undefined}>
+            <tr key={t.id} className={t.id === arch ? "text-brand" : "text-muted-foreground"} aria-current={t.id === arch ? "true" : undefined}>
               <td className="py-0.5 pr-1 font-medium">{t.short}</td>
               <td className="py-0.5 pr-1">{t.gateSides}</td>
               <td className="py-0.5">{t.shape}</td>
@@ -222,7 +222,7 @@ function Comparison({ arch }: { arch: TransistorId }) {
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-[11px] text-slate-500">{TRANSISTORS.find((t) => t.id === arch)!.era}</p>
+      <p className="mt-2 text-[11px] text-muted-foreground">{TRANSISTORS.find((t) => t.id === arch)!.era}</p>
     </section>
   );
 }

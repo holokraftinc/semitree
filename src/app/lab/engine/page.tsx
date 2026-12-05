@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function EngineSandboxPage() {
   if (!LAB_ENABLED) notFound();
   return (
-    <div className="bg-[#070b14]">
+    <div className="bg-background">
       <h1 className="sr-only">3D engine sandbox</h1>
       <EngineSandbox />
     </div>

@@ -79,8 +79,8 @@ export function SwitchingSimulator() {
       <section>
         <PanelHeading>Animation speed</PanelHeading>
         <div className="flex items-center gap-2 text-xs">
-          <input id="speed" type="range" min={0} max={2} step={0.05} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="Animation speed" className="flex-1 accent-teal-400" />
-          <span className="w-10 text-right font-mono text-slate-300">{speed.toFixed(2)}×</span>
+          <input id="speed" type="range" min={0} max={2} step={0.05} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="Animation speed" className="flex-1 accent-brand" />
+          <span className="w-10 text-right font-mono text-foreground/85">{speed.toFixed(2)}×</span>
         </div>
       </section>
       <section>
@@ -127,14 +127,14 @@ function Volt({ id, label, value, onChange }: { id: string; label: string; value
   return (
     <div className="text-xs">
       <div className="flex items-baseline justify-between">
-        <label htmlFor={id} className="text-slate-300">
+        <label htmlFor={id} className="text-foreground/85">
           {label}
         </label>
-        <output htmlFor={id} className="font-mono text-slate-100" data-testid={`${id}-value`}>
+        <output htmlFor={id} className="font-mono text-foreground" data-testid={`${id}-value`}>
           {value.toFixed(2)} V
         </output>
       </div>
-      <input id={id} type="range" min={VOLTAGE_RANGE.min} max={VOLTAGE_RANGE.max} step={0.01} value={value} onChange={(e) => onChange(Number(e.target.value))} className="mt-1 w-full accent-teal-400" />
+      <input id={id} type="range" min={VOLTAGE_RANGE.min} max={VOLTAGE_RANGE.max} step={0.01} value={value} onChange={(e) => onChange(Number(e.target.value))} className="mt-1 w-full accent-brand" />
     </div>
   );
 }
@@ -154,25 +154,25 @@ function Readout({ op }: { op: OperatingPoint }) {
       <dl className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-1 text-xs" data-testid="readout">
         {rows.map(([k, val]) => (
           <div key={k} className="contents">
-            <dt className="text-slate-400">{k}</dt>
-            <dd className="text-right font-mono text-slate-100" data-testid={k.startsWith("Drain current") ? "id-value" : undefined}>
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd className="text-right font-mono text-foreground" data-testid={k.startsWith("Drain current") ? "id-value" : undefined}>
               {val}
             </dd>
           </div>
         ))}
       </dl>
-      {op.reversed && <p className="mt-2 text-[11px] text-amber-200/90">The drain is below the source, so the two swap roles and the current flows the other way.</p>}
+      {op.reversed && <p className="mt-2 text-[11px] text-warning/90">The drain is below the source, so the two swap roles and the current flows the other way.</p>}
     </section>
   );
 }
 
 function StateBadge({ op }: { op: OperatingPoint }) {
   return (
-    <div className="absolute left-2 top-2 flex items-center gap-2 rounded-md border border-slate-700/70 bg-slate-950/85 px-2 py-1 text-xs" data-testid="state-badge" role="status" aria-live="polite">
-      <span className={cn("inline-block h-2.5 w-2.5 rounded-full", op.on ? "bg-teal-400" : "bg-slate-500")} aria-hidden />
-      <span className="font-semibold text-slate-100">{op.on ? "ON" : "OFF"}</span>
-      <span className="text-slate-400">{op.region === "off" ? "cutoff" : op.region}</span>
-      <span className="font-mono text-slate-200">{formatCurrent(op.id)}</span>
+    <div className="absolute left-2 top-2 flex items-center gap-2 rounded-md border border-border bg-background/85 px-2 py-1 text-xs" data-testid="state-badge" role="status" aria-live="polite">
+      <span className={cn("inline-block h-2.5 w-2.5 rounded-full", op.on ? "bg-brand" : "bg-muted-foreground/50")} aria-hidden />
+      <span className="font-semibold text-foreground">{op.on ? "ON" : "OFF"}</span>
+      <span className="text-muted-foreground">{op.region === "off" ? "cutoff" : op.region}</span>
+      <span className="font-mono text-foreground">{formatCurrent(op.id)}</span>
     </div>
   );
 }
@@ -180,23 +180,23 @@ function StateBadge({ op }: { op: OperatingPoint }) {
 function Explanation({ op }: { op: OperatingPoint }) {
   const t = REGION_TEXT[op.region];
   return (
-    <section className="space-y-3 border-t border-slate-800 p-3 text-xs" aria-label="What is happening">
+    <section className="space-y-3 border-t border-border p-3 text-xs" aria-label="What is happening">
       <div>
         <PanelHeading>What is happening</PanelHeading>
-        <p className="text-sm font-semibold text-slate-50" data-testid="region-title">
+        <p className="text-sm font-semibold text-foreground" data-testid="region-title">
           {t.title}
         </p>
-        <p className="mt-1 leading-relaxed text-slate-300" data-testid="region-text">
+        <p className="mt-1 leading-relaxed text-foreground/85" data-testid="region-text">
           {t.body}
         </p>
       </div>
-      <div className="space-y-1 text-slate-400">
+      <div className="space-y-1 text-muted-foreground">
         <p>
-          <span className="text-slate-200">In the view:</span> the yellow arrows are the gate&apos;s electric field through the dielectric, the pink arrows the drain–source field, the teal sheet the inversion layer and the dots electrons. Brighter, denser and faster means more.
+          <span className="text-foreground">In the view:</span> the yellow arrows are the gate&apos;s electric field through the dielectric, the pink arrows the drain–source field, the teal sheet the inversion layer and the dots electrons. Brighter, denser and faster means more.
         </p>
       </div>
-      <details className="rounded-md border border-slate-800 bg-slate-900/60 p-2 text-[11px] text-slate-400">
-        <summary className="cursor-pointer text-slate-300">Equations used</summary>
+      <details className="rounded-md border border-border bg-card/60 p-2 text-[11px] text-muted-foreground">
+        <summary className="cursor-pointer text-foreground/85">Equations used</summary>
         <ul className="mt-1 list-disc space-y-1 pl-4">
           <li>Long-channel square law with k = μ·Cox·W/L: triode Id = k·[Vov·Vds − Vds²/2]; saturation Id = ½·k·Vov²·(1 + λ(Vds − Vov)).</li>
           <li>Smoothed overdrive (EKV/BSIM-style): Vov = 2nVt·ln(1 + e^((Vgs − Vth)/2nVt)), giving an exponential subthreshold current with a swing of n·Vt·ln10 ≈ {(modelSwing() * 1000).toFixed(0)} mV/decade.</li>
@@ -206,7 +206,7 @@ function Explanation({ op }: { op: OperatingPoint }) {
           <li>Electron speed v = Id / (W·Qinv) with Qinv = Cox·Vov.</li>
         </ul>
       </details>
-      <p className="rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] text-amber-100/90" data-testid="disclaimer">
+      <p className="rounded-md border border-warning/30 bg-warning/10 p-2 text-[11px] text-warning/90" data-testid="disclaimer">
         This is an educational model, not a SPICE-grade device simulation. It leaves out velocity saturation, DIBL, mobility degradation, series resistance, quantum effects and all capacitances, so real devices at these sizes behave differently. The 3D animation shows the idea, not measured carrier motion.
       </p>
     </section>

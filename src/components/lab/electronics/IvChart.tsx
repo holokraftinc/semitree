@@ -13,7 +13,9 @@ import { LabButton } from "../engine/ui";
 
 const FAMILY = [0.4, 0.6, 0.8, 1.0, 1.2];
 // Ordinal blue ramp for the dark surface (validated reference ramp, steps 600 → 150).
+// eslint-disable-next-line no-restricted-syntax -- data colours: one per curve
 const RAMP = ["#1757ac", "#257de0", "#519ced", "#84b9f3", "#b6d5f8"];
+// eslint-disable-next-line no-restricted-syntax -- data colour: current marker
 const CURRENT = "#d28e05"; // validated dark yellow slot, distinct from the blue ramp
 const W = 320, H = 220, M = { l: 56, r: 40, t: 12, b: 34 };
 
@@ -60,7 +62,7 @@ export function IvChart({ op, vgsNow, vdsNow }: { op: OperatingPoint; vgsNow: nu
   return (
     <section className="space-y-2 p-3" aria-label="Current–voltage graph" data-testid="iv-chart">
       <div className="flex flex-wrap items-center gap-1">
-        <h2 className="mr-auto text-[11px] font-semibold uppercase tracking-wider text-slate-400">I–V graph (educational)</h2>
+        <h2 className="mr-auto text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">I–V graph (educational)</h2>
         <LabButton className="h-6 px-2 text-[11px]" active={view === "output"} onClick={() => setView("output")}>
           Id–Vds
         </LabButton>
@@ -76,28 +78,28 @@ export function IvChart({ op, vgsNow, vdsNow }: { op: OperatingPoint; vgsNow: nu
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={view === "output" ? "Drain current against drain–source voltage for several gate voltages" : "Drain current against gate–source voltage at the current drain voltage"}>
         {yTicks.map((t) => (
           <g key={t}>
-            <line x1={M.l} x2={W - M.r} y1={y(t)} y2={y(t)} stroke="#1e293b" strokeWidth={1} />
-            <text x={M.l - 4} y={y(t) + 3} textAnchor="end" fontSize={9} fill="#94a3b8">
+            <line x1={M.l} x2={W - M.r} y1={y(t)} y2={y(t)} stroke="rgb(var(--border))" strokeWidth={1} />
+            <text x={M.l - 4} y={y(t) + 3} textAnchor="end" fontSize={9} fill="rgb(var(--muted-foreground))">
               {formatCurrent(t)}
             </text>
           </g>
         ))}
         {xTicks.map((t) => (
-          <text key={t} x={x(t)} y={H - M.b + 12} textAnchor="middle" fontSize={9} fill="#94a3b8">
+          <text key={t} x={x(t)} y={H - M.b + 12} textAnchor="middle" fontSize={9} fill="rgb(var(--muted-foreground))">
             {t.toFixed(1)}
           </text>
         ))}
-        <line x1={M.l} x2={W - M.r} y1={H - M.b} y2={H - M.b} stroke="#475569" />
-        <text transform={`translate(10,${M.t + (H - M.t - M.b) / 2}) rotate(-90)`} textAnchor="middle" fontSize={10} fill="#cbd5e1">
+        <line x1={M.l} x2={W - M.r} y1={H - M.b} y2={H - M.b} stroke="rgb(var(--muted-foreground) / 0.7)" />
+        <text transform={`translate(10,${M.t + (H - M.t - M.b) / 2}) rotate(-90)`} textAnchor="middle" fontSize={10} fill="rgb(var(--foreground) / 0.85)">
           Drain current Id{useLog ? " (log)" : ""}
         </text>
-        <text x={(M.l + W - M.r) / 2} y={H - 4} textAnchor="middle" fontSize={10} fill="#cbd5e1">
+        <text x={(M.l + W - M.r) / 2} y={H - 4} textAnchor="middle" fontSize={10} fill="rgb(var(--foreground) / 0.85)">
           {view === "output" ? "Drain–source voltage Vds (V)" : "Gate–source voltage Vgs (V)"}
         </text>
         {view === "transfer" && (
           <g>
-            <line x1={x(DEFAULT_DEVICE.vth)} x2={x(DEFAULT_DEVICE.vth)} y1={M.t} y2={H - M.b} stroke="#64748b" strokeDasharray="3 3" />
-            <text x={x(DEFAULT_DEVICE.vth) + 3} y={M.t + 9} fontSize={9} fill="#94a3b8">
+            <line x1={x(DEFAULT_DEVICE.vth)} x2={x(DEFAULT_DEVICE.vth)} y1={M.t} y2={H - M.b} stroke="rgb(var(--muted-foreground))" strokeDasharray="3 3" />
+            <text x={x(DEFAULT_DEVICE.vth) + 3} y={M.t + 9} fontSize={9} fill="rgb(var(--muted-foreground))">
               Vth
             </text>
           </g>
@@ -105,23 +107,23 @@ export function IvChart({ op, vgsNow, vdsNow }: { op: OperatingPoint; vgsNow: nu
         {data.family.map((f, k) => (
           <g key={f.v}>
             <path d={path(f.pts)} fill="none" stroke={RAMP[k]} strokeWidth={2} strokeLinejoin="round" />
-            <text x={W - M.r + 4} y={y(f.pts[f.pts.length - 1][1]) + 3} fontSize={9} fill="#cbd5e1">
+            <text x={W - M.r + 4} y={y(f.pts[f.pts.length - 1][1]) + 3} fontSize={9} fill="rgb(var(--foreground) / 0.85)">
               {f.v.toFixed(1)} V
             </text>
           </g>
         ))}
         <path d={path(data.current)} fill="none" stroke={CURRENT} strokeWidth={2} strokeLinejoin="round" data-testid="iv-current" />
         {/* Operating point: 8 px marker with a surface ring. */}
-        <circle cx={x(Math.min(vmax, opX))} cy={y(Math.max(useLog ? yMinLog : 0, opY))} r={5} fill={CURRENT} stroke="#020617" strokeWidth={2} data-testid="iv-point" />
+        <circle cx={x(Math.min(vmax, opX))} cy={y(Math.max(useLog ? yMinLog : 0, opY))} r={5} fill={CURRENT} stroke="rgb(var(--card))" strokeWidth={2} data-testid="iv-point" />
         {hoverPt && (
           <g pointerEvents="none">
-            <line x1={x(hoverPt[0])} x2={x(hoverPt[0])} y1={M.t} y2={H - M.b} stroke="#64748b" />
-            <circle cx={x(hoverPt[0])} cy={y(Math.max(useLog ? yMinLog : 0, hoverPt[1]))} r={4} fill="#020617" stroke={CURRENT} strokeWidth={2} />
+            <line x1={x(hoverPt[0])} x2={x(hoverPt[0])} y1={M.t} y2={H - M.b} stroke="rgb(var(--muted-foreground))" />
+            <circle cx={x(hoverPt[0])} cy={y(Math.max(useLog ? yMinLog : 0, hoverPt[1]))} r={4} fill="rgb(var(--card))" stroke={CURRENT} strokeWidth={2} />
           </g>
         )}
         <rect x={M.l} y={M.t} width={W - M.l - M.r} height={H - M.t - M.b} fill="transparent" onPointerMove={onMove} onPointerLeave={() => setHover(null)} />
       </svg>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-300" aria-label="Legend">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-foreground/85" aria-label="Legend">
         <span className="inline-flex items-center gap-1">
           <span className="inline-block h-0.5 w-4 rounded" style={{ background: CURRENT }} />
           {view === "output" ? `Your Vgs (${vgsNow.toFixed(2)} V)` : `Your Vds (${vdsNow.toFixed(2)} V)`}
@@ -137,14 +139,14 @@ export function IvChart({ op, vgsNow, vdsNow }: { op: OperatingPoint; vgsNow: nu
           Operating point
         </span>
       </div>
-      <p className="min-h-4 font-mono text-[11px] text-slate-300" aria-live="polite">
+      <p className="min-h-4 font-mono text-[11px] text-foreground/85" aria-live="polite">
         {hoverPt ? `${view === "output" ? "Vds" : "Vgs"} = ${hoverPt[0].toFixed(2)} V → Id = ${formatCurrent(hoverPt[1])}` : `Now: Id = ${formatCurrent(op.id)}`}
       </p>
-      <details className="text-[11px] text-slate-400">
+      <details className="text-[11px] text-muted-foreground">
         <summary className="cursor-pointer">Show values as a table</summary>
         <table className="mt-1 w-full font-mono">
           <thead>
-            <tr className="text-left text-slate-500">
+            <tr className="text-left text-muted-foreground">
               <th className="font-normal">{view === "output" ? "Vds (V)" : "Vgs (V)"}</th>
               <th className="font-normal">Id</th>
             </tr>

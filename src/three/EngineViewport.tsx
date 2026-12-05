@@ -7,7 +7,8 @@ import { EngineProvider } from "./context";
 import { CameraManager } from "./core/CameraManager";
 import { LightingManager } from "./core/LightingManager";
 import { RendererManager } from "./core/RendererManager";
-import { SceneEnvironment, LAB_BACKGROUND } from "./core/SceneEnvironment";
+import { SceneEnvironment } from "./core/SceneEnvironment";
+import { DARK_ENGINE_THEME, type EngineTheme } from "./theme";
 import { SceneRoot } from "./core/SceneRoot";
 import { SelectionControls } from "./controls/SelectionControls";
 import { TransformControls } from "./controls/TransformControls";
@@ -28,6 +29,8 @@ export interface EngineViewportProps extends EngineEventHandlers {
   devTools?: boolean;
   /** Expose `window.__semitreeEngine` for debugging and browser tests. */
   debug?: boolean;
+  /** Scene colours (backdrop, grid, lighting, labels). Defaults to the original dark theme. */
+  theme?: EngineTheme;
   /** Rendered when WebGL is unavailable. */
   fallback?: ReactNode;
   className?: string;
@@ -61,6 +64,7 @@ const EVENT_NAMES: EngineEventName[] = [
  */
 export function EngineViewport(props: EngineViewportProps) {
   const { modelId, initialState, devTools, debug, fallback, className, children, frame } = props;
+  const theme = props.theme ?? DARK_ENGINE_THEME;
   const [engine] = useState<Engine>(() => props.engine ?? createEngine());
   const container = useRef<HTMLDivElement>(null);
   const [bounds, setBounds] = useState<THREE.Box3>(() => new THREE.Box3());
@@ -180,8 +184,8 @@ export function EngineViewport(props: EngineViewportProps) {
         </div>
       ) : support === "ok" && def ? (
         <RendererManager engine={engine}>
-          <SceneEnvironment bounds={bounds} grid={def.grid} />
-          <LightingManager bounds={bounds} quality={quality} />
+          <SceneEnvironment bounds={bounds} grid={def.grid} theme={theme} />
+          <LightingManager bounds={bounds} quality={quality} mode={theme.mode} />
           <CameraManager engine={engine} bounds={bounds} />
           <SceneRoot engine={engine} onBounds={setBounds} />
           <SelectionControls engine={engine} />
@@ -195,7 +199,7 @@ export function EngineViewport(props: EngineViewportProps) {
           position: "absolute",
           inset: 0,
           pointerEvents: "none",
-          background: `radial-gradient(circle at 50% 50%, rgba(45,212,191,0.10), ${LAB_BACKGROUND} 70%)`,
+          background: theme.background,
           opacity: fade ? 1 : 0,
           transition: "opacity 300ms ease",
         }}
@@ -215,6 +219,7 @@ export function EngineViewport(props: EngineViewportProps) {
         ref={container}
         className={className}
         data-semitree-engine=""
+        data-semitree-theme={theme.mode}
         data-fullscreen={pseudo ? "pseudo" : undefined}
         tabIndex={0}
         onKeyDown={onKeyDown}
@@ -224,7 +229,7 @@ export function EngineViewport(props: EngineViewportProps) {
           position: pseudo ? "fixed" : "relative",
           inset: pseudo ? 0 : undefined,
           zIndex: pseudo ? 60 : undefined,
-          background: LAB_BACKGROUND,
+          background: theme.background,
           overflow: "hidden",
           outline: "none",
         }}
@@ -254,5 +259,11 @@ const ENGINE_CSS = `
 .semitree-label--hovered { border-color: #93c5fd; }
 .semitree-label--connection { color: #99f6e4; border-style: dashed; transform: translate(-50%, -50%); }
 .semitree-label--measure { color: #fde68a; border-color: rgba(251, 191, 36, 0.6); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; transform: none; }
+[data-semitree-theme="light"] .semitree-label { color: #0f172a; background: rgba(255, 255, 255, 0.92); border-color: rgba(100, 116, 139, 0.35); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
+[data-semitree-theme="light"] .semitree-label--selected { border-color: #0f766e; color: #0f766e; background: rgba(240, 253, 250, 0.96); }
+[data-semitree-theme="light"] .semitree-label--hovered { border-color: #1d4ed8; }
+[data-semitree-theme="light"] .semitree-label--connection { color: #0f766e; }
+[data-semitree-theme="light"] .semitree-label--measure { color: #92400e; border-color: rgba(180, 83, 9, 0.5); }
+[data-semitree-theme="light"] .semitree-fallback { color: #334155; }
 .semitree-fallback { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; color: #cbd5e1; text-align: center; font: 14px/1.5 ui-sans-serif, system-ui, sans-serif; }
 `;

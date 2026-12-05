@@ -5,7 +5,7 @@
  * it on load. Pure functions only, so lessons, quizzes and tests share them.
  */
 
-export type LabId = "chip" | "transistors" | "switching" | "logic" | "circuits" | "cpu" | "wafer" | "process" | "cross-section";
+export type LabId = "chip" | "transistors" | "switching" | "logic" | "circuits" | "cpu" | "wafer" | "process" | "cross-section" | "packaging";
 
 export interface LabTarget {
   lab: LabId;
@@ -52,6 +52,7 @@ export const LABS: Record<LabId, LabInfo> = {
   wafer: { id: "wafer", title: "Wafer explorer", href: "/lab/manufacturing/wafer/", kind: "3d", accepts: ["model", "level", "component"], models: ["wafer-150", "wafer-200", "wafer-300"] },
   process: { id: "process", title: "Manufacturing process explorer", href: "/lab/manufacturing/process/", kind: "3d", accepts: ["step", "component"] },
   "cross-section": { id: "cross-section", title: "Wafer cross-section", href: "/lab/manufacturing/cross-section/", kind: "2d", accepts: ["step"] },
+  packaging: { id: "packaging", title: "Chip packaging explorer", href: "/lab/packaging/", kind: "3d", accepts: ["model", "level", "component"], models: ["flip-chip-bga", "processor-package"] },
 };
 
 const FIELDS = ["model", "component", "level", "step", "preset"] as const;

@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 
 // Each lab loads only in the browser, and only on its own route (three.js stays off other pages).
 const loading = () => (
-  <div className="grid h-[calc(100dvh-4rem)] min-h-[560px] place-items-center bg-[#070b14] text-sm text-slate-400" role="status">
+  <div className="grid h-[calc(100dvh-4rem)] min-h-[560px] place-items-center bg-background text-sm text-muted-foreground" role="status">
     Loading the lab…
   </div>
 );

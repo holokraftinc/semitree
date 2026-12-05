@@ -48,14 +48,14 @@ export function SaveDialog({
     return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
 
-  const field = "w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-teal-500";
+  const field = "w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-brand";
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 grid place-items-center bg-slate-950/60 p-3" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="pointer-events-auto absolute inset-0 z-30 grid place-items-center bg-background/60 p-3" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <form
         role="dialog"
         aria-modal="true"
         aria-labelledby="save-dialog-title"
-        className="w-full max-w-md space-y-3 rounded-xl border border-slate-700 bg-slate-900 p-4 text-slate-200 shadow-2xl"
+        className="w-full max-w-md space-y-3 rounded-xl border border-border bg-card p-4 text-foreground shadow-2xl"
         data-testid="save-dialog"
         onSubmit={(e) => {
           e.preventDefault();
@@ -79,11 +79,11 @@ export function SaveDialog({
             </label>
           </fieldset>
         )}
-        <label className="block space-y-1 text-xs text-slate-400">
+        <label className="block space-y-1 text-xs text-muted-foreground">
           <span>Title</span>
           <input ref={first} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required className={field} data-testid="save-title" />
         </label>
-        <label className="block space-y-1 text-xs text-slate-400">
+        <label className="block space-y-1 text-xs text-muted-foreground">
           <span>Description (private, only you see it)</span>
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} rows={3} className={cn(field, "resize-y")} placeholder="What were you looking at?" data-testid="save-description" />
         </label>
@@ -91,19 +91,19 @@ export function SaveDialog({
           <input type="checkbox" checked={thumbnail} onChange={(e) => setThumbnail(e.target.checked)} data-testid="save-thumbnail" />
           Save a picture of this view for the library
         </label>
-        <p className="text-[11px] leading-snug text-slate-500">
+        <p className="text-[11px] leading-snug text-muted-foreground">
           Saved: the chip and level, camera, selected part, layers, exploded view, x-ray or cutaway and other display settings. The 3D model itself is not copied.
         </p>
         {error && (
-          <p className="rounded-md border border-rose-800 bg-rose-950/60 px-2 py-1.5 text-xs text-rose-200" role="alert">
+          <p className="rounded-md border border-danger/50 bg-danger/60 px-2 py-1.5 text-xs text-danger" role="alert">
             {error}
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-md border border-slate-600 px-3 py-1.5 text-sm hover:bg-slate-800">
+          <button type="button" onClick={onClose} className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted">
             Cancel
           </button>
-          <button type="submit" disabled={busy || !title.trim()} className="rounded-md bg-teal-500 px-3 py-1.5 text-sm font-medium text-slate-950 hover:bg-teal-400 disabled:opacity-50" data-testid="save-submit">
+          <button type="submit" disabled={busy || !title.trim()} className="rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-brand-foreground hover:bg-brand disabled:opacity-50" data-testid="save-submit">
             {busy ? "Saving…" : mode === "update" ? "Save changes" : "Save"}
           </button>
         </div>

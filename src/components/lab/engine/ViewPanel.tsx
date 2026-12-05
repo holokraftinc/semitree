@@ -23,7 +23,7 @@ export function ViewPanel() {
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Rendering</p>
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Rendering</p>
         <Segmented
           label="Visualization mode"
           value={mode}
@@ -33,7 +33,7 @@ export function ViewPanel() {
       </div>
 
       <div className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Exploded view</p>
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Exploded view</p>
         <Slider id="explode" label="Separation" value={explosion} onChange={(v) => a.setExplosion(v)} format={(v) => `${Math.round(v * 100)}%`} />
         <div className="flex gap-2">
           <LabButton onClick={() => a.setExplosion(0)} disabled={explosion === 0}>Assemble</LabButton>
@@ -44,7 +44,7 @@ export function ViewPanel() {
 
       {def.supportsCutaway && (
         <div className="space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Cutaway</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Cutaway</p>
           <Toggle id="cut-on" label="Cross-section" checked={cut.enabled} onChange={(v) => a.setCutaway({ enabled: v })} />
           {cut.enabled && (
             <>
@@ -67,12 +67,12 @@ export function ViewPanel() {
 
       {hasFlow && (
         <div className="space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Effects</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Effects</p>
           <Toggle id="flow" label="Electron flow (illustrative)" checked={electronFlow} onChange={(v) => a.setElectronFlow(v)} />
         </div>
       )}
 
-      <p className="text-[11px] text-slate-500">
+      <p className="text-[11px] text-muted-foreground">
         Render quality: {quality}, pixel ratio {dpr.toFixed(2)} (adjusts automatically).
       </p>
     </div>

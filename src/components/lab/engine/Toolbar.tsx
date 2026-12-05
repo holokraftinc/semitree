@@ -18,13 +18,13 @@ export function Toolbar({ onModelChange }: { onModelChange: (id: string) => void
   const fullscreen = useEngineRuntime((s) => s.fullscreen);
 
   return (
-    <div className="pointer-events-auto flex max-w-full flex-nowrap items-center gap-2 overflow-x-auto rounded-lg [&>*]:shrink-0 md:flex-wrap md:overflow-visible border border-slate-700/70 bg-slate-900/85 p-2 shadow-xl backdrop-blur">
+    <div className="pointer-events-auto flex max-w-full flex-nowrap items-center gap-2 overflow-x-auto rounded-lg [&>*]:shrink-0 md:flex-wrap md:overflow-visible border border-border bg-card/85 p-2 shadow-xl backdrop-blur">
       <label className="sr-only" htmlFor="engine-model">Model</label>
       <select
         id="engine-model"
         value={modelId ?? ""}
         onChange={(e) => onModelChange(e.target.value)}
-        className="h-8 rounded-md border border-slate-600/60 bg-slate-800 px-2 text-xs text-slate-100"
+        className="h-8 rounded-md border border-border bg-muted px-2 text-xs text-foreground"
       >
         {listModels().map((m) => (
           <option key={m.id} value={m.id}>
@@ -40,7 +40,7 @@ export function Toolbar({ onModelChange }: { onModelChange: (id: string) => void
           onChange={(id) => api.setLevel(id)}
         />
       )}
-      <span className="mx-1 hidden h-6 w-px bg-slate-700 sm:block" aria-hidden />
+      <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden />
       {def && (
         <>
           <label className="sr-only" htmlFor="engine-preset">Camera preset</label>
@@ -48,7 +48,7 @@ export function Toolbar({ onModelChange }: { onModelChange: (id: string) => void
             id="engine-preset"
             value={preset ?? ""}
             onChange={(e) => e.target.value && api.applyPreset(e.target.value)}
-            className="h-8 rounded-md border border-slate-600/60 bg-slate-800 px-2 text-xs text-slate-100"
+            className="h-8 rounded-md border border-border bg-muted px-2 text-xs text-foreground"
           >
             <option value="">View…</option>
             {def.cameraPresets.map((p) => (

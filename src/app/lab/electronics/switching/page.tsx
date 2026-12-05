@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function SwitchingLabPage() {
   if (!LAB_ENABLED) notFound();
   return (
-    <div className="bg-[#070b14]">
+    <div className="bg-background">
       <h1 className="sr-only">Transistor switching simulator</h1>
       <SwitchingSimulatorLoader />
     </div>

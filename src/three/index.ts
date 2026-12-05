@@ -21,6 +21,7 @@ export {
 export { layerViews, type LayerView } from "./systems/LayerSystem";
 export { materialInfo, allMaterials } from "./materials/materialLibrary";
 export { ENGINE_VERSION } from "./version";
+export { DARK_ENGINE_THEME, LIGHT_ENGINE_THEME, type EngineTheme } from "./theme";
 export { formatLength } from "./utils/format";
 export type { TransitionOptions } from "./engine";
 export type * from "./types";

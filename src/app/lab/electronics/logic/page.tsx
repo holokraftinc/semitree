@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function LogicLabPage() {
   if (!LAB_ENABLED) notFound();
   return (
-    <div className="bg-[#070b14]">
+    <div className="bg-background">
       <h1 className="sr-only">Logic gate builder</h1>
       <LogicGateLabLoader />
     </div>

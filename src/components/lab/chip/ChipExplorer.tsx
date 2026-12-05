@@ -20,6 +20,7 @@ import { chipTitle, saveChipToAccount } from "./accountPersistence";
 import { createSaved, updateSaved, uploadThumbnail, removeThumbnail } from "./library";
 import { NotesPanel } from "./NotesPanel";
 import { SaveDialog, type SaveChoice } from "./SaveDialog";
+import { useLabTheme } from "@/components/lab/useLabTheme";
 
 /** The saved exploration that is open (from the library), so Save can update it. */
 export interface OpenSaved {
@@ -324,10 +325,12 @@ export function ChipExplorer({
     if (!desktop && selectedId) setMobileTab("info");
   }, [desktop, selectedId]);
 
+  const labTheme = useLabTheme();
   return (
     <ChipExplorerContext.Provider value={ctx}>
       <EngineViewport
         engine={engine}
+        theme={labTheme}
         modelId={initialModel}
         initialState={initial.state}
         debug
@@ -345,7 +348,7 @@ export function ChipExplorer({
         <LessonBanner />
         <div className="relative flex min-h-0 flex-1">
           {desktop && (
-            <aside className="w-[15rem] shrink-0 border-r border-slate-800 bg-slate-950/95 text-slate-200" aria-label="Levels, components and layers">
+            <aside className="w-[15rem] shrink-0 border-r border-border bg-background/95 text-foreground" aria-label="Levels, components and layers">
               <LeftPanel />
             </aside>
           )}
@@ -391,15 +394,15 @@ export function ChipExplorer({
                 />
               )}
               {toast && (
-                <div className="pointer-events-auto absolute left-1/2 top-14 w-[min(92%,30rem)] -translate-x-1/2 rounded-lg border border-slate-700 bg-slate-900/95 p-3 text-xs text-slate-200 shadow-2xl" role="status" data-testid="toast">
+                <div className="pointer-events-auto absolute left-1/2 top-14 w-[min(92%,30rem)] -translate-x-1/2 rounded-lg border border-border bg-card/95 p-3 text-xs text-foreground shadow-2xl" role="status" data-testid="toast">
                   <p>{toast.text}</p>
                   {toast.href && (
-                    <a href={toast.href.to} className="mt-2 block w-fit text-teal-300 underline" data-testid="toast-link">
+                    <a href={toast.href.to} className="mt-2 block w-fit text-brand underline" data-testid="toast-link">
                       {toast.href.label}
                     </a>
                   )}
-                  {toast.link && <input readOnly value={toast.link} onFocus={(e) => e.target.select()} className="mt-2 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px]" aria-label="Share link" />}
-                  <button type="button" className="mt-2 block text-[11px] text-slate-400 hover:text-slate-200" onClick={() => setToast(null)}>
+                  {toast.link && <input readOnly value={toast.link} onFocus={(e) => e.target.select()} className="mt-2 w-full rounded border border-border bg-background px-2 py-1 font-mono text-[11px]" aria-label="Share link" />}
+                  <button type="button" className="mt-2 block text-[11px] text-muted-foreground hover:text-foreground" onClick={() => setToast(null)}>
                     Dismiss
                   </button>
                 </div>
@@ -407,13 +410,13 @@ export function ChipExplorer({
             </div>
           </div>
           {desktop && (
-            <aside className="w-[17rem] shrink-0 overflow-y-auto overscroll-contain border-l border-slate-800 bg-slate-950/95 text-slate-200" aria-label="Component information">
+            <aside className="w-[17rem] shrink-0 overflow-y-auto overscroll-contain border-l border-border bg-background/95 text-foreground" aria-label="Component information">
               <Inspector />
             </aside>
           )}
         </div>
         {!desktop && (
-          <div className="border-t border-slate-800 bg-slate-950 text-slate-200">
+          <div className="border-t border-border bg-background text-foreground">
             <div role="tablist" aria-label="Explorer panels" className="flex gap-1 p-1">
               {(["levels", "parts", "layers", "info"] as const).map((t) => (
                 <button
@@ -422,7 +425,7 @@ export function ChipExplorer({
                   role="tab"
                   aria-selected={mobileTab === t}
                   onClick={() => setMobileTab(mobileTab === t ? null : t)}
-                  className={cn("flex-1 rounded-md px-2 py-1.5 text-xs capitalize", mobileTab === t ? "bg-teal-500/20 text-teal-100" : "text-slate-400")}
+                  className={cn("flex-1 rounded-md px-2 py-1.5 text-xs capitalize", mobileTab === t ? "bg-brand/10 text-brand" : "text-muted-foreground")}
                 >
                   {t}
                 </button>
@@ -471,7 +474,7 @@ function MobileLoading() {
   const error = useExplorer((s) => s.model.error);
   if (status !== "error") return null;
   return (
-    <div className="absolute inset-0 grid place-items-center bg-slate-950/80 p-6 text-center text-sm text-rose-200" role="alert">
+    <div className="absolute inset-0 grid place-items-center bg-background/80 p-6 text-center text-sm text-danger" role="alert">
       The model couldn&apos;t load: {error}
     </div>
   );

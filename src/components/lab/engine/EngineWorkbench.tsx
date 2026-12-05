@@ -18,6 +18,7 @@ import { StatePanel } from "./StatePanel";
 import { Toolbar } from "./Toolbar";
 import { ViewPanel } from "./ViewPanel";
 import { LabButton, Panel } from "./ui";
+import { useLabTheme } from "@/components/lab/useLabTheme";
 
 type Tab = "layers" | "view" | "state" | "events";
 const TABS: { id: Tab; label: string }[] = [
@@ -84,9 +85,11 @@ export function EngineWorkbench() {
       ),
   };
 
+  const labTheme = useLabTheme();
   return (
     <EngineViewport
       engine={engine}
+      theme={labTheme}
       modelId={modelId}
       debug
       devTools
@@ -155,11 +158,11 @@ function SidePanel({
   log: LogEntry[];
 }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-slate-700/70 bg-slate-900/85 text-slate-200 shadow-xl backdrop-blur">
+    <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-border bg-card/85 text-foreground shadow-xl backdrop-blur">
       <div
         role="tablist"
         aria-label="Engine panels"
-        className="flex gap-1 border-b border-slate-700/70 p-1.5"
+        className="flex gap-1 border-b border-border p-1.5"
       >
         {TABS.map((t) => (
           <button
@@ -171,10 +174,10 @@ function SidePanel({
             aria-controls={`engine-tabpanel-${t.id}`}
             onClick={() => setTab(t.id)}
             className={cn(
-              "flex-1 rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400",
+              "flex-1 rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               tab === t.id
-                ? "bg-teal-500/20 text-teal-100"
-                : "text-slate-400 hover:bg-slate-800 hover:text-slate-200",
+                ? "bg-brand/10 text-brand"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
             {t.label}
@@ -199,7 +202,7 @@ function SidePanel({
 function EventLog({ log }: { log: LogEntry[] }) {
   if (!log.length)
     return (
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted-foreground">
         Engine events appear here as you explore.
       </p>
     );
@@ -207,8 +210,8 @@ function EventLog({ log }: { log: LogEntry[] }) {
     <ol className="space-y-1 font-mono text-[11px]" data-testid="event-log">
       {log.map((e) => (
         <li key={e.n} className="leading-snug">
-          <span className="text-teal-300">{e.name}</span>{" "}
-          <span className="text-slate-400">{e.detail}</span>
+          <span className="text-brand">{e.name}</span>{" "}
+          <span className="text-muted-foreground">{e.detail}</span>
         </li>
       ))}
     </ol>
@@ -271,23 +274,23 @@ function LoadingOverlay({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="pointer-events-none absolute inset-0 grid place-items-center">
       <div
-        className="pointer-events-auto w-64 rounded-lg border border-slate-700/70 bg-slate-900/90 p-4 text-center text-xs text-slate-200 shadow-xl"
+        className="pointer-events-auto w-64 rounded-lg border border-border bg-card/90 p-4 text-center text-xs text-foreground shadow-xl"
         role={status === "error" ? "alert" : "status"}
         data-testid="model-status"
       >
         {status === "loading" ? (
           <>
             <p className="mb-2">Loading model… {Math.round(progress * 100)}%</p>
-            <div className="h-1.5 overflow-hidden rounded bg-slate-700">
+            <div className="h-1.5 overflow-hidden rounded bg-border">
               <div
-                className="h-full bg-teal-400 transition-[width]"
+                className="h-full bg-brand transition-[width]"
                 style={{ width: `${Math.round(progress * 100)}%` }}
               />
             </div>
           </>
         ) : (
           <>
-            <p className="mb-3 text-rose-200">
+            <p className="mb-3 text-danger">
               The model couldn&apos;t load: {error}
             </p>
             <LabButton onClick={onRetry}>Try again</LabButton>
@@ -301,18 +304,18 @@ function LoadingOverlay({ onRetry }: { onRetry: () => void }) {
 function FidelityNote({ compact }: { compact: boolean }) {
   const def = useModelDefinition();
   if (!def) return null;
-  const cls = "pointer-events-auto mt-2 max-w-3xl self-start rounded-md bg-slate-950/70 px-2 py-1 text-[11px] leading-snug text-slate-400";
+  const cls = "pointer-events-auto mt-2 max-w-3xl self-start rounded-md bg-background/70 px-2 py-1 text-[11px] leading-snug text-muted-foreground";
   if (compact) {
     return (
       <details className={cls}>
-        <summary className="cursor-pointer font-medium text-amber-200/90">Illustrative model</summary>
+        <summary className="cursor-pointer font-medium text-warning/90">Illustrative model</summary>
         <p className="mt-1">{def.fidelityNote}</p>
       </details>
     );
   }
   return (
     <p className={cls}>
-      <span className="font-medium text-amber-200/90">Illustrative model.</span> {def.fidelityNote}
+      <span className="font-medium text-warning/90">Illustrative model.</span> {def.fidelityNote}
     </p>
   );
 }

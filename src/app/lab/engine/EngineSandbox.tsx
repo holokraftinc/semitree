@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 const EngineWorkbench = dynamic(() => import("@/components/lab/engine/EngineWorkbench").then((m) => m.EngineWorkbench), {
   ssr: false,
   loading: () => (
-    <div className="grid h-[calc(100dvh-4rem)] min-h-[480px] place-items-center text-sm text-slate-400" role="status">
+    <div className="grid h-[calc(100dvh-4rem)] min-h-[480px] place-items-center text-sm text-muted-foreground" role="status">
       Loading the 3D engine…
     </div>
   ),

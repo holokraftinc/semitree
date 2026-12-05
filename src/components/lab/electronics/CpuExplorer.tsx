@@ -79,7 +79,7 @@ export function CpuExplorer() {
       <section>
         <PanelHeading>Instruction cycle</PanelHeading>
         <div className="flex flex-wrap gap-1">
-          <LabButton onClick={doStep} disabled={running || st.halted} data-testid="cpu-step" className="border-teal-500/60">
+          <LabButton onClick={doStep} disabled={running || st.halted} data-testid="cpu-step" className="border-brand/60">
             Step
           </LabButton>
           <LabButton onClick={() => setRunning(!running)} disabled={st.halted} active={running} data-testid="cpu-run">
@@ -94,7 +94,7 @@ export function CpuExplorer() {
           {STAGES.map((s) => {
             const done = event.level !== "overview" && event.stage === s;
             return (
-              <li key={s} aria-current={done ? "step" : undefined} className={cn("rounded px-0.5 py-1 text-center text-[10px] leading-tight", done ? "bg-teal-500/25 font-semibold text-teal-100" : "bg-slate-800/70 text-slate-400")}>
+              <li key={s} aria-current={done ? "step" : undefined} className={cn("rounded px-0.5 py-1 text-center text-[10px] leading-tight", done ? "bg-brand/25 font-semibold text-brand" : "bg-muted/70 text-muted-foreground")}>
                 {STAGE_NAMES[s].replace(" access", "")}
               </li>
             );
@@ -108,10 +108,10 @@ export function CpuExplorer() {
             // The instruction register holds a copy; the executing instruction is the one before the program counter.
             const current = !!st.ir && a === st.pc - 1 && event.level !== "overview";
             return (
-              <li key={a} aria-current={current ? "true" : undefined} className={cn("flex gap-2 rounded px-1", current ? "bg-teal-500/15 text-teal-50" : "text-slate-300")}>
-                <span className="w-4 text-right text-slate-500">{a}</span>
+              <li key={a} aria-current={current ? "true" : undefined} className={cn("flex gap-2 rounded px-1", current ? "bg-brand/15 text-brand" : "text-foreground/85")}>
+                <span className="w-4 text-right text-muted-foreground">{a}</span>
                 {formatInstruction(i)}
-                {a === st.pc && !st.halted && <span className="ml-auto text-[10px] text-purple-300">← PC</span>}
+                {a === st.pc && !st.halted && <span className="ml-auto text-[10px] text-info">← PC</span>}
               </li>
             );
           })}
@@ -121,46 +121,46 @@ export function CpuExplorer() {
         <PanelHeading>Registers</PanelHeading>
         <div className="grid grid-cols-4 gap-1 font-mono text-xs" data-testid="registers">
           {st.regs.map((v, k) => (
-            <div key={k} className={cn("rounded border px-1 py-1 text-center", changed?.reg === k ? "border-teal-400 bg-teal-500/20 text-teal-50" : "border-slate-700 text-slate-200")}>
-              <div className="text-[10px] text-slate-500">R{k}</div>
+            <div key={k} className={cn("rounded border px-1 py-1 text-center", changed?.reg === k ? "border-brand bg-brand/10 text-brand" : "border-border text-foreground")}>
+              <div className="text-[10px] text-muted-foreground">R{k}</div>
               <div data-testid={`reg-${k}`}>{v}</div>
             </div>
           ))}
         </div>
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 font-mono text-[11px]">
-          <dt className="text-slate-500">PC</dt>
-          <dd className={changed?.pc ? "text-purple-200" : "text-slate-200"}>{st.pc}</dd>
-          <dt className="text-slate-500">IR</dt>
-          <dd className="text-slate-200">{formatInstruction(st.ir)}</dd>
-          <dt className="text-slate-500">Cycle</dt>
-          <dd className="text-slate-200">{st.cycle}</dd>
+          <dt className="text-muted-foreground">PC</dt>
+          <dd className={changed?.pc ? "text-info" : "text-foreground"}>{st.pc}</dd>
+          <dt className="text-muted-foreground">IR</dt>
+          <dd className="text-foreground">{formatInstruction(st.ir)}</dd>
+          <dt className="text-muted-foreground">Cycle</dt>
+          <dd className="text-foreground">{st.cycle}</dd>
         </dl>
       </section>
       <section aria-label="Memory">
         <PanelHeading>Memory (data words)</PanelHeading>
         <div className="grid grid-cols-4 gap-1 font-mono text-[11px]">
           {[8, 9, 10, 11].map((a) => (
-            <div key={a} className={cn("rounded border px-1 py-1 text-center", changed?.addr === a ? "border-teal-400 bg-teal-500/20" : "border-slate-700")}>
-              <div className="text-[10px] text-slate-500">0x{a.toString(16).toUpperCase().padStart(2, "0")}</div>
+            <div key={a} className={cn("rounded border px-1 py-1 text-center", changed?.addr === a ? "border-brand bg-brand/10" : "border-border")}>
+              <div className="text-[10px] text-muted-foreground">0x{a.toString(16).toUpperCase().padStart(2, "0")}</div>
               <div data-testid={`mem-${a}`}>{st.mem[a]}</div>
             </div>
           ))}
         </div>
-        <p className="mt-1 text-[11px] text-slate-500">
+        <p className="mt-1 text-[11px] text-muted-foreground">
           L1 data cache holds: {st.cachedLines.length ? st.cachedLines.map((l) => `0x${(l * LINE_WORDS).toString(16).toUpperCase().padStart(2, "0")}–0x${(l * LINE_WORDS + LINE_WORDS - 1).toString(16).toUpperCase().padStart(2, "0")}`).join(", ") : "nothing yet"}
         </p>
       </section>
     </div>
   );
   const card = (
-    <section className="space-y-2 border-b border-slate-800 p-3" aria-live="polite" data-testid="cpu-event">
-      <p className="text-[11px] uppercase tracking-wider text-teal-300/80">{event.level === "overview" ? "Lab 5 · CPU architecture" : STAGE_NAMES[event.stage]}</p>
-      <h2 className="text-sm font-semibold text-slate-50" data-testid="cpu-event-title">
+    <section className="space-y-2 border-b border-border p-3" aria-live="polite" data-testid="cpu-event">
+      <p className="text-[11px] uppercase tracking-wider text-brand/80">{event.level === "overview" ? "Lab 5 · CPU architecture" : STAGE_NAMES[event.stage]}</p>
+      <h2 className="text-sm font-semibold text-foreground" data-testid="cpu-event-title">
         {event.title}
       </h2>
-      <p className="text-xs leading-relaxed text-slate-300">{event.detail}</p>
+      <p className="text-xs leading-relaxed text-foreground/85">{event.detail}</p>
       {history.length > 1 && (
-        <details className="text-[11px] text-slate-400">
+        <details className="text-[11px] text-muted-foreground">
           <summary className="cursor-pointer">Recent steps</summary>
           <ol className="mt-1 list-decimal space-y-0.5 pl-4">
             {history.slice(0, -1).reverse().map((h, k) => (
@@ -184,7 +184,7 @@ export function CpuExplorer() {
       right={
         <div>
           {card}
-          <section className="border-b border-slate-800 p-3">
+          <section className="border-b border-border p-3">
             <PanelHeading>Layers</PanelHeading>
             <LayerControls />
           </section>

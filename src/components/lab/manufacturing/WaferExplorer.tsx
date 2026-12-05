@@ -145,7 +145,7 @@ function WaferControls({ s, setS, busy, onSize }: { s: WaferSettings; setS(f: (s
       <div>
         <PanelHeading>Thickness drawn</PanelHeading>
         <Segmented label="Thickness exaggeration" value={String(s.exaggeration) as (typeof EXAGGERATION)[number]} onChange={(v) => set("exaggeration", Number(v))} options={EXAGGERATION.map((v) => ({ value: v, label: v === "1" ? "True" : `${v}×` }))} />
-        <p className="mt-1 text-[11px] text-slate-500">At true scale a 300 mm wafer is thinner, relative to its size, than a sheet of paper is to an A4 page.</p>
+        <p className="mt-1 text-[11px] text-muted-foreground">At true scale a 300 mm wafer is thinner, relative to its size, than a sheet of paper is to an A4 page.</p>
       </div>
     </section>
   );
@@ -176,7 +176,7 @@ function FindPart() {
   const api = useEngineApi();
   const selected = useExplorer((s) => s.selection.selectedId);
   return (
-    <section className="border-b border-slate-800 p-3" aria-label="Find a part">
+    <section className="border-b border-border p-3" aria-label="Find a part">
       <PanelHeading>Find a part</PanelHeading>
       <div className="flex flex-wrap gap-1">
         {PARTS.map((p) => (
@@ -217,37 +217,37 @@ export function WaferFacts({ s }: { s: WaferSettings }) {
     ["Die", `${s.dieW} × ${s.dieH} mm`, `${s.dieW} × ${s.dieH} mm`],
   ];
   return (
-    <section className="border-b border-slate-800 p-3" aria-label="Wafer dimensions" data-testid="wafer-facts">
+    <section className="border-b border-border p-3" aria-label="Wafer dimensions" data-testid="wafer-facts">
       <PanelHeading>Real and drawn</PanelHeading>
       <table className="w-full text-[11px]">
-        <thead className="text-left text-slate-500">
+        <thead className="text-left text-muted-foreground">
           <tr>
             <th className="pb-1 font-medium" />
             <th className="pb-1 font-medium">Nominal</th>
             <th className="pb-1 font-medium">Drawn</th>
           </tr>
         </thead>
-        <tbody className="text-slate-300">
+        <tbody className="text-foreground/85">
           {rows.map(([k, a, b]) => (
             <tr key={k}>
-              <td className="py-0.5 pr-1 text-slate-400">{k}</td>
+              <td className="py-0.5 pr-1 text-muted-foreground">{k}</td>
               <td className="py-0.5 pr-1">{a}</td>
-              <td className={b === a ? "py-0.5" : "py-0.5 text-amber-200"}>{b}</td>
+              <td className={b === a ? "py-0.5" : "py-0.5 text-warning"}>{b}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="mt-1 text-[11px] text-slate-500">Nominal values follow SEMI M1. Amber: drawn differently from real so it can be seen.</p>
+      <p className="mt-1 text-[11px] text-muted-foreground">Nominal values follow SEMI M1. Amber: drawn differently from real so it can be seen.</p>
       <PanelHeading>Dies on this wafer</PanelHeading>
       <dl className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px]">
-        <dt className="text-slate-400">Complete dies</dt>
-        <dd className="text-right font-mono text-slate-100" data-testid="dies-complete">{layout.complete}</dd>
-        <dt className="text-slate-400">Partial (edge) dies</dt>
-        <dd className="text-right font-mono text-slate-300" data-testid="dies-partial">{layout.partial}</dd>
-        <dt className="text-slate-400">de Vries estimate</dt>
-        <dd className="text-right font-mono text-slate-300">{dv.ok ? dv.value.diePerWafer : "–"}</dd>
+        <dt className="text-muted-foreground">Complete dies</dt>
+        <dd className="text-right font-mono text-foreground" data-testid="dies-complete">{layout.complete}</dd>
+        <dt className="text-muted-foreground">Partial (edge) dies</dt>
+        <dd className="text-right font-mono text-foreground/85" data-testid="dies-partial">{layout.partial}</dd>
+        <dt className="text-muted-foreground">de Vries estimate</dt>
+        <dd className="text-right font-mono text-foreground/85">{dv.ok ? dv.value.diePerWafer : "–"}</dd>
       </dl>
-      <p className="mt-1 text-[11px] text-slate-500">The count comes from the actual grid drawn (best of four offsets), inside the edge exclusion. The de Vries formula is a quick estimate that ignores scribe lines and edge exclusion.</p>
+      <p className="mt-1 text-[11px] text-muted-foreground">The count comes from the actual grid drawn (best of four offsets), inside the edge exclusion. The de Vries formula is a quick estimate that ignores scribe lines and edge exclusion.</p>
     </section>
   );
 }

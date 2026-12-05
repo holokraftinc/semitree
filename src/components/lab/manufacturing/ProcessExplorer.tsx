@@ -185,20 +185,20 @@ export function ProcessExplorer() {
   const params = <StepParams step={step} values={values} setParam={setParam} reset={resetParams} disabled={playing} />;
   const explain = <Explanation stage={stage} step={step} mode={mode} setMode={setMode} readouts={readouts} />;
   const section = isCell ? (
-    <section className="space-y-2 border-b border-slate-800 p-3" aria-label="Cross-section before and after">
+    <section className="space-y-2 border-b border-border p-3" aria-label="Cross-section before and after">
       <PanelHeading>How the wafer changed</PanelHeading>
-      <p className="text-[11px] leading-relaxed text-slate-300" data-testid="step-change">{step.change}</p>
+      <p className="text-[11px] leading-relaxed text-foreground/85" data-testid="step-change">{step.change}</p>
       <CrossSectionView state={before} hidden={toggles.hidden} label="Before this step" yRange={range} testId="section-before" />
       <CrossSectionView state={current} hidden={toggles.hidden} label={shownProgress < 1 ? `During (${Math.round(shownProgress * 100)} %)` : "After this step"} yRange={range} testId="section-after" highlightChange={before} />
-      <p className="text-[11px] text-slate-500">Yellow dashes outline what this step added or reshaped.</p>
+      <p className="text-[11px] text-muted-foreground">Yellow dashes outline what this step added or reshaped.</p>
       <MaterialToggles materials={materials} {...toggles} />
       {(step.level === "implant" || step.level === "anneal") && <DopingProfile state={current} />}
     </section>
   ) : (
-    <section className="space-y-2 border-b border-slate-800 p-3" aria-label="What changed">
+    <section className="space-y-2 border-b border-border p-3" aria-label="What changed">
       <PanelHeading>How the wafer changed</PanelHeading>
-      <p className="text-[11px] leading-relaxed text-slate-300" data-testid="step-change">{step.change}</p>
-      <p className="text-[11px] text-slate-500">{step.model === "wafer-test" ? "Testing does not change the wafer; it measures it." : "There is no device cross-section yet. The layered views start at stage 3, when the first film grows on the polished wafer."}</p>
+      <p className="text-[11px] leading-relaxed text-foreground/85" data-testid="step-change">{step.change}</p>
+      <p className="text-[11px] text-muted-foreground">{step.model === "wafer-test" ? "Testing does not change the wafer; it measures it." : "There is no device cross-section yet. The layered views start at stage 3, when the first film grows on the polished wafer."}</p>
       {test && <TestSummary test={test} step={step} />}
     </section>
   );
@@ -281,7 +281,7 @@ export function ProcessExplorer() {
 function StageStrip({ index, visited, go }: { index: number; visited: Set<number>; go(i: number): void }) {
   const cur = ALL_STEPS[index].stage.n;
   return (
-    <nav aria-label="Manufacturing stages" className="border-b border-slate-800 bg-slate-950 px-2 py-1.5">
+    <nav aria-label="Manufacturing stages" className="border-b border-border bg-background px-2 py-1.5">
       <ol className="flex gap-1 overflow-x-auto" data-testid="stage-strip">
         {STAGES.map((st) => {
           const first = stepIndex(st.steps[0].id);
@@ -296,10 +296,10 @@ function StageStrip({ index, visited, go }: { index: number; visited: Set<number
                 title={st.title}
                 className={cn(
                   "flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px]",
-                  st.n === cur ? "border-teal-400/70 bg-teal-500/20 text-teal-100" : "border-slate-700 text-slate-300 hover:bg-slate-800",
+                  st.n === cur ? "border-brand/70 bg-brand/10 text-brand" : "border-border text-foreground/85 hover:bg-muted",
                 )}
               >
-                <span className={cn("grid h-4 w-4 place-items-center rounded-full text-[10px] font-semibold", seen ? "bg-teal-400 text-slate-950" : "bg-slate-700 text-slate-200")}>{seen ? "✓" : st.n}</span>
+                <span className={cn("grid h-4 w-4 place-items-center rounded-full text-[10px] font-semibold", seen ? "bg-brand text-brand-foreground" : "bg-border text-foreground")}>{seen ? "✓" : st.n}</span>
                 {st.short}
               </button>
             </li>
@@ -314,9 +314,9 @@ function StepList({ stage, index, visited, go }: { stage: Stage; index: number; 
   const total = ALL_STEPS.length;
   return (
     <section>
-      <p className="text-[11px] uppercase tracking-wider text-teal-300/80">Stage {stage.n} of {STAGES.length}</p>
-      <h2 className="text-sm font-semibold text-slate-50">{stage.title}</h2>
-      <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{stage.summary}</p>
+      <p className="text-[11px] uppercase tracking-wider text-brand/80">Stage {stage.n} of {STAGES.length}</p>
+      <h2 className="text-sm font-semibold text-foreground">{stage.title}</h2>
+      <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{stage.summary}</p>
       <ol className="mt-2 space-y-0.5" aria-label={`Steps in stage ${stage.n}`}>
         {stage.steps.map((s, k) => {
           const i = stepIndex(s.id);
@@ -327,20 +327,20 @@ function StepList({ stage, index, visited, go }: { stage: Stage; index: number; 
                 onClick={() => go(i)}
                 aria-current={i === index ? "step" : undefined}
                 data-testid={`step-${s.id}`}
-                className={cn("flex w-full items-start gap-2 rounded px-1.5 py-1 text-left text-[11px]", i === index ? "bg-teal-500/15 text-teal-100" : "text-slate-300 hover:bg-slate-800")}
+                className={cn("flex w-full items-start gap-2 rounded px-1.5 py-1 text-left text-[11px]", i === index ? "bg-brand/15 text-brand" : "text-foreground/85 hover:bg-muted")}
               >
-                <span className={cn("mt-px w-4 shrink-0 text-right font-mono", visited.has(i) ? "text-teal-300" : "text-slate-500")}>{visited.has(i) ? "✓" : k + 1}</span>
+                <span className={cn("mt-px w-4 shrink-0 text-right font-mono", visited.has(i) ? "text-brand" : "text-muted-foreground")}>{visited.has(i) ? "✓" : k + 1}</span>
                 <span>{s.title}</span>
               </button>
             </li>
           );
         })}
       </ol>
-      <p className="mt-2 text-[11px] text-slate-500" data-testid="journey-progress">
+      <p className="mt-2 text-[11px] text-muted-foreground" data-testid="journey-progress">
         Journey: {visited.size} of {total} steps visited
       </p>
-      <div className="mt-1 h-1 rounded bg-slate-800" aria-hidden>
-        <div className="h-1 rounded bg-teal-400" style={{ width: `${(visited.size / total) * 100}%` }} />
+      <div className="mt-1 h-1 rounded bg-muted" aria-hidden>
+        <div className="h-1 rounded bg-brand" style={{ width: `${(visited.size / total) * 100}%` }} />
       </div>
     </section>
   );
@@ -369,28 +369,28 @@ function StepBar({
 }) {
   const last = index === ALL_STEPS.length - 1;
   return (
-    <div className="pointer-events-auto absolute left-1/2 top-2 w-[min(40rem,calc(100%-1rem))] -translate-x-1/2 rounded-lg border border-slate-700/70 bg-slate-900/90 p-2 text-slate-200 shadow-xl backdrop-blur" data-testid="step-bar">
+    <div className="pointer-events-auto absolute left-1/2 top-2 w-[min(40rem,calc(100%-1rem))] -translate-x-1/2 rounded-lg border border-border bg-card/90 p-2 text-foreground shadow-xl backdrop-blur" data-testid="step-bar">
       <div className="flex items-center gap-2">
         <LabButton onClick={() => go(index - 1)} disabled={index === 0} aria-label="Previous step" data-testid="prev">
           ‹ Back
         </LabButton>
         <div className="min-w-0 flex-1 text-center">
-          <p className="truncate text-[11px] text-slate-400">
+          <p className="truncate text-[11px] text-muted-foreground">
             Stage {stage.n} · step {stage.steps.indexOf(step) + 1} of {stage.steps.length}
           </p>
-          <p className="truncate text-sm font-semibold text-slate-50" data-testid="step-title">{step.title}</p>
+          <p className="truncate text-sm font-semibold text-foreground" data-testid="step-title">{step.title}</p>
         </div>
         <LabButton onClick={() => go(index + 1)} aria-label={last ? "Finish the journey" : "Next step"} data-testid="next" active>
           {last ? "Finish" : "Next ›"}
         </LabButton>
       </div>
-      <p className="mt-1.5 text-[11px] leading-relaxed text-slate-300" data-testid="step-instruction">{step.instruction}</p>
+      <p className="mt-1.5 text-[11px] leading-relaxed text-foreground/85" data-testid="step-instruction">{step.instruction}</p>
       <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
         <LabButton onClick={play} disabled={playing || busy} data-testid="play" className="h-7">
           {playing ? "Playing…" : "▶ Play the step"}
         </LabButton>
         <Segmented label="Before or after the step" value={view} onChange={setView} options={[{ value: "before", label: "Before" }, { value: "after", label: "After" }]} />
-        {step.repeats && <span className="rounded border border-amber-400/40 px-1.5 py-0.5 text-[10px] text-amber-200">Condensed: {step.repeats}</span>}
+        {step.repeats && <span className="rounded border border-warning/40 px-1.5 py-0.5 text-[10px] text-warning">Condensed: {step.repeats}</span>}
       </div>
     </div>
   );
@@ -405,14 +405,14 @@ function StepParams({ step, values, setParam, reset, disabled }: { step: Process
     <section className="space-y-2" aria-label="Step settings" data-testid="step-params">
       <div className="flex items-center justify-between">
         <PanelHeading>Settings</PanelHeading>
-        <button type="button" onClick={reset} className="text-[11px] text-teal-300 underline underline-offset-2">
+        <button type="button" onClick={reset} className="text-[11px] text-brand underline underline-offset-2">
           Defaults
         </button>
       </div>
       {step.params.map((p) => (
         <Param key={p.id} p={p} value={ctx.get(p.id)} onChange={(v) => setParam(p.id, v)} disabled={disabled} />
       ))}
-      <p className="text-[11px] text-slate-500">Settings carry through the rest of the flow: later steps start from what this one made.</p>
+      <p className="text-[11px] text-muted-foreground">Settings carry through the rest of the flow: later steps start from what this one made.</p>
     </section>
   );
 }
@@ -426,13 +426,13 @@ function Param({ p, value, onChange, disabled }: { p: ParamSpec; value: ParamVal
         <fieldset disabled={disabled}>
           <Slider id={`param-${p.id}`} label={p.label} min={p.min} max={p.max} step={p.step} value={v} onChange={onChange} format={fmt} />
         </fieldset>
-        {p.hint && <p className="mt-0.5 text-[11px] text-slate-500">{p.hint}</p>}
+        {p.hint && <p className="mt-0.5 text-[11px] text-muted-foreground">{p.hint}</p>}
       </div>
     );
   }
   return (
     <div data-testid={`param-${p.id}`}>
-      <p className="text-xs text-slate-300">{p.label}</p>
+      <p className="text-xs text-foreground/85">{p.label}</p>
       <div className="mt-1 flex flex-wrap gap-1" role="radiogroup" aria-label={p.label}>
         {p.options.map((o) => (
           <LabButton key={o.value} role="radio" aria-checked={value === o.value} active={value === o.value} disabled={disabled} onClick={() => onChange(o.value)} className="h-auto min-h-7 py-1 text-[11px] leading-tight" data-testid={`param-${p.id}-${o.value}`}>
@@ -440,28 +440,28 @@ function Param({ p, value, onChange, disabled }: { p: ParamSpec; value: ParamVal
           </LabButton>
         ))}
       </div>
-      {p.hint && <p className="mt-0.5 text-[11px] text-slate-500">{p.hint}</p>}
+      {p.hint && <p className="mt-0.5 text-[11px] text-muted-foreground">{p.hint}</p>}
     </div>
   );
 }
 
 function Explanation({ stage, step, mode, setMode, readouts }: { stage: Stage; step: ProcessStep; mode: Mode; setMode(m: Mode): void; readouts: Array<{ label: string; value: string }> }) {
   return (
-    <section className="space-y-2 border-b border-slate-800 p-3" aria-label="Explanation" data-testid="explanation">
+    <section className="space-y-2 border-b border-border p-3" aria-label="Explanation" data-testid="explanation">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[11px] uppercase tracking-wider text-teal-300/80">Stage {stage.n} · {stage.short}</p>
-          <h2 className="text-sm font-semibold text-slate-50">{step.title}</h2>
+          <p className="text-[11px] uppercase tracking-wider text-brand/80">Stage {stage.n} · {stage.short}</p>
+          <h2 className="text-sm font-semibold text-foreground">{step.title}</h2>
         </div>
         <Segmented label="Explanation level" value={mode} onChange={setMode} options={[{ value: "beginner", label: "Beginner" }, { value: "engineering", label: "Engineer" }]} />
       </div>
-      <p className="text-xs leading-relaxed text-slate-200" data-testid={`explain-${mode}`}>{mode === "beginner" ? step.beginner : step.engineering}</p>
+      <p className="text-xs leading-relaxed text-foreground" data-testid={`explain-${mode}`}>{mode === "beginner" ? step.beginner : step.engineering}</p>
       {readouts.length > 0 && (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 rounded-md border border-slate-800 bg-slate-900/60 p-2 text-[11px]" data-testid="readouts">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 rounded-md border border-border bg-card/60 p-2 text-[11px]" data-testid="readouts">
           {readouts.map((r) => (
             <div key={r.label} className="contents">
-              <dt className="text-slate-400">{r.label}</dt>
-              <dd className="text-right font-mono text-slate-100">{r.value}</dd>
+              <dt className="text-muted-foreground">{r.label}</dt>
+              <dd className="text-right font-mono text-foreground">{r.value}</dd>
             </div>
           ))}
         </dl>
@@ -480,7 +480,7 @@ function Knowledge({ stage }: { stage: Stage }) {
     </ul>
   );
   return (
-    <section className="space-y-2 border-b border-slate-800 p-3 text-[11px] leading-relaxed text-slate-300" aria-label="Process knowledge" data-testid="knowledge">
+    <section className="space-y-2 border-b border-border p-3 text-[11px] leading-relaxed text-foreground/85" aria-label="Process knowledge" data-testid="knowledge">
       <PanelHeading>About this stage</PanelHeading>
       <KnowledgeItem title="Why it is needed">{k.why}</KnowledgeItem>
       <KnowledgeItem title="Materials">{list(k.materials)}</KnowledgeItem>
@@ -488,7 +488,7 @@ function Knowledge({ stage }: { stage: Stage }) {
       <KnowledgeItem title="Output">{k.output}</KnowledgeItem>
       <KnowledgeItem title="Quality concerns">{list(k.quality)}</KnowledgeItem>
       <KnowledgeItem title="What comes next">{k.next}</KnowledgeItem>
-      <p className="rounded-md border border-amber-400/30 bg-amber-500/5 p-2 text-amber-100/90" data-testid="variation">
+      <p className="rounded-md border border-warning/30 bg-warning/5 p-2 text-warning/90" data-testid="variation">
         <span className="font-semibold">Not every flow is the same. </span>
         {stage.variation}
       </p>
@@ -499,7 +499,7 @@ function Knowledge({ stage }: { stage: Stage }) {
 function KnowledgeItem({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h3 className="font-semibold text-slate-100">{title}</h3>
+      <h3 className="font-semibold text-foreground">{title}</h3>
       <div>{children}</div>
     </div>
   );
@@ -510,31 +510,31 @@ function TestSummary({ test, step }: { test: WaferTestResult; step: ProcessStep 
   return (
     <div className="space-y-1 text-[11px]" data-testid="test-summary">
       <dl className="grid grid-cols-2 gap-x-2 gap-y-0.5">
-        <dt className="text-slate-400">Defects found</dt>
-        <dd className="text-right font-mono text-slate-100">{test.defects.length}</dd>
+        <dt className="text-muted-foreground">Defects found</dt>
+        <dd className="text-right font-mono text-foreground">{test.defects.length}</dd>
         {DEFECT_ORDER.map((t) => (
           <div key={t} className="contents">
-            <dt className="pl-2 text-slate-500">{DEFECT_TYPES[t].name}</dt>
-            <dd className="text-right font-mono text-slate-300">{test.defects.filter((f) => f.type === t).length}</dd>
+            <dt className="pl-2 text-muted-foreground">{DEFECT_TYPES[t].name}</dt>
+            <dd className="text-right font-mono text-foreground/85">{test.defects.filter((f) => f.type === t).length}</dd>
           </div>
         ))}
         {showBins &&
           (Object.keys(BINS) as Bin[]).map((b) => (
             <div key={b} className="contents">
-              <dt className="text-slate-400">{BINS[b].name}</dt>
-              <dd className="text-right font-mono text-slate-100">{test.counts[b]}</dd>
+              <dt className="text-muted-foreground">{BINS[b].name}</dt>
+              <dd className="text-right font-mono text-foreground">{test.counts[b]}</dd>
             </div>
           ))}
         {showBins && (
           <>
-            <dt className="text-slate-400">Yield (good ÷ complete)</dt>
-            <dd className="text-right font-mono text-teal-200" data-testid="yield">{(test.yield * 100).toFixed(1)} %</dd>
-            <dt className="text-slate-400">Poisson estimate e^(−D·A)</dt>
-            <dd className="text-right font-mono text-slate-300">{(Math.exp(-test.killerDensity * test.dieAreaCm2) * 100).toFixed(1)} %</dd>
+            <dt className="text-muted-foreground">Yield (good ÷ complete)</dt>
+            <dd className="text-right font-mono text-brand" data-testid="yield">{(test.yield * 100).toFixed(1)} %</dd>
+            <dt className="text-muted-foreground">Poisson estimate e^(−D·A)</dt>
+            <dd className="text-right font-mono text-foreground/85">{(Math.exp(-test.killerDensity * test.dieAreaCm2) * 100).toFixed(1)} %</dd>
           </>
         )}
       </dl>
-      {showBins && <p className="text-slate-500">Map colours: green pass, red functional fail, amber parametric fail, plain untested or edge. The Poisson figure uses only killer defects and leaves out the 2 % parametric fails.</p>}
+      {showBins && <p className="text-muted-foreground">Map colours: green pass, red functional fail, amber parametric fail, plain untested or edge. The Poisson figure uses only killer defects and leaves out the 2 % parametric fails.</p>}
     </div>
   );
 }
@@ -544,25 +544,25 @@ function Completion({ values, visited, close, restart }: { values: FlowValues; v
   const d = diameterOf(values);
   const model = useExplorer((s) => s.model.id);
   return (
-    <div className="pointer-events-auto absolute inset-0 z-10 grid place-items-center bg-slate-950/80 p-4" role="dialog" aria-modal="true" aria-labelledby="journey-done" data-testid="journey-complete">
-      <div className="max-h-full w-full max-w-xl overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 p-4 text-slate-200 shadow-2xl">
-        <h2 id="journey-done" className="text-lg font-semibold text-slate-50">
+    <div className="pointer-events-auto absolute inset-0 z-10 grid place-items-center bg-background/80 p-4" role="dialog" aria-modal="true" aria-labelledby="journey-done" data-testid="journey-complete">
+      <div className="max-h-full w-full max-w-xl overflow-y-auto rounded-lg border border-border bg-card p-4 text-foreground shadow-2xl">
+        <h2 id="journey-done" className="text-lg font-semibold text-foreground">
           Journey complete
         </h2>
-        <p className="mt-1 text-xs text-slate-400">
+        <p className="mt-1 text-xs text-muted-foreground">
           You took a {d} mm wafer from sand to a tested wafer map in {STAGES.length} stages ({visited.size} of {ALL_STEPS.length} steps visited). Yield on this wafer: {(test.yield * 100).toFixed(1)} % of {test.layout.complete} complete dies.
         </p>
         <ol className="mt-3 space-y-1.5 text-xs">
           {STAGES.map((st) => (
             <li key={st.id} className="flex gap-2">
-              <span className="w-5 shrink-0 text-right font-mono text-teal-300">{st.n}</span>
+              <span className="w-5 shrink-0 text-right font-mono text-brand">{st.n}</span>
               <span>
-                <span className="font-semibold text-slate-100">{st.title}.</span> <span className="text-slate-300">{st.knowledge.output}</span>
+                <span className="font-semibold text-foreground">{st.title}.</span> <span className="text-foreground/85">{st.knowledge.output}</span>
               </span>
             </li>
           ))}
         </ol>
-        <p className="mt-3 text-[11px] text-slate-500">This was one simplified example. Real flows repeat lithography, etch, deposition and CMP dozens of times and differ between logic, memory, power and analog chips, and between fabs.</p>
+        <p className="mt-3 text-[11px] text-muted-foreground">This was one simplified example. Real flows repeat lithography, etch, deposition and CMP dozens of times and differ between logic, memory, power and analog chips, and between fabs.</p>
         <div className="mt-3 flex gap-2">
           <LabButton onClick={restart} data-testid="restart">Start again</LabButton>
           <LabButton onClick={close} active data-testid="close-summary">

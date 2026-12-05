@@ -26,6 +26,33 @@
           }
         ]
       }
+    },
+    {
+      "files": [
+        "src/components/lab/**/*.{ts,tsx}",
+        "src/app/lab/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-syntax": [
+          "error",
+          {
+            "selector": "Literal[value=/(^|[\\s:])(bg|text|border|ring|fill|stroke|from|to|via|accent|outline|divide|decoration|shadow)-(slate|gray|zinc|neutral|stone|teal|emerald|green|sky|blue|indigo|amber|yellow|orange|red|rose|violet|purple|cyan|pink|lime|fuchsia)-[0-9]/]",
+            "message": "Lab UI uses the site design tokens (bg-card, text-muted-foreground, text-brand, \u2026), not raw Tailwind palette colours. See docs/DESIGN_SYSTEM.md \u00a79."
+          },
+          {
+            "selector": "TemplateElement[value.raw=/(^|[\\s:])(bg|text|border|ring|fill|stroke|from|to|via|accent|outline|divide|decoration|shadow)-(slate|gray|zinc|neutral|stone|teal|emerald|green|sky|blue|indigo|amber|yellow|orange|red|rose|violet|purple|cyan|pink|lime|fuchsia)-[0-9]/]",
+            "message": "Lab UI uses the site design tokens (bg-card, text-muted-foreground, text-brand, \u2026), not raw Tailwind palette colours. See docs/DESIGN_SYSTEM.md \u00a79."
+          },
+          {
+            "selector": "Literal[value=/#[0-9a-fA-F]{6}\\b/]",
+            "message": "Lab UI uses the site design tokens (e.g. rgb(var(--border))), not hex colours. Data-encoding colours (materials, chart series) need an eslint-disable comment saying so."
+          },
+          {
+            "selector": "TemplateElement[value.raw=/#[0-9a-fA-F]{6}\\b/]",
+            "message": "Lab UI uses the site design tokens (e.g. rgb(var(--border))), not hex colours. Data-encoding colours (materials, chart series) need an eslint-disable comment saying so."
+          }
+        ]
+      }
     }
   ]
 }
