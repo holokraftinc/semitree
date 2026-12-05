@@ -8,14 +8,35 @@ import { useContentLinks } from "../contentLinks";
 import { LabButton, Segmented } from "./ui";
 
 export type ExplanationMode = "beginner" | "engineering";
-export type InfoTab = "overview" | "structure" | "specs" | "how" | "related";
+export type InfoTab =
+  | "overview"
+  | "structure"
+  | "specs"
+  | "how"
+  | "related"
+  | "function"
+  | "material"
+  | "manufacturing"
+  | "engineering"
+  | "india";
 
+/** Default tabs (engine sandbox and other labs). */
 export const INFO_TABS: Array<{ id: InfoTab; label: string }> = [
   { id: "overview", label: "Overview" },
   { id: "structure", label: "Structure" },
   { id: "specs", label: "Specifications" },
   { id: "how", label: "How It Works" },
   { id: "related", label: "Related" },
+];
+
+/** Tabs of the Inside a Chip lab: what, why, made of, how made, how it works, India. */
+export const CHIP_INFO_TABS: Array<{ id: InfoTab; label: string }> = [
+  { id: "overview", label: "Overview" },
+  { id: "function", label: "Function" },
+  { id: "material", label: "Material" },
+  { id: "manufacturing", label: "Manufacturing" },
+  { id: "engineering", label: "Engineering" },
+  { id: "india", label: "India" },
 ];
 
 const FIDELITY: Record<Fidelity, { label: string; detail: string }> = {
@@ -48,7 +69,16 @@ export function ComponentInfoPanel({
   setMode: setModeProp,
   actions = true,
   className,
+  tabs = INFO_TABS,
+  renderIndia,
+  onClose,
 }: {
+  /** Which tabs to show, in order. */
+  tabs?: Array<{ id: InfoTab; label: string }>;
+  /** Content of the "india" tab. */
+  renderIndia?: (modelId: string, componentId: string) => ReactNode;
+  /** Shows a close button in the header. */
+  onClose?: () => void;
   mode?: ExplanationMode;
   setMode?: (m: ExplanationMode) => void;
   /** Show Focus / Isolate / Hide actions. */
@@ -62,7 +92,8 @@ export function ComponentInfoPanel({
   const selectedId = useExplorer((s) => s.selection.selectedId);
   const isolated = useExplorer((s) => s.visualization.isolatedComponentId);
   const [ownMode, setOwnMode] = useState<ExplanationMode>("beginner");
-  const [tab, setTab] = useState<InfoTab>("overview");
+  const [tabState, setTab] = useState<InfoTab>(tabs[0]?.id ?? "overview");
+  const tab = tabs.some((t) => t.id === tabState) ? tabState : tabs[0]?.id ?? "overview";
   const uid = useId();
   const mode = modeProp ?? ownMode;
   const setMode = setModeProp ?? setOwnMode;
@@ -86,7 +117,59 @@ export function ComponentInfoPanel({
   const fidelity = FIDELITY[meta.fidelity ?? def.fidelity];
   const engineering = mode === "engineering";
 
+  const made = edu?.process;
   const body: Record<InfoTab, ReactNode> = {
+    function: (
+      <dl className="grid grid-cols-[5.5rem,1fr] gap-x-2 gap-y-1.5" data-testid="function">
+        <Row label="Why it exists">{edu?.purpose ?? meta.description}</Row>
+        {edu && edu.function !== edu.purpose && <Row label="What it does">{edu.function}</Row>}
+        {connections.map((k) => (
+          <Row key={k.toId} label={k.label}>
+            <button type="button" className="text-brand underline-offset-2 hover:underline" onClick={() => api.select(k.toId)}>
+              {k.to!.name}
+            </button>
+          </Row>
+        ))}
+      </dl>
+    ),
+    material: (
+      <dl className="grid grid-cols-[5.5rem,1fr] gap-x-2 gap-y-1.5" data-testid="material">
+        <Row label="Made of">{mat.legend}</Row>
+        <Row label="Composition">{mat.composition}</Row>
+        {layer && <Row label="Layer">{layer.name}</Row>}
+        {parent && (
+          <Row label="Part of">
+            <button type="button" className="text-brand underline-offset-2 hover:underline" onClick={() => api.select(parent.id)}>
+              {parent.name}
+            </button>
+          </Row>
+        )}
+        <p className="col-span-2 text-[11px] text-muted-foreground">Colours in the model are a material legend, not the real appearance.</p>
+      </dl>
+    ),
+    manufacturing: (
+      <div className="space-y-2" data-testid="manufacturing">
+        <p className="leading-relaxed text-foreground">{made ?? "How this part is made is not described yet."}</p>
+      </div>
+    ),
+    engineering: (
+      <div className="space-y-2" data-testid="engineering">
+        {edu && <p className="leading-relaxed text-foreground">{edu.engineering}</p>}
+        <dl className="grid grid-cols-[5.5rem,1fr] gap-x-2 gap-y-1.5">
+          {meta.facts?.map((f) => (
+            <Row key={f.label} label={f.label}>
+              {f.value}
+            </Row>
+          ))}
+          {edu?.dimensions && <Row label="Size">{edu.dimensions}</Row>}
+          <Row label="Accuracy">
+            <span className={meta.fidelity === "to-scale" ? "text-success" : "text-warning"}>{fidelity.label}.</span>{" "}
+            <span className="text-muted-foreground">{fidelity.detail}</span>
+          </Row>
+        </dl>
+      </div>
+    ),
+    india: <div data-testid="india">{renderIndia ? renderIndia(def.id, meta.id) : null}</div>,
     overview: (
       <div className="space-y-2">
         <p className="leading-relaxed text-foreground" data-testid="explanation">
@@ -231,9 +314,16 @@ export function ComponentInfoPanel({
 
   return (
     <div className={cn("space-y-3 text-xs", className)} data-testid="info-panel" data-tab={tab}>
-      <div>
-        <p className="text-[11px] uppercase tracking-wider text-brand/80">{meta.category.replace(/-/g, " ")}</p>
-        <h3 className="text-sm font-semibold text-foreground">{meta.name}</h3>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[11px] uppercase tracking-wider text-brand/80">{meta.category.replace(/-/g, " ")}</p>
+          <h3 className="text-sm font-semibold text-foreground">{meta.name}</h3>
+        </div>
+        {onClose && (
+          <LabButton className="h-6 shrink-0 px-2" aria-label="Close details" onClick={onClose}>
+            ✕
+          </LabButton>
+        )}
       </div>
 
       <Segmented
@@ -247,7 +337,7 @@ export function ComponentInfoPanel({
       />
 
       <div role="tablist" aria-label="Component information" className="flex flex-wrap gap-1 border-b border-border pb-1.5">
-        {INFO_TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             type="button"

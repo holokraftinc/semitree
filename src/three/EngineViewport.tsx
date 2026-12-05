@@ -257,11 +257,13 @@ const ENGINE_CSS = `
 }
 .semitree-label--selected { border-color: #14b8a6; color: #ccfbf1; background: rgba(13, 61, 58, 0.92); }
 .semitree-label--hovered { border-color: #93c5fd; }
+.semitree-label--hint { border-color: #2dd4bf; border-style: dashed; color: #ccfbf1; }
 .semitree-label--connection { color: #99f6e4; border-style: dashed; transform: translate(-50%, -50%); }
 .semitree-label--measure { color: #fde68a; border-color: rgba(251, 191, 36, 0.6); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; transform: none; }
 [data-semitree-theme="light"] .semitree-label { color: #0f172a; background: rgba(255, 255, 255, 0.92); border-color: rgba(100, 116, 139, 0.35); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
 [data-semitree-theme="light"] .semitree-label--selected { border-color: #0f766e; color: #0f766e; background: rgba(240, 253, 250, 0.96); }
 [data-semitree-theme="light"] .semitree-label--hovered { border-color: #1d4ed8; }
+[data-semitree-theme="light"] .semitree-label--hint { border-color: #0f766e; color: #0f766e; }
 [data-semitree-theme="light"] .semitree-label--connection { color: #0f766e; }
 [data-semitree-theme="light"] .semitree-label--measure { color: #92400e; border-color: rgba(180, 83, 9, 0.5); }
 [data-semitree-theme="light"] .semitree-fallback { color: #334155; }
