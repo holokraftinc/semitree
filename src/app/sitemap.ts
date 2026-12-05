@@ -1,4 +1,4 @@
-import { isHiddenHref } from "@/lib/features";
+import { isHiddenHref, LAB_ENABLED } from "@/lib/features";
 import type { MetadataRoute } from "next";
 import { SITE } from "@/lib/seo";
 import { TOOLS } from "@/lib/data/tools";
@@ -57,6 +57,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/companies", priority: 0.7 },
     { path: "/india", priority: 0.9 },
     { path: "/opportunities", priority: 0.7 },
+    { path: "/opportunities/careers", priority: 0.6 },
+    ...(LAB_ENABLED ? [{ path: "/lab", priority: 0.8 }, { path: "/lab/electronics", priority: 0.6 }, { path: "/lab/manufacturing", priority: 0.6 }] : []),
     { path: "/projects", priority: 0.7 },
     { path: "/submit", priority: 0.4 },
     { path: "/research", priority: 0.7 },

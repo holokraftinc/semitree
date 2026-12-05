@@ -2,6 +2,7 @@ import { visibleLink } from "@/lib/features";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 
+/* Footer groups before the Phase 1 revamp (2026-12-05), kept for reference:
 const FOOTER_SECTIONS = [
   {
     title: "Explore",
@@ -36,6 +37,53 @@ const FOOTER_SECTIONS = [
     ],
   },
 ] as const;
+*/
+
+const FOOTER_SECTIONS = [
+  {
+    title: "Learn",
+    links: [
+      { href: "/semiconductors/learn", label: "Learning paths" },
+      { href: "/semiconductors/learn/quiz", label: "Quizzes" },
+      { href: "/semiconductors/learn/journey", label: "How chips are made" },
+      { href: "/semiconductors/glossary", label: "Glossary" },
+      { href: "/concepts", label: "Concepts" },
+      { href: "/learn/microfluidics", label: "Microfluidics" },
+    ],
+  },
+  {
+    title: "Labs and projects",
+    links: [
+      { href: "/lab", label: "3D Labs" },
+      { href: "/projects", label: "Hands-on projects" },
+      { href: "/semiconductors/tools", label: "Calculators and tools" },
+      { href: "/tools", label: "Microfluidics tools" },
+    ],
+  },
+  {
+    title: "India and industry",
+    links: [
+      { href: "/india", label: "Explore India" },
+      { href: "/industry", label: "Industry" },
+      { href: "/industry/companies", label: "Company directory" },
+      { href: "/supply-chain", label: "Value chain" },
+      { href: "/suppliers", label: "Suppliers" },
+      { href: "/opportunities", label: "Opportunities" },
+    ],
+  },
+  {
+    title: "Semitree",
+    links: [
+      { href: "/about", label: "About" },
+      { href: "/explore", label: "Explore" },
+      { href: "/resources", label: "Resources & downloads" },
+      { href: "/research", label: "Research" },
+      { href: "/directory", label: "Directory" },
+      { href: "/insights", label: "Insights" },
+      { href: "/newsletter", label: "Newsletter" },
+    ],
+  },
+] as const;
 
 /** Site footer with grouped links, wordmark, and the accuracy note. */
 export function SiteFooter() {
@@ -51,8 +99,8 @@ export function SiteFooter() {
               Semi<span className="text-brand">tree</span>
             </Link>
             <p className="max-w-xs text-sm text-muted-foreground">
-              Learn microfluidics and design your chip in the same place.
-              Learn → Calculate → Understand → Apply.
+              Learn how chips work, experiment in 3D labs and discover
+              India&rsquo;s semiconductor ecosystem.
             </p>
           </div>
           {FOOTER_SECTIONS.map((section) => (
@@ -77,8 +125,9 @@ export function SiteFooter() {
         </div>
         <div className="mt-10 border-t border-border pt-6 text-xs text-muted-foreground">
           <p>
-            All calculators use standard, published fluid-mechanics equations.
-            Always verify against primary sources for critical work.
+            Labs and calculators are teaching models built on standard,
+            published equations and simplified on purpose. Always verify
+            against primary sources for critical work.
           </p>
           <p className="mt-2">
             Semitree · A Holokraft Apps

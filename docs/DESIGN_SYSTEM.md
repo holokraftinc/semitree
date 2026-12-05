@@ -155,6 +155,11 @@ The lab must look like a Semitree page that happens to contain a 3D scene.
 | Fidelity notes ("Proportions indicative") | Amber hard-code | `Badge variant="warning"` + `text-warning` |
 | Lab hubs | Plain lists, `text-teal-700` | `SectionHub`/`Card` grid like `/learn` |
 
+**Status: done in R1 (2026-12-05).** Tokens `--lab-canvas`, `--lab-grid`,
+`--lab-grid-section`; `useLabTheme()` passes them to `EngineViewport theme`.
+New homepage sections reuse `HomeSection` (`src/components/home/HomeSection.tsx`),
+the same frame as the existing home sections.
+
 Implementation route (Roadmap R1): add `--lab-canvas`, `--lab-grid` tokens to
 `globals.css` (derived from existing slate values, light and dark), pass them
 into the engine through a `theme` prop on `EngineViewport` (the engine still

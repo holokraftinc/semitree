@@ -52,10 +52,14 @@ const A = (label: string, href: string, description?: string): IaItem => ({ labe
 const SOON = (label: string, description?: string): IaItem => ({ label, description, status: "coming-soon" });
 
 /* ------------------------------------------------------------------ *
- * The eight primary sections.
+ * Previous primary sections (Explore, Industry, Companies, India, Supply
+ * chain, Insights, Opportunities, Projects), used in the header until the
+ * Phase 1 revamp (2026-12-05). Kept, not deleted: their landing pages
+ * (/explore, /companies) still read their section from here through
+ * getIaSection, and every link in them is still reachable from the new nav.
  * ------------------------------------------------------------------ */
 
-const ALL_IA_SECTIONS: IaSection[] = [
+const LEGACY_IA_SECTIONS: IaSection[] = [
   {
     key: "explore",
     href: "/explore",
@@ -271,6 +275,239 @@ const ALL_IA_SECTIONS: IaSection[] = [
   },
 ];
 
+/* ------------------------------------------------------------------ *
+ * Primary navigation (Phase 1 revamp, 2026-12-05): Home, Learn, 3D Labs,
+ * Projects, Quizzes, Explore India, Industry, Opportunities. Sign in / the
+ * account menu sits on the right of the header (UserMenu).
+ * ------------------------------------------------------------------ */
+
+const ALL_IA_SECTIONS: IaSection[] = [
+  {
+    key: "home",
+    href: "/",
+    label: "Home",
+    tagline: "Learn, explore and build semiconductors.",
+    landing: "existing",
+    items: [],
+  },
+  {
+    key: "learn",
+    href: "/semiconductors/learn",
+    label: "Learn",
+    tagline: "Courses, lessons and learning paths.",
+    landing: "existing",
+    items: [
+      A("All topics", "/semiconductors/learn", "Ten topics, each with lessons, labs and a quiz."),
+      A("How chips are made", "/semiconductors/learn/journey", "The wafer-to-chip journey."),
+      A("Glossary", "/semiconductors/glossary", "Key terms explained simply."),
+    ],
+    menu: [
+      {
+        title: "Learning paths",
+        items: [
+          A("Semiconductor fundamentals", "/semiconductors/learn/category/fundamentals"),
+          A("VLSI and chip design", "/semiconductors/learn/category/vlsi-design"),
+          A("Manufacturing", "/semiconductors/learn/category/manufacturing"),
+          A("Transistor technology", "/semiconductors/learn/category/transistors"),
+          A("Packaging", "/semiconductors/learn/category/packaging"),
+          A("Testing and validation", "/semiconductors/learn/category/testing"),
+          A("All topics", "/semiconductors/learn"),
+        ],
+      },
+      {
+        title: "Guides and reference",
+        items: [
+          A("How chips are made", "/semiconductors/learn/journey"),
+          A("Chip design", "/semiconductors/design"),
+          A("Manufacturing steps", "/manufacturing"),
+          A("Packaging", "/semiconductors/packaging"),
+          A("Testing", "/semiconductors/testing"),
+          A("Equipment", "/semiconductors/equipment"),
+          A("Materials", "/semiconductors/materials"),
+          A("Glossary", "/semiconductors/glossary"),
+          A("Concepts", "/concepts"),
+          A("Microfluidics", "/learn/microfluidics"),
+        ],
+      },
+    ],
+  },
+  {
+    key: "labs",
+    href: "/lab",
+    label: "3D Labs",
+    tagline: "See how chips work, in 3D.",
+    landing: "existing",
+    items: [
+      A("Inside a Chip", "/lab/chip"),
+      A("Transistor Lab", "/lab/electronics/transistors"),
+      A("Wafer Manufacturing Lab", "/lab/manufacturing"),
+      A("Logic Gate Lab", "/lab/electronics/logic"),
+      A("Chip Packaging Lab", "/lab/packaging"),
+    ],
+    menu: [
+      {
+        title: "Featured labs",
+        items: [
+          A("Inside a Chip", "/lab/chip"),
+          A("Transistor Lab", "/lab/electronics/transistors"),
+          A("Wafer Manufacturing Lab", "/lab/manufacturing"),
+          A("Logic Gate Lab", "/lab/electronics/logic"),
+          A("Chip Packaging Lab", "/lab/packaging"),
+        ],
+      },
+      {
+        title: "More labs",
+        items: [
+          A("Switching simulator", "/lab/electronics/switching"),
+          A("Circuit builder", "/lab/electronics/circuits"),
+          A("CPU explorer", "/lab/electronics/cpu"),
+          A("Wafer explorer", "/lab/manufacturing/wafer"),
+          A("Process explorer", "/lab/manufacturing/process"),
+          A("Wafer cross-section", "/lab/manufacturing/cross-section"),
+        ],
+      },
+    ],
+  },
+  {
+    key: "projects",
+    href: "/projects",
+    label: "Projects",
+    tagline: "Hands-on projects and tools.",
+    landing: "existing",
+    items: [
+      A("Hands-on projects", "/projects#build-h"),
+      A("Calculators and tools", "/semiconductors/tools"),
+    ],
+    menu: [
+      {
+        title: "Hands-on projects",
+        items: [
+          A("Beginner", "/projects#beginner"),
+          A("Intermediate", "/projects#intermediate"),
+          A("Advanced", "/projects#advanced"),
+        ],
+      },
+      {
+        title: "Tools",
+        items: [
+          A("Semiconductor calculators", "/semiconductors/tools"),
+          A("Manufacturing tools", "/semiconductors/tools?category=manufacturing"),
+          A("Packaging tools", "/semiconductors/tools?category=packaging"),
+          A("Device physics", "/semiconductors/tools?category=device-physics"),
+        ],
+      },
+    ],
+  },
+  {
+    key: "quizzes",
+    href: "/semiconductors/learn/quiz",
+    label: "Quizzes",
+    tagline: "Test your knowledge.",
+    landing: "existing",
+    items: [],
+  },
+  {
+    key: "india",
+    href: "/india",
+    label: "Explore India",
+    tagline: "Understand India's semiconductor ecosystem.",
+    landing: "existing",
+    items: [
+      A("India overview", "/india", "The ecosystem at a glance."),
+      A("India semiconductor map", "/industry/map/india", "Projects and companies across India."),
+      A("Projects and facilities", "/india#projects-h", "Announced fabs, ATMP and OSAT facilities."),
+    ],
+    menu: [
+      {
+        title: "India",
+        items: [
+          A("India overview", "/india"),
+          A("Semiconductor map", "/industry/map/india"),
+          A("Projects and facilities", "/india#projects-h"),
+          A("Investments", "/india#investments-h"),
+          A("Talent and institutes", "/india#talent-h"),
+          A("Indian companies", "/industry/companies"),
+        ],
+      },
+      {
+        title: "Top states",
+        items: [
+          A("Gujarat", "/india/states/gujarat"),
+          A("Karnataka", "/india/states/karnataka"),
+          A("Telangana", "/india/states/telangana"),
+          A("Tamil Nadu", "/india/states/tamil-nadu"),
+          A("Assam", "/india/states/assam"),
+        ],
+      },
+    ],
+  },
+  {
+    key: "industry",
+    href: "/industry",
+    label: "Industry",
+    tagline: "Understand the industry structure.",
+    landing: "existing",
+    items: [
+      A("Value chain", "/supply-chain", "Design through end markets."),
+      A("Company directory", "/industry/companies", "Companies across the ecosystem."),
+      A("Suppliers", "/suppliers", "The supplier base."),
+    ],
+    menu: [
+      {
+        title: "Value chain",
+        items: [
+          A("Supply chain explorer", "/supply-chain"),
+          A("Design", "/supply-chain/chip-design"),
+          A("EDA / IP", "/supply-chain/eda"),
+          A("Equipment", "/supply-chain/semiconductor-equipment"),
+          A("Materials", "/supply-chain/raw-materials"),
+          A("Fab", "/supply-chain/fab"),
+          A("Packaging", "/supply-chain/packaging"),
+          A("Testing", "/supply-chain/testing"),
+          A("Electronics", "/supply-chain/electronics"),
+        ],
+      },
+      {
+        title: "Companies and research",
+        items: [
+          A("Company directory", "/industry/companies"),
+          A("Supplier directory", "/suppliers"),
+          A("Ecosystem graph", "/ecosystem"),
+          A("Global map", "/industry/map"),
+          A("Semitree research projects", "/projects#research-h"),
+          SOON("Fabs"),
+          SOON("OSAT / ATMP"),
+          SOON("Startups"),
+        ],
+      },
+    ],
+  },
+  {
+    key: "opportunities",
+    href: "/opportunities",
+    label: "Opportunities",
+    tagline: "Careers, problems worth solving and market signals.",
+    landing: "existing",
+    items: [
+      A("Careers and skills", "/opportunities/careers", "Roles in the industry and what to learn for them."),
+      A("Problems worth solving", "/opportunities#problems-h", "Evidence-tagged problem database."),
+    ],
+    menu: [
+      {
+        title: "Opportunities",
+        items: [
+          A("Careers and skills", "/opportunities/careers"),
+          A("Problems worth solving", "/opportunities#problems-h"),
+          A("Supplier opportunities", "/opportunities#gaps-h"),
+          A("Market signals", "/opportunities#signals-h"),
+          A("Emerging technologies", "/opportunities#tech-h"),
+          A("Submit a problem", "/submit"),
+        ],
+      },
+    ],
+  },
+];
+
 /**
  * Sections shown on the site. Hidden sections (see lib/features) are dropped,
  * along with any item or mega-menu entry that links into one.
@@ -290,7 +527,18 @@ const ALL_IA_UTILITIES: IaItem[] = [
 
 export const IA_UTILITIES: IaItem[] = ALL_IA_UTILITIES.filter(visibleLink);
 
+const visibleSection = (s: IaSection): IaSection => ({
+  ...s,
+  items: s.items.filter(visibleLink),
+  menu: s.menu?.map((g) => ({ ...g, items: g.items.filter(visibleLink) })),
+});
+
+/** Previous sections, filtered the same way (for /explore and /companies). */
+export const LEGACY_SECTIONS: IaSection[] = LEGACY_IA_SECTIONS.filter(visibleLink).map(visibleSection);
+
 const BY_KEY = new Map(IA_SECTIONS.map((s) => [s.key, s]));
+const LEGACY_BY_KEY = new Map(LEGACY_SECTIONS.map((s) => [s.key, s]));
+/** A section by key: the current nav first, then the previous sections (explore, companies, supply-chain, insights). */
 export function getIaSection(key: string): IaSection | undefined {
-  return BY_KEY.get(key);
+  return BY_KEY.get(key) ?? LEGACY_BY_KEY.get(key);
 }

@@ -12,6 +12,23 @@
 > [USER_JOURNEY.md](./USER_JOURNEY.md) ·
 > [3D_LAB_ARCHITECTURE.md](./3D_LAB_ARCHITECTURE.md)
 
+## Progress
+
+- **R1 lab theme bridge: built 2026-12-05** (approved by Ankur). Lab UI on design
+  tokens, engine `theme` prop (`src/three/theme.ts`, host hook
+  `src/components/lab/useLabTheme.ts`), second wordmark switched off, lab hubs
+  as Card grids, new `/lab/packaging`, ESLint rule against raw colours in lab
+  UI. All lab e2e suites pass unchanged.
+- **Phase 1 website revamp (Ankur's brief, 2026-12-05): built.** It covers R2's
+  navigation and the homepage part of R7: nav Home, Learn, 3D Labs, Projects,
+  Quizzes, Explore India, Industry, Opportunities + sign in (`src/lib/data/ia.ts`,
+  previous sections kept as `LEGACY_IA_SECTIONS`); new homepage
+  (`src/app/page.tsx`, previous sections kept in `src/components/home`);
+  hands-on projects on `/projects` (`src/lib/projects/build-projects.ts`, research
+  trackers kept below); careers at `/opportunities/careers`
+  (`src/lib/careers/roles.ts`). No feature flag was added for the nav: the
+  previous IA is kept in code and a revert is one commit.
+
 ## Rules for every phase
 
 1. Inspect first; reuse existing components (see the audit §4). No rebuilds.

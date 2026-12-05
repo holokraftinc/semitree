@@ -70,7 +70,7 @@ export function MegaMenu({ item }: { item: NavItem }) {
         aria-controls={menuId}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "inline-flex items-center gap-0.5 whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium transition-colors xl:gap-1 xl:px-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
         )}
       >

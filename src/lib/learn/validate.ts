@@ -40,6 +40,8 @@ export function checkTarget(t: LabTarget, where: string): string[] {
         return "cpu-architecture";
       case "switching":
         return "nano-channel";
+      case "packaging":
+        return t.model ?? "flip-chip-bga";
       case "chip": {
         const lvl = JOURNEY.find((j) => j.id === (t.level ?? "package"));
         if (!lvl) {

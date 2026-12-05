@@ -63,6 +63,18 @@ export default function OpportunitiesPage() {
         </p>
       </div>
 
+      {/* Careers (Phase 1): learning paths connected to industry roles. */}
+      <Link
+        href="/opportunities/careers"
+        className="group block rounded-2xl border border-border bg-card p-6 shadow-card transition-colors hover:border-brand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">Careers and skills</p>
+        <p className="mt-2 text-lg font-semibold tracking-tight group-hover:text-brand">Which jobs exist in semiconductors, and what to learn for them →</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Design, fab, equipment, packaging and test roles, each linked to the Semitree learning paths and labs that prepare you.
+        </p>
+      </Link>
+
       {/* Honesty / evidence key */}
       <div className="rounded-xl border border-border bg-muted/30 p-5">
         <p className="text-sm font-semibold tracking-tight">How to read this</p>

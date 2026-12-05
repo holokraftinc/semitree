@@ -28,7 +28,7 @@ export default function Page() {
       </div>
       <LabCardGrid
         labs={ELECTRONICS_LABS.map((l) => ({ id: l.id, title: l.title, href: l.href, blurb: l.summary, tags: [], kind: (["logic", "circuits", "cross-section"].includes(l.id) ? "2D" : "3D") as "2D" | "3D" }))}
-        eyebrow={(_, i) => `Lab ${i + 1}`}
+        eyebrow={(l, i) => `Lab ${i + 1} · ${l.kind}`}
       />
     </Container>
   );

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils/cn";
-import { HOME_ITEM, PRIMARY_NAV, SECONDARY_NAV, type NavItem } from "./nav-items";
+import { PRIMARY_NAV, SECONDARY_NAV, type NavItem } from "./nav-items";
 
 /**
  * Mobile / tablet navigation: a drill-down panel (menu → section → page), not a
@@ -154,7 +154,7 @@ export function MobileNav() {
             ) : (
               <>
                 <ul className="space-y-1">
-                  {rootLink(HOME_ITEM)}
+                  {/* Home is now part of PRIMARY_NAV (Phase 1); was: rootLink(HOME_ITEM) */}
                   {PRIMARY_NAV.map(rootLink)}
                 </ul>
                 <p className="px-3 pb-1 pt-4 text-xs font-medium uppercase tracking-wide text-muted-foreground">More</p>

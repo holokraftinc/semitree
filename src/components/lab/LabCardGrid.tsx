@@ -12,10 +12,7 @@ export function LabCardGrid({ labs, className, eyebrow }: { labs: LabCard[]; cla
         <li key={lab.id}>
           <Link href={lab.href} className="group block h-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Card className="flex h-full flex-col p-5 transition-colors group-hover:border-brand/50 group-hover:shadow-card-hover">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">{eyebrow?.(lab, i) ?? `${lab.kind} lab`}</p>
-                <Badge variant="neutral">{lab.kind}</Badge>
-              </div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">{eyebrow?.(lab, i) ?? `${lab.kind} lab`}</p>
               <h3 className="mt-2 text-base font-semibold tracking-tight group-hover:text-brand">{lab.title}</h3>
               <p className="mt-1 flex-1 text-sm text-muted-foreground">{lab.blurb}</p>
               {lab.tags.length > 0 && (
