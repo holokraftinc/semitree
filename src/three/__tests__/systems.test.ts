@@ -4,16 +4,16 @@ import { diffEvents, EngineEvents } from "../events/engineEvents";
 import { getModel, validateDefinition, listModels } from "../models/registry";
 import { createExplorerStore, snapshot } from "../state/explorerStore";
 import { AnimatedValue } from "../systems/AnimationSystem";
-import { cumulativeOffset, explosionOffset } from "../systems/ExplosionSystem";
+import { applyExplosion, componentFactor, cumulativeOffset, explosionOffset, LayerExplosionAnimator, layerFactorsKey } from "../systems/ExplosionSystem";
 import { layoutLabels, MIN_COMPONENT_PX, type LabelCandidate } from "../systems/labelLayout";
 import { layerViews, layersAtDefault } from "../systems/LayerSystem";
 import { resolveVisibility, subtreeIds } from "../systems/VisibilitySystem";
-import { cutPosition, updateCutPlane } from "../effects/CutawayEffect";
+import { cutOutlines, cutPosition, loopsToSegments, sectionBounds, updateCutPlane, updateCutPlanes } from "../effects/CutawayEffect";
 import { formatLength } from "../utils/format";
 import { fitDistance, orthoZoomForDistance, distanceForOrthoZoom } from "../utils/cameraUtils";
 import { measurementMeters } from "../systems/MeasurementSystem";
 import { isClick } from "../controls/SelectionControls";
-import type { ModelDefinition } from "../types";
+import type { ModelDefinition, ResolvedComponentMeta } from "../types";
 
 const finfet = getModel("finfet")!;
 const pkg = getModel("flip-chip-bga")!;
@@ -209,7 +209,7 @@ describe("cutaway and camera maths", () => {
 
   it("keeps the side below the cut, or the other side when flipped", () => {
     const plane = new THREE.Plane();
-    const cut = { enabled: true, axis: "x" as const, offset: 0.75, flip: false };
+    const cut = { enabled: true, axis: "x" as const, offset: 0.75, flip: false, style: "cut" as const, thickness: 0.12 };
     expect(cutPosition(bounds, cut)).toBe(5);
     updateCutPlane(plane, bounds, cut);
     expect(plane.distanceToPoint(new THREE.Vector3(0, 0, 0))).toBeGreaterThan(0);
@@ -230,5 +230,86 @@ describe("cutaway and camera maths", () => {
     expect(isClick(d, { x: 30, y: 0, t: 200 }, false)).toBe(false);
     expect(isClick(d, { x: 0, y: 0, t: 900 }, false)).toBe(false);
     expect(isClick(d, { x: 0, y: 0, t: 100 }, true)).toBe(false);
+  });
+});
+
+describe("cross-section slab", () => {
+  const bounds = new THREE.Box3(new THREE.Vector3(-10, 0, -5), new THREE.Vector3(10, 20, 5));
+  const section = { enabled: true, axis: "x" as const, offset: 0.5, flip: false, style: "section" as const, thickness: 0.1 };
+
+  it("keeps only a slab of the given thickness around the cut", () => {
+    const planes = [new THREE.Plane(), new THREE.Plane()];
+    expect(updateCutPlanes(planes, bounds, section)).toBe(2);
+    expect(sectionBounds(bounds, section)).toEqual([-1, 1]);
+    const kept = (x: number) => planes.every((p) => p.distanceToPoint(new THREE.Vector3(x, 5, 0)) >= 0);
+    expect(kept(0)).toBe(true);
+    expect(kept(0.9)).toBe(true);
+    expect(kept(-0.9)).toBe(true);
+    expect(kept(1.5)).toBe(false);
+    expect(kept(-1.5)).toBe(false);
+  });
+
+  it("uses one plane for a plain cut and draws one outline, two for a section", () => {
+    const planes = [new THREE.Plane(), new THREE.Plane()];
+    expect(updateCutPlanes(planes, bounds, { ...section, style: "cut" })).toBe(1);
+    expect(cutOutlines(bounds, { ...section, style: "cut" })).toHaveLength(1);
+    const loops = cutOutlines(bounds, section);
+    expect(loops).toHaveLength(2);
+    expect(loopsToSegments(loops)).toHaveLength(16);
+  });
+});
+
+describe("individual layer separation", () => {
+  const meta = (id: string, layerId: string, parentId: string | null = null) =>
+    ({ id, layerId, parentId, childIds: [], explode: { direction: [0, 1, 0] as [number, number, number], distance: 10 } }) as unknown as ResolvedComponentMeta;
+
+  it("moves a separated layer further than the global factor, never less", () => {
+    expect(componentFactor(meta("a", "top"), 0.2, { top: 1 })).toBe(1);
+    expect(componentFactor(meta("a", "top"), 0.8, { top: 0.5 })).toBe(0.8);
+    expect(componentFactor(meta("a", "base"), 0.3, { top: 1 })).toBe(0.3);
+  });
+
+  it("offsets only the separated layer's nodes", () => {
+    const nodes = [meta("a", "top"), meta("b", "base")].map((m) => ({ meta: m, node: new THREE.Object3D(), restPosition: new THREE.Vector3() }));
+    applyExplosion(nodes, 0, { top: 1 });
+    expect(nodes[0].node.position.y).toBeCloseTo(10);
+    expect(nodes[1].node.position.y).toBe(0);
+    expect(layerFactorsKey({ top: 1, base: 0 })).toBe("top:1.0000");
+  });
+
+  it("animates each separated layer and drops it once it is back", () => {
+    const anim = new LayerExplosionAnimator(0.5);
+    anim.set({ top: 1 });
+    expect(anim.animating).toBe(true);
+    for (let i = 0; i < 20; i++) anim.tick(0.05);
+    expect(anim.current()).toEqual({ top: 1 });
+    anim.set({});
+    for (let i = 0; i < 20; i++) anim.tick(0.05);
+    expect(anim.current()).toBeNull();
+    anim.set({ base: 0.4 }, true);
+    expect(anim.current()).toEqual({ base: 0.4 });
+  });
+});
+
+describe("versioned model registry", () => {
+  it("keeps several versions of a model and serves the newest by default", async () => {
+    const { registerModel, getModel: get, listModelVersions, listModels: list } = await import("../models/registry");
+    const base = getModel("planar-mosfet")!.definition;
+    registerModel({ ...base, id: "test-versioned", version: 1, name: "v1" });
+    registerModel({ ...base, id: "test-versioned", version: 3, name: "v3" });
+    registerModel({ ...base, id: "test-versioned", version: 2, name: "v2" });
+    expect(listModelVersions("test-versioned")).toEqual([1, 2, 3]);
+    expect(get("test-versioned")!.definition.name).toBe("v3");
+    expect(get("test-versioned", 1)!.definition.name).toBe("v1");
+    expect(get("test-versioned", 9)).toBeUndefined();
+    expect(list().filter((d) => d.id === "test-versioned")).toHaveLength(1);
+    expect(() => registerModel({ ...base, id: "test-versioned", version: 0 })).toThrow();
+  });
+
+  it("checks the shape of lesson and glossary references", () => {
+    const def = getModel("processor-package")!.definition;
+    expect(validateDefinition(def)).toEqual([]);
+    const bad = { ...def, components: def.components.map((c, i) => (i === 0 ? { ...c, content: { lessons: ["nope"], glossary: ["Bad Id"] } } : c)) };
+    expect(validateDefinition(bad)).toHaveLength(2);
   });
 });

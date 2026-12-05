@@ -14,7 +14,7 @@
 > | [SEMICONDUCTOR_MODEL_SPECIFICATION.md](./SEMICONDUCTOR_MODEL_SPECIFICATION.md) | Model library, fidelity rules, parameters, six chip levels, lab models |
 > | [DATABASE_ARCHITECTURE.md](./DATABASE_ARCHITECTURE.md) | Supabase schema, ERD, RLS, Storage, RPCs, Edge Functions, authentication flows |
 > | [USER_EXPERIENCE.md](./USER_EXPERIENCE.md) | Navigation, journeys, lab UI, onboarding, workspace, sharing, mobile, accessibility |
-> | [DEVELOPMENT_ROADMAP.md](./DEVELOPMENT_ROADMAP.md) | Phase sequence with acceptance criteria |
+> | [DEVELOPMENT_ROADMAP.md](./archive/DEVELOPMENT_ROADMAP_3D_ENGINE_2026-11.md) | Phase sequence with acceptance criteria (archived 2026-12-05; current roadmap: [DEVELOPMENT_ROADMAP.md](./DEVELOPMENT_ROADMAP.md)) |
 >
 > The existing [ARCHITECTURE.md](./ARCHITECTURE.md) (Phase 01 foundation) and
 > other docs are unchanged and still describe the site as it is today.
@@ -496,4 +496,4 @@ docs/          MASTER_ARCHITECTURE.md, 3D_ENGINE_ARCHITECTURE.md,
 | 3 | Supabase project, region and plan | Use the project in `.env.local` if it is the intended one; Mumbai (`ap-south-1`); free tier until launch. |
 | 4 | Auth email sender | Free-tier SMTP (Brevo or Resend) from `no-reply@semitree.in`. |
 | 5 | Sharing scope | Unlisted links first; public gallery later. |
-| 6 | Phase order | Lab foundation first, accounts second ([DEVELOPMENT_ROADMAP.md](./DEVELOPMENT_ROADMAP.md)). If your next phase prompt sets a different order, the prompt wins. |
+| 6 | Phase order | Lab foundation first, accounts second ([archived roadmap](./archive/DEVELOPMENT_ROADMAP_3D_ENGINE_2026-11.md)). If your next phase prompt sets a different order, the prompt wins. |

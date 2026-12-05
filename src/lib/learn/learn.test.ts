@@ -7,12 +7,32 @@ import { checkTarget, validateCurriculum } from "./validate";
 import { labHref, parseLaunch } from "./labLaunch";
 import { grade, orderScore, shuffled, summarize, type ProcessOrder, type Quiz } from "./quiz";
 import { anonymousRecorder } from "./recorder";
+import { listModels } from "@/three/models/registry";
 
 const dir = resolve(__dirname, "../../content/learn");
 
 describe("learning content", () => {
   it("has no broken references", () => {
     expect(validateCurriculum()).toEqual([]);
+  });
+
+  it("resolves every lesson and glossary reference on 3D model components", () => {
+    const broken: string[] = [];
+    let count = 0;
+    for (const def of listModels()) {
+      for (const c of def.components) {
+        for (const ref of c.content?.lessons ?? []) {
+          count++;
+          if (!resolveLesson(ref)) broken.push(`${def.id}/${c.id}: lesson ${ref}`);
+        }
+        for (const id of c.content?.glossary ?? []) {
+          count++;
+          if (!GLOSSARY.some((g) => g.id === id)) broken.push(`${def.id}/${c.id}: glossary ${id}`);
+        }
+      }
+    }
+    expect(broken).toEqual([]);
+    expect(count).toBeGreaterThan(0);
   });
 
   it("lists every lesson and quiz file in the index", () => {

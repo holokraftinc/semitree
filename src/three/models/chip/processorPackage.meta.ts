@@ -13,6 +13,7 @@ const down: Vec3 = [0, -1, 0];
 const components: ComponentMeta[] = [
   {
     id: "pcb",
+    content: { glossary: ["package"] },
     name: "Circuit board (PCB)",
     category: "substrate",
     parentId: null,
@@ -77,6 +78,7 @@ const components: ComponentMeta[] = [
   },
   {
     id: "bga-balls",
+    content: { lessons: ["semi:substrate", "semi:die-vs-package"], glossary: ["package"] },
     name: "Solder balls (BGA)",
     category: "interconnect",
     parentId: null,
@@ -124,6 +126,7 @@ const components: ComponentMeta[] = [
   },
   {
     id: "substrate",
+    content: { lessons: ["semi:substrate"], glossary: ["package"] },
     name: "Package substrate",
     category: "substrate",
     parentId: null,
@@ -209,6 +212,7 @@ const components: ComponentMeta[] = [
   },
   {
     id: "substrate-vias",
+    content: { lessons: ["semi:substrate"], glossary: ["via"] },
     name: "Substrate vias",
     category: "interconnect",
     parentId: "substrate",
@@ -294,6 +298,7 @@ const components: ComponentMeta[] = [
   },
   {
     id: "c4-bumps",
+    content: { lessons: ["semi:flip-chip"], glossary: ["flip-chip"] },
     name: "C4 bumps",
     category: "interconnect",
     parentId: null,
@@ -317,6 +322,7 @@ const components: ComponentMeta[] = [
   },
   {
     id: "interposer",
+    content: { lessons: ["semi:2-5d", "semi:chiplets"], glossary: ["interposer", "chiplet"] },
     name: "Silicon interposer",
     category: "interconnect",
     parentId: null,
@@ -360,6 +366,7 @@ const components: ComponentMeta[] = [
   },
   {
     id: "interposer-tsvs",
+    content: { lessons: ["semi:2-5d"], glossary: ["tsv"] },
     name: "Through-silicon vias (TSVs)",
     category: "interconnect",
     parentId: "interposer",
@@ -382,6 +389,7 @@ const components: ComponentMeta[] = [
   },
   {
     id: "interposer-rdl",
+    content: { lessons: ["semi:2-5d"], glossary: ["interconnect"] },
     name: "Interposer wiring (die-to-die)",
     category: "interconnect",
     parentId: "interposer",
@@ -404,6 +412,7 @@ const components: ComponentMeta[] = [
   },
   {
     id: "microbumps",
+    content: { lessons: ["semi:2-5d", "semi:flip-chip"] },
     name: "Microbumps",
     category: "interconnect",
     parentId: null,
@@ -427,6 +436,7 @@ const components: ComponentMeta[] = [
   },
   {
     id: "underfill",
+    content: { lessons: ["semi:flip-chip"] },
     name: "Underfill",
     category: "dielectric",
     parentId: null,
@@ -448,6 +458,7 @@ const components: ComponentMeta[] = [
   },
   {
     id: "compute-die",
+    content: { lessons: ["learn:inside-a-chip", "semi:die-vs-package"], glossary: ["die"] },
     name: "Compute die",
     category: "die",
     parentId: null,
@@ -470,6 +481,7 @@ const components: ComponentMeta[] = [
   },
   {
     id: "die-beol",
+    content: { lessons: ["semi:metallization"], glossary: ["beol", "interconnect", "low-k"] },
     name: "Die wiring layers (BEOL)",
     category: "interconnect",
     parentId: "compute-die",
@@ -492,6 +504,7 @@ const components: ComponentMeta[] = [
   },
   {
     id: "die-silicon",
+    content: { lessons: ["semi:wafer", "semi:mosfet"], glossary: ["wafer", "mosfet"] },
     name: "Die silicon",
     category: "die",
     parentId: "compute-die",
@@ -513,6 +526,7 @@ const components: ComponentMeta[] = [
   },
   ...[1, 2].map((n): ComponentMeta => ({
     id: `hbm-${n}`,
+    content: { lessons: ["semi:hbm", "semi:2-5d"], glossary: ["hbm", "tsv"] },
     name: `Memory stack ${n}`,
     category: "die",
     parentId: null,
@@ -535,6 +549,7 @@ const components: ComponentMeta[] = [
   })),
   {
     id: "tim",
+    content: { lessons: ["semi:die-vs-package"], glossary: ["package"] },
     name: "Thermal interface material (TIM)",
     category: "thermal",
     parentId: null,
@@ -557,6 +572,7 @@ const components: ComponentMeta[] = [
   },
   {
     id: "ihs",
+    content: { lessons: ["semi:die-vs-package"], glossary: ["package"] },
     name: "Integrated heat spreader (lid)",
     category: "thermal",
     parentId: null,

@@ -12,6 +12,7 @@ import {
   type ExplorationState,
 } from "./state/explorationState";
 import { AnimatedValue } from "./systems/AnimationSystem";
+import { LayerExplosionAnimator } from "./systems/ExplosionSystem";
 import type { EffectParams, ModelDefinition, ModelParams, Projection, Vec3 } from "./types";
 import { detectInitialQuality, type QualityTier } from "./utils/webgl";
 
@@ -92,7 +93,12 @@ export interface EngineApi {
   setProjection(p: Projection): void;
   toggleFullscreen(): void;
   explodeFully(): void;
+  /** Assemble the model: global explosion 0 and every separated layer put back. */
   collapse(): void;
+  /** Separate one layer on its own (0 or null puts it back). Default factor 1. */
+  explodeLayer(layerId: string, factor?: number | null): void;
+  /** Record the lesson and step this view belongs to (saved in exports). */
+  setLesson(lessonId: string | null, step?: number | null): void;
   exportState(): ExplorationState;
   exportJSON(): string;
   importState(input: unknown): Promise<ImportOutcome>;
@@ -138,6 +144,8 @@ export interface Engine {
     gl: THREE.WebGLRenderer | null;
     invalidate: () => void;
     explosion: AnimatedValue;
+    /** Per-layer separation, animated next to `explosion`. */
+    layerExplosion: LayerExplosionAnimator;
     pendingImport: ExplorationState | null;
     pendingImportResolve: ((o: ImportOutcome) => void) | null;
     applyImport: (state: ExplorationState) => ImportOutcome;
@@ -171,6 +179,7 @@ export function createEngine(opts: { models?: ModelManager } = {}): Engine {
     gl: null,
     invalidate: () => {},
     explosion: new AnimatedValue(0, 0.9),
+    layerExplosion: new LayerExplosionAnimator(0.9),
     pendingImport: null,
     pendingImportResolve: null,
     applyImport: () => ({ ok: false, error: "Engine not ready." }),
@@ -213,6 +222,7 @@ export function createEngine(opts: { models?: ModelManager } = {}): Engine {
       }
       if (store.getState().model.id === id && store.getState().model.status !== "error") return;
       internal.explosion.set(entry.definition.levels[0]?.explosion ?? 0, true);
+      internal.layerExplosion.set({}, true);
       store.getState().beginModel(entry.definition);
     },
     setLevel(levelId) {
@@ -274,7 +284,13 @@ export function createEngine(opts: { models?: ModelManager } = {}): Engine {
       store.getState().setExplosion(1);
     },
     collapse() {
-      store.getState().setExplosion(0);
+      store.getState().resetExplosion();
+    },
+    explodeLayer(layerId, factor = 1) {
+      store.getState().setLayerExplosion(layerId, factor);
+    },
+    setLesson(lessonId, step = null) {
+      store.getState().setLesson(lessonId, step);
     },
     exportState() {
       const s = store.getState();
@@ -291,16 +307,24 @@ export function createEngine(opts: { models?: ModelManager } = {}): Engine {
       if (!parsed.ok) return Promise.resolve({ ok: false, error: parsed.error });
       const entry = getModel(parsed.state.model.id);
       if (!entry) return Promise.resolve({ ok: false, error: `Unknown model "${parsed.state.model.id}".` });
+      // Parse warnings (for example a v1 → v2 upgrade) are reported with the import's own.
+      const withParse = (o: ImportOutcome): ImportOutcome => {
+        if (!o.ok || parsed.warnings.length === 0) return o;
+        const warnings = [...parsed.warnings, ...o.warnings];
+        runtime.setState({ importWarnings: warnings });
+        return { ok: true, warnings };
+      };
       const current = store.getState().model;
       if (current.id === entry.definition.id && current.status === "loaded" && scene.loaded) {
-        return Promise.resolve(applyImport(parsed.state));
+        return Promise.resolve(withParse(applyImport(parsed.state)));
       }
       // Load the model first; SceneRoot applies the pending import once it is attached.
       internal.pendingImportResolve?.({ ok: false, error: "Superseded by another import." });
       internal.pendingImport = parsed.state;
       return new Promise<ImportOutcome>((resolve) => {
-        internal.pendingImportResolve = resolve;
+        internal.pendingImportResolve = (o) => resolve(withParse(o));
         internal.explosion.set(parsed.state.animation.explosion, true);
+        internal.layerExplosion.set(parsed.state.animation.layerExplosion, true);
         store.getState().beginModel(entry.definition);
       });
     },
@@ -358,6 +382,7 @@ export function createEngine(opts: { models?: ModelManager } = {}): Engine {
         await wait(320);
         const level = opts.levelId ? entry.definition.levels.find((l) => l.id === opts.levelId) : entry.definition.levels[0];
         internal.explosion.set(level?.explosion ?? 0, true);
+        internal.layerExplosion.set({}, true);
         store.getState().beginModel(entry.definition);
         const ok = await waitForLoad(modelId);
         if (ok && level && level.id !== store.getState().model.levelId) store.getState().setLevel(entry.definition, level.id);
@@ -416,6 +441,7 @@ export function createEngine(opts: { models?: ModelManager } = {}): Engine {
     try {
       const { data, warnings } = explorationToData(state, entry.definition);
       internal.explosion.set(data.animation.explosion, true);
+      internal.layerExplosion.set(data.animation.layerExplosion, true);
       store.getState().replace(data);
       internal.camera?.setPose({ position: data.camera.position, target: data.camera.target, zoom: data.camera.zoom }, false);
       runtime.setState({ importWarnings: warnings });

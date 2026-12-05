@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { useStore } from "zustand";
 import { completePendingImport, effectiveParams, type Engine } from "../engine";
 import { stableStringify } from "./ModelManager";
-import { cutOutline } from "../effects/CutawayEffect";
+import { cutOutlines, loopsToSegments } from "../effects/CutawayEffect";
 import { ElectronFlowEffect } from "../effects/ElectronFlowEffect";
 import { FieldEffect, FlowEffect, type DisplacementFn } from "../effects/FlowEffect";
 import { effectKey, type ModelParams } from "../types";
@@ -64,6 +64,7 @@ export function SceneRoot({ engine, onBounds }: { engine: Engine; onBounds: (b: 
           console.warn(`[semitree/three] ${def.id}: components missing from the model file`, engine.scene.missing);
         }
         engine.internal.explosion.set(engine.store.getState().animation.explosion, true);
+        engine.internal.layerExplosion.set(engine.store.getState().animation.layerExplosion, true);
         dirty.current = true;
         engine.store.getState().setModelLoaded();
         engine.runtime.setState({ lastLoadMs: res.durationMs });
@@ -144,6 +145,10 @@ export function SceneRoot({ engine, onBounds }: { engine: Engine; onBounds: (b: 
           engine.internal.explosion.duration = s.animation.explosionDuration;
           engine.internal.explosion.set(s.animation.explosion);
         }
+        if (s.animation.layerExplosion !== prev.animation.layerExplosion) {
+          engine.internal.layerExplosion.duration = s.animation.explosionDuration;
+          engine.internal.layerExplosion.set(s.animation.layerExplosion);
+        }
         invalidate();
       }),
     [engine, invalidate],
@@ -152,14 +157,17 @@ export function SceneRoot({ engine, onBounds }: { engine: Engine; onBounds: (b: 
   useFrame((_, delta) => {
     if (!engine.scene.loaded) return;
     const anim = engine.internal.explosion;
+    const layers = engine.internal.layerExplosion;
     const before = anim.value;
+    const layersWereMoving = layers.animating;
     anim.tick(Math.min(delta, 0.1));
+    layers.tick(Math.min(delta, 0.1));
     // Apply on the settling frame too: tick() reports "done" on the step that reaches the target.
-    if (dirty.current || anim.value !== before) {
-      engine.scene.apply(engine.store.getState(), anim.value);
+    if (dirty.current || anim.value !== before || layersWereMoving) {
+      engine.scene.apply(engine.store.getState(), anim.value, layers.current());
       dirty.current = false;
     }
-    if (anim.animating) invalidate();
+    if (anim.animating || layers.animating) invalidate();
   });
 
   const def = attachedId ? getModel(attachedId)?.definition : undefined;
@@ -212,7 +220,7 @@ function CutawayOutline({ engine }: { engine: Engine }) {
   const line = useMemo(() => {
     const geo = new THREE.BufferGeometry();
     const mat = new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.85, depthTest: false });
-    const l = new THREE.Line(geo, mat);
+    const l = new THREE.LineSegments(geo, mat);
     l.renderOrder = 30;
     l.raycast = () => {};
     return l;
@@ -222,7 +230,7 @@ function CutawayOutline({ engine }: { engine: Engine }) {
       line.visible = false;
       return;
     }
-    line.geometry.setFromPoints(cutOutline(engine.scene.restBounds, cut));
+    line.geometry.setFromPoints(loopsToSegments(cutOutlines(engine.scene.restBounds, cut)));
     line.visible = true;
   }, [cut, engine, line]);
   useEffect(

@@ -11,7 +11,9 @@ const MAX_DEPTH = 300;
 const LOG_MIN = 14;
 const LOG_MAX = 21;
 // Validated on the dark surface (#020617) with the dataviz palette checker.
+// eslint-disable-next-line no-restricted-syntax -- data colour: donor series
 const DONOR = "#257de0";
+// eslint-disable-next-line no-restricted-syntax -- data colour: acceptor series
 const ACCEPTOR = "#d28e05";
 
 /** Simplified doping profile at the middle of the source: donors and acceptors vs depth (log scale). */
@@ -31,7 +33,7 @@ export function DopingProfile({ state, ix = 50 }: { state: FabState; ix?: number
   const fmt = (v: number) => (v < 1e14 ? `< 10${sup(14)}` : `${(v / 10 ** Math.floor(Math.log10(v))).toFixed(1)} × 10${sup(Math.floor(Math.log10(v)))}`);
   return (
     <figure className="space-y-1" data-testid="doping-profile">
-      <figcaption className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Doping at the source (simplified)</figcaption>
+      <figcaption className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Doping at the source (simplified)</figcaption>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="w-full"
@@ -47,42 +49,42 @@ export function DopingProfile({ state, ix = 50 }: { state: FabState; ix?: number
       >
         {[15, 17, 19, 21].map((l) => (
           <g key={l}>
-            <line x1={M.l} x2={W - M.r} y1={Y(10 ** l)} y2={Y(10 ** l)} stroke="#334155" strokeWidth={0.5} />
-            <text x={M.l - 4} y={Y(10 ** l) + 3} fontSize={8} fill="#94a3b8" textAnchor="end">
+            <line x1={M.l} x2={W - M.r} y1={Y(10 ** l)} y2={Y(10 ** l)} stroke="rgb(var(--border))" strokeWidth={0.5} />
+            <text x={M.l - 4} y={Y(10 ** l) + 3} fontSize={8} fill="rgb(var(--muted-foreground))" textAnchor="end">
               10{sup(l)}
             </text>
           </g>
         ))}
         {[0, 100, 200, 300].map((d) => (
-          <text key={d} x={X(d)} y={H - M.b + 11} fontSize={8} fill="#94a3b8" textAnchor="middle">
+          <text key={d} x={X(d)} y={H - M.b + 11} fontSize={8} fill="rgb(var(--muted-foreground))" textAnchor="middle">
             {d}
           </text>
         ))}
-        <text x={(M.l + W - M.r) / 2} y={H - 4} fontSize={8} fill="#94a3b8" textAnchor="middle">
+        <text x={(M.l + W - M.r) / 2} y={H - 4} fontSize={8} fill="rgb(var(--muted-foreground))" textAnchor="middle">
           Depth below the surface (nm)
         </text>
-        <text x={8} y={M.t + 4} fontSize={8} fill="#94a3b8">
+        <text x={8} y={M.t + 4} fontSize={8} fill="rgb(var(--muted-foreground))">
           cm⁻³
         </text>
         <path d={path(acceptors)} fill="none" stroke={ACCEPTOR} strokeWidth={2} />
         {hasDonors && <path d={path(donors)} fill="none" stroke={DONOR} strokeWidth={2} />}
         {xj > 0 && (
           <g>
-            <line x1={X(xj)} x2={X(xj)} y1={M.t} y2={H - M.b} stroke="#e2e8f0" strokeDasharray="3 3" strokeWidth={1} />
-            <text x={X(xj) + 3} y={M.t + 9} fontSize={8} fill="#e2e8f0">
+            <line x1={X(xj)} x2={X(xj)} y1={M.t} y2={H - M.b} stroke="rgb(var(--foreground))" strokeDasharray="3 3" strokeWidth={1} />
+            <text x={X(xj) + 3} y={M.t + 9} fontSize={8} fill="rgb(var(--foreground))">
               junction {xj.toFixed(0)} nm
             </text>
           </g>
         )}
         {hover !== null && (
           <g>
-            <line x1={X(depths[hover])} x2={X(depths[hover])} y1={M.t} y2={H - M.b} stroke="#94a3b8" strokeWidth={0.75} />
-            {hasDonors && <circle cx={X(depths[hover])} cy={Y(donors[hover])} r={3} fill={DONOR} stroke="#020617" strokeWidth={1.5} />}
-            <circle cx={X(depths[hover])} cy={Y(acceptors[hover])} r={3} fill={ACCEPTOR} stroke="#020617" strokeWidth={1.5} />
+            <line x1={X(depths[hover])} x2={X(depths[hover])} y1={M.t} y2={H - M.b} stroke="rgb(var(--muted-foreground))" strokeWidth={0.75} />
+            {hasDonors && <circle cx={X(depths[hover])} cy={Y(donors[hover])} r={3} fill={DONOR} stroke="rgb(var(--card))" strokeWidth={1.5} />}
+            <circle cx={X(depths[hover])} cy={Y(acceptors[hover])} r={3} fill={ACCEPTOR} stroke="rgb(var(--card))" strokeWidth={1.5} />
           </g>
         )}
       </svg>
-      <ul className="flex flex-wrap gap-x-3 text-[11px] text-slate-300">
+      <ul className="flex flex-wrap gap-x-3 text-[11px] text-foreground/85">
         {hasDonors && (
           <li className="flex items-center gap-1">
             <span className="inline-block h-0.5 w-4" style={{ background: DONOR }} />
@@ -94,7 +96,7 @@ export function DopingProfile({ state, ix = 50 }: { state: FabState; ix?: number
           Acceptors (boron, p-type)
         </li>
       </ul>
-      <p className="text-[11px] text-slate-400" aria-live="polite">
+      <p className="text-[11px] text-muted-foreground" aria-live="polite">
         {hover !== null ? `At ${depths[hover].toFixed(0)} nm: donors ${fmt(donors[hover])}, acceptors ${fmt(acceptors[hover])} cm⁻³` : "Point at the chart to read values. Where the blue line is above the amber one the silicon is n-type."}
       </p>
     </figure>

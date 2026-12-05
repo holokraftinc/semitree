@@ -17,13 +17,25 @@ export const ELECTRONICS_SECTION: LabSection = { title: "Electronics lab", hub: 
 export function LabNav({ current, note, section = ELECTRONICS_SECTION }: { current: ElectronicsLabId | (string & {}); note?: string; section?: LabSection }) {
   return (
     <>
-      <header className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-800 bg-slate-950 px-3 py-1.5 text-slate-200">
+      <header className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-background px-3 py-1.5 text-foreground">
+        {/* R1 (2026-12-05): no second wordmark under the site header; the strip names the lab group instead.
         <Link href={section.hub} className="flex shrink-0 items-baseline gap-1.5 text-sm font-semibold">
           <span>
-            Semi<span className="text-teal-400">tree</span>
+            Semi<span className="text-brand">tree</span>
           </span>
-          <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500">{section.title}</span>
-        </Link>
+          <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{section.title}</span>
+        </Link> */}
+        <span className="flex shrink-0 items-baseline gap-1.5">
+          <Link href="/lab/" className="rounded-sm text-[11px] font-semibold uppercase tracking-[0.18em] text-brand hover:underline">
+            3D Labs
+          </Link>
+          <span className="text-muted-foreground" aria-hidden>
+            /
+          </span>
+          <Link href={section.hub} className="rounded-sm text-sm font-semibold text-foreground hover:text-brand">
+            {section.title}
+          </Link>
+        </span>
         <nav aria-label={section.title} className="-mx-1 flex min-w-0 flex-1 gap-1 overflow-x-auto px-1">
           {section.labs.map((l) => (
             <Link
@@ -32,15 +44,15 @@ export function LabNav({ current, note, section = ELECTRONICS_SECTION }: { curre
               aria-current={l.id === current ? "page" : undefined}
               className={cn(
                 "shrink-0 rounded-md px-2 py-1 text-xs",
-                l.id === current ? "bg-teal-500/20 font-semibold text-teal-100" : "text-slate-400 hover:bg-slate-800 hover:text-slate-200",
+                l.id === current ? "bg-brand/10 font-semibold text-brand" : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              <span className="mr-1 text-slate-500">{l.n}</span>
+              <span className="mr-1 text-muted-foreground">{l.n}</span>
               {l.short}
             </Link>
           ))}
         </nav>
-        {note && <p className="hidden max-w-xs text-[11px] leading-tight text-amber-200/80 xl:block">{note}</p>}
+        {note && <p className="hidden max-w-xs text-[11px] leading-tight text-warning/80 xl:block">{note}</p>}
       </header>
       <LessonBanner />
     </>
@@ -49,5 +61,5 @@ export function LabNav({ current, note, section = ELECTRONICS_SECTION }: { curre
 
 /** Section heading used in lab side panels. */
 export function PanelHeading({ children }: { children: React.ReactNode }) {
-  return <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{children}</h2>;
+  return <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{children}</h2>;
 }

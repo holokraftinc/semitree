@@ -2,9 +2,11 @@
   "name": "semitree",
   "version": "0.1.0",
   "private": true,
-  "description": "Semitree \u2014 a practical microfluidics platform: Tools, Learn, and Hub. Learn \u2192 Calculate \u2192 Understand \u2192 Apply.",
+  "description": "Semitree — a practical microfluidics platform: Tools, Learn, and Hub. Learn → Calculate → Understand → Apply.",
   "scripts": {
+    "predev": "node scripts/copy-three-decoders.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-three-decoders.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
@@ -21,7 +23,7 @@
     "db:test": "bash scripts/db/test-local.sh",
     "e2e:accounts": "node scripts/e2e/accounts.e2e.cjs",
     "e2e:library": "node scripts/e2e/library-notes.e2e.cjs",
-    "build:accounts-e2e": "NEXT_PUBLIC_ACCOUNTS_ENABLED=true NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54398 NEXT_PUBLIC_SUPABASE_ANON_KEY=e2e-anon-key NEXT_PUBLIC_LAB_ENABLED=true next build"
+    "build:accounts-e2e": "node scripts/copy-three-decoders.mjs && NEXT_PUBLIC_ACCOUNTS_ENABLED=true NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54398 NEXT_PUBLIC_SUPABASE_ANON_KEY=e2e-anon-key NEXT_PUBLIC_LAB_ENABLED=true next build"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",

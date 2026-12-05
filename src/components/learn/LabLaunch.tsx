@@ -43,18 +43,18 @@ export function LessonBanner({ launch }: { launch?: Launch }) {
   const from = l.context.from;
   if (!from || !open) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-teal-900/60 bg-teal-950/70 px-3 py-1.5 text-xs text-teal-50" role="note" data-testid="lesson-banner">
-      <span className="font-semibold text-teal-300">From the lesson{l.context.title ? `: ${l.context.title}` : ""}</span>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-brand/20 bg-brand/5 px-3 py-1.5 text-xs text-foreground" role="note" data-testid="lesson-banner">
+      <span className="font-semibold text-brand">From the lesson{l.context.title ? `: ${l.context.title}` : ""}</span>
       {l.context.task && (
-        <span className="min-w-0 flex-1 text-teal-100/90" data-testid="lesson-task">
-          <span className="text-teal-400">Try this:</span> {l.context.task}
+        <span className="min-w-0 flex-1 text-foreground/85" data-testid="lesson-task">
+          <span className="font-medium text-brand">Try this:</span> {l.context.task}
         </span>
       )}
       <span className="ml-auto flex shrink-0 gap-2">
-        <Link href={lessonHref(from)} className="rounded-md bg-teal-500/20 px-2 py-0.5 font-medium text-teal-100 hover:bg-teal-500/30" data-testid="back-to-lesson">
+        <Link href={lessonHref(from)} className="rounded-md bg-brand/10 px-2 py-0.5 font-medium text-brand hover:bg-brand/15" data-testid="back-to-lesson">
           ‹ Back to the lesson
         </Link>
-        <button type="button" onClick={() => setOpen(false)} className="rounded-md px-1.5 text-teal-300 hover:bg-teal-500/20" aria-label="Hide the lesson note">
+        <button type="button" onClick={() => setOpen(false)} className="rounded-md px-1.5 text-brand hover:bg-brand/10" aria-label="Hide the lesson note">
           ×
         </button>
       </span>

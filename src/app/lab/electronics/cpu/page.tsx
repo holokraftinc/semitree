@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function CpuLabPage() {
   if (!LAB_ENABLED) notFound();
   return (
-    <div className="bg-[#070b14]">
+    <div className="bg-background">
       <h1 className="sr-only">CPU architecture explorer</h1>
       <CpuExplorerLoader />
     </div>

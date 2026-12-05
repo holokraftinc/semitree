@@ -74,11 +74,11 @@ export function StatePanel() {
         onChange={(e) => setText(e.target.value)}
         spellCheck={false}
         placeholder="Exported JSON appears here. Paste an exploration and press Import."
-        className="h-40 w-full resize-y rounded-md border border-slate-700 bg-slate-950/80 p-2 font-mono text-[11px] text-slate-200"
+        className="h-40 w-full resize-y rounded-md border border-border bg-background/80 p-2 font-mono text-[11px] text-foreground"
       />
       <LabButton onClick={() => doImport(text)} disabled={!text.trim()}>Import</LabButton>
       {message && (
-        <p role="status" className={message.ok ? "text-xs text-teal-300" : "text-xs text-rose-300"}>
+        <p role="status" className={message.ok ? "text-xs text-brand" : "text-xs text-danger"}>
           {message.text}
         </p>
       )}

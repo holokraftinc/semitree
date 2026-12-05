@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function WaferExplorerPage() {
   if (!LAB_ENABLED) notFound();
   return (
-    <div className="bg-[#070b14]">
+    <div className="bg-background">
       <h1 className="sr-only">Wafer explorer</h1>
       <WaferExplorerLoader />
     </div>

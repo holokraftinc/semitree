@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createEngine, EngineViewport, getModel, type Engine } from "@/three";
+import { useLabTheme } from "@/components/lab/useLabTheme";
 
 /** Ids of a component's parents, nearest first. */
 export function ancestorsOf(modelId: string, id: string): string[] {
@@ -38,10 +39,12 @@ export default function ModelPick({
       }),
     [engine, modelId, onPick, disabled],
   );
+  const labTheme = useLabTheme();
   return (
     <div className="h-72 overflow-hidden rounded-lg border border-slate-800 bg-slate-950 sm:h-80" data-testid="model-pick">
       <EngineViewport
         engine={engine}
+        theme={labTheme}
         modelId={modelId}
         debug
         className="relative h-full w-full"

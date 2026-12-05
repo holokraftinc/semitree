@@ -223,7 +223,7 @@ async function settle(page) {
 
   await step("cutaway clips the model", async () => {
     await page.getByRole("radio", { name: "Solid" }).click();
-    await page.getByRole("checkbox", { name: "Cross-section" }).check();
+    await page.getByRole("checkbox", { name: "Cut the model open" }).check();
     await page.waitForTimeout(200);
     const planes = await ev(page, (e) => { const c = [...e.scene.components.values()].find((c) => c.meshes.length); return c.meshes[0].mesh.material.clippingPlanes?.length ?? 0; });
     assert(planes === 1, "no clipping plane on materials");
@@ -231,11 +231,31 @@ async function settle(page) {
   });
   if (shots) await page.screenshot({ path: path.join(shots, "05-cutaway.png") });
 
+  await step("cross-section keeps only a slab (two planes), thickness adjustable", async () => {
+    await page.getByRole("radio", { name: "Cross-section" }).click();
+    await page.waitForTimeout(200);
+    const r = await ev(page, (e) => {
+      const c = [...e.scene.components.values()].find((c) => c.meshes.length);
+      const planes = c.meshes[0].mesh.material.clippingPlanes ?? [];
+      const b = e.scene.restBounds, cut = e.store.getState().visualization.cutaway;
+      const mid = b.min[cut.axis] + (b.max[cut.axis] - b.min[cut.axis]) * cut.offset;
+      const pt = { x: 0, y: 0, z: 0 };
+      const keep = (v) => { const p = { ...pt, [cut.axis]: v }; return planes.every((pl) => pl.normal.x * p.x + pl.normal.y * p.y + pl.normal.z * p.z + pl.constant >= 0); };
+      return { n: planes.length, centre: keep(mid), outside: keep(b.max[cut.axis]) || keep(b.min[cut.axis]) };
+    });
+    assert(r.n === 2 && r.centre && !r.outside, JSON.stringify(r));
+    await page.locator("#cut-thickness").fill("0.3");
+    const t = await ev(page, (e) => e.store.getState().visualization.cutaway.thickness);
+    assert(Math.abs(t - 0.3) < 1e-6, `thickness ${t}`);
+    return "slab around the cut kept, both ends removed, thickness 30%";
+  });
+  if (shots) await page.screenshot({ path: path.join(shots, "05b-section.png") });
+
   await step("export the complete exploration state", async () => {
     await page.getByRole("tab", { name: "State" }).click();
     const json = await ev(page, (e) => e.api.exportJSON());
     const s = JSON.parse(json);
-    assert(s.format === "semitree.exploration" && s.version === 1, "wrong format");
+    assert(s.format === "semitree.exploration" && s.version === 2, "wrong format");
     for (const k of ["model", "camera", "selection", "layers", "animation", "visualization"]) assert(k in s, `missing ${k}`);
     assert(s.visualization.cutaway.enabled === true, "cutaway not in export");
     return `${json.length} bytes, all six sections, cutaway recorded`;
@@ -248,6 +268,28 @@ async function settle(page) {
     const st = await ev(page, (e) => ({ mode: e.store.getState().visualization.mode, cut: e.store.getState().visualization.cutaway.enabled }));
     assert(r.ok && st.mode === "solid" && st.cut === true, JSON.stringify({ r, st }));
     return "mode and cutaway restored";
+  });
+
+  await step("export v2: separated layers, section style and lesson step are saved", async () => {
+    await ev(page, (e) => { const s = e.store.getState(); s.setLayerExplosion(e.scene.definition.layers[0].id, 1); s.setLesson("semi:flip-chip", 2); });
+    const s = await ev(page, (e) => e.api.exportState());
+    assert(s.version === 2, `version ${s.version}`);
+    assert(Object.keys(s.animation.layerExplosion).length === 1, "layer separation missing");
+    assert(s.visualization.cutaway.style === "section", "section style missing");
+    assert(s.lesson.lessonId === "semi:flip-chip" && s.lesson.step === 2, "lesson step missing");
+    await ev(page, (e) => { e.store.getState().resetExplosion(); e.store.getState().setLesson(null); });
+    return "layerExplosion, explosionDuration, cutaway.style/thickness and lesson exported";
+  });
+
+  await step("an older v1 file still imports (upgraded, with a note)", async () => {
+    const v2 = await ev(page, (e) => e.api.exportState());
+    const v1 = { ...v2, version: 1, animation: { explosion: 0.25, electronFlow: false }, visualization: { ...v2.visualization, cutaway: { enabled: false, axis: "x", offset: 0.5, flip: false } } };
+    delete v1.lesson;
+    const r = await ev(page, (e, s) => e.api.importState(JSON.stringify(s)), v1);
+    const st = await ev(page, (e) => ({ ex: e.store.getState().animation.explosion, style: e.store.getState().visualization.cutaway.style }));
+    assert(r.ok && r.warnings.some((w) => w.includes("v1")) && st.ex === 0.25 && st.style === "cut", JSON.stringify({ r, st }));
+    await ev(page, (e) => e.store.getState().resetExplosion());
+    return `imported, note: "${r.warnings[0]}"`;
   });
 
   await step("load the GLB model (FinFET) and switch back", async () => {
@@ -274,6 +316,65 @@ async function settle(page) {
     const geo = counts.map((c) => c.geometries), prog = counts.map((c) => c.programs);
     assert(geo[3] <= geo[1] && prog[3] <= prog[1] + 2, `geometries ${geo.join("→")}, programs ${prog.join("→")}`);
     return `geometries ${geo.join(" → ")}, shader programs ${prog.join(" → ")}`;
+  });
+
+  await step("separate a single layer while the rest stays assembled", async () => {
+    await page.locator("#engine-model").selectOption("flip-chip-bga");
+    await waitLoaded(page, "flip-chip-bga");
+    await page.getByRole("tab", { name: "Layers" }).click();
+    const layer = await ev(page, (e) => { const d = e.scene.definition; const l = d.layers.find((l) => d.components.some((c) => c.layerId === l.id && c.explode.distance > 0 && c.parentId === null)); return { id: l.id, name: l.name }; });
+    await page.getByRole("button", { name: `Separate ${layer.name}` }).click();
+    await page.waitForFunction(() => !window.__semitreeEngine.internal.layerExplosion.animating, null, { timeout: 8000 });
+    await page.waitForTimeout(200);
+    const r = await ev(page, (e, layerId) => {
+      let inLayer = 0, others = 0;
+      for (const c of e.scene.components.values()) {
+        if (c.meta.parentId !== null) continue;
+        const d = c.node.position.distanceTo(c.restPosition);
+        if (c.meta.layerId === layerId) inLayer = Math.max(inLayer, d);
+        else others = Math.max(others, d);
+      }
+      return { inLayer, others, global: e.store.getState().animation.explosion };
+    }, layer.id);
+    assert(r.inLayer > 0 && r.others < 1e-6 && r.global === 0, JSON.stringify(r));
+    await page.getByRole("button", { name: "Put layers back" }).click();
+    await page.waitForFunction(() => !window.__semitreeEngine.internal.layerExplosion.animating, null, { timeout: 8000 });
+    await page.waitForTimeout(200);
+    const back = await ev(page, () => [...window.__semitreeEngine.scene.components.values()].every((c) => c.node.position.distanceTo(c.restPosition) < 1e-6));
+    assert(back, "layer did not go back");
+    return `"${layer.name}" moved ${r.inLayer.toFixed(2)} units, others stayed, then it went back`;
+  });
+
+  await step("info panel: five tabs, beginner and engineering explanations, lesson links", async () => {
+    await page.locator("#engine-model").selectOption("processor-package");
+    await waitLoaded(page, "processor-package");
+    await ev(page, (e) => e.api.select("compute-die"));
+    const panel = page.getByTestId("info-panel");
+    await panel.waitFor({ timeout: 3000 });
+    const tabs = await panel.getByRole("tab").allInnerTexts();
+    assert(["Overview", "Structure", "Specifications", "How It Works", "Related"].every((t) => tabs.includes(t)), tabs.join(","));
+    const beginner = await panel.getByTestId("explanation").innerText();
+    await panel.getByRole("radio", { name: "Engineering" }).click();
+    const engineering = await panel.getByTestId("explanation").innerText();
+    assert(beginner && engineering && beginner !== engineering, "explanation did not change");
+    await panel.getByRole("tab", { name: "Specifications" }).click();
+    await panel.getByTestId("specs").waitFor();
+    await panel.getByRole("tab", { name: "Related" }).click();
+    const links = await panel.getByTestId("related").locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+    assert(links.some((h) => h.startsWith("/semiconductors/learn/")), `no lesson link: ${links}`);
+    await panel.getByRole("tab", { name: "Overview" }).click();
+    return `${tabs.length} tabs, mode switch changes the text, ${links.length} learning links`;
+  });
+  if (shots) await page.screenshot({ path: path.join(shots, "08-info-tabs.png") });
+
+  await step("annotations: labels and measurement markers appear", async () => {
+    await ev(page, (e) => { e.api.select(null); e.store.getState().setLabels(true); e.store.getState().setMeasurements(true); });
+    await settle(page);
+    const n = await page.evaluate(() => ({ labels: document.querySelectorAll("[data-component-label]").length, measures: document.querySelectorAll("[data-measurement]").length }));
+    assert(n.labels > 0 && n.measures > 0, JSON.stringify(n));
+    if (shots) await page.screenshot({ path: path.join(shots, "09-annotations.png") });
+    await ev(page, (e) => { e.store.getState().setLabels(false); e.store.getState().setMeasurements(false); });
+    return `${n.labels} labels, ${n.measures} measurements`;
   });
 
   await step("keyboard shortcuts (X, E, Esc)", async () => {

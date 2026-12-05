@@ -39,6 +39,11 @@
   --warning: 180 83 9; /* amber-700 */
   --danger: 185 28 28; /* red-700 */
   --info: 29 78 216; /* blue-700 */
+
+  /* 3D lab scene (read by src/components/lab/useLabTheme.ts and passed to the engine) */
+  --lab-canvas: 248 250 252; /* slate-50 */
+  --lab-grid: 226 232 240; /* slate-200 */
+  --lab-grid-section: 203 213 225; /* slate-300 */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -61,6 +66,10 @@
     --warning: 251 191 36; /* amber-400 */
     --danger: 248 113 113; /* red-400 */
     --info: 96 165 250; /* blue-400 */
+
+    --lab-canvas: 15 23 42; /* slate-900, same as the page */
+    --lab-grid: 30 41 59; /* slate-800 */
+    --lab-grid-section: 51 65 85; /* slate-700 */
   }
 }
 

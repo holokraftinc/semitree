@@ -98,19 +98,19 @@ export function NotesPanel({
   };
 
   const chip = "rounded-md border px-2 py-0.5 text-[11px]";
-  const chipOn = "border-teal-400/70 bg-teal-500/20 text-teal-100";
-  const chipOff = "border-slate-700 text-slate-300 hover:bg-slate-800";
+  const chipOn = "border-brand/70 bg-brand/10 text-brand";
+  const chipOff = "border-border text-foreground/85 hover:bg-muted";
 
   return (
     <section
-      className="pointer-events-auto absolute bottom-2 right-2 top-2 z-20 flex w-[min(22rem,calc(100%-1rem))] flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-900 text-slate-200 shadow-2xl backdrop-blur"
+      className="pointer-events-auto absolute bottom-2 right-2 top-2 z-20 flex w-[min(22rem,calc(100%-1rem))] flex-col overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-2xl backdrop-blur"
       aria-label="Notes"
       data-testid="notes-panel"
     >
-      <header className="flex items-center gap-2 border-b border-slate-800 px-3 py-2">
+      <header className="flex items-center gap-2 border-b border-border px-3 py-2">
         <h2 className="text-sm font-semibold">My notes</h2>
-        <span className="truncate text-[11px] text-slate-400">{def?.name}</span>
-        <button type="button" className="ml-auto rounded px-1.5 text-slate-400 hover:text-slate-100" onClick={onClose} aria-label="Close notes">
+        <span className="truncate text-[11px] text-muted-foreground">{def?.name}</span>
+        <button type="button" className="ml-auto rounded px-1.5 text-muted-foreground hover:text-foreground" onClick={onClose} aria-label="Close notes">
           ✕
         </button>
       </header>
@@ -118,20 +118,20 @@ export function NotesPanel({
       {!signedIn ? (
         <div className="space-y-3 p-3 text-sm">
           <p>Sign in to write notes on this chip and its parts. Your notes are private and are saved to your account as you type.</p>
-          <button type="button" onClick={onSignIn} className="rounded-md bg-teal-500 px-3 py-1.5 font-medium text-slate-950 hover:bg-teal-400" data-testid="notes-sign-in">
+          <button type="button" onClick={onSignIn} className="rounded-md bg-brand px-3 py-1.5 font-medium text-brand-foreground hover:bg-brand" data-testid="notes-sign-in">
             Sign in to take notes
           </button>
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="space-y-2 border-b border-slate-800 p-3">
+          <div className="space-y-2 border-b border-border p-3">
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search notes"
               aria-label="Search notes"
-              className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-xs outline-none focus:border-teal-500"
+              className="w-full rounded-md border border-border bg-background px-2 py-1 text-xs outline-none focus:border-brand"
               data-testid="notes-search"
             />
             <div className="flex flex-wrap gap-1" role="group" aria-label="Show">
@@ -152,12 +152,12 @@ export function NotesPanel({
             </div>
             {editing !== "new" && (
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                <label className="flex items-center gap-1 text-slate-400">
+                <label className="flex items-center gap-1 text-muted-foreground">
                   New note on
                   <select
                     value={attach === "part" && !selectedId ? "chip" : attach}
                     onChange={(e) => setAttach(e.target.value as AttachTo)}
-                    className="rounded border border-slate-700 bg-slate-950 px-1 py-0.5 text-slate-200"
+                    className="rounded border border-border bg-background px-1 py-0.5 text-foreground"
                     data-testid="notes-attach"
                   >
                     <option value="chip">the whole chip</option>
@@ -165,12 +165,12 @@ export function NotesPanel({
                     {lesson && <option value="lesson">this lesson</option>}
                   </select>
                 </label>
-                <button type="button" onClick={startNew} className="ml-auto rounded-md bg-teal-500 px-2 py-1 font-medium text-slate-950 hover:bg-teal-400" data-testid="notes-new">
+                <button type="button" onClick={startNew} className="ml-auto rounded-md bg-brand px-2 py-1 font-medium text-brand-foreground hover:bg-brand" data-testid="notes-new">
                   New note
                 </button>
               </div>
             )}
-            {!selectedId && <p className="text-[11px] text-slate-500">Select a part in the model to write a note about it.</p>}
+            {!selectedId && <p className="text-[11px] text-muted-foreground">Select a part in the model to write a note about it.</p>}
           </div>
 
           <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3" data-testid="notes-list">
@@ -190,15 +190,15 @@ export function NotesPanel({
               />
             )}
             {error && (
-              <p className="text-xs text-rose-300" role="alert">
+              <p className="text-xs text-danger" role="alert">
                 {error}{" "}
                 <button type="button" className="underline" onClick={() => void load()}>
                   Try again
                 </button>
               </p>
             )}
-            {notes === null && !error && <p className="text-xs text-slate-400">Loading your notes…</p>}
-            {notes && !here.length && editing !== "new" && <p className="text-xs text-slate-400">{query ? "No notes match your search." : "No notes here yet."}</p>}
+            {notes === null && !error && <p className="text-xs text-muted-foreground">Loading your notes…</p>}
+            {notes && !here.length && editing !== "new" && <p className="text-xs text-muted-foreground">{query ? "No notes match your search." : "No notes here yet."}</p>}
             {here.map((n) =>
               editing === n.id && db ? (
                 <NoteEditor
@@ -218,26 +218,26 @@ export function NotesPanel({
                   }}
                 />
               ) : (
-                <article key={n.id} className="rounded-lg border border-slate-700 bg-slate-950/60 p-2.5" data-testid="note-card">
+                <article key={n.id} className="rounded-lg border border-border bg-background/60 p-2.5" data-testid="note-card">
                   <div className="flex items-start gap-2">
                     <h3 className="min-w-0 flex-1 truncate text-sm font-medium">
-                      {n.is_pinned && <span className="mr-1 text-amber-300" aria-label="Pinned">●</span>}
+                      {n.is_pinned && <span className="mr-1 text-warning" aria-label="Pinned">●</span>}
                       {noteHeading(n)}
                     </h3>
-                    <button type="button" className="text-[11px] text-teal-300 hover:underline" onClick={() => setEditing(n.id)} data-testid="note-edit">
+                    <button type="button" className="text-[11px] text-brand hover:underline" onClick={() => setEditing(n.id)} data-testid="note-edit">
                       Edit
                     </button>
                   </div>
-                  <p className="mt-0.5 text-[10px] uppercase tracking-wide text-slate-500">{label(n)}</p>
-                  <div className="mt-1 line-clamp-4 text-slate-300">
+                  <p className="mt-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">{label(n)}</p>
+                  <div className="mt-1 line-clamp-4 text-foreground/85">
                     <Markdown source={n.content} className="text-xs" />
                   </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[10px] text-slate-500">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[10px] text-muted-foreground">
                     <span>Edited {formatWhen(n.updated_at)}</span>
                     {n.component_id && n.model_id === modelId && (
                       <button
                         type="button"
-                        className="text-teal-300 hover:underline"
+                        className="text-brand hover:underline"
                         onClick={() => {
                           api.select(n.component_id);
                           api.focusComponent(n.component_id!);
@@ -251,8 +251,8 @@ export function NotesPanel({
               ),
             )}
           </div>
-          <footer className="border-t border-slate-800 px-3 py-2 text-[11px] text-slate-400">
-            <Link href="/dashboard/notes/" className="text-teal-300 hover:underline">
+          <footer className="border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
+            <Link href="/dashboard/notes/" className="text-brand hover:underline">
               All my notes
             </Link>
             <span className="mx-1.5">·</span>Only you can see your notes.

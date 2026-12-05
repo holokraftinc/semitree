@@ -10,7 +10,11 @@ const FIDELITY: Record<Fidelity, string> = {
   computed: "Values computed from a named model",
 };
 
-/** Educational information panel for the selected component. */
+/**
+ * Educational information panel for the selected component (Phase 1).
+ * Superseded by ComponentInfoPanel (tabs + beginner/engineering) and no longer
+ * mounted; kept so it can be switched back on.
+ */
 export function InfoPanel() {
   const def = useModelDefinition();
   const api = useEngineApi();
@@ -28,27 +32,27 @@ export function InfoPanel() {
   return (
     <div className="space-y-3 text-xs" data-testid="info-panel">
       <div>
-        <p className="text-[11px] uppercase tracking-wider text-teal-300/80">{meta.category.replace("-", " ")}</p>
-        <h3 className="text-sm font-semibold text-slate-50">{meta.name}</h3>
+        <p className="text-[11px] uppercase tracking-wider text-brand/80">{meta.category.replace("-", " ")}</p>
+        <h3 className="text-sm font-semibold text-foreground">{meta.name}</h3>
       </div>
-      <p className="leading-relaxed text-slate-300">{meta.description}</p>
-      <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-slate-300">
-        <dt className="text-slate-500">Material</dt>
+      <p className="leading-relaxed text-foreground/85">{meta.description}</p>
+      <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-foreground/85">
+        <dt className="text-muted-foreground">Material</dt>
         <dd>
-          {mat.legend} <span className="text-slate-500">({mat.composition})</span>
+          {mat.legend} <span className="text-muted-foreground">({mat.composition})</span>
         </dd>
-        <dt className="text-slate-500">Layer</dt>
+        <dt className="text-muted-foreground">Layer</dt>
         <dd>{layer?.name}</dd>
         {meta.facts?.map((f) => (
           <div key={f.label} className="contents">
-            <dt className="text-slate-500">{f.label}</dt>
+            <dt className="text-muted-foreground">{f.label}</dt>
             <dd>{f.value}</dd>
           </div>
         ))}
         {meta.fidelity && (
           <>
-            <dt className="text-slate-500">Accuracy</dt>
-            <dd className="text-amber-200/90">{FIDELITY[meta.fidelity]}</dd>
+            <dt className="text-muted-foreground">Accuracy</dt>
+            <dd className="text-warning/90">{FIDELITY[meta.fidelity]}</dd>
           </>
         )}
       </dl>
@@ -56,17 +60,17 @@ export function InfoPanel() {
         <div className="space-y-1">
           {parent && (
             <p>
-              <span className="text-slate-500">Part of </span>
-              <button type="button" className="text-teal-300 underline-offset-2 hover:underline" onClick={() => a.select(parent.id)}>
+              <span className="text-muted-foreground">Part of </span>
+              <button type="button" className="text-brand underline-offset-2 hover:underline" onClick={() => a.select(parent.id)}>
                 {parent.name}
               </button>
             </p>
           )}
           {children.length > 0 && (
             <p className="flex flex-wrap gap-x-2 gap-y-1">
-              <span className="text-slate-500">Contains</span>
+              <span className="text-muted-foreground">Contains</span>
               {children.map((c) => (
-                <button key={c.id} type="button" className="text-teal-300 underline-offset-2 hover:underline" onClick={() => a.select(c.id)}>
+                <button key={c.id} type="button" className="text-brand underline-offset-2 hover:underline" onClick={() => a.select(c.id)}>
                   {c.name}
                 </button>
               ))}

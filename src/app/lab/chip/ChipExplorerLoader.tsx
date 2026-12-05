@@ -7,7 +7,7 @@ import type { ChipExploration } from "@/components/lab/chip/persistence";
 import type { SavedMeta } from "@/components/lab/chip/accountPersistence";
 
 const loading = () => (
-  <div className="grid h-[calc(100dvh-4rem)] min-h-[560px] place-items-center text-sm text-slate-400" role="status">
+  <div className="grid h-[calc(100dvh-4rem)] min-h-[560px] place-items-center text-sm text-muted-foreground" role="status">
     Loading the chip explorer…
   </div>
 );

@@ -25,7 +25,10 @@ export interface RegisteredModel {
   components: Map<string, ResolvedComponentMeta>;
 }
 
-const registry = new Map<string, RegisteredModel>();
+/** Shape of a lesson reference; whether it exists is checked by the learning tests (src/lib/learn). */
+export const LESSON_REF = /^(semi|learn|material|equipment):[a-z0-9-]+$/;
+
+const registry = new Map<string, Map<number, RegisteredModel>>();
 
 /** Validate a definition. Returns a list of problems (empty = valid). */
 export function validateDefinition(def: ModelDefinition): string[] {
@@ -86,6 +89,12 @@ export function validateDefinition(def: ModelDefinition): string[] {
   }
   for (const c of def.components) {
     for (const r of c.edu?.related ?? []) if (!ids.has(r)) problems.push(`Component "${c.id}" relates to unknown "${r}".`);
+    for (const r of c.content?.lessons ?? []) {
+      if (!LESSON_REF.test(r)) problems.push(`Component "${c.id}" has a malformed lesson ref "${r}".`);
+    }
+    for (const g of c.content?.glossary ?? []) {
+      if (!/^[a-z0-9-]+$/.test(g)) problems.push(`Component "${c.id}" has a malformed glossary id "${g}".`);
+    }
   }
   if (def.levels.length === 0) problems.push("A model needs at least one exploration level.");
   if (!def.supportedModes.includes("solid")) problems.push('Every model must support "solid" mode.');
@@ -99,20 +108,42 @@ export function resolveComponents(def: ModelDefinition): Map<string, ResolvedCom
   return map;
 }
 
+/**
+ * Versioned registry: every model id can hold several versions. The newest is
+ * the one loaded by default; older versions stay available so explorations
+ * saved against them can still be inspected (`getModel(id, version)`).
+ */
 export function registerModel(def: ModelDefinition): RegisteredModel {
   const problems = validateDefinition(def);
   if (problems.length) throw new Error(`Invalid model "${def.id}": ${problems.join(" ")}`);
+  if (!Number.isInteger(def.version) || def.version < 1) throw new Error(`Invalid model "${def.id}": version must be a positive integer.`);
   const entry = { definition: def, components: resolveComponents(def) };
-  registry.set(def.id, entry);
+  let versions = registry.get(def.id);
+  if (!versions) registry.set(def.id, (versions = new Map()));
+  versions.set(def.version, entry);
   return entry;
 }
 
-export function getModel(id: string): RegisteredModel | undefined {
-  return registry.get(id);
+/** The newest version of a model, or a specific version when given. */
+export function getModel(id: string, version?: number): RegisteredModel | undefined {
+  const versions = registry.get(id);
+  if (!versions) return undefined;
+  if (version !== undefined) return versions.get(version);
+  let best: RegisteredModel | undefined;
+  for (const e of versions.values()) if (!best || e.definition.version > best.definition.version) best = e;
+  return best;
 }
 
+/** Registered versions of a model, oldest first. */
+export function listModelVersions(id: string): number[] {
+  return [...(registry.get(id)?.keys() ?? [])].sort((a, b) => a - b);
+}
+
+/** Newest version of every model (optionally one category). */
 export function listModels(category?: ModelCategory): ModelDefinition[] {
-  return [...registry.values()].map((r) => r.definition).filter((d) => !category || d.category === category);
+  return [...registry.keys()]
+    .map((id) => getModel(id)!.definition)
+    .filter((d) => !category || d.category === category);
 }
 
 // Built-in models.

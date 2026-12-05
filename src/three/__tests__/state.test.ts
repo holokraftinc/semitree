@@ -60,6 +60,37 @@ describe("explorer store", () => {
   });
 });
 
+describe("explosion, section and lesson state", () => {
+  it("separates layers individually and assembles everything again", () => {
+    const store = loadedStore();
+    store.getState().setLayerExplosion("gate-stack", 1);
+    store.getState().setLayerExplosion("contacts", 0.5);
+    expect(store.getState().animation.layerExplosion).toEqual({ "gate-stack": 1, contacts: 0.5 });
+    store.getState().setLayerExplosion("contacts", 0);
+    expect(store.getState().animation.layerExplosion).toEqual({ "gate-stack": 1 });
+    store.getState().setExplosion(0.6);
+    store.getState().resetExplosion();
+    expect(store.getState().animation).toMatchObject({ explosion: 0, layerExplosion: {} });
+  });
+
+  it("clamps the section thickness", () => {
+    const store = loadedStore();
+    store.getState().setCutaway({ style: "section", thickness: 0 });
+    expect(store.getState().visualization.cutaway.thickness).toBe(0.01);
+    store.getState().setCutaway({ thickness: 7 });
+    expect(store.getState().visualization.cutaway.thickness).toBe(1);
+  });
+
+  it("keeps the lesson step across model switches and drops a step without a lesson", () => {
+    const store = loadedStore();
+    store.getState().setLesson("semi:what-is-a-transistor", 2);
+    store.getState().beginModel(pkg);
+    expect(store.getState().lesson).toEqual({ lessonId: "semi:what-is-a-transistor", step: 2 });
+    store.getState().setLesson(null, 4);
+    expect(store.getState().lesson).toEqual({ lessonId: null, step: null });
+  });
+});
+
 describe("exploration export / import", () => {
   it("round-trips the full state", () => {
     const store = loadedStore();
@@ -85,9 +116,61 @@ describe("exploration export / import", () => {
     expect(data.layers.byId.substrate.opacity).toBeCloseTo(0.4);
     expect(data.animation.explosion).toBeCloseTo(0.7);
     expect(data.visualization.mode).toBe("xray");
-    expect(data.visualization.cutaway).toEqual({ enabled: true, axis: "z", offset: 0.3, flip: true });
+    expect(data.visualization.cutaway).toEqual({ enabled: true, axis: "z", offset: 0.3, flip: true, style: "cut", thickness: 0.12 });
     expect(data.visualization.hiddenComponentIds).toEqual(["fin-2"]);
     expect(data.camera).toMatchObject({ position: [1, 2, 3], target: [4, 5, 6], projection: "orthographic", zoom: 2.5 });
+  });
+
+  it("round-trips the v2 additions: separated layers, section, explosion duration, lesson step", () => {
+    const store = loadedStore();
+    const a = store.getState();
+    a.setLayerExplosion("gate-stack", 0.8);
+    a.setLayerExplosion("no-such-layer", 1);
+    a.setExplosionDuration(1.4);
+    a.setCutaway({ enabled: true, style: "section", thickness: 0.2, axis: "y", offset: 0.4 });
+    a.setLesson("learn:finfet-basics", 3);
+
+    const parsed = parseExploration(JSON.stringify(exportExploration(snapshot(store.getState()))));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.state.version).toBe(2);
+    expect(parsed.warnings).toEqual([]);
+    const { data, warnings } = explorationToData(parsed.state, finfet);
+    expect(warnings).toEqual([]);
+    expect(data.animation.layerExplosion).toEqual({ "gate-stack": 0.8 });
+    expect(data.animation.explosionDuration).toBeCloseTo(1.4);
+    expect(data.visualization.cutaway).toMatchObject({ style: "section", thickness: 0.2, axis: "y" });
+    expect(data.lesson).toEqual({ lessonId: "learn:finfet-basics", step: 3 });
+  });
+
+  it("migrates a v1 exploration to v2 with defaults and a warning", () => {
+    const store = loadedStore();
+    store.getState().setExplosion(0.5);
+    const v2 = exportExploration(snapshot(store.getState()));
+    // Rebuild the v1 shape: no explosion config, no section fields, no lesson.
+    const v1: Record<string, unknown> = {
+      ...v2,
+      version: 1,
+      animation: { explosion: 0.5, electronFlow: false },
+      visualization: { ...v2.visualization, cutaway: { enabled: false, axis: "x", offset: 0.5, flip: false } },
+    };
+    delete v1.lesson;
+    const r = parseExploration(JSON.stringify(v1));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.version).toBe(2);
+    expect(r.warnings).toEqual(["Upgraded from exploration format v1."]);
+    expect(r.state.animation).toEqual({ explosion: 0.5, explosionDuration: 0.9, layerExplosion: {}, electronFlow: false });
+    expect(r.state.visualization.cutaway).toMatchObject({ style: "cut", thickness: 0.12 });
+    expect(r.state.lesson).toEqual({ lessonId: null, step: null });
+  });
+
+  it("drops a separated layer the model no longer has, with a warning", () => {
+    const state = exportExploration(snapshot(loadedStore().getState()));
+    state.animation.layerExplosion = { ghost: 1, substrate: 0.5 };
+    const { data, warnings } = explorationToData(state, finfet);
+    expect(data.animation.layerExplosion).toEqual({ substrate: 0.5 });
+    expect(warnings).toEqual(['Unknown separated layer "ghost" ignored.']);
   });
 
   it("refuses to export with no model", () => {

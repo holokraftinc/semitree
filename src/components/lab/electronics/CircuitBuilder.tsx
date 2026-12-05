@@ -26,6 +26,9 @@ import { LabButton } from "../engine/ui";
 import { LabNav, PanelHeading } from "./LabNav";
 import { levelColor } from "./LogicSchematics";
 
+// eslint-disable-next-line no-restricted-syntax -- data colours: a lit lamp is yellow in both themes
+const LAMP_ON = { fill: "#fde68a", stroke: "#fbbf24", text: "#78350f" };
+
 const VIEW_W = 900, VIEW_H = 520, GRID = 20;
 const STORE_KEY = "semitree.circuit-builder.v1";
 
@@ -214,20 +217,20 @@ export function CircuitBuilder() {
   const outputs = circuit.parts.filter((p) => p.kind === "output");
 
   return (
-    <div className="flex min-h-[calc(100dvh-4rem)] flex-col bg-[#070b14] text-slate-200">
+    <div className="flex min-h-[calc(100dvh-4rem)] flex-col bg-background text-foreground">
       <LabNav current="circuits" note="Logic-level simulation of 0/1 signals: not an electrical (voltage, current, timing) simulator." />
       <div className="grid flex-1 lg:grid-cols-[15rem_minmax(0,1fr)_17rem]">
-        <aside className="space-y-4 border-b border-slate-800 p-3 lg:border-b-0 lg:border-r" aria-label="Parts and circuits">
+        <aside className="space-y-4 border-b border-border p-3 lg:border-b-0 lg:border-r" aria-label="Parts and circuits">
           <section>
             <PanelHeading>Start from</PanelHeading>
-            <select value={presetId} onChange={(e) => loadPreset(e.target.value)} aria-label="Circuit" className="w-full rounded-md border border-slate-600 bg-slate-800 px-2 py-1.5 text-xs text-slate-100" data-testid="preset-select">
+            <select value={presetId} onChange={(e) => loadPreset(e.target.value)} aria-label="Circuit" className="w-full rounded-md border border-border bg-muted px-2 py-1.5 text-xs text-foreground" data-testid="preset-select">
               {PRESETS.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
               ))}
             </select>
-            {preset && <p className="mt-1 text-[11px] text-slate-400">{preset.description}</p>}
+            {preset && <p className="mt-1 text-[11px] text-muted-foreground">{preset.description}</p>}
           </section>
           <section>
             <PanelHeading>Add a part</PanelHeading>
@@ -266,7 +269,7 @@ export function CircuitBuilder() {
               </LabButton>
             </div>
           </section>
-          <section className="space-y-1 text-[11px] text-slate-400">
+          <section className="space-y-1 text-[11px] text-muted-foreground">
             <PanelHeading>How to</PanelHeading>
             <p>Drag parts to move them. Click a switch to flip it.</p>
             <p>Click a part&apos;s output port (right), then an input port (left), to add a wire. Click a wire or part, then Delete, to remove it.</p>
@@ -274,10 +277,10 @@ export function CircuitBuilder() {
         </aside>
 
         <main className="min-w-0 p-3" aria-label="Circuit canvas">
-          <p className="mb-2 min-h-5 text-xs text-slate-300" role="status" aria-live="polite" data-testid="builder-message">
+          <p className="mb-2 min-h-5 text-xs text-foreground/85" role="status" aria-live="polite" data-testid="builder-message">
             {message ?? "Build a circuit, or pick one to start from."}
           </p>
-          <div className="overflow-x-auto rounded-lg border border-slate-800 bg-slate-950">
+          <div className="overflow-x-auto rounded-lg border border-border bg-background">
             <svg
               ref={svgRef}
               viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
@@ -297,7 +300,7 @@ export function CircuitBuilder() {
             >
               <defs>
                 <pattern id="grid" width={GRID} height={GRID} patternUnits="userSpaceOnUse">
-                  <circle cx={1} cy={1} r={1} fill="#1e293b" />
+                  <circle cx={1} cy={1} r={1} fill="rgb(var(--border))" />
                 </pattern>
               </defs>
               <rect width={VIEW_W} height={VIEW_H} fill="url(#grid)" />
@@ -319,7 +322,7 @@ export function CircuitBuilder() {
                 );
               })}
               {pending && pointer && partById.get(pending) && (
-                <line x1={partById.get(pending)!.x + PART_W} y1={partById.get(pending)!.y + PART_H / 2} x2={pointer[0]} y2={pointer[1]} stroke="#94a3b8" strokeDasharray="4 4" strokeWidth={2} pointerEvents="none" />
+                <line x1={partById.get(pending)!.x + PART_W} y1={partById.get(pending)!.y + PART_H / 2} x2={pointer[0]} y2={pointer[1]} stroke="rgb(var(--muted-foreground))" strokeDasharray="4 4" strokeWidth={2} pointerEvents="none" />
               )}
               {circuit.parts.map((p) => (
                 <PartView
@@ -338,19 +341,19 @@ export function CircuitBuilder() {
               ))}
             </svg>
           </div>
-          {!result.stable && <p className="mt-2 text-xs text-rose-300" role="alert">This circuit never settles: a signal keeps feeding back and flipping (an oscillator). Changing gates are shown as unknown (X).</p>}
+          {!result.stable && <p className="mt-2 text-xs text-danger" role="alert">This circuit never settles: a signal keeps feeding back and flipping (an oscillator). Changing gates are shown as unknown (X).</p>}
         </main>
 
-        <aside className="space-y-4 border-t border-slate-800 p-3 lg:border-l lg:border-t-0" aria-label="Outputs and truth table">
+        <aside className="space-y-4 border-t border-border p-3 lg:border-l lg:border-t-0" aria-label="Outputs and truth table">
           <section>
             <PanelHeading>Outputs</PanelHeading>
             {outputs.length === 0 ? (
-              <p className="text-xs text-slate-400">Add a lamp and wire it to see an output.</p>
+              <p className="text-xs text-muted-foreground">Add a lamp and wire it to see an output.</p>
             ) : (
               <ul className="space-y-1 text-xs">
                 {outputs.map((o) => (
                   <li key={o.id} className="flex items-center justify-between" data-testid={`output-${o.id}`}>
-                    <span className="text-slate-300">{o.label ?? "Lamp"}</span>
+                    <span className="text-foreground/85">{o.label ?? "Lamp"}</span>
                     <span className="font-mono font-semibold" style={{ color: levelColor(result.values[o.id]) }}>
                       {result.values[o.id] === "Z" ? "not connected" : String(result.values[o.id])}
                     </span>
@@ -362,10 +365,10 @@ export function CircuitBuilder() {
           <section>
             <PanelHeading>Truth table</PanelHeading>
             {cyclic ? (
-              <p className="text-xs text-slate-400">This circuit has feedback, so it can remember: its outputs depend on what happened before, not only on the switches now. A truth table can&apos;t describe it. Try the switches in sequence instead.</p>
+              <p className="text-xs text-muted-foreground">This circuit has feedback, so it can remember: its outputs depend on what happened before, not only on the switches now. A truth table can&apos;t describe it. Try the switches in sequence instead.</p>
             ) : table ? (
               <table className="w-full text-center font-mono text-xs" data-testid="circuit-truth-table">
-                <thead className="text-slate-400">
+                <thead className="text-muted-foreground">
                   <tr>
                     {table.inputs.map((i) => (
                       <th key={i.id} className="px-1 py-1 font-medium">
@@ -373,7 +376,7 @@ export function CircuitBuilder() {
                       </th>
                     ))}
                     {table.outputs.map((o) => (
-                      <th key={o.id} className="px-1 py-1 font-medium text-teal-200/80">
+                      <th key={o.id} className="px-1 py-1 font-medium text-brand/80">
                         {o.label ?? "Out"}
                       </th>
                     ))}
@@ -383,7 +386,7 @@ export function CircuitBuilder() {
                   {table.rows.map((r) => {
                     const current = table.inputs.every((i, k) => (circuit.parts.find((p) => p.id === i.id)?.value ?? 0) === r.in[k]);
                     return (
-                      <tr key={r.in.join("")} className={current ? "bg-teal-500/15 text-teal-50" : "text-slate-300"} aria-current={current ? "true" : undefined}>
+                      <tr key={r.in.join("")} className={current ? "bg-brand/15 text-brand" : "text-foreground/85"} aria-current={current ? "true" : undefined}>
                         {r.in.map((v, k) => (
                           <td key={k} className="py-0.5">
                             {v}
@@ -400,10 +403,10 @@ export function CircuitBuilder() {
                 </tbody>
               </table>
             ) : (
-              <p className="text-xs text-slate-400">Shown for circuits with 1 to 4 switches and at least one lamp.</p>
+              <p className="text-xs text-muted-foreground">Shown for circuits with 1 to 4 switches and at least one lamp.</p>
             )}
           </section>
-          <p className="rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] text-amber-100/90">
+          <p className="rounded-md border border-warning/30 bg-warning/10 p-2 text-[11px] text-warning/90">
             Supported: switches, lamps and the seven logic gates, with feedback for latches. Each wire carries 0, 1 or unknown (X); there are no voltages, currents, resistors or timing, so this is a logic simulator, not an electrical circuit simulator.
           </p>
         </aside>
@@ -443,8 +446,8 @@ function PartView({
         width={PART_W}
         height={PART_H}
         rx={8}
-        fill={part.kind === "input" ? (lit ? "#134e4a" : "#1e293b") : part.kind === "output" ? "#0f172a" : "#111827"}
-        stroke={selected ? "#2dd4bf" : "#475569"}
+        fill={part.kind === "input" ? (lit ? "rgb(var(--brand) / 0.2)" : "rgb(var(--border))") : part.kind === "output" ? "rgb(var(--card))" : "rgb(var(--muted))"}
+        stroke={selected ? "rgb(var(--brand))" : "rgb(var(--muted-foreground) / 0.7)"}
         strokeWidth={selected ? 2.5 : 1.5}
         className="cursor-grab"
         tabIndex={0}
@@ -462,11 +465,11 @@ function PartView({
       />
       {part.kind === "input" && (
         <g pointerEvents="none">
-          <text x={12} y={22} fontSize={12} fill="#e2e8f0" fontWeight={600}>
+          <text x={12} y={22} fontSize={12} fill="rgb(var(--foreground))" fontWeight={600}>
             {part.label}
           </text>
-          <rect x={12} y={30} width={34} height={16} rx={8} fill={lit ? "#2dd4bf" : "#334155"} />
-          <circle cx={lit ? 38 : 20} cy={38} r={6} fill="#f8fafc" />
+          <rect x={12} y={30} width={34} height={16} rx={8} fill={lit ? "rgb(var(--brand))" : "rgb(var(--border))"} />
+          <circle cx={lit ? 38 : 20} cy={38} r={6} fill="rgb(var(--card))" />
           <text x={56} y={43} fontSize={14} fill={levelColor(value)} fontFamily="ui-monospace, monospace" fontWeight={700}>
             {part.value ?? 0}
           </text>
@@ -474,18 +477,18 @@ function PartView({
       )}
       {part.kind === "output" && (
         <g pointerEvents="none">
-          <circle cx={PART_W / 2 + 6} cy={PART_H / 2} r={15} fill={lit ? "#fde68a" : "#1f2937"} stroke={lit ? "#fbbf24" : "#475569"} strokeWidth={2} style={lit ? { filter: "drop-shadow(0 0 8px rgba(251,191,36,0.8))" } : undefined} />
-          <text x={PART_W / 2 + 6} y={PART_H / 2 + 4} fontSize={11} textAnchor="middle" fill={lit ? "#78350f" : "#94a3b8"} fontFamily="ui-monospace, monospace" fontWeight={700}>
+          <circle cx={PART_W / 2 + 6} cy={PART_H / 2} r={15} fill={lit ? LAMP_ON.fill : "rgb(var(--muted))"} stroke={lit ? LAMP_ON.stroke : "rgb(var(--muted-foreground) / 0.7)"} strokeWidth={2} style={lit ? { filter: "drop-shadow(0 0 8px rgba(251,191,36,0.8))" } : undefined} />
+          <text x={PART_W / 2 + 6} y={PART_H / 2 + 4} fontSize={11} textAnchor="middle" fill={lit ? LAMP_ON.text : "rgb(var(--muted-foreground))"} fontFamily="ui-monospace, monospace" fontWeight={700}>
             {value === "Z" ? "–" : String(value)}
           </text>
-          <text x={PART_W / 2 + 6} y={PART_H - 3} fontSize={9} textAnchor="middle" fill="#94a3b8">
+          <text x={PART_W / 2 + 6} y={PART_H - 3} fontSize={9} textAnchor="middle" fill="rgb(var(--muted-foreground))">
             {part.label}
           </text>
         </g>
       )}
       {part.kind !== "input" && part.kind !== "output" && (
         <g pointerEvents="none">
-          <text x={PART_W / 2} y={PART_H / 2 + 5} fontSize={14} textAnchor="middle" fill="#e2e8f0" fontWeight={700}>
+          <text x={PART_W / 2} y={PART_H / 2 + 5} fontSize={14} textAnchor="middle" fill="rgb(var(--foreground))" fontWeight={700}>
             {part.kind}
           </text>
         </g>
@@ -498,8 +501,8 @@ function PartView({
             cx={x}
             cy={y}
             r={7}
-            fill={pending ? "#0f766e" : "#0f172a"}
-            stroke={pending ? "#5eead4" : "#94a3b8"}
+            fill={pending ? "rgb(var(--brand) / 0.25)" : "rgb(var(--card))"}
+            stroke={pending ? "rgb(var(--brand))" : "rgb(var(--muted-foreground))"}
             strokeWidth={2}
             className="cursor-pointer"
             role="button"
@@ -519,8 +522,8 @@ function PartView({
           cx={outputPortPos()[0]}
           cy={outputPortPos()[1]}
           r={7}
-          fill={pending === part.id ? "#2dd4bf" : levelColor(value)}
-          stroke="#e2e8f0"
+          fill={pending === part.id ? "rgb(var(--brand))" : levelColor(value)}
+          stroke="rgb(var(--foreground))"
           strokeWidth={2}
           className={cn("cursor-crosshair")}
           role="button"

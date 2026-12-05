@@ -20,12 +20,13 @@ export function MainNav() {
           const active =
             pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
-            <li key={item.href}>
+            // The wordmark is the home link at every width; the explicit Home item joins it from xl, where there is room.
+            <li key={item.href} className={item.href === "/" ? "hidden xl:block" : undefined}>
               <Link
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "rounded-md px-2.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium transition-colors xl:px-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active
                     ? "bg-muted text-foreground"
                     : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",

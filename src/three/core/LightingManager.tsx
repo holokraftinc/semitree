@@ -11,7 +11,16 @@ import type { QualityTier } from "../utils/webgl";
  * lights, and a procedural studio environment for reflections on metals
  * (generated on the GPU from light formers, no HDR download).
  */
-export function LightingManager({ bounds, quality }: { bounds: THREE.Box3; quality: QualityTier }) {
+export function LightingManager({
+  bounds,
+  quality,
+  mode = "dark",
+}: {
+  bounds: THREE.Box3;
+  quality: QualityTier;
+  /** Backdrop the rig is tuned for: a light backdrop needs more neutral fill and less coloured rim light. */
+  mode?: "light" | "dark";
+}) {
   const { center, radius } = useMemo(() => {
     const sphere = bounds.isEmpty() ? new THREE.Sphere(new THREE.Vector3(), 10) : bounds.getBoundingSphere(new THREE.Sphere());
     return { center: sphere.center.clone(), radius: Math.max(sphere.radius, 1e-3) };
@@ -39,6 +48,7 @@ export function LightingManager({ bounds, quality }: { bounds: THREE.Box3; quali
     light.shadow.needsUpdate = true;
   }, [center, radius, target]);
 
+  const isLight = mode === "light";
   const shadows = quality !== "low";
   const mapSize = quality === "high" ? 2048 : 1024;
   const at = (x: number, y: number, z: number): [number, number, number] => [
@@ -50,8 +60,8 @@ export function LightingManager({ bounds, quality }: { bounds: THREE.Box3; quali
   return (
     <>
       <primitive object={target} />
-      <ambientLight intensity={0.22} />
-      <hemisphereLight args={[0xc7d2fe, 0x0b1220, 0.45]} />
+      <ambientLight intensity={isLight ? 0.38 : 0.22} />
+      {isLight ? <hemisphereLight args={[0xffffff, 0xcbd5e1, 0.75]} /> : <hemisphereLight args={[0xc7d2fe, 0x0b1220, 0.45]} />}
       <directionalLight
         ref={key}
         position={at(1.6, 2.6, 1.9)}
@@ -60,8 +70,8 @@ export function LightingManager({ bounds, quality }: { bounds: THREE.Box3; quali
         shadow-mapSize-width={mapSize}
         shadow-mapSize-height={mapSize}
       />
-      <directionalLight position={at(-2, 1, -1.2)} intensity={0.55} color={0xbfdbfe} />
-      <directionalLight position={at(0, 1.2, -2.6)} intensity={0.8} color={0x99f6e4} />
+      <directionalLight position={at(-2, 1, -1.2)} intensity={isLight ? 0.6 : 0.55} color={isLight ? 0xf1f5f9 : 0xbfdbfe} />
+      <directionalLight position={at(0, 1.2, -2.6)} intensity={isLight ? 0.45 : 0.8} color={isLight ? 0xe2e8f0 : 0x99f6e4} />
       {quality !== "low" && (
         <Environment resolution={quality === "high" ? 256 : 128} frames={1} background={false}>
           <Lightformer form="rect" intensity={2.2} position={[0, 5, -6]} scale={[10, 4, 1]} color="#e2e8f0" />

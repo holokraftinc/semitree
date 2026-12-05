@@ -63,15 +63,36 @@ export interface AnimationSlice {
   /** Seconds for a full 0 → 1 transition. */
   explosionDuration: number;
   electronFlow: boolean;
+  /**
+   * Individual layer separation: layers moved further apart than the global
+   * explosion, by layer id (0..1). A layer never sits closer than the global factor.
+   */
+  layerExplosion: Record<string, number>;
 }
+
+/** "cut" removes everything on one side of a plane; "section" keeps only a slab between two planes. */
+export type CutawayStyle = "cut" | "section";
 
 export interface CutawayState {
   enabled: boolean;
   axis: CutawayAxis;
   /** Position of the cut plane across the model bounds, 0..1. */
   offset: number;
-  /** Keep the other side of the plane. */
+  /** Keep the other side of the plane (cut style only). */
   flip: boolean;
+  style: CutawayStyle;
+  /** Section style: slab thickness as a fraction of the model's extent along the axis, 0.01..1. */
+  thickness: number;
+}
+
+/**
+ * Where the learner is in a lesson that opened this view (for example a
+ * `?lesson=…&step=…` deep link). The engine only stores it; hosts give it meaning.
+ */
+export interface LessonSlice {
+  lessonId: string | null;
+  /** 0-based step index within the lesson, or null. */
+  step: number | null;
 }
 
 export interface VisualizationSlice {
@@ -90,6 +111,7 @@ export interface ExplorerData {
   layers: LayersSlice;
   animation: AnimationSlice;
   visualization: VisualizationSlice;
+  lesson: LessonSlice;
 }
 
 export interface ExplorerActions {
@@ -114,6 +136,12 @@ export interface ExplorerActions {
   restoreLayers(def: ModelDefinition): void;
 
   setExplosion(factor: number): void;
+  /** Separate one layer on its own (null or 0 puts it back with the rest). */
+  setLayerExplosion(layerId: string, factor: number | null): void;
+  /** Assemble everything: global factor 0 and no layer separated. */
+  resetExplosion(): void;
+  setExplosionDuration(seconds: number): void;
+  setLesson(lessonId: string | null, step?: number | null): void;
   setElectronFlow(on: boolean): void;
 
   setMode(mode: VisualizationMode): void;
@@ -133,6 +161,7 @@ export type ExplorerState = ExplorerData & ExplorerActions;
 export type ExplorerStore = StoreApi<ExplorerState>;
 
 const clamp01 = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
+export const clampThickness = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0.01, n)) : 0.12);
 
 export function defaultLayers(def: ModelDefinition): Record<string, LayerState> {
   const byId: Record<string, LayerState> = {};
@@ -155,15 +184,16 @@ export function initialData(): ExplorerData {
     },
     selection: { selectedId: null, hoveredId: null },
     layers: { byId: {}, isolatedLayerId: null, selectedLayerId: null },
-    animation: { explosion: 0, explosionDuration: 0.9, electronFlow: false },
+    animation: { explosion: 0, explosionDuration: 0.9, electronFlow: false, layerExplosion: {} },
     visualization: {
       mode: "solid",
-      cutaway: { enabled: false, axis: "x", offset: 0.5, flip: false },
+      cutaway: { enabled: false, axis: "x", offset: 0.5, flip: false, style: "cut", thickness: 0.12 },
       labels: false,
       measurements: false,
       hiddenComponentIds: [],
       isolatedComponentId: null,
     },
+    lesson: { lessonId: null, step: null },
   };
 }
 
@@ -197,7 +227,8 @@ export function createExplorerStore(initial?: Partial<ExplorerData>): ExplorerSt
     ...initialData(),
     ...initial,
 
-    beginModel: (def) => set(() => dataForModel(def)),
+    // The lesson context survives model switches (a lesson can walk through several models).
+    beginModel: (def) => set((s) => ({ ...dataForModel(def), lesson: s.lesson })),
     setModelProgress: (progress) =>
       set((s) => ({ model: { ...s.model, progress: progress === null ? null : clamp01(progress) } })),
     setModelLoaded: () => set((s) => ({ model: { ...s.model, status: "loaded", progress: 1, error: null } })),
@@ -212,15 +243,24 @@ export function createExplorerStore(initial?: Partial<ExplorerData>): ExplorerSt
             byId[id] = { ...byId[id], visible: level.visibleLayers.includes(id) };
           }
         }
-        const cutaway = level.cutaway
-          ? { enabled: def.supportsCutaway, axis: level.cutaway.axis, offset: clamp01(level.cutaway.offset), flip: level.cutaway.flip ?? false }
+        const cutaway: CutawayState = level.cutaway
+          ? {
+              enabled: def.supportsCutaway,
+              axis: level.cutaway.axis,
+              offset: clamp01(level.cutaway.offset),
+              flip: level.cutaway.flip ?? false,
+              style: level.cutaway.style ?? "cut",
+              thickness: clampThickness(level.cutaway.thickness ?? s.visualization.cutaway.thickness),
+            }
           : { ...s.visualization.cutaway, enabled: false };
         const mode = level.mode && def.supportedModes.includes(level.mode) ? level.mode : s.visualization.mode;
         return {
           model: { ...s.model, levelId },
           layers: { ...s.layers, byId, isolatedLayerId: null },
           animation:
-            level.explosion === undefined ? s.animation : { ...s.animation, explosion: clamp01(level.explosion) },
+            level.explosion === undefined
+              ? s.animation
+              : { ...s.animation, explosion: clamp01(level.explosion), layerExplosion: {} },
           visualization: { ...s.visualization, cutaway, mode },
         };
       }),
@@ -270,6 +310,26 @@ export function createExplorerStore(initial?: Partial<ExplorerData>): ExplorerSt
       })),
 
     setExplosion: (factor) => set((s) => ({ animation: { ...s.animation, explosion: clamp01(factor) } })),
+    setLayerExplosion: (layerId, factor) =>
+      set((s) => {
+        if (!s.layers.byId[layerId]) return {};
+        const next = { ...s.animation.layerExplosion };
+        if (factor === null || clamp01(factor) === 0) delete next[layerId];
+        else next[layerId] = clamp01(factor);
+        return { animation: { ...s.animation, layerExplosion: next } };
+      }),
+    resetExplosion: () => set((s) => ({ animation: { ...s.animation, explosion: 0, layerExplosion: {} } })),
+    setExplosionDuration: (seconds) =>
+      set((s) => ({
+        animation: { ...s.animation, explosionDuration: Number.isFinite(seconds) ? Math.min(5, Math.max(0, seconds)) : 0.9 },
+      })),
+    setLesson: (lessonId, step = null) =>
+      set(() => ({
+        lesson: {
+          lessonId,
+          step: lessonId && step !== null && Number.isInteger(step) && step >= 0 ? step : null,
+        },
+      })),
     setElectronFlow: (on) => set((s) => ({ animation: { ...s.animation, electronFlow: on } })),
 
     setMode: (mode) => set((s) => ({ visualization: { ...s.visualization, mode } })),
@@ -277,6 +337,7 @@ export function createExplorerStore(initial?: Partial<ExplorerData>): ExplorerSt
       set((s) => {
         const next = { ...s.visualization.cutaway, ...patch };
         next.offset = clamp01(next.offset);
+        next.thickness = clampThickness(next.thickness);
         return { visualization: { ...s.visualization, cutaway: next } };
       }),
     setLabels: (on) => set((s) => ({ visualization: { ...s.visualization, labels: on } })),
@@ -317,5 +378,6 @@ export function snapshot(state: ExplorerState): ExplorerData {
     layers: state.layers,
     animation: state.animation,
     visualization: state.visualization,
+    lesson: state.lesson,
   };
 }

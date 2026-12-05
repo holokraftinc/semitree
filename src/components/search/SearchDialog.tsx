@@ -175,8 +175,8 @@ export function SearchDialog() {
           <circle cx="9" cy="9" r="6" />
           <path d="M14 14l3 3" strokeLinecap="round" />
         </svg>
-        <span className="hidden sm:inline">Search</span>
-        <kbd className="hidden rounded border border-border px-1.5 font-mono text-[10px] text-muted-foreground sm:inline">⌘K</kbd>
+        <span className="hidden sm:inline lg:hidden xl:inline">Search</span>
+        <kbd className="hidden rounded border border-border px-1.5 font-mono text-[10px] text-muted-foreground sm:inline lg:hidden xl:inline">⌘K</kbd>
       </button>
 
       {open && (

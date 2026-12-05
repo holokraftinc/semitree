@@ -2,49 +2,47 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LAB_ENABLED } from "@/lib/features";
+import { pageMeta } from "@/lib/seo";
+import { Container } from "@/components/ui/Container";
+import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
+import { Section } from "@/components/ui/Section";
+import { LabCardGrid } from "@/components/lab/LabCardGrid";
+import { FEATURED_LABS, MORE_LABS } from "@/components/lab/catalog";
 
-export const metadata: Metadata = {
-  title: "Lab",
-  robots: { index: false, follow: false },
-};
+export const metadata: Metadata = pageMeta({
+  title: "3D Labs",
+  description:
+    "Interactive semiconductor labs: look inside a chip, compare transistors, follow a wafer through the fab, build logic gates and open a chip package in 3D.",
+  path: "/lab/",
+});
 
-/** Lab hub. Hidden unless NEXT_PUBLIC_LAB_ENABLED=true at build time. */
+/** 3D Labs hub. Hidden unless NEXT_PUBLIC_LAB_ENABLED=true at build time. */
 export default function LabPage() {
   if (!LAB_ENABLED) notFound();
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12">
-      <p className="text-xs font-semibold uppercase tracking-wider text-teal-600">Preview</p>
-      <h1 className="mt-1 text-3xl font-semibold">Semitree 3D lab</h1>
-      <p className="mt-3 text-slate-600">
-        The lab is in development. Start with the chip depth explorer, or open the engine sandbox the explorers
-        are built on.
+    <Container className="space-y-12 py-10">
+      <div className="space-y-3">
+        <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "3D Labs" }]} />
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">3D Labs</p>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">See how chips work, in 3D</h1>
+        <p className="max-w-2xl text-muted-foreground">
+          Rotate, take apart and experiment with the parts of a chip. Every lab is a teaching model: simplified on purpose, and each one tells you what
+          it leaves out.
+        </p>
+      </div>
+      <Section title="Start here" description="Five labs that take you from a whole chip down to a single transistor and back out to the package." headingId="featured-labs">
+        <LabCardGrid labs={FEATURED_LABS} />
+      </Section>
+      <Section title="More labs" description="Simulators and close-up views that go deeper." headingId="more-labs">
+        <LabCardGrid labs={MORE_LABS} />
+      </Section>
+      <p className="text-sm text-muted-foreground">
+        Building your own view or testing a model? The{" "}
+        <Link href="/lab/engine/" className="font-medium text-brand hover:underline">
+          3D engine sandbox
+        </Link>{" "}
+        has every control in one place.
       </p>
-      <ul className="mt-6 space-y-3">
-        <li>
-          <Link href="/lab/chip/" className="font-medium text-teal-700 underline underline-offset-4">
-            Chip depth explorer
-          </Link>
-          <span className="text-slate-600"> — travel from a processor package down to a single transistor channel in six levels, with a guided tour.</span>
-        </li>
-        <li>
-          <Link href="/lab/electronics/" className="font-medium text-teal-700 underline underline-offset-4">
-            Electronics lab
-          </Link>
-          <span className="text-slate-600"> — transistor explorer, switching simulator, logic gates, circuit builder and a CPU architecture explorer.</span>
-        </li>
-        <li>
-          <Link href="/lab/manufacturing/" className="font-medium text-teal-700 underline underline-offset-4">
-            Manufacturing lab
-          </Link>
-          <span className="text-slate-600"> — a 3D wafer explorer, a ten-stage process explorer from crystal growth to wafer test, and a cross-section view.</span>
-        </li>
-        <li>
-          <Link href="/lab/engine/" className="font-medium text-teal-700 underline underline-offset-4">
-            3D engine sandbox
-          </Link>
-          <span className="text-slate-600"> — load a model, rotate, zoom, select parts, explode, X-ray, cutaway and export the exploration state.</span>
-        </li>
-      </ul>
-    </div>
+    </Container>
   );
 }
