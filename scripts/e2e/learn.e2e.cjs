@@ -82,17 +82,17 @@ async function checkLaunch(page, href, slug) {
   await page.goto(base + href);
   const lab = u.pathname;
   const notes = [];
-  if (/\/lab\/electronics\/(logic|circuits)\/|\/cross-section\//.test(lab)) await page.waitForSelector("[data-testid=lesson-banner]", { timeout: 20000 });
+  if (/\/lab\/electronics\/(logic|circuits)\/|\/labs\/(logic-gates|circuit-builder)\/|\/cross-section\//.test(lab)) await page.waitForSelector("[data-testid=lesson-banner]", { timeout: 20000 });
   else await settled(page);
   // Banner and the way back.
   const back = await page.locator("[data-testid=back-to-lesson]").getAttribute("href");
   assert(back === `/semiconductors/learn/${slug}/`, `back link ${back}`);
   assert(((await text(page, "[data-testid=lesson-task]")) || "").length > 10, "task missing");
-  if (lab === "/lab/electronics/logic/") {
+  if (lab === "/lab/electronics/logic/" || lab === "/labs/logic-gates/") {
     const on = await page.locator('[role=radio][aria-checked="true"]').first().textContent();
     assert(on.trim() === q.preset, `gate ${on}`);
     notes.push(`gate ${q.preset}`);
-  } else if (lab === "/lab/electronics/circuits/") {
+  } else if (lab === "/lab/electronics/circuits/" || lab === "/labs/circuit-builder/") {
     const v = await page.locator("[data-testid=preset-select]").inputValue();
     assert(v === q.preset, `circuit ${v}`);
     notes.push(`circuit ${v}`);
@@ -122,7 +122,7 @@ async function checkLaunch(page, href, slug) {
       assert(st === q.step, `step ${st}, wanted ${q.step}`);
       notes.push(`step ${st}`);
     }
-    if (q.preset && lab === "/lab/electronics/switching/") {
+    if (q.preset && (lab === "/lab/electronics/switching/" || lab === "/labs/transistor-simulator/")) {
       const active = await page.locator(`[data-testid=preset-${q.preset}]`).getAttribute("aria-pressed").catch(() => null);
       notes.push(`preset ${q.preset}`);
     }

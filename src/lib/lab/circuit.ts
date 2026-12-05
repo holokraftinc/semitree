@@ -1,7 +1,7 @@
 import { GATES, type Bit, type GateType, type Level } from "./logic";
 
 /**
- * Digital circuit builder model: switches, lamps and logic gates joined by
+ * Digital circuit builder model: input switches, LEDs and logic gates joined by
  * wires. Evaluation is logic level only (each wire is 0, 1 or unknown);
  * there are no voltages, currents or timing, so this is not an electrical
  * circuit simulator. Circuits with feedback (latches) are settled by
@@ -66,7 +66,7 @@ export function evaluateGate(type: GateType, inputs: Level[]): Level {
 }
 
 export interface Evaluation {
-  /** Output value of every part (for lamps: what they show). */
+  /** Output value of every part (for LEDs: what they show). */
   values: Record<string, Level>;
   wires: Record<string, Level>;
   stable: boolean;
@@ -122,16 +122,61 @@ export function evaluate(c: Circuit, previous: Record<string, Level> = {}): Eval
 export function canConnect(c: Circuit, from: string, to: string, port: number): string | null {
   const a = c.parts.find((p) => p.id === from), z = c.parts.find((p) => p.id === to);
   if (!a || !z) return "Unknown part.";
-  if (!hasOutput(a.kind)) return "A lamp has no output to connect from.";
+  if (!hasOutput(a.kind)) return "An LED has no output to connect from.";
   if (port < 0 || port >= inputCount(z.kind)) return "That part has no such input.";
   if (c.wires.some((w) => w.to === to && w.port === port)) return "That input already has a wire. Remove it first.";
   return null;
 }
 
+export interface CircuitIssue {
+  partId: string;
+  severity: "error" | "warning";
+  message: string;
+}
+
+const partName = (p: Part) => (p.kind === "input" ? `Switch ${p.label ?? ""}`.trim() : p.kind === "output" ? `LED ${p.label ?? ""}`.trim() : `${p.kind} gate`);
+
+/**
+ * Checks a whole circuit: wires must join existing parts from an output to a
+ * free, existing input; every gate and LED input must be connected; parts
+ * whose output goes nowhere are flagged. Errors stop a circuit working as
+ * intended; warnings are parts that do nothing yet.
+ */
+export function validateCircuit(c: Circuit): CircuitIssue[] {
+  const issues: CircuitIssue[] = [];
+  const byId = new Map(c.parts.map((p) => [p.id, p]));
+  const used = new Set<string>();
+  for (const w of c.wires) {
+    const a = byId.get(w.from), z = byId.get(w.to);
+    if (!a || !z) {
+      issues.push({ partId: a?.id ?? z?.id ?? w.id, severity: "error", message: "A wire is connected to a part that no longer exists." });
+      continue;
+    }
+    if (!hasOutput(a.kind)) issues.push({ partId: a.id, severity: "error", message: `${partName(a)} has no output, so a wire cannot start there.` });
+    if (w.port < 0 || w.port >= inputCount(z.kind)) issues.push({ partId: z.id, severity: "error", message: `${partName(z)} has no input ${w.port + 1}.` });
+    const key = `${w.to}:${w.port}`;
+    if (used.has(key)) issues.push({ partId: z.id, severity: "error", message: `${partName(z)} has two wires on one input. An input can take only one.` });
+    used.add(key);
+  }
+  for (const p of c.parts) {
+    const n = inputCount(p.kind);
+    const missing = Array.from({ length: n }, (_, i) => i).filter((i) => !used.has(`${p.id}:${i}`));
+    if (missing.length)
+      issues.push({
+        partId: p.id,
+        severity: "error",
+        message: p.kind === "output" ? `${partName(p)} is not connected, so it cannot light.` : `${partName(p)} has ${missing.length === n ? "no inputs" : `input ${missing[0] + 1} not`} connected.`,
+      });
+    if (hasOutput(p.kind) && !c.wires.some((w) => w.from === p.id)) issues.push({ partId: p.id, severity: "warning", message: `${partName(p)}'s output is not used.` });
+  }
+  if (!c.parts.some((p) => p.kind === "output")) issues.push({ partId: "", severity: "warning", message: "Add an LED to see an output." });
+  return issues;
+}
+
 let seq = 0;
 export const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(seq++).toString(36)}`;
 
-/** Truth table of a combinational circuit over its switches, read at its lamps. */
+/** Truth table of a combinational circuit over its switches, read at its LEDs. */
 export function circuitTruthTable(c: Circuit): { inputs: Part[]; outputs: Part[]; rows: Array<{ in: Bit[]; out: Level[] }> } | null {
   const inputs = c.parts.filter((p) => p.kind === "input");
   const outputs = c.parts.filter((p) => p.kind === "output");
@@ -226,7 +271,7 @@ export const PRESETS: Preset[] = [
   {
     id: "empty",
     name: "Empty canvas",
-    description: "Start from scratch: add switches, gates and lamps, then wire them up.",
+    description: "Start from scratch: add switches, gates and LEDs, then wire them up.",
     circuit: { parts: [], wires: [] },
   },
 ];

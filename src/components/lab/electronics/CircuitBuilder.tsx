@@ -17,6 +17,7 @@ import {
   PART_W,
   PRESETS,
   type Circuit,
+  validateCircuit,
   type Part,
   type PartKind,
 } from "@/lib/lab/circuit";
@@ -25,6 +26,8 @@ import { cn } from "@/lib/utils/cn";
 import { LabButton } from "../engine/ui";
 import { LabNav, PanelHeading } from "./LabNav";
 import { levelColor } from "./LogicSchematics";
+import { LabCompanion, SpecTable, useLesson } from "./LabCompanion";
+import { CIRCUIT_GUIDE, type CircuitAction } from "@/lib/labs/electronicsGuide";
 
 // eslint-disable-next-line no-restricted-syntax -- data colours: a lit lamp is yellow in both themes
 const LAMP_ON = { fill: "#fde68a", stroke: "#fbbf24", text: "#78350f" };
@@ -60,7 +63,7 @@ function loadSaved(): Circuit {
   return clonePreset(PRESETS[0]);
 }
 
-const KIND_LABEL: Record<string, string> = { input: "Switch", output: "Lamp" };
+const KIND_LABEL: Record<string, string> = { input: "Switch", output: "LED" };
 
 export function CircuitBuilder() {
   const launch = useLabLaunch();
@@ -201,6 +204,9 @@ export function CircuitBuilder() {
     }
   };
 
+  const issues = useMemo(() => validateCircuit(circuit), [circuit]);
+  const lesson = useLesson(CIRCUIT_GUIDE, (a: CircuitAction) => loadPreset(a.preset));
+
   const loadPreset = (id: string) => {
     const p = PRESETS.find((x) => x.id === id);
     if (!p) return;
@@ -239,7 +245,7 @@ export function CircuitBuilder() {
                 Switch
               </LabButton>
               <LabButton className="text-[11px]" onClick={() => addPart("output")} data-testid="add-output">
-                Lamp
+                LED
               </LabButton>
               {GATE_TYPES.map((t) => (
                 <LabButton key={t} className="text-[11px]" onClick={() => addPart(t)} data-testid={`add-${t}`}>
@@ -345,15 +351,17 @@ export function CircuitBuilder() {
         </main>
 
         <aside className="space-y-4 border-t border-border p-3 lg:border-l lg:border-t-0" aria-label="Outputs and truth table">
+          <LabCompanion guide={CIRCUIT_GUIDE} nav={lesson} specs={<CircuitSpecs />} className="-mx-3 -mt-3" />
+          <ConnectionCheck issues={issues} onPick={(id) => id && setSel({ kind: "part", id })} />
           <section>
             <PanelHeading>Outputs</PanelHeading>
             {outputs.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Add a lamp and wire it to see an output.</p>
+              <p className="text-xs text-muted-foreground">Add an LED and wire it to see an output.</p>
             ) : (
               <ul className="space-y-1 text-xs">
                 {outputs.map((o) => (
                   <li key={o.id} className="flex items-center justify-between" data-testid={`output-${o.id}`}>
-                    <span className="text-foreground/85">{o.label ?? "Lamp"}</span>
+                    <span className="text-foreground/85">{o.label ?? "LED"}</span>
                     <span className="font-mono font-semibold" style={{ color: levelColor(result.values[o.id]) }}>
                       {result.values[o.id] === "Z" ? "not connected" : String(result.values[o.id])}
                     </span>
@@ -403,11 +411,11 @@ export function CircuitBuilder() {
                 </tbody>
               </table>
             ) : (
-              <p className="text-xs text-muted-foreground">Shown for circuits with 1 to 4 switches and at least one lamp.</p>
+              <p className="text-xs text-muted-foreground">Shown for circuits with 1 to 4 switches and at least one LED.</p>
             )}
           </section>
           <p className="rounded-md border border-warning/30 bg-warning/10 p-2 text-[11px] text-warning/90">
-            Supported: switches, lamps and the seven logic gates, with feedback for latches. Each wire carries 0, 1 or unknown (X); there are no voltages, currents, resistors or timing, so this is a logic simulator, not an electrical circuit simulator.
+            Supported: input switches, LEDs and the seven logic gates, with feedback for latches. Each wire carries 0, 1 or unknown (X); there are no voltages, currents, resistors or timing, so this is a logic simulator, not an electrical circuit simulator.
           </p>
         </aside>
       </div>
@@ -438,7 +446,7 @@ function PartView({
   onInPort(port: number): void;
   onSelect(): void;
 }) {
-  const name = part.kind === "input" ? `Switch ${part.label ?? ""}` : part.kind === "output" ? `Lamp ${part.label ?? ""}` : `${part.kind} gate`;
+  const name = part.kind === "input" ? `Switch ${part.label ?? ""}` : part.kind === "output" ? `LED ${part.label ?? ""}` : `${part.kind} gate`;
   const lit = value === 1;
   return (
     <g transform={`translate(${part.x},${part.y})`} data-testid={`part-${part.id}`} data-value={String(value)}>
@@ -538,5 +546,49 @@ function PartView({
         />
       )}
     </g>
+  );
+}
+
+function ConnectionCheck({ issues, onPick }: { issues: ReturnType<typeof validateCircuit>; onPick(id: string): void }) {
+  const errors = issues.filter((i) => i.severity === "error");
+  const warnings = issues.filter((i) => i.severity === "warning");
+  return (
+    <section aria-label="Connection check" data-testid="circuit-check" data-errors={errors.length} data-warnings={warnings.length}>
+      <PanelHeading>Connection check</PanelHeading>
+      {issues.length === 0 ? (
+        <p className="text-xs text-success" data-testid="circuit-check-ok">
+          All connections are valid.
+        </p>
+      ) : (
+        <ul className="space-y-1 text-xs">
+          {[...errors, ...warnings].slice(0, 6).map((i, k) => (
+            <li key={k}>
+              <button type="button" onClick={() => onPick(i.partId)} className={cn("text-left hover:underline", i.severity === "error" ? "text-danger" : "text-warning")}>
+                {i.severity === "error" ? "✕ " : "! "}
+                {i.message}
+              </button>
+            </li>
+          ))}
+          {issues.length > 6 && <li className="text-muted-foreground">and {issues.length - 6} more</li>}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function CircuitSpecs() {
+  return (
+    <SpecTable
+      rows={[
+        ["Inputs", "Switches (0 or 1)"],
+        ["Outputs", "LEDs"],
+        ["Gates", GATE_TYPES.join(", ")],
+        ["Wire values", "0, 1, unknown (X) or not connected"],
+        ["Ready-made circuits", String(PRESETS.length - 1)],
+        ["Truth table", "1 to 4 switches, no feedback"],
+        ["Feedback", "Allowed (latches), settled in up to 64 passes"],
+      ]}
+      note="A logic-level simulator: no voltages, currents, resistors or timing. Every connection is checked as you wire it, and the connection check lists anything left unconnected."
+    />
   );
 }

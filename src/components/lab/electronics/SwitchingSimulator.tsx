@@ -9,6 +9,8 @@ import { LabButton } from "../engine/ui";
 import { IvChart } from "./IvChart";
 import { PanelHeading } from "./LabNav";
 import { ThreeLab } from "./ThreeLab";
+import { LabCompanion, SpecTable, useLesson } from "./LabCompanion";
+import { SIMULATOR_GUIDE, type SimulatorAction } from "@/lib/labs/electronicsGuide";
 
 interface Volts {
   vg: number;
@@ -45,6 +47,8 @@ export function SwitchingSimulator() {
   const [speed, setSpeed] = useState(1);
   const [ready, setReady] = useState(false);
   const op = useMemo(() => operatingPoint(v.vg, v.vd, v.vs), [v]);
+  const applyLesson = useCallback((a: SimulatorAction) => setV({ vg: a.vg, vd: a.vd, vs: a.vs }), []);
+  const lesson = useLesson(SIMULATOR_GUIDE, applyLesson);
   const vis = useMemo(() => visualFor(op, DEV, speed), [op, speed]);
 
   const onLoaded = useCallback(() => {
@@ -98,6 +102,7 @@ export function SwitchingSimulator() {
   );
   const explain = <Explanation op={op} />;
   const chart = <IvChart op={op} vgsNow={op.vgs} vdsNow={op.vds} />;
+  const companion = <LabCompanion guide={SIMULATOR_GUIDE} nav={lesson} specs={<SimulatorSpecs />} />;
   return (
     <ThreeLab
       lab="switching"
@@ -110,11 +115,13 @@ export function SwitchingSimulator() {
       left={controls}
       right={
         <div>
+          {companion}
           {chart}
           {explain}
         </div>
       }
       mobileTabs={[
+        { id: "lesson", label: "Lesson", content: companion },
         { id: "controls", label: "Controls", content: controls },
         { id: "graph", label: "I–V graph", content: chart },
         { id: "explain", label: "Explain", content: explain },
@@ -210,5 +217,26 @@ function Explanation({ op }: { op: OperatingPoint }) {
         This is an educational model, not a SPICE-grade device simulation. It leaves out velocity saturation, DIBL, mobility degradation, series resistance, quantum effects and all capacitances, so real devices at these sizes behave differently. The 3D animation shows the idea, not measured carrier motion.
       </p>
     </section>
+  );
+}
+
+function SimulatorSpecs() {
+  return (
+    <SpecTable
+      rows={[
+        ["Device", "n-channel MOSFET"],
+        ["Model", "Long-channel square law, smoothed subthreshold"],
+        ["Threshold voltage", `${DEV.vth} V`],
+        ["Gate length", `${Math.round(DEV.length * 1e9)} nm`],
+        ["Width / length", `${DEV.widthToLength}`],
+        ["Equivalent oxide thickness", `${DEV.eot * 1e9} nm`],
+        ["Electron mobility", `${Math.round(DEV.mobility * 1e4)} cm²/V·s`],
+        ["Subthreshold swing", `≈ ${(modelSwing() * 1000).toFixed(0)} mV/decade`],
+        ["Channel-length modulation λ", `${DEV.lambda} /V`],
+        ["Voltage range", `${VOLTAGE_RANGE.min}–${VOLTAGE_RANGE.max} V`],
+        ["Temperature", "300 K"],
+      ]}
+      note="Educational model built on textbook equations. It is not a SPICE-grade simulation and leaves out short-channel effects, so real devices of this size behave differently."
+    />
   );
 }

@@ -79,7 +79,7 @@ describe("learning content", () => {
 describe("lab launch links", () => {
   it("round-trips a target and context", () => {
     const href = labHref({ lab: "transistors", model: "finfet", component: "fins", level: "assembled" }, { from: "finfet", title: "FinFET", task: "Find the fins" });
-    expect(href.startsWith("/lab/electronics/transistors/?")).toBe(true);
+    expect(href.startsWith("/labs/transistor/?")).toBe(true);
     const l = parseLaunch(href.split("?")[1]);
     expect(l).toEqual({ model: "finfet", component: "fins", level: "assembled", step: undefined, preset: undefined, context: { from: "finfet", title: "FinFET", task: "Find the fins" } });
   });

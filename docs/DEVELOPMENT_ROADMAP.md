@@ -37,6 +37,16 @@
   on the existing chip explorer: ten-step guided tour with 3D hints, six-tab info
   panel with sourced India connections, completion event ready for Supabase.
   `/lab/chip/` kept as an alias.
+- **Phase 4 transistor and digital electronics labs (Ankur's brief, 2026-12-05): built.**
+  The five labs already existed under `/lab/electronics/`; Phase 4 gives them the
+  brief's routes (`/labs/transistor`, `/labs/transistor-simulator`,
+  `/labs/logic-gates`, `/labs/circuit-builder`, `/labs/cpu`, old routes kept with a
+  canonical link) and adds what was missing: a Lesson / Examples / Specs panel in
+  every lab (`src/components/lab/electronics/LabCompanion.tsx`, content in
+  `src/lib/labs/electronicsGuide.ts`), a whole-circuit connection check
+  (`validateCircuit`), LED outputs, and a "How it connects" view in the CPU lab that
+  lights the links each instruction-cycle step uses. Verify with
+  `npm run e2e:electronics` (40 checks).
 
 ## Rules for every phase
 

@@ -339,9 +339,9 @@ const ALL_IA_SECTIONS: IaSection[] = [
     landing: "existing",
     items: [
       A("Inside a Chip", "/labs/inside-a-chip"),
-      A("Transistor Lab", "/lab/electronics/transistors"),
+      A("Transistor Lab", "/labs/transistor"),
       A("Wafer Manufacturing Lab", "/lab/manufacturing"),
-      A("Logic Gate Lab", "/lab/electronics/logic"),
+      A("Logic Gate Lab", "/labs/logic-gates"),
       A("Chip Packaging Lab", "/lab/packaging"),
     ],
     menu: [
@@ -349,18 +349,18 @@ const ALL_IA_SECTIONS: IaSection[] = [
         title: "Featured labs",
         items: [
           A("Inside a Chip", "/labs/inside-a-chip"),
-          A("Transistor Lab", "/lab/electronics/transistors"),
+          A("Transistor Lab", "/labs/transistor"),
           A("Wafer Manufacturing Lab", "/lab/manufacturing"),
-          A("Logic Gate Lab", "/lab/electronics/logic"),
+          A("Logic Gate Lab", "/labs/logic-gates"),
           A("Chip Packaging Lab", "/lab/packaging"),
         ],
       },
       {
         title: "More labs",
         items: [
-          A("Switching simulator", "/lab/electronics/switching"),
-          A("Circuit builder", "/lab/electronics/circuits"),
-          A("CPU explorer", "/lab/electronics/cpu"),
+          A("Transistor simulator", "/labs/transistor-simulator"),
+          A("Circuit builder", "/labs/circuit-builder"),
+          A("CPU explorer", "/labs/cpu"),
           A("Wafer explorer", "/lab/manufacturing/wafer"),
           A("Process explorer", "/lab/manufacturing/process"),
           A("Wafer cross-section", "/lab/manufacturing/cross-section"),

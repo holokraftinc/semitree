@@ -1,6 +1,6 @@
 /* eslint-disable */
 /**
- * Browser acceptance test for the Phase 3 electronics lab (/lab/electronics).
+ * Browser acceptance test for the electronics labs (Phase 3 hub /lab/electronics, Phase 4 routes under /labs/).
  *
  *   NEXT_PUBLIC_LAB_ENABLED=true npm run build && npm run e2e:electronics
  *
@@ -80,14 +80,14 @@ const GATE_EXPECT = { NOT: [1, 0], AND: [0, 0, 0, 1], OR: [0, 1, 1, 1], NAND: [1
   console.log("Hub");
   await step("hub lists the five labs", async () => {
     await page.goto(base + "/lab/electronics/");
-    const links = await page.locator("main a[href^='/lab/electronics/']").allTextContents();
+    const links = await page.locator("main a[href^='/labs/']").allTextContents();
     assert(links.length === 5, `found ${links.length} labs`);
     return links.join(" · ");
   });
 
   console.log("Lab 1: transistor explorer");
   await step("loads a 3D transistor and rotates", async () => {
-    await page.goto(base + "/lab/electronics/transistors/");
+    await page.goto(base + "/labs/transistor/");
     await settled(page, "finfet");
     const before = await ev(page, (e) => e.api.exportState().camera.position);
     const vp = await page.locator("[data-testid=viewport]").boundingBox();
@@ -136,6 +136,50 @@ const GATE_EXPECT = { NOT: [1, 0], AND: [0, 0, 0, 1], OR: [0, 1, 1, 1], NAND: [1
     return "all three modes switch on and off";
   });
 
+  await step("lesson: nine steps walk all four architectures, explode and isolate", async () => {
+    await ev(page, (e) => e.api.collapse());
+    await page.click("[data-testid=companion-tab-lesson]");
+    await page.click("[data-testid=lesson-show]");
+    await settled(page, "planar-mosfet");
+    const seen = ["planar-mosfet"];
+    let exploded = 0, isolated = null;
+    for (let i = 2; i <= 9; i++) {
+      await page.click("[data-testid=lesson-next]");
+      await page.waitForTimeout(400);
+      await settled(page);
+      const st = await ev(page, (e) => ({ id: e.store.getState().model.id, x: e.store.getState().animation.explosion, iso: e.store.getState().layers.isolatedLayerId, sel: e.store.getState().selection.selectedId }));
+      if (!seen.includes(st.id)) seen.push(st.id);
+      if (i === 5) exploded = st.x;
+      if (i === 7) isolated = st.iso;
+    }
+    const count = await text(page, "[data-testid=lesson-count]");
+    assert(/9 of 9/.test(count), count);
+    assert(exploded > 0.5, `explosion at step 5: ${exploded}`);
+    assert(isolated === "channel", `isolated ${isolated}`);
+    assert(seen.join(",") === "planar-mosfet,finfet,gaa-nanosheet,gaa-nanowire", seen.join(","));
+    await shot(page, "lab1-lesson");
+    return `${seen.join(" → ")}; explode ${exploded.toFixed(2)}; isolated ${isolated}`;
+  });
+  await step("examples and specifications panels", async () => {
+    await page.click("[data-testid=companion-tab-examples]");
+    const ex = await page.locator("[data-testid=examples] li").count();
+    await page.click("[data-testid=companion-tab-specs]");
+    const specs = await page.locator("[data-testid=specs]").innerText();
+    assert(ex >= 3, `examples ${ex}`);
+    assert(/Accuracy/.test(specs) && /nm/.test(specs), specs.slice(0, 120));
+    await page.click("[data-testid=companion-tab-lesson]");
+    return `${ex} examples; specs read from the model`;
+  });
+  await step("old route /lab/electronics/transistors/ still works and points to the new one", async () => {
+    await page.goto(base + "/lab/electronics/transistors/");
+    await settled(page, "finfet");
+    const canon = await page.locator("link[rel=canonical]").getAttribute("href");
+    assert(/\/labs\/transistor\/$/.test(canon), canon);
+    const tab = await page.locator("nav[aria-label='Electronics lab'] a").first().getAttribute("href");
+    assert(tab === "/labs/transistor/", tab);
+    return `canonical ${canon}`;
+  });
+
   console.log("Lab 2: switching simulator");
   const sim = () =>
     ev(page, (e) => ({
@@ -144,7 +188,7 @@ const GATE_EXPECT = { NOT: [1, 0], AND: [0, 0, 0, 1], OR: [0, 1, 1, 1], NAND: [1
       level: e.store.getState().model.levelId,
     }));
   await step("starts ON with a formed channel and moving carriers", async () => {
-    await page.goto(base + "/lab/electronics/switching/");
+    await page.goto(base + "/labs/transistor-simulator/");
     await settled(page, "nano-channel");
     await page.waitForTimeout(500);
     const s = await sim();
@@ -217,8 +261,28 @@ const GATE_EXPECT = { NOT: [1, 0], AND: [0, 0, 0, 1], OR: [0, 1, 1, 1], NAND: [1
     return `rate ${fast.toFixed(2)} at 2×, 0 at 0×; disclaimer shown`;
   });
 
+  await step("lesson steps set the voltages: OFF, then linear, then saturated", async () => {
+    await page.click("[data-testid=lesson-show]");
+    await page.waitForTimeout(300);
+    const off = await text(page, "[data-testid=state-badge]");
+    await page.click("[data-testid=lesson-next]");
+    await page.click("[data-testid=lesson-next]");
+    await page.waitForTimeout(300);
+    const lin = await text(page, "[data-testid=region-title]");
+    await page.click("[data-testid=lesson-next]");
+    await page.waitForTimeout(300);
+    const sat = await text(page, "[data-testid=region-title]");
+    const vg = await text(page, "[data-testid=vg-value]");
+    assert(/OFF/.test(off) && /linear/.test(lin) && /saturation/.test(sat) && vg === "1.20 V", `${off} / ${lin} / ${sat} / ${vg}`);
+    await page.click("[data-testid=companion-tab-specs]");
+    const specs = await page.locator("[data-testid=specs]").innerText();
+    assert(/Threshold voltage/.test(specs) && /0.35 V/.test(specs) && /not a SPICE-grade/.test(specs), "specs");
+    await page.click("[data-testid=companion-tab-lesson]");
+    return `${off.split(" ")[0]} → ${lin} → ${sat}`;
+  });
+
   console.log("Lab 3: logic gates");
-  await page.goto(base + "/lab/electronics/logic/");
+  await page.goto(base + "/labs/logic-gates/");
   await page.waitForSelector("[data-testid=truth-table]");
   for (const [gate, expect] of Object.entries(GATE_EXPECT)) {
     await step(`${gate}: truth table, live output and CMOS view agree`, async () => {
@@ -249,9 +313,26 @@ const GATE_EXPECT = { NOT: [1, 0], AND: [0, 0, 0, 1], OR: [0, 1, 1, 1], NAND: [1
     return "AND: 0 → 1 after switching both inputs on";
   });
 
+  await step("logic lesson: each step picks a gate and its inputs", async () => {
+    await page.click("[data-testid=lesson-show]");
+    const notOut = await text(page, "[data-testid=gate-output]");
+    const h1 = await text(page, "[data-testid=gate-name]");
+    await page.click("[data-testid=lesson-next]");
+    const andOut = await text(page, "[data-testid=gate-output]");
+    const h2 = await text(page, "[data-testid=gate-name]");
+    assert(/NOT/.test(h1) && notOut === "1" && h2 === "AND" && andOut === "1", `${h1}=${notOut}, ${h2}=${andOut}`);
+    await page.click("[data-testid=companion-tab-specs]");
+    const rows = await page.locator("[data-testid=specs] dt").count();
+    assert(rows === 7, `spec rows ${rows}`);
+    const expr = await text(page, "main[aria-label='Gate views'] p");
+    assert(/Y = A · B/.test(expr), expr);
+    await page.click("[data-testid=companion-tab-lesson]");
+    return `NOT(0) = ${notOut}, AND(1,1) = ${andOut}; ${expr.split("·")[0].trim()}…; 7 gates in specs`;
+  });
+
   console.log("Lab 4: circuit builder");
   await step("half adder responds to its switches", async () => {
-    await page.goto(base + "/lab/electronics/circuits/");
+    await page.goto(base + "/labs/circuit-builder/");
     await page.evaluate(() => localStorage.removeItem("semitree.circuit-builder.v1"));
     await page.reload();
     await page.waitForSelector("[data-testid=canvas]");
@@ -319,9 +400,26 @@ const GATE_EXPECT = { NOT: [1, 0], AND: [0, 0, 0, 1], OR: [0, 1, 1, 1], NAND: [1
     return "Q: set 1, hold 1, reset 0, hold 0";
   });
 
+  await step("connection check: ready-made circuit is valid, unwired parts are flagged", async () => {
+    await page.locator("[data-testid=preset-select]").selectOption("half-adder");
+    const ok = await page.locator("[data-testid=circuit-check]").getAttribute("data-errors");
+    await page.locator("[data-testid=preset-select]").selectOption("empty");
+    await page.click("[data-testid=add-AND]");
+    await page.click("[data-testid=add-output]");
+    const errs = Number(await page.locator("[data-testid=circuit-check]").getAttribute("data-errors"));
+    const msg = await page.locator("[data-testid=circuit-check]").innerText();
+    assert(ok === "0" && errs === 2 && /no inputs connected/.test(msg) && /not connected, so it cannot light/.test(msg), `${ok} / ${errs} / ${msg}`);
+    await page.click("[data-testid=lesson-next]");
+    await page.click("[data-testid=lesson-next]");
+    const preset = await page.locator("[data-testid=preset-select]").inputValue();
+    assert(preset === "mux", preset);
+    await shot(page, "lab4-check");
+    return `half adder 0 errors; empty + AND + LED: ${errs} errors; lesson step 3 opens ${preset}`;
+  });
+
   console.log("Lab 5: CPU architecture");
   await step("3D processor with every required block", async () => {
-    await page.goto(base + "/lab/electronics/cpu/");
+    await page.goto(base + "/labs/cpu/");
     await settled(page, "cpu-architecture");
     const ids = await ev(page, (e) => [...e.scene.components.keys()]);
     for (const need of ["c0-alu", "c0-registers", "c0-l1d", "l3-cache", "c0-control", "memory-controller", "core-0", "core-3", "ring-bus", "memory-bus"]) assert(ids.includes(need), `missing ${need}`);
@@ -351,6 +449,38 @@ const GATE_EXPECT = { NOT: [1, 0], AND: [0, 0, 0, 1], OR: [0, 1, 1, 1], NAND: [1
     assert(regs.join(",") === "2,7,5,12" && m10 === "12", `${regs} mem ${m10}`);
     return `R0–R3 = ${regs.join(", ")}; memory[0x0A] = ${m10}`;
   });
+  await step("how it connects: links light up with each stage and show both ends", async () => {
+    await page.click("[data-testid=cpu-reset]");
+    await page.click("[data-testid=companion-tab-links]");
+    await page.click("[data-testid=cpu-step]");
+    await page.waitForTimeout(250);
+    const fetchLive = await page.locator("[data-testid=cpu-link-ctl-l1i]").getAttribute("data-live");
+    for (let i = 0; i < 3; i++) await page.click("[data-testid=cpu-step]");
+    await page.waitForTimeout(250);
+    const missLive = await page.locator("[data-testid^=cpu-link][data-live=true]").count();
+    await page.click("[data-testid=cpu-link-regs-alu]");
+    await page.waitForTimeout(250);
+    const s = await ev(page, (e) => e.store.getState().selection);
+    assert(fetchLive === "true" && missLive >= 4 && s.selectedId === "c0-registers" && s.hintId === "c0-alu", JSON.stringify({ fetchLive, missLive, s }));
+    await shot(page, "lab5-links");
+    return `fetch lights control → L1i; cache miss lights ${missLive} links; click selects registers and hints the ALU`;
+  });
+  await step("CPU lesson focuses the control unit, registers and ALU", async () => {
+    await page.click("[data-testid=companion-tab-lesson]");
+    const got = [];
+    await page.click("[data-testid=lesson-show]");
+    for (let i = 0; i < 3; i++) {
+      await page.click("[data-testid=lesson-next]");
+      await page.waitForTimeout(200);
+      got.push(await ev(page, (e) => e.store.getState().selection.selectedId));
+    }
+    assert(got.join(",") === "c0-control,c0-registers,c0-alu", got.join(","));
+    await page.click("[data-testid=companion-tab-specs]");
+    const specs = await page.locator("[data-testid=specs]").first().innerText();
+    assert(/Registers per core/.test(specs), "specs");
+    await page.click("[data-testid=companion-tab-lesson]");
+    return got.join(" → ");
+  });
   await step("click a block in 3D to inspect it", async () => {
     await page.click("[data-testid=cpu-reset]");
     await ev(page, (e) => e.api.setLevel("overview"));
@@ -371,10 +501,10 @@ const GATE_EXPECT = { NOT: [1, 0], AND: [0, 0, 0, 1], OR: [0, 1, 1, 1], NAND: [1
   const mctx = await browser.newContext({ ...devices["iPhone 13"] });
   const m = await mctx.newPage();
   m.on("pageerror", (e) => errors.push(`mobile pageerror: ${e.message}`));
-  for (const lab of ["switching", "logic", "circuits"]) {
+  for (const lab of ["transistor-simulator", "logic-gates", "circuit-builder"]) {
     await step(`phone: ${lab} fits without sideways scroll`, async () => {
-      await m.goto(base + `/lab/electronics/${lab}/`);
-      if (lab === "switching") await settled(m, "nano-channel");
+      await m.goto(base + `/labs/${lab}/`);
+      if (lab === "transistor-simulator") await settled(m, "nano-channel");
       else await m.waitForTimeout(1500);
       const w = await m.evaluate(() => document.documentElement.scrollWidth);
       assert(w <= 391, `scrollWidth ${w}`);

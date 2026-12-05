@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { applyEngineTarget, useLabLaunch } from "@/components/learn/LabLaunch";
-import { createEngine, type Engine } from "@/three";
+import { createEngine, useModelDefinition, type Engine } from "@/three";
 import { createMachine, formatInstruction, LINE_WORDS, STAGE_NAMES, STAGES, step, type Machine, type StepEvent } from "@/lib/lab/cpu";
 import { cn } from "@/lib/utils/cn";
 import { LabButton } from "../engine/ui";
@@ -10,6 +10,8 @@ import { PartInspector } from "../chip/Inspector";
 import { LayerControls } from "../chip/ExplorerPanels";
 import { PanelHeading } from "./LabNav";
 import { ThreeLab } from "./ThreeLab";
+import { LabCompanion, ModelSpecs, SpecTable, useLesson } from "./LabCompanion";
+import { activeCpuLinks, CPU_GUIDE, CPU_LINKS, type CpuAction } from "@/lib/labs/electronicsGuide";
 
 const START_EVENT: StepEvent = {
   stage: "fetch",
@@ -35,6 +37,7 @@ export function CpuExplorer() {
       const s = engine.store.getState();
       if (s.model.levelId !== e.level) engine.api.setLevel(e.level);
       s.setElectronFlow(true);
+      s.hint(null);
       s.select(e.active[0] ?? null);
     },
     [engine],
@@ -70,6 +73,28 @@ export function CpuExplorer() {
     setMachine(createMachine());
     setEvent(START_EVENT);
     setHistory([]);
+  };
+
+  const applyLesson = useCallback(
+    (a: CpuAction) => {
+      if (a.reset) reset();
+      const s = engine.store.getState();
+      s.hint(null);
+      if (a.level && s.model.levelId !== a.level) engine.api.setLevel(a.level);
+      if (a.component) {
+        engine.api.select(a.component);
+        engine.api.focusComponent(a.component);
+      }
+    },
+    // reset only touches state setters
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [engine],
+  );
+  const lesson = useLesson(CPU_GUIDE, applyLesson);
+  const live = event.level === "overview" ? [] : activeCpuLinks(event.stage, event.active);
+  const showLink = (from: string, to: string) => {
+    engine.api.select(from);
+    engine.store.getState().hint(to);
   };
 
   const st = machine.state;
@@ -171,6 +196,14 @@ export function CpuExplorer() {
       )}
     </section>
   );
+  const companion = (
+    <LabCompanion
+      guide={CPU_GUIDE}
+      nav={lesson}
+      specs={<ModelSpecs intro={<CpuSpecs />} />}
+      extraTabs={[{ id: "links", label: "How it connects", content: <Relationships live={live} onShow={showLink} /> }]}
+    />
+  );
   const info = <PartInspector mode={mode} setMode={setMode} title="Four-core processor" summary="Click any block to see what it does. The instruction-cycle demo runs on core 0." />;
   return (
     <ThreeLab
@@ -183,6 +216,7 @@ export function CpuExplorer() {
       left={controls}
       right={
         <div>
+          {companion}
           {card}
           <section className="border-b border-border p-3">
             <PanelHeading>Layers</PanelHeading>
@@ -192,10 +226,59 @@ export function CpuExplorer() {
         </div>
       }
       mobileTabs={[
+        { id: "lesson", label: "Lesson", content: companion },
         { id: "run", label: "Run", content: <div className="space-y-3">{card}{controls}</div> },
         { id: "layers", label: "Layers", content: <LayerControls /> },
         { id: "info", label: "Info", content: info },
       ]}
+    />
+  );
+}
+
+function Relationships({ live, onShow }: { live: string[]; onShow(from: string, to: string): void }) {
+  const def = useModelDefinition();
+  const name = (id: string) => def?.components.find((c) => c.id === id)?.name.replace(" (core 0)", "") ?? id;
+  return (
+    <div className="space-y-2 text-xs" data-testid="cpu-links">
+      <p className="text-foreground/85">Each block depends on others. Click a link to see both ends in the model. Links in use by the current step are highlighted.</p>
+      <ul className="space-y-1">
+        {CPU_LINKS.map((l) => {
+          const on = live.includes(l.id);
+          return (
+            <li key={l.id}>
+              <button
+                type="button"
+                onClick={() => onShow(l.from, l.to)}
+                data-testid={`cpu-link-${l.id}`}
+                data-live={on ? "true" : "false"}
+                className={cn("w-full rounded-md border px-2 py-1 text-left", on ? "border-brand bg-brand/10" : "border-border hover:bg-muted")}
+              >
+                <span className={cn("font-semibold", on ? "text-brand" : "text-foreground")}>
+                  {name(l.from)} → {name(l.to)}
+                </span>
+                <span className="block text-[11px] text-muted-foreground">{l.carries}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function CpuSpecs() {
+  return (
+    <SpecTable
+      rows={[
+        ["Cores", "4 (demo runs on core 0)"],
+        ["Registers per core", "4 (R0–R3)"],
+        ["Memory in the demo", "16 words"],
+        ["Instructions", "LOAD, STORE, ADD, SUB, HALT"],
+        ["Cycle", STAGES.map((s) => STAGE_NAMES[s]).join(", ")],
+        ["Cache line", `${LINE_WORDS} words`],
+        ["Pipelining", "None: one stage at a time"],
+      ]}
+      note="A teaching machine, not a model of any real processor. Real cores overlap many instructions, predict branches and run several instructions per cycle."
     />
   );
 }

@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   title: "Transistor switching simulator",
   description: "Set gate, drain and source voltages and watch an educational transistor model switch.",
   robots: { index: false, follow: false },
+  // The lab's home is now /labs/transistor-simulator/; this route stays so old links keep working.
+  alternates: { canonical: "/labs/transistor-simulator/" },
 };
 
 /** Phase 3 electronics lab. Hidden unless the lab switch is on. */

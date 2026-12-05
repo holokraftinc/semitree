@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   title: "Circuit builder",
   description: "Build and test digital logic circuits from switches, gates and lamps.",
   robots: { index: false, follow: false },
+  // The lab's home is now /labs/circuit-builder/; this route stays so old links keep working.
+  alternates: { canonical: "/labs/circuit-builder/" },
 };
 
 /** Phase 3 electronics lab. Hidden unless the lab switch is on. */

@@ -39,7 +39,7 @@ export const CHIP_INFO_TABS: Array<{ id: InfoTab; label: string }> = [
   { id: "india", label: "India" },
 ];
 
-const FIDELITY: Record<Fidelity, { label: string; detail: string }> = {
+export const FIDELITY: Record<Fidelity, { label: string; detail: string }> = {
   schematic: { label: "Schematic", detail: "The arrangement is right; sizes and proportions are not to scale." },
   proportional: { label: "Proportions indicative", detail: "Roughly the right proportions for this kind of part, not an exact product." },
   "to-scale": { label: "To scale", detail: "Dimensions to scale for the stated device class." },

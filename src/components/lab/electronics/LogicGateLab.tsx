@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useLabLaunch } from "@/components/learn/LabLaunch";
 import { CMOS, GATES, GATE_TYPES, simulateCmos, truthTable, type Bit, type GateType } from "@/lib/lab/logic";
 import { cn } from "@/lib/utils/cn";
 import { LabButton } from "../engine/ui";
 import { LabNav, PanelHeading } from "./LabNav";
 import { GateSymbol, levelColor, StageSchematic } from "./LogicSchematics";
+import { LabCompanion, SpecTable, useLesson } from "./LabCompanion";
+import { LOGIC_GUIDE, type LogicAction } from "@/lib/labs/electronicsGuide";
 
 /** Lab 3: logic gates, truth tables and their CMOS transistor implementations. */
 export function LogicGateLab() {
@@ -21,6 +23,12 @@ export function LogicGateLab() {
   const sim = useMemo(() => simulateCmos(type, ins), [type, ins]);
   const table = truthTable(type);
   const impl = CMOS[type];
+
+  const applyLesson = useCallback((a: LogicAction) => {
+    setType(a.gate);
+    setInputs([a.inputs[0] ?? 0, a.inputs[1] ?? 0] as Bit[]);
+  }, []);
+  const lesson = useLesson(LOGIC_GUIDE, applyLesson);
 
   const toggle = (i: number) => setInputs((v) => v.map((x, k) => (k === i ? ((1 - x) as Bit) : x)));
 
@@ -91,7 +99,7 @@ export function LogicGateLab() {
 
         <main className="min-w-0 space-y-4 p-3" aria-label="Gate views">
           <div>
-            <h1 className="text-lg font-semibold text-foreground">{gate.name}</h1>
+            <h2 className="text-lg font-semibold text-foreground" data-testid="gate-name">{gate.name}</h2>
             <p className="text-sm text-foreground/85">
               <span className="font-mono text-brand">{gate.expression}</span> · {gate.summary}
             </p>
@@ -124,6 +132,7 @@ export function LogicGateLab() {
         </main>
 
         <aside className="space-y-4 border-t border-border p-3 lg:border-l lg:border-t-0" aria-label="Truth table">
+          <LabCompanion guide={LOGIC_GUIDE} nav={lesson} specs={<LogicSpecs current={type} />} className="-mx-3 -mt-3" />
           <section>
             <PanelHeading>Truth table</PanelHeading>
             <table className="w-full text-center font-mono text-sm" data-testid="truth-table">
@@ -196,5 +205,17 @@ function Legend() {
         </li>
       </ul>
     </section>
+  );
+}
+
+function LogicSpecs({ current }: { current: GateType }) {
+  return (
+    <SpecTable
+      rows={GATE_TYPES.map((t) => [
+        `${t}${t === current ? " (shown)" : ""}`,
+        `${GATES[t].arity} input${GATES[t].arity > 1 ? "s" : ""} · ${CMOS[t].transistorCount} transistors`,
+      ])}
+      note="Static CMOS implementations. Switch-level model: every signal is an ideal 0 or 1 and changes instantly, with no voltages, delays or power."
+    />
   );
 }
