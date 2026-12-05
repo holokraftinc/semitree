@@ -44,7 +44,7 @@ const FOOTER_SECTIONS = [
     title: "Learn",
     links: [
       { href: "/semiconductors/learn", label: "Learning paths" },
-      { href: "/semiconductors/learn/quiz", label: "Quizzes" },
+      { href: "/quizzes", label: "Quizzes" },
       { href: "/semiconductors/learn/journey", label: "How chips are made" },
       { href: "/semiconductors/glossary", label: "Glossary" },
       { href: "/concepts", label: "Concepts" },

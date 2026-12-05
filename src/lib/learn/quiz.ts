@@ -3,6 +3,7 @@
  * the UI is in src/components/learn/quiz and content in src/content/learn/quizzes.
  */
 import type { LabTarget } from "./labLaunch";
+import { GATES, type Bit, type GateType } from "@/lib/lab/logic";
 
 interface Base {
   id: string;
@@ -50,7 +51,38 @@ export interface ModelQuestion extends Base {
   lab?: LabTarget;
 }
 
-export type Question = MultipleChoice | TrueFalse | IdentifyInSection | ProcessOrder | ModelQuestion;
+/** Match each item on the left with its description on the right (the player shuffles the right side). */
+export interface MatchQuestion extends Base {
+  kind: "match";
+  pairs: Array<{ left: string; right: string }>;
+}
+
+/**
+ * Read a small logic circuit. `nodes` are gates in order; each takes the named
+ * inputs or earlier nodes. The answer is computed from the circuit with the
+ * same gate definitions as the Logic gate lab, so it can never disagree with it.
+ */
+export interface LogicQuestion extends Base {
+  kind: "logic";
+  inputs: Record<string, Bit>;
+  nodes: Array<{ id: string; gate: GateType; from: string[] }>;
+  /** The node whose output is asked for. */
+  ask: string;
+  /** Lab to open for a closer look after answering. */
+  lab?: LabTarget;
+}
+
+/** A number. Correct when within `tolerance` (absolute) of `answer`. */
+export interface CalculationQuestion extends Base {
+  kind: "calculation";
+  answer: number;
+  tolerance: number;
+  unit?: string;
+  /** Worked solution shown after answering. */
+  working: string;
+}
+
+export type Question = MultipleChoice | TrueFalse | IdentifyInSection | ProcessOrder | ModelQuestion | MatchQuestion | LogicQuestion | CalculationQuestion;
 export type QuestionKind = Question["kind"];
 
 export const KIND_LABEL: Record<QuestionKind, string> = {
@@ -59,14 +91,36 @@ export const KIND_LABEL: Record<QuestionKind, string> = {
   identify: "Identify the part",
   order: "Put in order",
   model: "Find it in 3D",
+  match: "Match the pairs",
+  logic: "Read the logic circuit",
+  calculation: "Calculation",
 };
+
+/** Output of the asked-for node of a logic question (computed, never typed in). */
+export function logicOutput(q: LogicQuestion): Bit {
+  const v: Record<string, Bit> = { ...q.inputs };
+  for (const n of q.nodes) v[n.id] = GATES[n.gate].evaluate(n.from.map((f) => v[f]));
+  return v[q.ask];
+}
+
+/** Every node's value, in order, for the explanation. */
+export function logicTrace(q: LogicQuestion): Array<{ id: string; gate: GateType; from: string[]; value: Bit }> {
+  const v: Record<string, Bit> = { ...q.inputs };
+  return q.nodes.map((n) => {
+    v[n.id] = GATES[n.gate].evaluate(n.from.map((f) => v[f]));
+    return { ...n, value: v[n.id] };
+  });
+}
 
 export type Response =
   | { kind: "mcq"; choice: number }
   | { kind: "true-false"; choice: boolean }
   | { kind: "identify"; choice: string }
   | { kind: "order"; choice: string[] }
-  | { kind: "model"; choice: string; ancestors?: string[] };
+  | { kind: "model"; choice: string; ancestors?: string[] }
+  | { kind: "match"; choice: Record<string, string> }
+  | { kind: "logic"; choice: Bit }
+  | { kind: "calculation"; choice: number };
 
 export interface Quiz {
   id: string;
@@ -76,7 +130,17 @@ export interface Quiz {
   /** Sample quizzes can be taken by anyone; results are never saved for anonymous visitors. */
   sample: boolean;
   questions: Question[];
+  /** How hard the quiz is overall (new quizzes set it; older sample quizzes are "medium"). */
+  difficulty?: Difficulty;
+  /** Topic quizzes cover one idea; module-end quizzes close a lesson or module. */
+  type?: "topic" | "module-end";
+  /** Suggested time limit in seconds. Always optional for the learner: a quiz can be taken untimed. */
+  timeLimitSec?: number;
 }
+
+export type Difficulty = "easy" | "medium" | "hard";
+export const DIFFICULTY_LABEL: Record<Difficulty, string> = { easy: "Easy", medium: "Medium", hard: "Hard" };
+export const difficultyOf = (q: Quiz): Difficulty => q.difficulty ?? "medium";
 
 /** Whether a response is correct. */
 export function grade(q: Question, r: Response): boolean {
@@ -96,6 +160,16 @@ export function grade(q: Question, r: Response): boolean {
       const m = r as Extract<Response, { kind: "model" }>;
       return [m.choice, ...(m.ancestors ?? [])].some((id) => q.answer.includes(id));
     }
+    case "match": {
+      const c = (r as Extract<Response, { kind: "match" }>).choice;
+      return q.pairs.every((p) => c[p.left] === p.right);
+    }
+    case "logic":
+      return (r as Extract<Response, { kind: "logic" }>).choice === logicOutput(q);
+    case "calculation": {
+      const n = (r as Extract<Response, { kind: "calculation" }>).choice;
+      return Number.isFinite(n) && Math.abs(n - q.answer) <= q.tolerance;
+    }
   }
 }
 
@@ -110,10 +184,21 @@ export interface QuizAttempt {
   score: number;
   total: number;
   finishedAt: string;
+  /** Seconds taken, when the player timed it. */
+  seconds?: number;
+  /** True when the learner chose the timed mode. */
+  timed?: boolean;
+  /** True when the time limit ran out before the last question. */
+  timedOut?: boolean;
+  difficulty?: Difficulty;
 }
 
-export function summarize(quiz: Quiz, answers: QuizAttempt["answers"]): QuizAttempt {
-  return { quizId: quiz.id, answers, score: answers.filter((a) => a.correct).length, total: quiz.questions.length, finishedAt: new Date().toISOString() };
+export function summarize(quiz: Quiz, answers: QuizAttempt["answers"], extra: Pick<QuizAttempt, "seconds" | "timed" | "timedOut"> = {}): QuizAttempt {
+  const a: QuizAttempt = { quizId: quiz.id, answers, score: answers.filter((x) => x.correct).length, total: quiz.questions.length, finishedAt: new Date().toISOString(), difficulty: difficultyOf(quiz) };
+  if (extra.seconds !== undefined) a.seconds = extra.seconds;
+  if (extra.timed) a.timed = true;
+  if (extra.timedOut) a.timedOut = true;
+  return a;
 }
 
 /** Deterministic shuffle (so server and client render the same order). */

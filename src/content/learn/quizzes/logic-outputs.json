@@ -1,0 +1,220 @@
+{
+  "id": "logic-outputs",
+  "title": "Read the logic circuit",
+  "summary": "Work out what small gate circuits output, from one NAND to a NAND-only XOR.",
+  "category": "vlsi-design",
+  "sample": true,
+  "type": "topic",
+  "difficulty": "medium",
+  "timeLimitSec": 300,
+  "questions": [
+    {
+      "id": "lo1",
+      "kind": "logic",
+      "prompt": "What does this NAND gate output?",
+      "inputs": {
+        "A": 1,
+        "B": 0
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "gate": "NAND",
+          "from": [
+            "A",
+            "B"
+          ]
+        }
+      ],
+      "ask": "n1",
+      "explanation": "A NAND outputs 0 only when both inputs are 1. Here B is 0, so the output is 1.",
+      "source": "weste-harris-2011",
+      "lab": {
+        "lab": "logic",
+        "preset": "NAND"
+      }
+    },
+    {
+      "id": "lo2",
+      "kind": "logic",
+      "prompt": "NAND followed by NOT: what is n2?",
+      "inputs": {
+        "A": 1,
+        "B": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "gate": "NAND",
+          "from": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "id": "n2",
+          "gate": "NOT",
+          "from": [
+            "n1"
+          ]
+        }
+      ],
+      "ask": "n2",
+      "explanation": "NAND(1, 1) = 0 and NOT flips it to 1, so NAND followed by NOT behaves like AND.",
+      "source": "weste-harris-2011",
+      "lab": {
+        "lab": "logic",
+        "preset": "AND"
+      }
+    },
+    {
+      "id": "lo3",
+      "kind": "logic",
+      "prompt": "Half adder: what is the carry output C?",
+      "inputs": {
+        "A": 1,
+        "B": 1
+      },
+      "nodes": [
+        {
+          "id": "S",
+          "gate": "XOR",
+          "from": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "id": "C",
+          "gate": "AND",
+          "from": [
+            "A",
+            "B"
+          ]
+        }
+      ],
+      "ask": "C",
+      "explanation": "The carry is AND(A, B). With both inputs 1 the carry is 1 and the sum S = XOR(1, 1) is 0: 1 + 1 = 10 in binary.",
+      "source": "harris-harris-2012",
+      "lab": {
+        "lab": "circuits",
+        "preset": "half-adder"
+      }
+    },
+    {
+      "id": "lo4",
+      "kind": "logic",
+      "prompt": "Half adder: what is the sum output S?",
+      "inputs": {
+        "A": 1,
+        "B": 0
+      },
+      "nodes": [
+        {
+          "id": "S",
+          "gate": "XOR",
+          "from": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "id": "C",
+          "gate": "AND",
+          "from": [
+            "A",
+            "B"
+          ]
+        }
+      ],
+      "ask": "S",
+      "explanation": "XOR is 1 when the inputs differ, so S = 1 and the carry C = 0: 1 + 0 = 1.",
+      "source": "harris-harris-2012",
+      "lab": {
+        "lab": "circuits",
+        "preset": "half-adder"
+      }
+    },
+    {
+      "id": "lo5",
+      "kind": "logic",
+      "prompt": "Three inputs: what is n2?",
+      "inputs": {
+        "A": 0,
+        "B": 1,
+        "C": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "gate": "OR",
+          "from": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "id": "n2",
+          "gate": "NAND",
+          "from": [
+            "n1",
+            "C"
+          ]
+        }
+      ],
+      "ask": "n2",
+      "explanation": "OR(0, 1) = 1, then NAND(1, 1) = 0.",
+      "source": "weste-harris-2011"
+    },
+    {
+      "id": "lo6",
+      "kind": "logic",
+      "prompt": "A circuit built only from NAND gates: what is n4?",
+      "inputs": {
+        "A": 1,
+        "B": 0
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "gate": "NAND",
+          "from": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "id": "n2",
+          "gate": "NAND",
+          "from": [
+            "A",
+            "n1"
+          ]
+        },
+        {
+          "id": "n3",
+          "gate": "NAND",
+          "from": [
+            "B",
+            "n1"
+          ]
+        },
+        {
+          "id": "n4",
+          "gate": "NAND",
+          "from": [
+            "n2",
+            "n3"
+          ]
+        }
+      ],
+      "ask": "n4",
+      "explanation": "n1 = 1, n2 = NAND(1, 1) = 0, n3 = NAND(0, 1) = 1, n4 = NAND(0, 1) = 1. These four NAND gates behave like XOR, which shows NAND can build any gate.",
+      "source": "weste-harris-2011",
+      "lab": {
+        "lab": "circuits",
+        "preset": "nand-universal"
+      }
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "match-parts",
+  "title": "Match the component to its job",
+  "summary": "Match CPU blocks, package parts and fab steps with what they do.",
+  "category": "chip-architecture",
+  "sample": true,
+  "type": "topic",
+  "difficulty": "easy",
+  "timeLimitSec": 300,
+  "questions": [
+    {
+      "id": "mp1",
+      "kind": "match",
+      "prompt": "Match each CPU block with what it does.",
+      "pairs": [
+        {
+          "left": "ALU",
+          "right": "Performs arithmetic and logic operations"
+        },
+        {
+          "left": "Register file",
+          "right": "Holds the values a core is working on right now"
+        },
+        {
+          "left": "L3 cache",
+          "right": "A larger cache shared by the cores"
+        },
+        {
+          "left": "Memory controller",
+          "right": "Moves data between the chip and DRAM"
+        }
+      ],
+      "explanation": "These are the blocks shown in the CPU architecture explorer.",
+      "source": "hennessy-patterson-2017"
+    },
+    {
+      "id": "mp2",
+      "kind": "match",
+      "prompt": "Match each package part with its job.",
+      "pairs": [
+        {
+          "left": "C4 bumps",
+          "right": "Join the die to the substrate"
+        },
+        {
+          "left": "Underfill",
+          "right": "Fills the gap under the die to relieve stress"
+        },
+        {
+          "left": "Lid",
+          "right": "Protects the die and helps spread heat"
+        },
+        {
+          "left": "BGA balls",
+          "right": "Connect the package to the circuit board"
+        }
+      ],
+      "explanation": "These parts appear in the flip-chip BGA model.",
+      "source": "tummala-2001"
+    },
+    {
+      "id": "mp3",
+      "kind": "match",
+      "prompt": "Match each process step with what it does to the wafer.",
+      "pairs": [
+        {
+          "left": "Photolithography",
+          "right": "Prints a pattern in photoresist"
+        },
+        {
+          "left": "Etching",
+          "right": "Removes film where the resist does not protect it"
+        },
+        {
+          "left": "Ion implantation",
+          "right": "Places dopant atoms into the silicon"
+        },
+        {
+          "left": "CMP",
+          "right": "Polishes the surface flat"
+        }
+      ],
+      "explanation": "Each is one step type in the example fab flow.",
+      "source": "plummer-2000"
+    }
+  ]
+}

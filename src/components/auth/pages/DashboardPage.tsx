@@ -284,7 +284,7 @@ function Dashboard({ lessons }: { lessons: LessonIndex }) {
             )}
           </Section>
 
-          <Section title="Quiz results" testid="dash-quizzes" action={<Link href="/semiconductors/learn/quiz/" className="text-sm text-brand hover:underline">Quizzes →</Link>}>
+          <Section title="Quiz results" testid="dash-quizzes" action={<Link href="/quizzes/" className="text-sm text-brand hover:underline">Quizzes →</Link>}>
             {data.quizzes.length === 0 ? (
               <Empty>Take a quiz and your results are kept here.</Empty>
             ) : (
@@ -293,7 +293,7 @@ function Dashboard({ lessons }: { lessons: LessonIndex }) {
                   const m = (q.metadata ?? {}) as { score?: number; total?: number };
                   return (
                     <li key={q.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
-                      <Link href={lessons[`quiz:${q.resource_id}`]?.href ?? `/semiconductors/learn/quiz/${q.resource_id}/`} className="truncate font-medium text-brand hover:underline">
+                      <Link href={lessons[`quiz:${q.resource_id}`]?.href ?? `/quizzes/${q.resource_id}/`} className="truncate font-medium text-brand hover:underline">
                         {lessons[`quiz:${q.resource_id}`]?.title ?? q.resource_id.replace(/-/g, " ")}
                       </Link>
                       <span className="shrink-0 text-xs text-muted-foreground">

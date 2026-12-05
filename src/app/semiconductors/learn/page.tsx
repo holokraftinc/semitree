@@ -35,7 +35,7 @@ export default function SemiconductorLearnPage() {
           <Link href="/semiconductors/glossary/" className="font-medium text-brand hover:underline">
             Glossary · {GLOSSARY.length} terms →
           </Link>
-          <Link href="/semiconductors/learn/quiz/" className="font-medium text-brand hover:underline">
+          <Link href="/quizzes/" className="font-medium text-brand hover:underline">
             Quizzes · {QUIZZES.length} →
           </Link>
           {LAB_ENABLED && (

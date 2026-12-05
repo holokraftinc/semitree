@@ -37,6 +37,8 @@ const quiz = (id: string, title: string, questions: Quiz["questions"]): Quiz => 
   summary: `Three questions on ${title.toLowerCase()}.`,
   category: "manufacturing",
   sample: true,
+  type: "module-end",
+  difficulty: "easy",
   questions,
 });
 
