@@ -25,6 +25,8 @@
 
 ## 2. Information architecture and navigation
 
+> **Superseded 2026-12-05** by [PRODUCT_ARCHITECTURE.md §3](./PRODUCT_ARCHITECTURE.md#3-navigation).
+
 | Area | Routes | Change |
 |---|---|---|
 | **Lab** (new, primary) | `/lab/` hub; `/lab/chip/`, `/lab/transistor/`, `/lab/fab/`, `/lab/logic/`; `/lab/tours/<id>/` | New top-level nav item, first position, behind `NEXT_PUBLIC_LAB_ENABLED` |
@@ -147,6 +149,8 @@ Motion (Framer Motion) is used for panels, sheets, tour cards and toasts only.
 - Annotations collapse to numbered dots that expand on tap.
 
 ## 6. Visual design in the lab
+
+> **Superseded 2026-12-05** by [DESIGN_SYSTEM.md §9](./DESIGN_SYSTEM.md#9-extending-the-system-to-the-3d-lab): the lab follows the site theme instead of a dark canvas in both themes.
 
 - Background: a dark "lab" canvas in both themes for depth, with UI panels in
   the site's `card` colours, so the lab reads as an instrument inside the site.
