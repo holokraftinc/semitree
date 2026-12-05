@@ -1,0 +1,78 @@
+{
+  "group": "explore",
+  "id": "open-a-package",
+  "level": "intermediate",
+  "title": "Open up a chip package",
+  "summary": "Lift a flip-chip package apart and trace how a signal gets from the silicon die to the circuit board.",
+  "objective": "Lift a flip-chip package apart and trace how a signal gets from the silicon die to the circuit board.",
+  "minutes": 15,
+  "category": "packaging",
+  "prerequisites": [
+    "semi:flip-chip"
+  ],
+  "lessons": [
+    "semi:flip-chip"
+  ],
+  "skills": [
+    "Flip-chip packaging",
+    "Bumps and solder balls",
+    "Heat paths"
+  ],
+  "components": [],
+  "steps": [
+    {
+      "text": "Open the flip-chip package and select the bumps under the die.",
+      "lab": {
+        "lab": "packaging",
+        "model": "flip-chip-bga",
+        "component": "c4-bumps"
+      }
+    },
+    {
+      "text": "Choose “Inside the package” to lift the layers apart.",
+      "lab": {
+        "lab": "packaging",
+        "model": "flip-chip-bga",
+        "level": "inside"
+      }
+    },
+    {
+      "text": "Switch to the 2.5D package and find the silicon interposer.",
+      "lab": {
+        "lab": "packaging",
+        "model": "processor-package",
+        "component": "interposer"
+      }
+    },
+    {
+      "text": "List the parts a signal passes through, from die to board."
+    }
+  ],
+  "workspace": {
+    "lab": "packaging",
+    "model": "flip-chip-bga",
+    "component": "c4-bumps"
+  },
+  "view3d": {
+    "lab": "packaging",
+    "model": "flip-chip-bga",
+    "component": "c4-bumps"
+  },
+  "expected": "Your written notes for the last step.",
+  "explanation": "A guided look in the labs; see the lessons for the explanation.",
+  "assessment": [
+    {
+      "id": "ope-a1",
+      "kind": "mcq",
+      "prompt": "What did you look at in this exploration?",
+      "options": [
+        "The labs listed in the steps",
+        "A video",
+        "A spreadsheet",
+        "Nothing"
+      ],
+      "answer": 0,
+      "explanation": "These explorations are guided looks in the 3D labs."
+    }
+  ]
+}

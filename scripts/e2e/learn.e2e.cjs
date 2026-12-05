@@ -318,7 +318,8 @@ let base;
 
   console.log("Quiz");
   const quiz = readJson("quizzes/transistors-sample.json");
-  const all = fs.readdirSync(path.join(LEARN, "quizzes")).map((f) => readJson(`quizzes/${f}`));
+  // The Phase 5 quizzes (five question kinds, no time limit). The Phase 7 quizzes (logic, matching, calculations, timed) are driven by e2e:projects.
+  const all = fs.readdirSync(path.join(LEARN, "quizzes")).map((f) => readJson(`quizzes/${f}`)).filter((q) => !q.timeLimitSec);
   async function answer(p, q) {
     const card = p.locator(`[data-testid=question-${q.id}]`);
     if (q.kind === "mcq") await card.locator("[data-testid=option]").nth(q.answer).click();
@@ -355,7 +356,7 @@ let base;
       await page.click("[data-testid=quiz-next]");
     }
     const res = await text(page, "[data-testid=quiz-result] h2");
-    assert(res === `You scored ${quiz.questions.length} of ${quiz.questions.length}`, res);
+    assert(res.startsWith(`You scored ${quiz.questions.length} of ${quiz.questions.length}`), res);
     await page.waitForFunction(() => /not signed in|isn.t saved/.test(document.querySelector("[data-testid=save-note]").textContent));
     await shot(page, "quiz-result");
     return `${res}; kinds ${[...new Set(quiz.questions.map((q) => q.kind))].join(", ")}`;

@@ -1,0 +1,130 @@
+{
+  "id": "logic-gate",
+  "level": "beginner",
+  "title": "Build a logic gate from NAND gates",
+  "category": "chip-architecture",
+  "minutes": 25,
+  "summary": "Use the NAND-only example, then build an OR gate yourself from three NANDs and check it against the real OR gate.",
+  "objective": "Show that NAND alone can make other gates, by building and testing an OR gate.",
+  "prerequisites": [
+    "learn:logic-gates-from-transistors"
+  ],
+  "skills": [
+    "NAND as a universal gate",
+    "Truth tables",
+    "Building a circuit from smaller parts"
+  ],
+  "components": [
+    {
+      "name": "NAND gate",
+      "note": "Outputs 0 only when both inputs are 1."
+    },
+    {
+      "name": "Input switches",
+      "note": "Set each input to 0 or 1."
+    },
+    {
+      "name": "Output lamp",
+      "note": "Lights when the output is 1."
+    }
+  ],
+  "steps": [
+    {
+      "text": "Open the NAND-only example: a NOT and an AND made from NANDs.",
+      "lab": {
+        "lab": "circuits",
+        "preset": "nand-universal"
+      }
+    },
+    {
+      "text": "On an empty canvas, build an OR gate from three NANDs (invert each input with a NAND, then NAND the results).",
+      "lab": {
+        "lab": "circuits",
+        "preset": "empty"
+      }
+    },
+    {
+      "text": "Compare your circuit's truth table with the OR gate in the logic lab.",
+      "lab": {
+        "lab": "logic",
+        "preset": "OR"
+      }
+    }
+  ],
+  "workspace": {
+    "lab": "circuits",
+    "preset": "empty"
+  },
+  "view3d": {
+    "lab": "logic",
+    "preset": "NAND"
+  },
+  "expected": "Your three-NAND circuit gives output 1 for every input combination except A = 0, B = 0, exactly like an OR gate.",
+  "explanation": "OR(A, B) = NAND(NAND(A, A), NAND(B, B)). Each NAND with its inputs tied together is a NOT, and De Morgan's theorem turns NAND of the inverted inputs into OR.",
+  "lessons": [
+    "learn:logic-gates-from-transistors"
+  ],
+  "assessment": [
+    {
+      "id": "lg-a1",
+      "kind": "logic",
+      "prompt": "Using your circuit idea: what is n3?",
+      "inputs": {
+        "A": 0,
+        "B": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "gate": "NAND",
+          "from": [
+            "A",
+            "A"
+          ]
+        },
+        {
+          "id": "n2",
+          "gate": "NAND",
+          "from": [
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "n3",
+          "gate": "NAND",
+          "from": [
+            "n1",
+            "n2"
+          ]
+        }
+      ],
+      "ask": "n3",
+      "explanation": "n1 = 1, n2 = 0, n3 = NAND(1, 0) = 1, which is OR(0, 1).",
+      "source": "weste-harris-2011"
+    },
+    {
+      "id": "lg-a2",
+      "kind": "mcq",
+      "prompt": "How many NAND gates make an OR gate this way?",
+      "options": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "answer": 2,
+      "explanation": "Two NANDs invert the inputs and one NAND combines them.",
+      "source": "weste-harris-2011"
+    },
+    {
+      "id": "lg-a3",
+      "kind": "true-false",
+      "prompt": "NAND is called universal because any logic function can be built from NAND gates alone.",
+      "answer": true,
+      "explanation": "NAND is functionally complete.",
+      "source": "weste-harris-2011"
+    }
+  ],
+  "group": "library"
+}

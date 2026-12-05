@@ -277,6 +277,60 @@ export type Database = {
         };
         Relationships: [];
       };
+      project_progress: {
+        Row: {
+          id: string;
+          user_id: string;
+          copy_id: string;
+          project_id: string;
+          name: string;
+          status: string;
+          steps_done: number[];
+          notes: string;
+          answers: Json;
+          thumbnail: string | null;
+          client_updated_at: string;
+          submitted_at: string | null;
+          revision: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          copy_id: string;
+          project_id: string;
+          name: string;
+          status?: string;
+          steps_done?: number[];
+          notes?: string;
+          answers?: Json;
+          thumbnail?: string | null;
+          client_updated_at?: string;
+          submitted_at?: string | null;
+          revision?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          copy_id?: string;
+          project_id?: string;
+          name?: string;
+          status?: string;
+          steps_done?: number[];
+          notes?: string;
+          answers?: Json;
+          thumbnail?: string | null;
+          client_updated_at?: string;
+          submitted_at?: string | null;
+          revision?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       saved_explorations: {
         Row: {
           id: string;

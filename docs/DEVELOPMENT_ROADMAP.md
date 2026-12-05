@@ -235,3 +235,9 @@ no layout shift from the 3D preview; all suites green; Ankur signs off.
 3. Lab look: light lab canvas in light mode, dark in dark mode (recommended), or keep a dark canvas always but with card-coloured panels.
 4. Phase order: R1 → R2 → R3 → R4 → R5, with R6 in parallel (recommended).
 5. Careers: OK to publish roles with links to official company career pages only.
+- **Phase 7 project library and quiz engine (Ankur's brief, 2026-12-05): built.**
+  14 data-driven projects (`src/content/projects`) with a workspace at `/projects/build/<id>/`
+  (steps, notes, thumbnail, assessment, submit, duplicate, share), progress saved in the browser
+  and to the new `project_progress` table (migration 10, RLS-tested). Quiz engine at `/quizzes`
+  with match, logic and calculation questions, difficulty, topic and module-end quizzes, timed
+  or untimed play and attempt history. See `docs/PROJECTS_AND_QUIZZES.md`.

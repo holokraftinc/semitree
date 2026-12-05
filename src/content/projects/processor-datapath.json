@@ -1,0 +1,115 @@
+{
+  "id": "processor-datapath",
+  "level": "advanced",
+  "title": "Trace an instruction through a datapath",
+  "category": "chip-architecture",
+  "minutes": 45,
+  "summary": "Step the CPU explorer through fetch, decode, execute and write-back and say what each block does at each stage.",
+  "objective": "Describe the path of one instruction through the processor's datapath.",
+  "prerequisites": [
+    "learn:how-a-processor-runs-an-instruction"
+  ],
+  "skills": [
+    "Instruction cycle",
+    "Datapath blocks",
+    "Reading a processor diagram"
+  ],
+  "components": [
+    {
+      "name": "Control unit",
+      "note": "Decides what happens next."
+    },
+    {
+      "name": "Registers",
+      "note": "Hold operands and results."
+    },
+    {
+      "name": "ALU",
+      "note": "Does the arithmetic."
+    },
+    {
+      "name": "Caches and memory",
+      "note": "Hold instructions and data."
+    }
+  ],
+  "steps": [
+    {
+      "text": "Open the CPU explorer and step the sample program one stage at a time, starting with fetch.",
+      "lab": {
+        "lab": "cpu",
+        "level": "fetch"
+      }
+    },
+    {
+      "text": "At decode, select the control unit of core 0.",
+      "lab": {
+        "lab": "cpu",
+        "level": "decode",
+        "component": "c0-control"
+      }
+    },
+    {
+      "text": "At execute, select the ALU and the registers.",
+      "lab": {
+        "lab": "cpu",
+        "level": "execute",
+        "component": "c0-alu"
+      }
+    },
+    {
+      "text": "Write down which stage reads memory and which writes the result."
+    }
+  ],
+  "workspace": {
+    "lab": "cpu",
+    "level": "overview"
+  },
+  "view3d": {
+    "lab": "cpu",
+    "level": "execute",
+    "component": "c0-alu"
+  },
+  "expected": "A table of stages (fetch, decode, execute, memory, write-back) with the block active in each.",
+  "explanation": "Every instruction is fetched, decoded, executed, may access memory, and writes its result. The datapath is the set of registers, ALU and buses that carry data between those steps.",
+  "lessons": [
+    "learn:how-a-processor-runs-an-instruction"
+  ],
+  "assessment": [
+    {
+      "id": "pd-a1",
+      "kind": "order",
+      "prompt": "Put the stages of an instruction in order.",
+      "items": [
+        "Fetch",
+        "Decode",
+        "Execute",
+        "Write back"
+      ],
+      "explanation": "A simple pipeline runs these stages in this order.",
+      "source": "hennessy-patterson-2017"
+    },
+    {
+      "id": "pd-a2",
+      "kind": "mcq",
+      "prompt": "Which block decides what the datapath does for each instruction?",
+      "options": [
+        "Control unit",
+        "L3 cache",
+        "DRAM",
+        "Package lid"
+      ],
+      "answer": 0,
+      "explanation": "The control unit sets the datapath's signals.",
+      "source": "hennessy-patterson-2017"
+    },
+    {
+      "id": "pd-a3",
+      "kind": "true-false",
+      "prompt": "The ALU reads instructions from memory.",
+      "answer": false,
+      "explanation": "The fetch stage reads instructions; the ALU calculates.",
+      "source": "hennessy-patterson-2017"
+    }
+  ],
+  "group": "library"
+}

@@ -1,0 +1,105 @@
+{
+  "id": "simple-counter",
+  "level": "beginner",
+  "title": "Plan a 2-bit counter",
+  "category": "vlsi-design",
+  "minutes": 30,
+  "summary": "Work out how a 2-bit counter steps through 00, 01, 10 and 11 using flip-flops and an incrementer, and test the incrementer's logic in the circuit builder.",
+  "objective": "Design the next-state logic of a 2-bit counter and check the combinational part in the circuit builder.",
+  "prerequisites": [
+    "learn:flip-flops",
+    "learn:combinational-circuits"
+  ],
+  "skills": [
+    "Next-state logic",
+    "Registers and the clock",
+    "Half adders as incrementers"
+  ],
+  "components": [
+    {
+      "name": "Two flip-flops",
+      "note": "Hold the current count (they update on each clock edge)."
+    },
+    {
+      "name": "Incrementer",
+      "note": "A half adder chain that adds 1 to the count."
+    }
+  ],
+  "steps": [
+    {
+      "text": "Write the state table: for each current count (00 to 11), the next count is the current count plus 1, wrapping from 11 to 00."
+    },
+    {
+      "text": "Open the half adder. Set one input to 1 (the +1) and the other to a count bit: its sum is the next bit and its carry goes to the next stage.",
+      "lab": {
+        "lab": "circuits",
+        "preset": "half-adder"
+      }
+    },
+    {
+      "text": "Chain the carry into a second half adder on an empty canvas to make the 2-bit incrementer.",
+      "lab": {
+        "lab": "circuits",
+        "preset": "empty"
+      }
+    },
+    {
+      "text": "Note what the circuit builder cannot show: it has no clock, so the flip-flops that store the count are described on paper. Read how a flip-flop samples D at the clock edge."
+    }
+  ],
+  "workspace": {
+    "lab": "circuits",
+    "preset": "empty"
+  },
+  "view3d": {
+    "lab": "cpu",
+    "level": "overview",
+    "component": "c0-registers"
+  },
+  "expected": "Your incrementer gives 01, 10, 11 and 00 for inputs 00, 01, 10 and 11, and your state table matches. The flip-flops that hold the state are part of the design on paper, not of the lab.",
+  "explanation": "A counter is a register whose input is its own value plus one. On each clock edge the flip-flops copy the incrementer's output, so the count advances by one. The register-file view of the CPU shows real registers.",
+  "lessons": [
+    "learn:flip-flops",
+    "learn:sequential-circuits"
+  ],
+  "assessment": [
+    {
+      "id": "sc-a1",
+      "kind": "calculation",
+      "prompt": "How many different counts can a 2-bit counter show?",
+      "answer": 4,
+      "tolerance": 0,
+      "working": "2² = 4 counts: 00, 01, 10, 11.",
+      "explanation": "2² = 4 counts: 00, 01, 10, 11."
+    },
+    {
+      "id": "sc-a2",
+      "kind": "mcq",
+      "prompt": "What happens to a 2-bit counter after 11?",
+      "options": [
+        "It stops",
+        "It wraps to 00",
+        "It becomes 100",
+        "It resets to 01"
+      ],
+      "answer": 1,
+      "explanation": "Two bits cannot hold 100, so the carry is lost and the count wraps to 00.",
+      "source": "harris-harris-2012"
+    },
+    {
+      "id": "sc-a3",
+      "kind": "mcq",
+      "prompt": "When does a counter built from edge-triggered flip-flops change?",
+      "options": [
+        "Whenever an input changes",
+        "On the clock edge",
+        "Continuously",
+        "Only at power-up"
+      ],
+      "answer": 1,
+      "explanation": "Flip-flops sample at the clock edge.",
+      "source": "harris-harris-2012"
+    }
+  ],
+  "group": "library"
+}

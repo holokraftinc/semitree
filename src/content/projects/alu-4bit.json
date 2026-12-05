@@ -1,0 +1,113 @@
+{
+  "id": "alu-4bit",
+  "level": "intermediate",
+  "title": "Build the adder core of a 4-bit ALU",
+  "category": "vlsi-design",
+  "minutes": 45,
+  "summary": "Chain two full adders into a 2-bit adder, then find the ALU in the CPU explorer, where adders like yours do arithmetic.",
+  "objective": "Build a 2-bit ripple-carry adder and explain how a 4-bit ALU extends it.",
+  "prerequisites": [
+    "learn:combinational-circuits",
+    "learn:how-a-processor-runs-an-instruction"
+  ],
+  "skills": [
+    "Ripple-carry adders",
+    "Carry chains",
+    "The ALU's role in a CPU"
+  ],
+  "components": [
+    {
+      "name": "Full adder ×2",
+      "note": "Chained: carry-out of the first feeds carry-in of the second."
+    },
+    {
+      "name": "ALU (CPU explorer)",
+      "note": "Where a processor adds, compares and combines values."
+    }
+  ],
+  "steps": [
+    {
+      "text": "Open the full adder and check its truth table for all eight input combinations.",
+      "lab": {
+        "lab": "circuits",
+        "preset": "full-adder"
+      }
+    },
+    {
+      "text": "On an empty canvas, build two full adders and connect the carry out of the first to the carry in of the second.",
+      "lab": {
+        "lab": "circuits",
+        "preset": "empty"
+      }
+    },
+    {
+      "text": "Test 1 + 1, 2 + 1 and 3 + 3. Check that the three output lamps show the right binary answer."
+    },
+    {
+      "text": "Open the CPU explorer, select the ALU of core 0 and see what feeds it.",
+      "lab": {
+        "lab": "cpu",
+        "level": "execute",
+        "component": "c0-alu"
+      }
+    },
+    {
+      "text": "Explain how you would extend your adder to four bits (two more full adders) and what limits its speed."
+    }
+  ],
+  "workspace": {
+    "lab": "circuits",
+    "preset": "empty"
+  },
+  "view3d": {
+    "lab": "cpu",
+    "level": "execute",
+    "component": "c0-alu"
+  },
+  "expected": "Your adder gives 01 + 01 = 010, 10 + 01 = 011 and 11 + 11 = 110 (3 output bits). The same idea, extended to more bits, sits inside the CPU's ALU.",
+  "explanation": "Each full adder passes its carry to the next, so adding n bits takes n carry steps in a ripple-carry adder. Real ALUs speed this up with look-ahead carry logic and add logic operations (AND, OR, XOR) beside the adder.",
+  "lessons": [
+    "learn:combinational-circuits",
+    "learn:how-a-processor-runs-an-instruction"
+  ],
+  "assessment": [
+    {
+      "id": "al-a1",
+      "kind": "calculation",
+      "prompt": "What is 3 + 3 in binary, written as a decimal number of the binary digits (for example 110 → 110)?",
+      "answer": 110,
+      "tolerance": 0,
+      "working": "3 + 3 = 6 = 110 in binary.",
+      "explanation": "3 + 3 = 6 = 110 in binary."
+    },
+    {
+      "id": "al-a2",
+      "kind": "mcq",
+      "prompt": "Why can a ripple-carry adder be slow for wide numbers?",
+      "options": [
+        "The carry must pass through every stage in turn",
+        "It uses too many inputs",
+        "It has no XOR gates",
+        "It cannot add"
+      ],
+      "answer": 0,
+      "explanation": "Each stage waits for the carry from the one before.",
+      "source": "weste-harris-2011"
+    },
+    {
+      "id": "al-a3",
+      "kind": "mcq",
+      "prompt": "What does an ALU do?",
+      "options": [
+        "Stores programs",
+        "Performs arithmetic and logic operations",
+        "Cools the chip",
+        "Connects to the board"
+      ],
+      "answer": 1,
+      "explanation": "The arithmetic logic unit calculates.",
+      "source": "hennessy-patterson-2017"
+    }
+  ],
+  "group": "library"
+}

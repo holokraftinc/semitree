@@ -1,0 +1,102 @@
+{
+  "id": "rtl-module",
+  "level": "advanced",
+  "title": "Write and check a simple RTL module",
+  "category": "vlsi-design",
+  "minutes": 50,
+  "summary": "Write a small registered adder in Verilog, then check its logic against the circuit builder's adder.",
+  "objective": "Write a clocked Verilog module and explain which parts become flip-flops and which become gates.",
+  "prerequisites": [
+    "learn:verilog-introduction",
+    "learn:flip-flops"
+  ],
+  "skills": [
+    "RTL coding",
+    "Combinational versus sequential code",
+    "Checking against a reference"
+  ],
+  "components": [
+    {
+      "name": "Adder (combinational)",
+      "note": "assign sum = a + b;"
+    },
+    {
+      "name": "Output register",
+      "note": "always @(posedge clk) q <= sum;"
+    }
+  ],
+  "steps": [
+    {
+      "text": "Write the module: inputs a, b (2 bits) and clk; a combinational sum; and a register q that captures sum on each rising clock edge."
+    },
+    {
+      "text": "Mark which lines become gates (the adder) and which become flip-flops (q)."
+    },
+    {
+      "text": "Check the adder's behaviour against the full adder in the circuit builder for a few inputs.",
+      "lab": {
+        "lab": "circuits",
+        "preset": "full-adder"
+      }
+    },
+    {
+      "text": "Read how synthesis turns RTL into a netlist.",
+      "href": "/semiconductors/learn/synthesis/",
+      "linkLabel": "Open the synthesis lesson"
+    }
+  ],
+  "workspace": {
+    "lab": "circuits",
+    "preset": "full-adder"
+  },
+  "view3d": {
+    "lab": "cpu",
+    "level": "execute",
+    "component": "c0-registers"
+  },
+  "expected": "A Verilog module with one assign and one clocked always block, and a note of which lines map to gates and which to flip-flops. Its adder agrees with the full adders on your test inputs.",
+  "explanation": "RTL describes registers and the logic between them. Synthesis maps the assign to gates and the clocked block to flip-flops. Simulation tools are needed to run the Verilog; this site does not run Verilog.",
+  "lessons": [
+    "learn:verilog-introduction",
+    "semi:rtl"
+  ],
+  "assessment": [
+    {
+      "id": "rt-a1",
+      "kind": "mcq",
+      "prompt": "In your module, what becomes a flip-flop?",
+      "options": [
+        "The clocked q register",
+        "The assign statement",
+        "The module name",
+        "The input names"
+      ],
+      "answer": 0,
+      "explanation": "Statements in a clocked always block infer flip-flops.",
+      "source": "ieee-1364-2005"
+    },
+    {
+      "id": "rt-a2",
+      "kind": "mcq",
+      "prompt": "Which assignment should be used inside a clocked block for registers?",
+      "options": [
+        "Non-blocking (<=)",
+        "Blocking (=) only",
+        "assign",
+        "initial"
+      ],
+      "answer": 0,
+      "explanation": "Non-blocking assignments model registers updating together.",
+      "source": "ieee-1364-2005"
+    },
+    {
+      "id": "rt-a3",
+      "kind": "true-false",
+      "prompt": "This website simulates Verilog code you write.",
+      "answer": false,
+      "explanation": "The labs simulate fixed circuits; to run Verilog you need an HDL simulator.",
+      "source": "ieee-1364-2005"
+    }
+  ],
+  "group": "library"
+}

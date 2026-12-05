@@ -1,0 +1,73 @@
+{
+  "group": "explore",
+  "id": "take-a-chip-apart",
+  "level": "beginner",
+  "title": "Take a processor apart",
+  "summary": "Start with a whole chip package and zoom in, level by level, until you reach a single transistor.",
+  "objective": "Start with a whole chip package and zoom in, level by level, until you reach a single transistor.",
+  "minutes": 20,
+  "category": "chip-architecture",
+  "prerequisites": [
+    "learn:inside-a-chip"
+  ],
+  "lessons": [
+    "learn:inside-a-chip"
+  ],
+  "skills": [
+    "Parts of a chip package",
+    "What a die is",
+    "Scale from millimetres to nanometres"
+  ],
+  "components": [],
+  "steps": [
+    {
+      "text": "Open the chip explorer at the package and click the heat spreader, the substrate and the solder balls.",
+      "lab": {
+        "lab": "chip",
+        "level": "package"
+      }
+    },
+    {
+      "text": "Go in to the silicon die and find where the wiring layers sit.",
+      "lab": {
+        "lab": "chip",
+        "level": "die"
+      }
+    },
+    {
+      "text": "Keep going to a single transistor and read how small it is on the scale bar.",
+      "lab": {
+        "lab": "chip",
+        "level": "transistor"
+      }
+    },
+    {
+      "text": "Write down the size at each level: package, die, transistor. How many times smaller is each one?"
+    }
+  ],
+  "workspace": {
+    "lab": "chip",
+    "level": "package"
+  },
+  "view3d": {
+    "lab": "chip",
+    "level": "package"
+  },
+  "expected": "Your written notes for the last step.",
+  "explanation": "A guided look in the labs; see the lessons for the explanation.",
+  "assessment": [
+    {
+      "id": "tak-a1",
+      "kind": "mcq",
+      "prompt": "What did you look at in this exploration?",
+      "options": [
+        "The labs listed in the steps",
+        "A video",
+        "A spreadsheet",
+        "Nothing"
+      ],
+      "answer": 0,
+      "explanation": "These explorations are guided looks in the 3D labs."
+    }
+  ]
+}

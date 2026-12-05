@@ -20,6 +20,7 @@ import { CMS_TYPES } from "@/lib/wordpress/config";
 import { INDIA_STATES } from "@/lib/india/ecosystem";
 import { PROBLEMS } from "@/lib/opportunities/opportunities";
 import { PROJECTS } from "@/lib/projects/projects";
+import { BUILD_PROJECTS } from "@/lib/projects/build-projects";
 
 // Required for `output: "export"` — emit a static sitemap.xml.
 export const dynamic = "force-static";
@@ -121,6 +122,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...INDIA_STATES.map((s) => ({ path: `/india/states/${s.slug}`, priority: 0.7 })),
     ...PROBLEMS.map((p) => ({ path: `/opportunities/problems/${p.slug}`, priority: 0.6 })),
     ...PROJECTS.map((p) => ({ path: `/projects/${p.slug}`, priority: 0.6 })),
+    ...BUILD_PROJECTS.map((p) => ({ path: `/projects/build/${p.id}`, priority: 0.5 })),
   ];
 
   // The site is served with `trailingSlash: true`, so canonical URLs (and the

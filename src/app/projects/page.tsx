@@ -3,11 +3,12 @@ import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { PROJECTS, PROJECT_STATUS_META, headlineStat } from "@/lib/projects/projects";
-import { BUILD_PROJECTS, LEVEL_META, PROJECT_LEVELS, projectsAt, stepHref } from "@/lib/projects/build-projects";
-import { resolveLesson, getCategory, categoryHref } from "@/lib/learn/curriculum";
+import { EXPLORE_PROJECTS, LEVEL_META, LIBRARY_PROJECTS, PROJECT_LEVELS, projectHref, projectsAt, type BuildProject } from "@/lib/projects/build-projects";
+import { ProgressPanel } from "@/components/projects/ProgressPanel";
+import { ProjectStatus } from "@/components/projects/ProjectStatus";
+import { getCategory, categoryHref } from "@/lib/learn/curriculum";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
-import { LAB_ENABLED } from "@/lib/features";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
 
@@ -22,6 +23,36 @@ function formatDate(iso: string): string {
   return new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", {
     year: "numeric", month: "short", day: "numeric", timeZone: "UTC",
   });
+}
+
+function ProjectCard({ p }: { p: BuildProject }) {
+  const cat = getCategory(p.category);
+  return (
+    <Card className="flex h-full flex-col p-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="brand">{LEVEL_META[p.level].label}</Badge>
+        <Badge variant="neutral">About {p.minutes} min</Badge>
+        <ProjectStatus projectId={p.id} />
+        {cat && (
+          <Link href={categoryHref(cat.id)} className="text-xs font-medium text-muted-foreground hover:text-brand">
+            {cat.title}
+          </Link>
+        )}
+      </div>
+      <h4 className="mt-3 text-lg font-semibold tracking-tight">
+        <Link href={projectHref(p.id)} className="hover:text-brand" data-testid={`open-${p.id}`}>
+          {p.title}
+        </Link>
+      </h4>
+      <p className="mt-1 flex-1 text-sm text-muted-foreground">{p.summary}</p>
+      <p className="mt-3 text-xs text-muted-foreground">
+        {p.steps.length} steps · {p.assessment.length} assessment {p.assessment.length === 1 ? "question" : "questions"} · {p.skills.join(" · ")}
+      </p>
+      <Link href={projectHref(p.id)} className="mt-3 text-sm font-medium text-brand hover:underline">
+        Open the workspace →
+      </Link>
+    </Card>
+  );
 }
 
 export default function ProjectsPage() {
@@ -48,6 +79,8 @@ export default function ProjectsPage() {
         </nav>
       </div>
 
+      <ProgressPanel />
+
       <section aria-labelledby="build-h" className="space-y-10">
         <h2 id="build-h" className="sr-only">
           Hands-on projects
@@ -58,73 +91,30 @@ export default function ProjectsPage() {
               <h3 className="text-2xl font-semibold tracking-tight">{LEVEL_META[level].label}</h3>
               <p className="text-sm text-muted-foreground">{LEVEL_META[level].blurb}</p>
             </div>
-            <ul className="grid gap-4 lg:grid-cols-2">
-              {projectsAt(level).map((p) => {
-                const cat = getCategory(p.category);
-                return (
-                  <li key={p.id} id={p.id} className="scroll-mt-24">
-                    <Card className="flex h-full flex-col p-6">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="brand">{LEVEL_META[p.level].label}</Badge>
-                        <Badge variant="neutral">About {p.minutes} min</Badge>
-                        {cat && (
-                          <Link href={categoryHref(cat.id)} className="text-xs font-medium text-muted-foreground hover:text-brand">
-                            {cat.title}
-                          </Link>
-                        )}
-                      </div>
-                      <h4 className="mt-3 text-lg font-semibold tracking-tight">{p.title}</h4>
-                      <p className="mt-1 text-sm text-muted-foreground">{p.summary}</p>
-                      <ol className="mt-4 flex-1 space-y-2">
-                        {p.steps.map((step, i) => {
-                          const href = step.lab && !LAB_ENABLED ? undefined : stepHref(step);
-                          return (
-                            <li key={i} className="flex gap-3 text-sm">
-                              <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground">{i + 1}</span>
-                              <span>
-                                {step.text}
-                                {href && (
-                                  <>
-                                    {" "}
-                                    <Link href={href} className="whitespace-nowrap font-medium text-brand hover:underline">
-                                      {step.linkLabel ?? "Open the lab"} →
-                                    </Link>
-                                  </>
-                                )}
-                              </span>
-                            </li>
-                          );
-                        })}
-                      </ol>
-                      <div className="mt-5 border-t border-border pt-4">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">You&rsquo;ll practise</p>
-                        <p className="mt-1 text-sm">{p.skills.join(" · ")}</p>
-                        {p.lessons.length > 0 && (
-                          <p className="mt-3 text-sm text-muted-foreground">
-                            Read first:{" "}
-                            {p.lessons.map((ref, i) => {
-                              const l = resolveLesson(ref);
-                              return l ? (
-                                <span key={ref}>
-                                  {i > 0 && ", "}
-                                  <Link href={l.href} className="font-medium text-brand hover:underline">
-                                    {l.title}
-                                  </Link>
-                                </span>
-                              ) : null;
-                            })}
-                          </p>
-                        )}
-                      </div>
-                    </Card>
-                  </li>
-                );
-              })}
+            <ul className="grid gap-4 lg:grid-cols-2" data-testid={`projects-${level}`}>
+              {projectsAt(level).map((p) => (
+                <li key={p.id} id={p.id} className="scroll-mt-24">
+                  <ProjectCard p={p} />
+                </li>
+              ))}
             </ul>
           </div>
         ))}
+        <div id="explore" className="scroll-mt-24 space-y-4">
+          <div>
+            <h3 className="text-2xl font-semibold tracking-tight">Quick explorations</h3>
+            <p className="text-sm text-muted-foreground">Short guided looks in the labs. They have a workspace and a one-question check, and are not part of the 14 projects above.</p>
+          </div>
+          <ul className="grid gap-4 lg:grid-cols-2" data-testid="projects-explore">
+            {EXPLORE_PROJECTS.map((p) => (
+              <li key={p.id} id={p.id} className="scroll-mt-24">
+                <ProjectCard p={p} />
+              </li>
+            ))}
+          </ul>
+        </div>
         <p className="text-sm text-muted-foreground">
-          {BUILD_PROJECTS.length} projects so far. Saving your progress on projects is coming; lessons and quizzes already save when you sign in.
+          {LIBRARY_PROJECTS.length} projects. Your work is saved in this browser, and on your account when you are signed in.
         </p>
       </section>
 
