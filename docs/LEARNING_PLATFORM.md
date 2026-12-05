@@ -1,4 +1,4 @@
-# Learning content platform (Phase 5)
+# Learning content platform (Phases 5 and 6)
 
 Structured semiconductor learning on top of the existing lessons, with lessons
 that open the 3D labs at the right model, part, level or process step.
@@ -77,7 +77,7 @@ on load:
 
 | Lab | Accepts |
 |---|---|
-| `chip` `/lab/chip/` | `level` (journey id: package, thermal, interconnect, die, transistor, nano), `model` (architecture), `component` |
+| `chip` `/labs/inside-a-chip/` | `level` (journey id: package, thermal, interconnect, die, transistor, nano), `model` (architecture), `component` |
 | `transistors` | `model` (planar-mosfet, finfet, gaa-nanowire, gaa-nanosheet), `level`, `component` |
 | `switching` | `preset` (off, weak, linear, sat), `component` |
 | `logic` | `preset` (NOT, AND, OR, NAND, NOR, XOR, XNOR) |
@@ -86,6 +86,7 @@ on load:
 | `wafer` | `model` (wafer-150, wafer-200, wafer-300), `level`, `component` |
 | `process` | `step` (process step id), `component` |
 | `cross-section` | `step` (a step that changes the wafer) |
+| `fab` `/labs/manufacturing/<preset>/` | `preset` = manufacturing lesson id from `src/lib/labs/fabModules.ts` (e.g. photolithography), optional `step` inside that lesson |
 
 Ids are limited to `[A-Za-z0-9_-]`; free text is length-limited. With a lesson
 context, every lab shows a strip with the task and a "Back to the lesson" link.
@@ -113,3 +114,26 @@ security) through `<LearningRecorderProvider>`; no quiz code changes.
   from the hub to a lesson, the level switch, every lab link in every lesson
   opened and checked, every sample quiz answered, the glossary search, and
   phone widths.
+
+## Phase 6: the learning hub (/learn)
+
+`/learn` is the hub: three featured 10-step paths (beginner, VLSI,
+manufacturing), every path grouped by level, the eleven categories, links to the
+glossary, quizzes and labs, and the other knowledge domains (microfluidics).
+
+- **Categories** are lettered in `validate.ts` (`CATEGORY_ORDER`): A Fundamentals,
+  B Materials, C Transistor Technology, D VLSI and Chip Design, E Manufacturing,
+  F Advanced Packaging, G Testing and Validation, H Supply Chain, I Semiconductor
+  Industry in India, then J Chip Architecture and K AI Chips.
+- **Paths** carry a `level` (beginner, intermediate, advanced). `featured: true`
+  marks a numbered step-by-step path; each module is one step.
+- **Lessons** (`StructuredLesson`) can add an `example` (practical example) and
+  the block types `gate` (symbol plus truth table from `src/lib/lab/logic.ts`) and
+  `code` (a Verilog listing, labelled illustrative).
+- **Manufacturing labs**: a lesson opens `/labs/manufacturing/<lesson>/` with
+  `{ "lab": "fab", "preset": "<lesson id>" }`.
+- **India content** (category I) uses only facts from sources listed in
+  `references.json` (PIB, pmindia.gov.in, ism.gov.in, Digital India, company
+  pages), checked 5 December 2026. Add the date and URL when you add a fact; do
+  not state capacity, node or date a source does not give. SCL Mohali's source is
+  Wikipedia, a weaker source, and is marked as such in the lesson.

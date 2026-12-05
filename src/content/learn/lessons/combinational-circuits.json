@@ -1,0 +1,187 @@
+{
+  "slug": "combinational-circuits",
+  "title": "Combinational circuits",
+  "summary": "Circuits whose outputs depend only on the present inputs: adders, multiplexers and decoders.",
+  "category": "vlsi-design",
+  "prerequisites": [
+    "learn:boolean-algebra",
+    "learn:logic-gates-from-transistors"
+  ],
+  "analogy": "A calculator key press is like a combinational circuit: the same keys always give the same answer, and it does not matter what you typed yesterday.",
+  "levels": {
+    "beginner": [
+      "A combinational circuit has no memory. Its outputs depend only on the inputs right now.",
+      "A half adder adds two bits and gives a sum and a carry. Chaining full adders adds numbers of any width.",
+      "A multiplexer (mux) is a selector: a control input chooses which of several data inputs reaches the output."
+    ],
+    "intermediate": [
+      "Half adder: S = A ⊕ B and C = A·B. A full adder adds a carry-in too: S = A ⊕ B ⊕ Cin and Cout = A·B + Cin·(A ⊕ B).",
+      "A 2-to-1 mux computes Y = S′·A + S·B. Muxes, decoders and encoders route data inside processors, for example choosing which register feeds the ALU.",
+      "The propagation delay of a combinational block is the delay of its slowest (critical) path from any input to any output."
+    ],
+    "advanced": [
+      "A ripple-carry adder's delay grows linearly with width because each carry waits for the previous one. Carry-lookahead and prefix adders (such as Kogge–Stone) compute carries in parallel, trading area and wiring for logarithmic delay (Weste and Harris).",
+      "Glitches can appear on outputs while inputs change because paths have different delays. In synchronous design they are harmless as long as outputs settle before the next clock edge.",
+      "Static timing analysis checks every combinational path between registers against the clock period without simulating input patterns."
+    ]
+  },
+  "example": {
+    "title": "The adder in a processor",
+    "body": "Every time a processor adds two numbers or computes the address of the next instruction, a wide adder (64 bits in a 64-bit CPU) built from these same full-adder ideas produces the result within one clock cycle."
+  },
+  "blocks": [
+    {
+      "type": "gate",
+      "gate": "XOR",
+      "caption": "XOR gives the sum bit of a half adder."
+    },
+    {
+      "type": "table",
+      "caption": "Half adder truth table",
+      "columns": [
+        "A",
+        "B",
+        "Sum",
+        "Carry"
+      ],
+      "rows": [
+        [
+          "0",
+          "0",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "1",
+          "1",
+          "0"
+        ],
+        [
+          "1",
+          "0",
+          "1",
+          "0"
+        ],
+        [
+          "1",
+          "1",
+          "0",
+          "1"
+        ]
+      ],
+      "source": "harris-harris-2012"
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "cc-half",
+        "title": "Build a half adder",
+        "kind": "guided",
+        "summary": "An XOR and an AND gate add two bits.",
+        "lab": {
+          "lab": "circuits",
+          "preset": "half-adder"
+        },
+        "task": "Fill in the half adder truth table from the lab.",
+        "steps": [
+          "Toggle A and B through all four combinations.",
+          "Read the sum and carry outputs.",
+          "Check them against the table in this lesson."
+        ]
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "cc-full",
+        "title": "Add three bits with a full adder",
+        "kind": "simulation",
+        "summary": "Two half adders and an OR gate.",
+        "lab": {
+          "lab": "circuits",
+          "preset": "full-adder"
+        },
+        "task": "Set A = 1, B = 1, Cin = 1. What are the sum and carry?"
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "cc-mux",
+        "title": "Route a signal with a multiplexer",
+        "kind": "simulation",
+        "summary": "Use the select line to choose an input.",
+        "lab": {
+          "lab": "circuits",
+          "preset": "mux"
+        },
+        "task": "Change the select input and see which data input reaches the output."
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "cc-alu",
+        "title": "Find the ALU in a processor",
+        "kind": "3d-model",
+        "summary": "The ALU is combinational logic inside each core.",
+        "lab": {
+          "lab": "cpu",
+          "level": "overview",
+          "component": "c0-alu"
+        },
+        "task": "Locate the ALU of core 0 and see what feeds it."
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "cc-c1",
+          "kind": "mcq",
+          "prompt": "What does a combinational circuit's output depend on?",
+          "options": [
+            "Only the present inputs",
+            "Past inputs stored inside it",
+            "The clock only",
+            "The supply voltage only"
+          ],
+          "answer": 0,
+          "explanation": "Combinational logic has no memory: the same inputs always give the same outputs.",
+          "source": "harris-harris-2012"
+        },
+        {
+          "id": "cc-c2",
+          "kind": "mcq",
+          "prompt": "For a half adder with A = 1 and B = 1, what are sum and carry?",
+          "options": [
+            "Sum 1, carry 0",
+            "Sum 0, carry 1",
+            "Sum 1, carry 1",
+            "Sum 0, carry 0"
+          ],
+          "answer": 1,
+          "explanation": "1 + 1 = 10 in binary: sum 0, carry 1.",
+          "source": "harris-harris-2012"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "combinational-logic",
+    "multiplexer",
+    "alu"
+  ],
+  "takeaways": [
+    "Combinational outputs depend only on present inputs.",
+    "Adders, multiplexers and decoders are the building blocks of datapaths.",
+    "The slowest path sets how fast the circuit can run."
+  ],
+  "references": [
+    "harris-harris-2012",
+    "weste-harris-2011"
+  ],
+  "quiz": "vlsi-design-sample",
+  "next": "learn:sequential-circuits"
+}

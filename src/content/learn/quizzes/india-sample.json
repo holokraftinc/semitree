@@ -1,0 +1,59 @@
+{
+  "id": "india-sample",
+  "title": "India's semiconductor ecosystem check",
+  "summary": "Facts from the India Semiconductor Mission and its approved projects.",
+  "category": "india",
+  "sample": true,
+  "questions": [
+    {
+      "id": "i1",
+      "kind": "mcq",
+      "prompt": "What does ATMP stand for?",
+      "options": [
+        "Advanced transistor manufacturing process",
+        "Assembly, testing, marking and packaging",
+        "Automated test and measurement platform",
+        "Analogue timing and memory process"
+      ],
+      "answer": 1,
+      "explanation": "ATMP is assembly, testing, marking and packaging, the steps after wafer fabrication.",
+      "source": "pib-ism-2021"
+    },
+    {
+      "id": "i2",
+      "kind": "mcq",
+      "prompt": "Where is the Tata Electronics wafer fab with PSMC being built?",
+      "options": [
+        "Sanand, Gujarat",
+        "Dholera, Gujarat",
+        "Morigaon, Assam",
+        "Mohali, Punjab"
+      ],
+      "answer": 1,
+      "explanation": "The wafer fab is at Dholera, Gujarat; the Assam unit is an assembly and test plant.",
+      "source": "pib-ism-2024"
+    },
+    {
+      "id": "i3",
+      "kind": "true-false",
+      "prompt": "Chips to Startup (C2S) targets training 85,000 engineers in semiconductor design.",
+      "answer": true,
+      "explanation": "C2S has a ten-year target of 85,000 engineers.",
+      "source": "c2s-programme"
+    },
+    {
+      "id": "i4",
+      "kind": "mcq",
+      "prompt": "Which scheme supports Indian companies that design chips?",
+      "options": [
+        "Design Linked Incentive (DLI)",
+        "ATMP scheme",
+        "SEMICON fund",
+        "Wafer export scheme"
+      ],
+      "answer": 0,
+      "explanation": "The DLI supports designing ICs, chipsets, SoCs and IP cores.",
+      "source": "ism-dli"
+    }
+  ]
+}

@@ -1,0 +1,157 @@
+{
+  "slug": "boolean-algebra",
+  "title": "Boolean algebra",
+  "summary": "The algebra of 0 and 1: AND, OR and NOT, the laws that simplify logic, and De Morgan's theorem.",
+  "category": "vlsi-design",
+  "prerequisites": [
+    "learn:digital-electronics"
+  ],
+  "analogy": "Boolean algebra is like writing rules for a door that opens only if you have a key AND it is daytime, OR you are a guard. The rules can be written, combined and simplified like ordinary algebra.",
+  "levels": {
+    "beginner": [
+      "Boolean algebra works with values that are only true (1) or false (0). It has three basic operations: AND is 1 only if all inputs are 1, OR is 1 if any input is 1, and NOT flips a value.",
+      "A Boolean expression such as Y = A·B + C describes exactly what a circuit should do. Each operation becomes a logic gate.",
+      "Simplifying the expression means fewer gates, so the chip is smaller, faster and uses less power."
+    ],
+    "intermediate": [
+      "Key laws: identity (A·1 = A, A + 0 = A), null (A·0 = 0, A + 1 = 1), idempotence (A·A = A), complement (A·A′ = 0, A + A′ = 1), and the commutative, associative and distributive laws.",
+      "De Morgan's theorem: (A·B)′ = A′ + B′ and (A + B)′ = A′·B′. It shows why a NAND gate equals an OR gate with inverted inputs, and lets designers move inversions around a circuit.",
+      "Any function can be written as a sum of products (minterms) read straight from its truth table, then simplified with algebra or a Karnaugh map."
+    ],
+    "advanced": [
+      "Two-level minimisation finds a minimum sum-of-products cover; Karnaugh maps work by hand up to about four to six variables, while tools use algorithms such as Quine–McCluskey or heuristic minimisers like Espresso (Mano and Ciletti).",
+      "Modern synthesis tools represent logic as graphs (for example and-inverter graphs or binary decision diagrams) and optimise for delay, area and power together rather than gate count alone.",
+      "Because CMOS gates are inverting, synthesis maps logic onto NAND, NOR and complex AOI/OAI cells, using De Morgan's theorem to push inversions into the cheapest place."
+    ]
+  },
+  "example": {
+    "title": "A seat-belt warning",
+    "body": "A car sounds a warning when the ignition is on AND the driver's belt is NOT fastened: W = I · B′. The whole rule is one AND gate and one inverter."
+  },
+  "blocks": [
+    {
+      "type": "gate",
+      "gate": "AND",
+      "caption": "AND: the output is 1 only when both inputs are 1."
+    },
+    {
+      "type": "gate",
+      "gate": "OR",
+      "caption": "OR: the output is 1 when either input is 1."
+    },
+    {
+      "type": "table",
+      "caption": "Laws of Boolean algebra",
+      "columns": [
+        "Law",
+        "AND form",
+        "OR form"
+      ],
+      "rows": [
+        [
+          "Identity",
+          "A·1 = A",
+          "A + 0 = A"
+        ],
+        [
+          "Null",
+          "A·0 = 0",
+          "A + 1 = 1"
+        ],
+        [
+          "Complement",
+          "A·A′ = 0",
+          "A + A′ = 1"
+        ],
+        [
+          "Idempotence",
+          "A·A = A",
+          "A + A = A"
+        ],
+        [
+          "De Morgan",
+          "(A·B)′ = A′ + B′",
+          "(A + B)′ = A′·B′"
+        ]
+      ],
+      "source": "mano-ciletti-2018"
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "ba-and",
+        "title": "Check the AND truth table",
+        "kind": "simulation",
+        "summary": "Toggle both inputs of an AND gate.",
+        "lab": {
+          "lab": "logic",
+          "preset": "AND"
+        },
+        "task": "Find the only input combination that makes the output 1."
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "ba-demorgan",
+        "title": "See De Morgan in a NAND gate",
+        "kind": "simulation",
+        "summary": "Compare NAND with OR on inverted inputs.",
+        "lab": {
+          "lab": "logic",
+          "preset": "NAND"
+        },
+        "task": "Write down the NAND outputs, then check they match A′ + B′ for every input pair."
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "ba-c1",
+          "kind": "mcq",
+          "prompt": "Which expression is equal to (A·B)′?",
+          "options": [
+            "A′·B′",
+            "A′ + B′",
+            "A + B",
+            "A·B"
+          ],
+          "answer": 1,
+          "explanation": "De Morgan's theorem: the complement of a product is the sum of the complements.",
+          "source": "mano-ciletti-2018"
+        },
+        {
+          "id": "ba-c2",
+          "kind": "mcq",
+          "prompt": "What is A + A′?",
+          "options": [
+            "0",
+            "1",
+            "A",
+            "A′"
+          ],
+          "answer": 1,
+          "explanation": "Either A or its complement is always 1, so the OR is always 1.",
+          "source": "mano-ciletti-2018"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "boolean-algebra",
+    "logic-gate",
+    "nand"
+  ],
+  "takeaways": [
+    "AND, OR and NOT are the basic Boolean operations.",
+    "Algebraic laws simplify logic into fewer gates.",
+    "De Morgan's theorem links NAND and NOR to OR and AND with inverted inputs."
+  ],
+  "references": [
+    "mano-ciletti-2018",
+    "harris-harris-2012"
+  ],
+  "quiz": "vlsi-design-sample",
+  "next": "learn:logic-gates-from-transistors"
+}

@@ -14,9 +14,12 @@ import type { Activity } from "./types";
 import { SEMI_LESSONS } from "@/lib/knowledge/semi-lessons";
 import { sliceRects } from "@/lib/lab/fab/process";
 import { ALL_STEPS, FlowRunner, defaultValues, stepIndex } from "@/lib/lab/fab/flow";
+import { fabModule } from "@/lib/labs/fabModules";
 
 const SWITCHING_PRESETS = ["off", "weak", "linear", "sat"];
-const CATEGORY_IDS = ["fundamentals", "materials", "chip-architecture", "transistors", "manufacturing", "vlsi-design", "packaging", "testing", "supply-chain", "ai-chips"];
+/** Categories A–I follow the Phase 6 brief; chip architecture and AI chips follow as J and K. */
+export const CATEGORY_ORDER = ["fundamentals", "materials", "transistors", "vlsi-design", "manufacturing", "packaging", "testing", "supply-chain", "india", "chip-architecture", "ai-chips"];
+const CATEGORY_IDS = CATEGORY_ORDER;
 
 function hasComponent(modelId: string, component: string): boolean {
   const m = getModel(modelId);
@@ -64,6 +67,12 @@ export function checkTarget(t: LabTarget, where: string): string[] {
   if (t.step && stepIndex(t.step) < 0) e.push(`${where}: unknown process step "${t.step}"`);
   if (t.step && t.lab === "cross-section" && !ALL_STEPS[stepIndex(t.step)]?.step.fab) e.push(`${where}: step "${t.step}" does not change the cross-section`);
   if (t.preset) {
+    if (t.lab === "fab") {
+      const m = fabModule(t.preset);
+      if (!m) e.push(`${where}: unknown manufacturing lesson "${t.preset}"`);
+      else if (t.step && !m.steps.includes(t.step)) e.push(`${where}: step "${t.step}" is not in lesson ${t.preset}`);
+      return e;
+    }
     const ok = t.lab === "logic" ? t.preset in GATES : t.lab === "circuits" ? CIRCUIT_PRESETS.some((p) => p.id === t.preset) : t.lab === "switching" ? SWITCHING_PRESETS.includes(t.preset) : false;
     if (!ok) e.push(`${where}: unknown ${t.lab} preset "${t.preset}"`);
   }
@@ -107,7 +116,11 @@ export function validateCurriculum(): string[] {
     if (seenLessons.has(l.slug)) e.push(`lesson ${l.slug}: slug clashes with another lesson`);
     seenLessons.add(l.slug);
   }
-  if (CATEGORIES.length !== 10) e.push(`expected 10 categories, found ${CATEGORIES.length}`);
+  if (CATEGORIES.length !== CATEGORY_ORDER.length) e.push(`expected ${CATEGORY_ORDER.length} categories, found ${CATEGORIES.length}`);
+  CATEGORIES.forEach((c, i) => {
+    if (c.id !== CATEGORY_ORDER[i]) e.push(`category ${i + 1} should be ${CATEGORY_ORDER[i]}, found ${c.id}`);
+    if (c.letter !== String.fromCharCode(65 + i)) e.push(`category ${c.id}: letter should be ${String.fromCharCode(65 + i)}`);
+  });
   for (const id of CATEGORY_IDS) if (!CATEGORIES.some((c) => c.id === id)) e.push(`missing category ${id}`);
   const ids = new Set<string>();
   const unique = (id: string, where: string) => {
@@ -118,6 +131,7 @@ export function validateCurriculum(): string[] {
     if (!c.paths.length) e.push(`category ${c.id}: no learning paths`);
     for (const p of c.paths) {
       unique(`path:${p.id}`, `path ${p.id}`);
+      if (!["beginner", "intermediate", "advanced"].includes(p.level)) e.push(`path ${p.id}: no level`);
       for (const m of p.modules) {
         unique(`module:${m.id}`, `module ${m.id}`);
         if (!m.items.length) e.push(`module ${m.id}: empty`);
@@ -142,6 +156,7 @@ export function validateCurriculum(): string[] {
       if (b.type === "activity") e.push(...checkActivity(b.activity, w));
       if (b.type === "check") b.questions.forEach((q) => e.push(...checkQuestion(q, `${w} check ${q.id}`)));
       if (b.type === "table" && !getReference(b.source)) e.push(`${w}: table source "${b.source}" unknown`);
+      if (b.type === "gate" && !(b.gate in GATES)) e.push(`${w}: unknown gate "${b.gate}"`);
     }
     if (!l.blocks.some((b) => b.type === "activity")) e.push(`${w}: no lab activity`);
     if (!CATEGORIES.some((c) => c.paths.some((p) => p.modules.some((m) => m.items.some((i) => i.type === "lesson" && i.ref === `learn:${l.slug}`))))) e.push(`${w}: not in any module`);

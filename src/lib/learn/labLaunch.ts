@@ -5,7 +5,7 @@
  * it on load. Pure functions only, so lessons, quizzes and tests share them.
  */
 
-export type LabId = "chip" | "transistors" | "switching" | "logic" | "circuits" | "cpu" | "wafer" | "process" | "cross-section" | "packaging";
+export type LabId = "fab" | "chip" | "transistors" | "switching" | "logic" | "circuits" | "cpu" | "wafer" | "process" | "cross-section" | "packaging";
 
 export interface LabTarget {
   lab: LabId;
@@ -43,6 +43,8 @@ export interface LabInfo {
 }
 
 export const LABS: Record<LabId, LabInfo> = {
+  /** A manufacturing lesson at /labs/manufacturing/<preset>/ (preset = lesson id from src/lib/labs/fabModules.ts). */
+  fab: { id: "fab", title: "Manufacturing lab lesson", href: "/labs/manufacturing/", kind: "3d", accepts: ["preset", "step"] },
   chip: { id: "chip", title: "Inside a Chip", href: "/labs/inside-a-chip/", kind: "3d", accepts: ["level", "model", "component"], models: ["planar-mosfet", "finfet", "gaa-nanosheet"] },
   transistors: { id: "transistors", title: "Transistor explorer", href: "/labs/transistor/", kind: "3d", accepts: ["model", "component", "level"], models: ["planar-mosfet", "finfet", "gaa-nanowire", "gaa-nanosheet"] },
   switching: { id: "switching", title: "Transistor simulator", href: "/labs/transistor-simulator/", kind: "3d", accepts: ["preset", "component"], models: ["nano-channel"] },
@@ -61,12 +63,14 @@ const FIELDS = ["model", "component", "level", "step", "preset"] as const;
 export function labHref(target: LabTarget, ctx: LearningContext = {}): string {
   const lab = LABS[target.lab];
   const q = new URLSearchParams();
-  for (const f of FIELDS) if (target[f]) q.set(f, String(target[f]));
+  // A manufacturing lesson is its own page: the preset names it and is not repeated in the query.
+  const base = target.lab === "fab" && target.preset ? `${lab.href}${target.preset}/` : lab.href;
+  for (const f of FIELDS) if (target[f] && !(target.lab === "fab" && f === "preset")) q.set(f, String(target[f]));
   if (ctx.from) q.set("from", ctx.from);
   if (ctx.title) q.set("lesson", ctx.title);
   if (ctx.task) q.set("task", ctx.task);
   const s = q.toString();
-  return s ? `${lab.href}?${s}` : lab.href;
+  return s ? `${base}?${s}` : base;
 }
 
 export interface Launch {

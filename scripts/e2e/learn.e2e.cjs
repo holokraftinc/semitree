@@ -82,6 +82,13 @@ async function checkLaunch(page, href, slug) {
   await page.goto(base + href);
   const lab = u.pathname;
   const notes = [];
+  // A manufacturing lesson is its own page (/labs/manufacturing/<lesson>/): check it opened and shows its lesson.
+  if (/^\/labs\/manufacturing\/[a-z-]+\/$/.test(lab) && !/\/(wafer|process|cross-section)\/$/.test(lab)) {
+    await page.waitForSelector("[data-testid=module-strip]", { timeout: 30000 });
+    const t = await page.locator("h1, h2").first().textContent();
+    assert(t && t.trim().length > 3, "lesson title missing");
+    return `manufacturing lesson ${lab.split("/")[3]}`;
+  }
   if (/\/lab\/electronics\/(logic|circuits)\/|\/labs\/(logic-gates|circuit-builder)\/|\/cross-section\//.test(lab)) await page.waitForSelector("[data-testid=lesson-banner]", { timeout: 20000 });
   else await settled(page);
   // Banner and the way back.
@@ -153,10 +160,10 @@ let base;
   const extras = readJson("lesson-extras.json");
 
   console.log("Navigation");
-  await step("hub shows the ten categories and keeps the original paths", async () => {
+  await step("hub shows the eleven categories and keeps the original paths", async () => {
     await page.goto(base + "/semiconductors/learn/");
     const cards = await page.locator("[data-testid=categories] a").count();
-    assert(cards === 10, `${cards} categories`);
+    assert(cards === 11, `${cards} categories`);
     // Scoped to the page body: since the Phase 1 revamp the footer links to the journey as well.
     assert((await page.locator('main a[href^="/semiconductors/learn/journey"]').count()) === 1, "journey card gone");
     assert((await page.getByText("Core lesson paths").count()) === 1, "original paths gone");
@@ -250,6 +257,64 @@ let base;
     await settled(page);
     await shot(page, "lab-from-lithography-lesson");
   }
+
+  console.log("Phase 6: learning hub, paths and India");
+  await step("/learn is the learning hub and keeps microfluidics", async () => {
+    await page.goto(base + "/learn/");
+    await page.waitForSelector("[data-testid=learn-hub]");
+    const paths = await page.locator("[data-testid=featured-paths] > li").count();
+    assert(paths === 3, `${paths} featured paths`);
+    const cats = await page.locator("[data-testid=learn-categories] > li").count();
+    assert(cats === 11, `${cats} categories`);
+    assert((await page.locator("a[href^='/learn/microfluidics']").count()) > 0, "microfluidics link missing");
+    for (const lv of ["Beginner", "Intermediate", "Advanced"]) assert((await text(page, "[data-testid=paths-by-level]")).includes(lv + " paths"), lv);
+    await shot(page, "learn-hub");
+    return `${paths} paths, ${cats} categories`;
+  });
+  for (const id of ["path-beginner", "path-vlsi", "path-manufacturing"]) {
+    await step(`${id}: ten steps, first lesson opens`, async () => {
+      await page.goto(base + "/learn/");
+      const n = await page.locator(`[data-testid=path-${id}] ol > li`).count();
+      assert(n === 10, `${n} steps`);
+      await page.locator(`[data-testid=path-${id}] ol a`).first().click();
+      await page.waitForSelector("h1");
+      return page.url().replace(base, "");
+    });
+  }
+  await step("Manufacturing path opens the photolithography 3D lesson", async () => {
+    await page.goto(base + "/semiconductors/learn/category/manufacturing/#path-path-manufacturing");
+    const href = await page.locator("a[href^='/labs/manufacturing/photolithography/']").first().getAttribute("href");
+    await page.goto(base + href);
+    await page.waitForSelector("[data-testid=module-strip]", { timeout: 30000 });
+    return href;
+  });
+  await step("India category lists sourced lessons with links to the sources", async () => {
+    await page.goto(base + "/semiconductors/learn/category/india/");
+    const n = await page.locator("[data-testid=module-lesson]").count();
+    assert(n === 5, `${n} lessons`);
+    await page.goto(base + "/semiconductors/learn/india-semiconductor-mission/");
+    await page.locator("[data-testid=level-all]").click();
+    const refs = await page.locator("a[href^='https://pib.gov.in'], a[href^='https://www.pib.gov.in'], a[href^='https://www.pmindia.gov.in']").count();
+    assert(refs >= 3, `${refs} government source links`);
+    await shot(page, "india-lesson");
+    return `${n} lessons, ${refs} government links`;
+  });
+  await step("Verilog lesson shows code, gate lesson shows a truth table, example shows", async () => {
+    await page.goto(base + "/semiconductors/learn/verilog-introduction/");
+    assert((await page.locator("pre code").first().textContent()).includes("module half_adder"), "code missing");
+    assert((await page.locator("[data-testid=lesson-example]").count()) === 1, "example missing");
+    await page.goto(base + "/semiconductors/learn/boolean-algebra/");
+    assert((await page.locator("[data-testid=gate-AND] table tr").count()) === 5, "AND truth table");
+    await shot(page, "boolean-algebra");
+    return "ok";
+  });
+  await step("Glossary finds a new term and opens its lab", async () => {
+    await page.goto(base + "/semiconductors/glossary/");
+    await page.fill("input[type=search], input[type=text]", "flip-flop");
+    await page.waitForTimeout(300);
+    assert((await page.locator("#flip-flop").count()) > 0, "flip-flop entry");
+    return "found";
+  });
 
   console.log("Quiz");
   const quiz = readJson("quizzes/transistors-sample.json");

@@ -1,0 +1,119 @@
+{
+  "slug": "india-fabs-and-materials",
+  "title": "Fabs and materials in India",
+  "summary": "India's planned wafer fabs, its compound-semiconductor projects (SiC, GaN) and glass substrates.",
+  "prerequisites": [
+    "semi:wafer",
+    "learn:semiconductor-materials-compared"
+  ],
+  "analogy": "A fab is the kitchen where the chip is cooked; materials are the ingredients. India's projects include both a large kitchen for silicon and smaller specialist kitchens for other ingredients like silicon carbide.",
+  "levels": {
+    "beginner": [
+      "A fab is the factory that builds transistors on wafers. India's first large commercial fab is being built by Tata Electronics with PSMC of Taiwan at Dholera, Gujarat.",
+      "Not all chips are silicon. Silicon carbide (SiC) and gallium nitride (GaN) handle higher voltages or make light, and India has approved projects for both.",
+      "The government-owned Semi-Conductor Laboratory in Mohali has run a CMOS fab for many years."
+    ],
+    "intermediate": [
+      "Tata states the Dholera fab is planned for nodes from 28 nm to 110 nm and up to 50,000 wafers a month, for chips such as power-management ICs, display drivers and microcontrollers.",
+      "SiCSem (Bhubaneswar) was approved for SiC devices and CDIL (Mohali) for power discretes in silicon and SiC. Crystal Matrix (Dholera) was approved in 2026 for GaN-based mini and micro-LED devices.",
+      "3D Glass Solutions (Bhubaneswar) was approved for glass substrates and interposers, a material for advanced packaging that can carry several dies side by side."
+    ],
+    "advanced": [
+      "Mature nodes (28 nm and above) cover a large share of chip volume, including power management, display drivers and microcontrollers, and need far less capital than leading-edge logic fabs.",
+      "SiC and GaN are wide-bandgap semiconductors: their higher breakdown fields suit power electronics for electric vehicles, chargers and grid equipment, and GaN also emits light efficiently.",
+      "Glass core substrates are being explored for advanced packaging because glass is flat and dimensionally stable and can carry fine wiring and through-glass vias."
+    ]
+  },
+  "example": {
+    "title": "An electric scooter charger",
+    "body": "A fast charger uses power transistors to switch high voltages efficiently. SiC MOSFETs and diodes, the kind of devices SiCSem and CDIL were approved to make, lose less energy as heat than silicon parts at high voltage."
+  },
+  "blocks": [
+    {
+      "type": "diagram",
+      "visualKey": "wafer-flow",
+      "caption": "What a fab does: from a bare wafer to patterned transistors and wiring."
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "ind-fab-litho",
+        "title": "Run the photolithography lesson",
+        "kind": "guided",
+        "summary": "Patterning is the heart of every fab.",
+        "lab": {
+          "lab": "fab",
+          "preset": "photolithography"
+        },
+        "task": "Step through coat, expose and develop. Which step needs the most expensive tool?"
+      }
+    },
+    {
+      "type": "activity",
+      "activity": {
+        "id": "ind-fab-crystal",
+        "title": "Grow a crystal",
+        "kind": "animation",
+        "summary": "Every fab starts from a single-crystal wafer.",
+        "lab": {
+          "lab": "fab",
+          "preset": "crystal-growth"
+        },
+        "task": "Watch the ingot grow. Why must it be a single crystal?"
+      }
+    },
+    {
+      "type": "check",
+      "questions": [
+        {
+          "id": "ind-f-c1",
+          "kind": "mcq",
+          "prompt": "Where is Tata Electronics building its wafer fab with PSMC?",
+          "options": [
+            "Sanand",
+            "Dholera",
+            "Morigaon",
+            "Mohali"
+          ],
+          "answer": 1,
+          "explanation": "The fab is at Dholera, Gujarat.",
+          "source": "tata-dholera"
+        },
+        {
+          "id": "ind-f-c2",
+          "kind": "mcq",
+          "prompt": "Which material was SiCSem approved to make devices from?",
+          "options": [
+            "Gallium nitride",
+            "Silicon carbide",
+            "Glass",
+            "Germanium"
+          ],
+          "answer": 1,
+          "explanation": "SiCSem was approved for silicon carbide devices.",
+          "source": "pib-ism-2025"
+        }
+      ]
+    }
+  ],
+  "keyTerms": [
+    "foundry",
+    "wide-bandgap",
+    "wafer",
+    "interposer"
+  ],
+  "takeaways": [
+    "India's first large commercial fab is planned at Dholera for 28 nm and above.",
+    "Approved projects include SiC, GaN and power-device lines.",
+    "Glass substrates are part of India's advanced-packaging plans."
+  ],
+  "references": [
+    "tata-dholera",
+    "pib-ism-2024",
+    "pib-ism-2025",
+    "pib-ism-2026",
+    "scl-mohali"
+  ],
+  "next": "learn:india-atmp-osat",
+  "category": "india"
+}
