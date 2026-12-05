@@ -8,6 +8,8 @@ import { PartInspector } from "../chip/Inspector";
 import { HierarchyTree, LayerControls } from "../chip/ExplorerPanels";
 import { PanelHeading } from "./LabNav";
 import { ThreeLab } from "./ThreeLab";
+import { LabCompanion, ModelSpecs, useLesson } from "./LabCompanion";
+import { TRANSISTOR_GUIDE, type TransistorAction } from "@/lib/labs/electronicsGuide";
 
 /** The four transistor architectures of Lab 1. */
 export const TRANSISTORS = [
@@ -76,18 +78,41 @@ export function TransistorExplorer() {
   const [mode, setMode] = useState<"beginner" | "engineering">("beginner");
   const info = TRANSISTORS.find((t) => t.id === arch)!;
 
+  const archRef = useRef(arch);
+  const busyRef = useRef(false);
   const choose = useCallback(
     async (id: TransistorId) => {
-      if (id === arch || busy) return;
+      if (id === archRef.current || busyRef.current) return;
+      busyRef.current = true;
       setBusy(true);
+      archRef.current = id;
       setArch(id);
       const levelId = engine.store.getState().model.levelId ?? "device";
       engine.store.getState().select(null);
       await engine.api.transitionTo(id, { levelId, enterScale: 1.35 });
+      busyRef.current = false;
       setBusy(false);
     },
-    [arch, busy, engine],
+    [engine],
   );
+
+  // Lesson steps switch architecture, explode, isolate a layer and focus a part.
+  const applyLesson = useCallback(
+    async (a: TransistorAction) => {
+      if (a.model && a.model !== archRef.current) await choose(a.model);
+      const s = engine.store.getState();
+      if (a.isolate !== undefined) s.isolateLayer(a.isolate);
+      if (a.explode === true) engine.api.explodeFully();
+      else if (a.explode === false) engine.api.collapse();
+      if (a.component) {
+        const id = a.component === "channel" ? TRANSISTORS.find((t) => t.id === archRef.current)!.channel : a.component;
+        engine.api.select(id);
+        engine.api.focusComponent(id);
+      }
+    },
+    [choose, engine],
+  );
+  const lesson = useLesson(TRANSISTOR_GUIDE, applyLesson);
 
   const launched = useRef(false);
   const onLoaded = useCallback(() => {
@@ -112,9 +137,11 @@ export function TransistorExplorer() {
     </div>
   );
   const anatomy = <Anatomy channel={info.channel} />;
+  const specs = <ModelSpecs intro={<Comparison arch={arch} />} />;
+  const companion = <LabCompanion guide={TRANSISTOR_GUIDE} nav={lesson} specs={specs} />;
   const right = (
     <div>
-      <Comparison arch={arch} />
+      {companion}
       {anatomy}
       <PartInspector mode={mode} setMode={setMode} eyebrow="Lab 1 · Transistor explorer" title={info.label} summary={info.note} />
     </div>
@@ -131,10 +158,11 @@ export function TransistorExplorer() {
       left={left}
       right={right}
       mobileTabs={[
+        { id: "lesson", label: "Lesson", content: companion },
         { id: "type", label: "Type", content: <div className="space-y-3">{picker}<ViewLevels /></div> },
         { id: "parts", label: "Parts", content: <div className="space-y-3">{anatomy}<HierarchyTree /></div> },
         { id: "layers", label: "Layers", content: <LayerControls /> },
-        { id: "info", label: "Info", content: <div><Comparison arch={arch} /><PartInspector mode={mode} setMode={setMode} title={info.label} summary={info.note} /></div> },
+        { id: "info", label: "Info", content: <div><PartInspector mode={mode} setMode={setMode} title={info.label} summary={info.note} /></div> },
       ]}
     />
   );

@@ -27,7 +27,7 @@ export const FEATURED_LABS: LabCard[] = [
   {
     id: "transistors",
     title: "Transistor Lab",
-    href: "/lab/electronics/transistors/",
+    href: "/labs/transistor/",
     blurb: "Rotate, cut open and compare the four transistor shapes used in chips, from flat planar devices to today's nanosheets.",
     tags: ["Planar", "FinFET", "Gate-all-around"],
     kind: "3D",
@@ -43,7 +43,7 @@ export const FEATURED_LABS: LabCard[] = [
   {
     id: "logic",
     title: "Logic Gate Lab",
-    href: "/lab/electronics/logic/",
+    href: "/labs/logic-gates/",
     blurb: "Flip inputs and watch which transistors switch inside NOT, AND, OR and XOR gates, with live truth tables.",
     tags: ["CMOS", "Truth tables", "Gates"],
     kind: "2D",
@@ -62,8 +62,8 @@ export const FEATURED_LABS: LabCard[] = [
 export const MORE_LABS: LabCard[] = [
   {
     id: "switching",
-    title: "Switching simulator",
-    href: "/lab/electronics/switching/",
+    title: "Transistor simulator",
+    href: "/labs/transistor-simulator/",
     blurb: "Set the voltages on a transistor and watch the channel form and the current change, with an I–V graph.",
     tags: ["Voltage", "Current", "I–V curve"],
     kind: "3D",
@@ -71,15 +71,15 @@ export const MORE_LABS: LabCard[] = [
   {
     id: "circuits",
     title: "Circuit builder",
-    href: "/lab/electronics/circuits/",
-    blurb: "Wire switches, gates and lamps together and test an adder, a multiplexer and a memory latch.",
+    href: "/labs/circuit-builder/",
+    blurb: "Wire switches, gates and LEDs together and test an adder, a multiplexer and a memory latch.",
     tags: ["Adders", "Latches"],
     kind: "2D",
   },
   {
     id: "cpu",
     title: "CPU explorer",
-    href: "/lab/electronics/cpu/",
+    href: "/labs/cpu/",
     blurb: "Step one instruction at a time through a four-core processor: fetch, decode, execute, memory and write back.",
     tags: ["Cores", "Cache", "Instructions"],
     kind: "3D",

@@ -34,7 +34,7 @@ export const CAREER_ROLES: CareerRole[] = [
     skills: ["Digital logic", "Verilog or VHDL", "Computer architecture"],
     background: "B.E./B.Tech in electronics, electrical or computer engineering",
     paths: ["vlsi-design", "chip-architecture"],
-    lab: { label: "Logic Gate Lab", href: "/lab/electronics/logic/" },
+    lab: { label: "Logic Gate Lab", href: "/labs/logic-gates/" },
   },
   {
     id: "verification-engineer",
@@ -45,7 +45,7 @@ export const CAREER_ROLES: CareerRole[] = [
     skills: ["Testbenches", "SystemVerilog", "Debugging"],
     background: "B.E./B.Tech in electronics or computer engineering",
     paths: ["vlsi-design"],
-    lab: { label: "Circuit builder", href: "/lab/electronics/circuits/" },
+    lab: { label: "Circuit builder", href: "/labs/circuit-builder/" },
   },
   {
     id: "physical-design-engineer",
@@ -89,7 +89,7 @@ export const CAREER_ROLES: CareerRole[] = [
     skills: ["Semiconductor physics", "Transistor behaviour", "Measurements"],
     background: "M.Tech, M.Sc. or PhD in electronics, physics or materials",
     paths: ["transistors", "fundamentals"],
-    lab: { label: "Transistor Lab", href: "/lab/electronics/transistors/" },
+    lab: { label: "Transistor Lab", href: "/labs/transistor/" },
   },
   {
     id: "packaging-engineer",

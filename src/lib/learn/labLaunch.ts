@@ -44,11 +44,11 @@ export interface LabInfo {
 
 export const LABS: Record<LabId, LabInfo> = {
   chip: { id: "chip", title: "Inside a Chip", href: "/labs/inside-a-chip/", kind: "3d", accepts: ["level", "model", "component"], models: ["planar-mosfet", "finfet", "gaa-nanosheet"] },
-  transistors: { id: "transistors", title: "Transistor explorer", href: "/lab/electronics/transistors/", kind: "3d", accepts: ["model", "component", "level"], models: ["planar-mosfet", "finfet", "gaa-nanowire", "gaa-nanosheet"] },
-  switching: { id: "switching", title: "Switching simulator", href: "/lab/electronics/switching/", kind: "3d", accepts: ["preset", "component"], models: ["nano-channel"] },
-  logic: { id: "logic", title: "Logic gate builder", href: "/lab/electronics/logic/", kind: "2d", accepts: ["preset"] },
-  circuits: { id: "circuits", title: "Circuit builder", href: "/lab/electronics/circuits/", kind: "2d", accepts: ["preset"] },
-  cpu: { id: "cpu", title: "CPU architecture explorer", href: "/lab/electronics/cpu/", kind: "3d", accepts: ["level", "component"], models: ["cpu-architecture"] },
+  transistors: { id: "transistors", title: "Transistor explorer", href: "/labs/transistor/", kind: "3d", accepts: ["model", "component", "level"], models: ["planar-mosfet", "finfet", "gaa-nanowire", "gaa-nanosheet"] },
+  switching: { id: "switching", title: "Transistor simulator", href: "/labs/transistor-simulator/", kind: "3d", accepts: ["preset", "component"], models: ["nano-channel"] },
+  logic: { id: "logic", title: "Logic gate lab", href: "/labs/logic-gates/", kind: "2d", accepts: ["preset"] },
+  circuits: { id: "circuits", title: "Circuit builder", href: "/labs/circuit-builder/", kind: "2d", accepts: ["preset"] },
+  cpu: { id: "cpu", title: "CPU architecture explorer", href: "/labs/cpu/", kind: "3d", accepts: ["level", "component"], models: ["cpu-architecture"] },
   wafer: { id: "wafer", title: "Wafer explorer", href: "/lab/manufacturing/wafer/", kind: "3d", accepts: ["model", "level", "component"], models: ["wafer-150", "wafer-200", "wafer-300"] },
   process: { id: "process", title: "Manufacturing process explorer", href: "/lab/manufacturing/process/", kind: "3d", accepts: ["step", "component"] },
   "cross-section": { id: "cross-section", title: "Wafer cross-section", href: "/lab/manufacturing/cross-section/", kind: "2d", accepts: ["step"] },

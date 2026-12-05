@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   title: "Transistor explorer",
   description: "Planar, FinFET, gate-all-around nanowire and nanosheet transistors in 3D.",
   robots: { index: false, follow: false },
+  // The lab's home is now /labs/transistor/; this route stays so old links keep working.
+  alternates: { canonical: "/labs/transistor/" },
 };
 
 /** Phase 3 electronics lab. Hidden unless the lab switch is on. */
