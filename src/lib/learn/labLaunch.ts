@@ -49,9 +49,9 @@ export const LABS: Record<LabId, LabInfo> = {
   logic: { id: "logic", title: "Logic gate lab", href: "/labs/logic-gates/", kind: "2d", accepts: ["preset"] },
   circuits: { id: "circuits", title: "Circuit builder", href: "/labs/circuit-builder/", kind: "2d", accepts: ["preset"] },
   cpu: { id: "cpu", title: "CPU architecture explorer", href: "/labs/cpu/", kind: "3d", accepts: ["level", "component"], models: ["cpu-architecture"] },
-  wafer: { id: "wafer", title: "Wafer explorer", href: "/lab/manufacturing/wafer/", kind: "3d", accepts: ["model", "level", "component"], models: ["wafer-150", "wafer-200", "wafer-300"] },
-  process: { id: "process", title: "Manufacturing process explorer", href: "/lab/manufacturing/process/", kind: "3d", accepts: ["step", "component"] },
-  "cross-section": { id: "cross-section", title: "Wafer cross-section", href: "/lab/manufacturing/cross-section/", kind: "2d", accepts: ["step"] },
+  wafer: { id: "wafer", title: "Wafer explorer", href: "/labs/manufacturing/wafer/", kind: "3d", accepts: ["model", "level", "component"], models: ["wafer-150", "wafer-200", "wafer-300"] },
+  process: { id: "process", title: "Manufacturing process explorer", href: "/labs/manufacturing/process/", kind: "3d", accepts: ["step", "component"] },
+  "cross-section": { id: "cross-section", title: "Wafer cross-section", href: "/labs/manufacturing/cross-section/", kind: "2d", accepts: ["step"] },
   packaging: { id: "packaging", title: "Chip packaging explorer", href: "/lab/packaging/", kind: "3d", accepts: ["model", "level", "component"], models: ["flip-chip-bga", "processor-package"] },
 };
 

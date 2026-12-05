@@ -35,7 +35,7 @@ export const FEATURED_LABS: LabCard[] = [
   {
     id: "manufacturing",
     title: "Wafer Manufacturing Lab",
-    href: "/lab/manufacturing/",
+    href: "/labs/manufacturing/",
     blurb: "Follow one silicon wafer from a crystal to a tested wafer: ten stages and forty steps, with before and after views.",
     tags: ["Wafer", "Lithography", "Etch and deposit"],
     kind: "3D",
@@ -87,7 +87,7 @@ export const MORE_LABS: LabCard[] = [
   {
     id: "wafer",
     title: "Wafer explorer",
-    href: "/lab/manufacturing/wafer/",
+    href: "/labs/manufacturing/wafer/",
     blurb: "Compare 150, 200 and 300 mm wafers: dies, scribe lines, the notch, the edge and the surface layers.",
     tags: ["Wafer sizes", "Dies"],
     kind: "3D",
@@ -95,7 +95,7 @@ export const MORE_LABS: LabCard[] = [
   {
     id: "process",
     title: "Process explorer",
-    href: "/lab/manufacturing/process/",
+    href: "/labs/manufacturing/process/",
     blurb: "Run every step of a simplified chip-making flow and change the process settings.",
     tags: ["40 steps", "Parameters"],
     kind: "3D",
@@ -103,7 +103,7 @@ export const MORE_LABS: LabCard[] = [
   {
     id: "cross-section",
     title: "Wafer cross-section",
-    href: "/lab/manufacturing/cross-section/",
+    href: "/labs/manufacturing/cross-section/",
     blurb: "Scrub through the flow in cross-section and switch each material on and off.",
     tags: ["Layers", "Materials"],
     kind: "2D",

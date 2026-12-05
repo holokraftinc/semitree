@@ -96,7 +96,7 @@ async function checkLaunch(page, href, slug) {
     const v = await page.locator("[data-testid=preset-select]").inputValue();
     assert(v === q.preset, `circuit ${v}`);
     notes.push(`circuit ${v}`);
-  } else if (lab === "/lab/manufacturing/cross-section/") {
+  } else if (lab === "/lab/manufacturing/cross-section/" || lab === "/labs/manufacturing/cross-section/") {
     const v = await page.locator("[data-testid=xs-scrub]").inputValue();
     assert(Number(v) > 0, "scrubber still at the first step");
     notes.push(`section step ${Number(v) + 1}: ${await text(page, "[data-testid=xs-title]")}`);

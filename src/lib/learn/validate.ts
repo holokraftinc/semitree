@@ -72,7 +72,7 @@ export function checkTarget(t: LabTarget, where: string): string[] {
 
 const runner = new FlowRunner(128);
 
-function checkQuestion(q: Question, where: string): string[] {
+export function checkQuestion(q: Question, where: string): string[] {
   const e: string[] = [];
   if (q.source && !getReference(q.source)) e.push(`${where}: unknown source "${q.source}"`);
   if (q.kind === "mcq" && (q.answer < 0 || q.answer >= q.options.length)) e.push(`${where}: answer out of range`);

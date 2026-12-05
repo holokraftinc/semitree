@@ -47,6 +47,18 @@
   (`validateCircuit`), LED outputs, and a "How it connects" view in the CPU lab that
   lights the links each instruction-cycle step uses. Verify with
   `npm run e2e:electronics` (40 checks).
+- **Phase 5 semiconductor manufacturing lab (Ankur's brief, 2026-12-05): built.**
+  `/labs/manufacturing/` hub with fourteen lessons (`/labs/manufacturing/<lesson>/`,
+  defined in `src/lib/labs/fabModules.ts`) that each open the existing 3D process
+  flow restricted to their own steps, with purpose, beginner and engineering
+  summaries, materials, equipment, a "how real flows differ" note and a
+  three-question knowledge check. Results go through the site's learning recorder
+  (Supabase for signed-in users) and are also kept in the browser with a
+  `semitree:quiz-attempt` event (`src/lib/labs/quizRecords.ts`). The
+  photolithography lesson adds an inspection panel (wafer, resist, mask, exposure,
+  developed pattern). Wafer explorer, full journey and cross-section moved to
+  `/labs/manufacturing/{wafer,process,cross-section}/`; old `/lab/manufacturing/*`
+  routes kept with canonical links. Verify with `npm run e2e:manufacturing` (37 checks).
 
 ## Rules for every phase
 

@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   title: "Manufacturing process explorer",
   description: "Ten stages of wafer manufacturing in 3D, from crystal growth to wafer test.",
   robots: { index: false, follow: false },
+  // The lab's home is now /labs/manufacturing/process/; this route stays so old links keep working.
+  alternates: { canonical: "/labs/manufacturing/process/" },
 };
 
 /** Phase 4 manufacturing lab. Hidden unless the lab switch is on. */

@@ -12,3 +12,4 @@ const loading = () => (
 export const WaferExplorerLoader = dynamic(() => import("@/components/lab/manufacturing/WaferExplorer").then((m) => m.WaferExplorer), { ssr: false, loading });
 export const ProcessExplorerLoader = dynamic(() => import("@/components/lab/manufacturing/ProcessExplorer").then((m) => m.ProcessExplorer), { ssr: false, loading });
 export const CrossSectionLabLoader = dynamic(() => import("@/components/lab/manufacturing/CrossSectionLab").then((m) => m.CrossSectionLab), { ssr: false, loading });
+export const FabLessonLoader = dynamic(() => import("@/components/lab/manufacturing/ProcessExplorer").then((m) => m.ProcessExplorer), { ssr: false, loading });

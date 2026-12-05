@@ -67,7 +67,7 @@ export const CAREER_ROLES: CareerRole[] = [
     skills: ["Fab process steps", "Data analysis", "Materials science"],
     background: "B.E./B.Tech or M.Tech in chemical, materials, electrical engineering, or an M.Sc. in physics or chemistry",
     paths: ["manufacturing", "materials"],
-    lab: { label: "Wafer Manufacturing Lab", href: "/lab/manufacturing/" },
+    lab: { label: "Wafer Manufacturing Lab", href: "/labs/manufacturing/" },
   },
   {
     id: "equipment-engineer",
@@ -78,7 +78,7 @@ export const CAREER_ROLES: CareerRole[] = [
     skills: ["Machines and vacuum systems", "Troubleshooting", "Cleanroom practice"],
     background: "Diploma or B.E./B.Tech in mechanical, electrical or electronics engineering",
     paths: ["manufacturing"],
-    lab: { label: "Process explorer", href: "/lab/manufacturing/process/" },
+    lab: { label: "Process explorer", href: "/labs/manufacturing/process/" },
   },
   {
     id: "device-engineer",
@@ -111,6 +111,6 @@ export const CAREER_ROLES: CareerRole[] = [
     skills: ["Test programs", "Electronics measurements", "Yield analysis"],
     background: "Diploma or B.E./B.Tech in electronics or electrical engineering",
     paths: ["testing"],
-    lab: { label: "Wafer explorer", href: "/lab/manufacturing/wafer/" },
+    lab: { label: "Wafer explorer", href: "/labs/manufacturing/wafer/" },
   },
 ];
