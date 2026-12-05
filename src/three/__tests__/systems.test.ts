@@ -313,3 +313,19 @@ describe("versioned model registry", () => {
     expect(validateDefinition(bad)).toHaveLength(2);
   });
 });
+
+describe("guided hint highlight", () => {
+  it("marks the hinted part (and its children) below selection and hover", async () => {
+    const { highlightFor } = await import("../systems/HighlightSystem");
+    const base = { selectedId: null, hoveredId: null, layerHighlighted: false };
+    expect(highlightFor("tim", { ...base, hintId: "tim" })).toBe("hint");
+    expect(highlightFor("child", { ...base, hintId: "p", hintSubtree: new Set(["p", "child"]) })).toBe("hint");
+    expect(highlightFor("tim", { ...base, hintId: "tim", selectedId: "tim" })).toBe("selected");
+    expect(highlightFor("tim", { ...base, hintId: "tim", hoveredId: "tim" })).toBe("hovered");
+    const store = createExplorerStore();
+    store.getState().hint("tim");
+    expect(store.getState().selection.hintId).toBe("tim");
+    store.getState().hint(null);
+    expect(store.getState().selection.hintId).toBeNull();
+  });
+});

@@ -330,7 +330,7 @@ const PASSWORD = "chips4ever";
     await page.click("[data-testid=share-exploration]");
     await page.waitForSelector("text=Link copied");
     shareUrl = await page.evaluate(() => navigator.clipboard.readText());
-    assert(/\/lab\/chip\/\?share=[A-Za-z0-9_-]{16}$/.test(shareUrl), shareUrl);
+    assert(/\/labs\/inside-a-chip\/\?share=[A-Za-z0-9_-]{16}$/.test(shareUrl), shareUrl);
     await shot(page, "07-dashboard");
   });
   await step("guest opens the shared exploration without signing in", async () => {

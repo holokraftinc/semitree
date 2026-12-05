@@ -215,7 +215,7 @@ const PASSWORD = "chips4ever";
   });
   await step("Open restores the exact state: level, part, camera, layers, exploded view, x-ray and cutaway", async () => {
     await page.click("[data-testid=card-open]");
-    await page.waitForURL(/\/lab\/chip\/\?saved=/);
+    await page.waitForURL(/\/labs\/inside-a-chip\/\?saved=/);
     await loaded(page);
     await page.waitForTimeout(1500);
     const s = await engineState(page);
@@ -357,7 +357,7 @@ const PASSWORD = "chips4ever";
     await card.locator("[data-testid=card-share-create]").click();
     await card.locator("text=Link copied").waitFor();
     shareUrl = await page.evaluate(() => navigator.clipboard.readText());
-    assert(/\/lab\/chip\/\?share=[A-Za-z0-9_-]{16}$/.test(shareUrl), shareUrl);
+    assert(/\/labs\/inside-a-chip\/\?share=[A-Za-z0-9_-]{16}$/.test(shareUrl), shareUrl);
     const g = await (await newContext()).newPage();
     await g.goto(shareUrl);
     await loaded(g);
@@ -416,7 +416,7 @@ const PASSWORD = "chips4ever";
   await step("notes page: a part note opens the model focused on that part", async () => {
     await page.click("[data-testid=notes-view-component]");
     await page.locator("[data-testid=notes-card]", { hasText: "Written offline" }).locator("[data-testid=notes-card-open]").click();
-    await page.waitForURL(/\/lab\/chip\/\?level=transistor&model=finfet&component=gate/);
+    await page.waitForURL(/\/labs\/inside-a-chip\/\?level=transistor&model=finfet&component=gate/);
     await loaded(page);
     await page.waitForFunction(() => window.__semitreeEngine.store.getState().selection.selectedId === "gate", null, { timeout: 15000 });
     return "finfet, gate selected";

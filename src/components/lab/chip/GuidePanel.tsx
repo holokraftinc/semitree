@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { LabButton } from "../engine/ui";
+import type { RecordOutcome } from "@/lib/labs/completion";
 import { GUIDE } from "./guide";
 
 /** Guided exploration card, plus the highlight on the next control. */
@@ -12,7 +13,12 @@ export function GuidePanel({
   onNext,
   onBack,
   onClose,
+  completion = null,
+  onRestart,
 }: {
+  /** Set once the completion event has been recorded. */
+  completion?: { done: number; total: number; levels: number; outcome: RecordOutcome } | null;
+  onRestart?: () => void;
   step: number;
   done: boolean;
   target: string | null;
@@ -36,11 +42,23 @@ export function GuidePanel({
       <style>{GUIDE_CSS}</style>
       {finished ? (
         <div className="space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-brand">Tour complete</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-brand">Inside a Chip complete</p>
           <p className="text-sm font-semibold text-foreground">You went from a 45 mm package down to a 2 nm gate dielectric.</p>
           <p className="text-foreground/85">That is a span of more than seven orders of magnitude. Keep exploring any level, or start the tour again.</p>
+          {completion && (
+            <div className="rounded-md bg-brand/10 p-2 text-foreground" data-testid="completion">
+              <p>
+                <span className="font-medium text-brand">
+                  {completion.done} of {completion.total} steps done
+                </span>
+                , {completion.levels} of 6 levels visited.
+              </p>
+              <p className="mt-1 text-muted-foreground">{completion.outcome.note}</p>
+            </div>
+          )}
           <div className="flex gap-2">
             <LabButton onClick={onBack}>Back</LabButton>
+            {onRestart && <LabButton onClick={onRestart}>Start again</LabButton>}
             <LabButton onClick={onClose}>Close</LabButton>
           </div>
         </div>

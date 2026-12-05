@@ -172,6 +172,8 @@ export class SceneManager {
     this.activePlanes = planes ?? [];
     const selectedId = data.selection.selectedId;
     const selectedSubtree = selectedId ? subtreeIds(selectedId, this.metas) : undefined;
+    const hintId = data.selection.hintId ?? null;
+    const hintSubtree = hintId && this.metas.has(hintId) ? subtreeIds(hintId, this.metas) : undefined;
 
     for (const [id, c] of this.components) {
       const v = vis.get(id)!;
@@ -180,6 +182,8 @@ export class SceneManager {
         hoveredId: data.selection.hoveredId,
         layerHighlighted: v.layerHighlighted,
         selectedSubtree,
+        hintId,
+        hintSubtree,
       });
       const useXray = mode === "xray" && kind !== "selected";
       c.xray.uniforms.uOpacity.value = 0.55 * v.opacity;
@@ -189,7 +193,7 @@ export class SceneManager {
         m.mesh.visible = v.visible;
         if (!v.visible) continue;
         if (useXray) {
-          m.mesh.material = kind === "layer" || kind === "hovered" ? this.xrayHighlight : c.xray;
+          m.mesh.material = kind === "layer" || kind === "hovered" || kind === "hint" ? this.xrayHighlight : c.xray;
           m.mesh.castShadow = false;
         } else {
           m.mesh.material = m.base;

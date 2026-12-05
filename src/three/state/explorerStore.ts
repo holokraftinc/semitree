@@ -42,6 +42,11 @@ export interface CameraSlice {
 export interface SelectionSlice {
   selectedId: string | null;
   hoveredId: string | null;
+  /**
+   * A component the host points the learner to (for example the next step of
+   * a guided tour). Drawn with its own highlight and label; not saved.
+   */
+  hintId?: string | null;
 }
 
 export interface LayerState {
@@ -127,6 +132,8 @@ export interface ExplorerActions {
 
   select(id: string | null): void;
   hover(id: string | null): void;
+  /** Point the learner to a component (null clears it). */
+  hint(id: string | null): void;
 
   setLayerVisible(layerId: string, visible: boolean): void;
   isolateLayer(layerId: string | null): void;
@@ -182,7 +189,7 @@ export function initialData(): ExplorerData {
       fov: 40,
       activePreset: null,
     },
-    selection: { selectedId: null, hoveredId: null },
+    selection: { selectedId: null, hoveredId: null, hintId: null },
     layers: { byId: {}, isolatedLayerId: null, selectedLayerId: null },
     animation: { explosion: 0, explosionDuration: 0.9, electronFlow: false, layerExplosion: {} },
     visualization: {
@@ -270,6 +277,7 @@ export function createExplorerStore(initial?: Partial<ExplorerData>): ExplorerSt
 
     select: (id) => set((s) => (s.selection.selectedId === id ? {} : { selection: { ...s.selection, selectedId: id } })),
     hover: (id) => set((s) => (s.selection.hoveredId === id ? {} : { selection: { ...s.selection, hoveredId: id } })),
+    hint: (id) => set((s) => ((s.selection.hintId ?? null) === id ? {} : { selection: { ...s.selection, hintId: id } })),
 
     setLayerVisible: (layerId, visible) =>
       set((s) => {

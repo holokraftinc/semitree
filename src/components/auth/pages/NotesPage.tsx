@@ -176,7 +176,7 @@ function Notes({ lessons }: { lessons: LessonIndex }) {
         !error && <p className="text-sm text-muted-foreground">Loading your notes…</p>
       ) : notes.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-          No notes yet. Open <Link href="/lab/chip/" className="text-brand hover:underline">the chip explorer</Link> and press Notes, or write one at the end of any lesson.
+          No notes yet. Open <Link href="/labs/inside-a-chip/" className="text-brand hover:underline">the chip explorer</Link> and press Notes, or write one at the end of any lesson.
         </div>
       ) : shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">{query ? "No notes match your search." : view === "recent" ? "No notes changed in the last 7 days." : "No notes here yet."}</p>

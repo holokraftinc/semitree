@@ -338,7 +338,7 @@ const ALL_IA_SECTIONS: IaSection[] = [
     tagline: "See how chips work, in 3D.",
     landing: "existing",
     items: [
-      A("Inside a Chip", "/lab/chip"),
+      A("Inside a Chip", "/labs/inside-a-chip"),
       A("Transistor Lab", "/lab/electronics/transistors"),
       A("Wafer Manufacturing Lab", "/lab/manufacturing"),
       A("Logic Gate Lab", "/lab/electronics/logic"),
@@ -348,7 +348,7 @@ const ALL_IA_SECTIONS: IaSection[] = [
       {
         title: "Featured labs",
         items: [
-          A("Inside a Chip", "/lab/chip"),
+          A("Inside a Chip", "/labs/inside-a-chip"),
           A("Transistor Lab", "/lab/electronics/transistors"),
           A("Wafer Manufacturing Lab", "/lab/manufacturing"),
           A("Logic Gate Lab", "/lab/electronics/logic"),

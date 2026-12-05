@@ -19,7 +19,7 @@ export const FEATURED_LABS: LabCard[] = [
   {
     id: "chip",
     title: "Inside a Chip",
-    href: "/lab/chip/",
+    href: "/labs/inside-a-chip/",
     blurb: "Start with a whole processor and zoom in six levels, through the package and the wiring, down to a single transistor.",
     tags: ["Package", "Interconnect", "Transistor"],
     kind: "3D",

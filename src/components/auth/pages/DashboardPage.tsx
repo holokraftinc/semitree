@@ -36,8 +36,8 @@ interface Data {
 const date = (s: string) => new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 /** Explorations are opened in the chip explorer; other models get the general engine lab. */
-export const savedHref = (id: string) => `/lab/chip/?saved=${encodeURIComponent(id)}`;
-export const shareHref = (slug: string) => `/lab/chip/?share=${encodeURIComponent(slug)}`;
+export const savedHref = (id: string) => `/labs/inside-a-chip/?saved=${encodeURIComponent(id)}`;
+export const shareHref = (slug: string) => `/labs/inside-a-chip/?share=${encodeURIComponent(slug)}`;
 
 function lessonFor(lessons: LessonIndex, module: string, lesson: string) {
   if (module === "semiconductors") return lessons[`semi:${lesson}`] ?? lessons[`learn:${lesson}`] ?? { title: lesson.replace(/-/g, " "), href: `/semiconductors/learn/${lesson}/` };
@@ -173,7 +173,7 @@ function Dashboard({ lessons }: { lessons: LessonIndex }) {
           >
             {data.explorations.length === 0 ? (
               <Empty>
-                Nothing saved yet. In the <Link href="/lab/chip/" className="text-brand hover:underline">chip explorer</Link>, press Save to keep a view here.
+                Nothing saved yet. In the <Link href="/labs/inside-a-chip/" className="text-brand hover:underline">chip explorer</Link>, press Save to keep a view here.
               </Empty>
             ) : (
               <ul className="divide-y divide-border">

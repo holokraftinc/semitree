@@ -33,6 +33,10 @@
   format v2 (lesson step, explosion config), versioned model registry, loaders
   with Draco/Meshopt/KTX2, component lesson references and the tabbed info panel
   with beginner and engineering modes. Details in 3D_ENGINE_ARCHITECTURE.md.
+- **Phase 3 Inside a Chip lab (Ankur's brief, 2026-12-05): built.** `/labs/inside-a-chip/`
+  on the existing chip explorer: ten-step guided tour with 3D hints, six-tab info
+  panel with sourced India connections, completion event ready for Supabase.
+  `/lab/chip/` kept as an alias.
 
 ## Rules for every phase
 

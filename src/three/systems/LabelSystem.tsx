@@ -18,6 +18,7 @@ export function LabelSystem({ engine }: { engine: Engine }) {
   const labelsOn = useStore(engine.store, (s) => s.visualization.labels);
   const selectedId = useStore(engine.store, (s) => s.selection.selectedId);
   const hoveredId = useStore(engine.store, (s) => s.selection.hoveredId);
+  const hintId = useStore(engine.store, (s) => s.selection.hintId ?? null);
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
   const [shown, setShown] = useState<Set<string>>(new Set());
@@ -30,8 +31,9 @@ export function LabelSystem({ engine }: { engine: Engine }) {
     if (labelsOn) for (const [id, c] of engine.scene.components) if (!c.meta.parentId) ids.add(id);
     if (selectedId) ids.add(selectedId);
     if (hoveredId) ids.add(hoveredId);
+    if (hintId) ids.add(hintId);
     return [...ids].filter((id) => engine.scene.components.has(id));
-  }, [labelsOn, selectedId, hoveredId, engine]);
+  }, [labelsOn, selectedId, hoveredId, hintId, engine]);
 
   const box = useMemo(() => new THREE.Box3(), []);
   const v = useMemo(() => new THREE.Vector3(), []);
@@ -65,7 +67,7 @@ export function LabelSystem({ engine }: { engine: Engine }) {
         priority: c.meta.labelPriority ?? 1,
         screenSize,
         inView: visible && v.z > -1 && v.z < 1,
-        pinned: id === selectedId || id === hoveredId,
+        pinned: id === selectedId || id === hoveredId || id === hintId,
       });
     }
     if (doLayout) {
@@ -83,7 +85,7 @@ export function LabelSystem({ engine }: { engine: Engine }) {
     <>
       {candidates.map((id) => {
         const c = engine.scene.components.get(id)!;
-        const kind = id === selectedId ? "selected" : id === hoveredId ? "hovered" : "label";
+        const kind = id === selectedId ? "selected" : id === hoveredId ? "hovered" : id === hintId ? "hint" : "label";
         return (
           <group
             key={id}

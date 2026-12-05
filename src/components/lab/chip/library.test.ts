@@ -95,8 +95,8 @@ describe("explorer links for notes", () => {
     expect(journeyFor("not-a-chip")).toBeNull();
   });
   it("links to a part on the right level", () => {
-    expect(chipHref({ modelId: "finfet", levelId: "device", componentId: "gate" })).toBe("/lab/chip/?level=transistor&model=finfet&component=gate");
-    expect(chipHref({ modelId: "die-stack" })).toBe("/lab/chip/?level=die");
+    expect(chipHref({ modelId: "finfet", levelId: "device", componentId: "gate" })).toBe("/labs/inside-a-chip/?level=transistor&model=finfet&component=gate");
+    expect(chipHref({ modelId: "die-stack" })).toBe("/labs/inside-a-chip/?level=die");
     expect(chipModelName("nano-channel")).toBe("Nanoscale channel");
   });
 });

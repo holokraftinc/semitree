@@ -56,7 +56,7 @@ export const CAREER_ROLES: CareerRole[] = [
     skills: ["Place and route", "Timing analysis", "EDA tools"],
     background: "B.E./B.Tech or M.Tech in electronics or VLSI",
     paths: ["vlsi-design", "chip-architecture"],
-    lab: { label: "Inside a Chip", href: "/lab/chip/" },
+    lab: { label: "Inside a Chip", href: "/labs/inside-a-chip/" },
   },
   {
     id: "process-engineer",

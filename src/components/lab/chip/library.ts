@@ -212,5 +212,5 @@ export async function stopShare(db: SemitreeSupabase, shareId: string) {
   return db.rpc("revoke_exploration_share", { p_share_id: shareId });
 }
 
-export const shareHref = (origin: string, slug: string) => `${origin}/lab/chip/?share=${encodeURIComponent(slug)}`;
-export const savedHref = (id: string) => `/lab/chip/?saved=${encodeURIComponent(id)}`;
+export const shareHref = (origin: string, slug: string) => `${origin}/labs/inside-a-chip/?share=${encodeURIComponent(slug)}`;
+export const savedHref = (id: string) => `/labs/inside-a-chip/?saved=${encodeURIComponent(id)}`;

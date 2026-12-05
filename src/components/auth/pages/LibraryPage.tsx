@@ -95,7 +95,7 @@ function Library() {
           <ButtonLink href={ROUTES.dashboard} variant="outline" size="sm">
             Dashboard
           </ButtonLink>
-          <ButtonLink href="/lab/chip/" size="sm">
+          <ButtonLink href="/labs/inside-a-chip/" size="sm">
             Open the chip explorer
           </ButtonLink>
         </div>
@@ -153,7 +153,7 @@ function Library() {
         !error && <p className="text-sm text-muted-foreground">Loading your library…</p>
       ) : items.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-          Nothing saved yet. In the <Link href="/lab/chip/" className="text-brand hover:underline">chip explorer</Link>, press Save to keep a view here.
+          Nothing saved yet. In the <Link href="/labs/inside-a-chip/" className="text-brand hover:underline">chip explorer</Link>, press Save to keep a view here.
         </div>
       ) : shown.length === 0 ? (
         <p className="text-sm text-muted-foreground" data-testid="library-empty">
