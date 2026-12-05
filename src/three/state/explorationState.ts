@@ -1,6 +1,6 @@
 import type { CutawayAxis, ModelDefinition, Projection, Vec3, VisualizationMode } from "../types";
 import { ENGINE_VERSION } from "../version";
-import { defaultLayers, type ExplorerData, type LayerState } from "./explorerStore";
+import { clampThickness, defaultLayers, type CutawayStyle, type ExplorerData, type LayerState } from "./explorerStore";
 
 /**
  * Versioned JSON export / import of an exploration.
@@ -12,8 +12,9 @@ import { defaultLayers, type ExplorerData, type LayerState } from "./explorerSto
  */
 
 export const EXPLORATION_FORMAT = "semitree.exploration" as const;
-export const EXPLORATION_VERSION = 1 as const;
+export const EXPLORATION_VERSION = 2 as const;
 
+/** Format v1 (Phase 1 engine). Still accepted by `parseExploration`, which migrates it to v2. */
 export interface ExplorationStateV1 {
   format: typeof EXPLORATION_FORMAT;
   version: 1;
@@ -34,7 +35,26 @@ export interface ExplorationStateV1 {
   };
 }
 
-export type ExplorationState = ExplorationStateV1;
+/**
+ * Format v2 adds the explosion configuration (duration and individually
+ * separated layers), the cross-section style of the cutaway, and the lesson
+ * step the exploration belongs to.
+ */
+export interface ExplorationStateV2 extends Omit<ExplorationStateV1, "version" | "animation" | "visualization"> {
+  version: 2;
+  animation: {
+    explosion: number;
+    explosionDuration: number;
+    layerExplosion: Record<string, number>;
+    electronFlow: boolean;
+  };
+  visualization: Omit<ExplorationStateV1["visualization"], "cutaway"> & {
+    cutaway: { enabled: boolean; axis: CutawayAxis; offset: number; flip: boolean; style: CutawayStyle; thickness: number };
+  };
+  lesson: { lessonId: string | null; step: number | null };
+}
+
+export type ExplorationState = ExplorationStateV2;
 
 export function exportExploration(data: ExplorerData, now: Date = new Date()): ExplorationState {
   if (!data.model.id || data.model.version === null) {
@@ -59,15 +79,26 @@ export function exportExploration(data: ExplorerData, now: Date = new Date()): E
       isolatedLayerId: data.layers.isolatedLayerId,
       selectedLayerId: data.layers.selectedLayerId,
     },
-    animation: { explosion: data.animation.explosion, electronFlow: data.animation.electronFlow },
+    animation: {
+      explosion: data.animation.explosion,
+      explosionDuration: data.animation.explosionDuration ?? 0.9,
+      layerExplosion: { ...(data.animation.layerExplosion ?? {}) },
+      electronFlow: data.animation.electronFlow,
+    },
     visualization: {
       mode: data.visualization.mode,
-      cutaway: { ...data.visualization.cutaway },
+      cutaway: {
+        ...data.visualization.cutaway,
+        style: data.visualization.cutaway.style ?? "cut",
+        thickness: data.visualization.cutaway.thickness ?? 0.12,
+      },
       labels: data.visualization.labels,
       measurements: data.visualization.measurements,
       hiddenComponentIds: [...data.visualization.hiddenComponentIds],
       isolatedComponentId: data.visualization.isolatedComponentId,
     },
+    // Hosts built before format v2 may hand over data without these slices.
+    lesson: { lessonId: data.lesson?.lessonId ?? null, step: data.lesson?.step ?? null },
   };
 }
 
@@ -87,7 +118,8 @@ const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
 /**
  * Parse and validate an exploration (string or object). Never throws.
- * Unknown future versions are rejected; older versions would be migrated here.
+ * Unknown future versions are rejected; v1 files are migrated to v2 (the new
+ * fields get their defaults and a warning says so).
  */
 export function parseExploration(input: unknown): ImportResult {
   let raw: unknown = input;
@@ -104,7 +136,9 @@ export function parseExploration(input: unknown): ImportResult {
   if (raw.version > EXPLORATION_VERSION) {
     return { ok: false, error: `This exploration was made with a newer engine (format v${raw.version}).` };
   }
-  // v1 is the only version so far; migrations from older versions go here.
+  const warnings: string[] = [];
+  if (raw.version < 1) return { ok: false, error: `Unknown exploration format v${raw.version}.` };
+  if (raw.version === 1) warnings.push("Upgraded from exploration format v1.");
 
   const m = raw.model, c = raw.camera, sel = raw.selection, l = raw.layers, a = raw.animation, v = raw.visualization;
   if (!isObj(m) || typeof m.id !== "string" || !isNum(m.version) || !isStrOrNull(m.levelId ?? null)) {
@@ -131,10 +165,17 @@ export function parseExploration(input: unknown): ImportResult {
     byId[id] = { visible: ls.visible, opacity: clamp01(ls.opacity), highlighted: ls.highlighted === true };
   }
   const hidden = Array.isArray(v.hiddenComponentIds) ? v.hiddenComponentIds.filter((x): x is string => typeof x === "string") : [];
+  const layerExplosion: Record<string, number> = {};
+  if (isObj(a.layerExplosion)) {
+    for (const [id, f] of Object.entries(a.layerExplosion)) if (isNum(f) && f > 0) layerExplosion[id] = clamp01(f);
+  }
+  const lesson = isObj(raw.lesson) ? raw.lesson : {};
+  const lessonId = typeof lesson.lessonId === "string" && lesson.lessonId ? lesson.lessonId : null;
+  const step = lessonId && isNum(lesson.step) && Number.isInteger(lesson.step) && lesson.step >= 0 ? lesson.step : null;
 
   const state: ExplorationState = {
     format: EXPLORATION_FORMAT,
-    version: 1,
+    version: 2,
     engineVersion: typeof raw.engineVersion === "string" ? raw.engineVersion : "unknown",
     exportedAt: typeof raw.exportedAt === "string" ? raw.exportedAt : new Date(0).toISOString(),
     model: { id: m.id, version: m.version, levelId: (m.levelId as string | null | undefined) ?? null },
@@ -151,7 +192,12 @@ export function parseExploration(input: unknown): ImportResult {
       isolatedLayerId: typeof l.isolatedLayerId === "string" ? l.isolatedLayerId : null,
       selectedLayerId: typeof l.selectedLayerId === "string" ? l.selectedLayerId : null,
     },
-    animation: { explosion: clamp01(a.explosion), electronFlow: a.electronFlow === true },
+    animation: {
+      explosion: clamp01(a.explosion),
+      explosionDuration: isNum(a.explosionDuration) ? Math.min(5, Math.max(0, a.explosionDuration)) : 0.9,
+      layerExplosion,
+      electronFlow: a.electronFlow === true,
+    },
     visualization: {
       mode: v.mode,
       cutaway: {
@@ -159,14 +205,17 @@ export function parseExploration(input: unknown): ImportResult {
         axis,
         offset: isNum(v.cutaway.offset) ? clamp01(v.cutaway.offset) : 0.5,
         flip: v.cutaway.flip === true,
+        style: v.cutaway.style === "section" ? "section" : "cut",
+        thickness: isNum(v.cutaway.thickness) ? clampThickness(v.cutaway.thickness) : 0.12,
       },
       labels: v.labels === true,
       measurements: v.measurements === true,
       hiddenComponentIds: hidden,
       isolatedComponentId: typeof v.isolatedComponentId === "string" ? v.isolatedComponentId : null,
     },
+    lesson: { lessonId, step },
   };
-  return { ok: true, state, warnings: [] };
+  return { ok: true, state, warnings };
 }
 
 /**
@@ -224,7 +273,14 @@ export function explorationToData(
     },
     animation: {
       explosion: state.animation.explosion,
-      explosionDuration: 0.9,
+      explosionDuration: state.animation.explosionDuration,
+      layerExplosion: Object.fromEntries(
+        Object.entries(state.animation.layerExplosion).filter(([id]) => {
+          const ok = layerIds.has(id);
+          if (!ok) warnings.push(`Unknown separated layer "${id}" ignored.`);
+          return ok;
+        }),
+      ),
       electronFlow: state.animation.electronFlow && Boolean(def.effects?.length),
     },
     visualization: {
@@ -234,6 +290,7 @@ export function explorationToData(
       hiddenComponentIds: hidden,
       isolatedComponentId: keepComponent(state.visualization.isolatedComponentId, "isolated component"),
     },
+    lesson: { ...state.lesson },
   };
   return { data, warnings };
 }

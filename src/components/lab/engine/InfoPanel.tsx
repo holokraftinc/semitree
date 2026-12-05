@@ -10,7 +10,11 @@ const FIDELITY: Record<Fidelity, string> = {
   computed: "Values computed from a named model",
 };
 
-/** Educational information panel for the selected component. */
+/**
+ * Educational information panel for the selected component (Phase 1).
+ * Superseded by ComponentInfoPanel (tabs + beginner/engineering) and no longer
+ * mounted; kept so it can be switched back on.
+ */
 export function InfoPanel() {
   const def = useModelDefinition();
   const api = useEngineApi();

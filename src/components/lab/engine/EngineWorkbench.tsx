@@ -12,7 +12,8 @@ import {
   type EngineEventHandlers,
 } from "@/three";
 import { cn } from "@/lib/utils/cn";
-import { InfoPanel } from "./InfoPanel";
+// import { InfoPanel } from "./InfoPanel"; // Phase 1 panel, superseded by the tabbed ComponentInfoPanel (kept in the repo).
+import { ComponentInfoPanel } from "./ComponentInfoPanel";
 import { LayersPanel } from "./LayersPanel";
 import { StatePanel } from "./StatePanel";
 import { Toolbar } from "./Toolbar";
@@ -236,7 +237,7 @@ function SelectionCard() {
       }
     >
       <div className="max-h-[60dvh] overflow-y-auto">
-        <InfoPanel />
+        <ComponentInfoPanel />
       </div>
     </Panel>
   );
@@ -260,7 +261,7 @@ function MobileSelection() {
       }
     >
       <div className="max-h-[30dvh] overflow-y-auto">
-        <InfoPanel />
+        <ComponentInfoPanel />
       </div>
     </Panel>
   );

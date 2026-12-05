@@ -37,3 +37,6 @@ next-env.d.ts
 # Supabase CLI local state
 supabase/.temp/
 supabase/.branches/
+
+# three.js decoders, copied from node_modules before dev/build
+/public/three/decoders/

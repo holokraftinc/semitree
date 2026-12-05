@@ -5,6 +5,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import * as THREE from "three";
 import { useStore } from "zustand";
 import type { Engine } from "../engine";
+import { attachRenderer } from "../loaders";
 import { QUALITY_DPR, type QualityTier } from "../utils/webgl";
 
 /**
@@ -45,6 +46,8 @@ export function RendererManager({ engine, children }: { engine: Engine; children
         gl.toneMappingExposure = 1.05;
         gl.outputColorSpace = THREE.SRGBColorSpace;
         engine.internal.gl = gl;
+        // Lets GLB files with KTX2 textures pick a GPU format this device supports.
+        attachRenderer(gl);
         engine.internal.invalidate = invalidate;
         engine.runtime.setState({ webgl: "ok" });
       }}

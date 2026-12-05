@@ -460,7 +460,7 @@ function useExplorerSnapshot(engine: Engine) {
   const [, force] = useState(0);
   useEffect(() => engine.store.subscribe(() => force((n) => n + 1)), [engine]);
   const s = engine.store.getState();
-  return { model: s.model, camera: s.camera, selection: s.selection, layers: s.layers, animation: s.animation, visualization: s.visualization };
+  return { model: s.model, camera: s.camera, selection: s.selection, layers: s.layers, animation: s.animation, visualization: s.visualization, lesson: s.lesson };
 }
 
 function useStoreSelected(engine: Engine) {

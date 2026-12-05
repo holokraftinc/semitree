@@ -28,6 +28,11 @@
   trackers kept below); careers at `/opportunities/careers`
   (`src/lib/careers/roles.ts`). No feature flag was added for the nav: the
   previous IA is kept in code and a revert is one commit.
+- **Phase 2 3D lab engine (Ankur's brief, 2026-12-05): built.** Gaps filled in the
+  existing engine: per-layer explosion, cross-section slab mode, exploration
+  format v2 (lesson step, explosion config), versioned model registry, loaders
+  with Draco/Meshopt/KTX2, component lesson references and the tabbed info panel
+  with beginner and engineering modes. Details in 3D_ENGINE_ARCHITECTURE.md.
 
 ## Rules for every phase
 

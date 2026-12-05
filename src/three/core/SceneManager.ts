@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { createGlowMaterial, createGlowOverlay, GLOW_OVERLAY } from "../effects/GlowEffect";
-import { updateCutPlane } from "../effects/CutawayEffect";
+import { updateCutPlanes } from "../effects/CutawayEffect";
 import { createXRayMaterial, xrayColorFor } from "../effects/XRayEffect";
 import { materialFor } from "../materials/materialLibrary";
 import type { ExplorerData } from "../state/explorerStore";
-import { applyExplosion } from "../systems/ExplosionSystem";
+import { applyExplosion, layerFactorsKey } from "../systems/ExplosionSystem";
 import { applyEmissive, HIGHLIGHT_STYLE, highlightFor, type HighlightKind } from "../systems/HighlightSystem";
 import { resolveVisibility, subtreeIds } from "../systems/VisibilitySystem";
 import type { MaterialId, ModelDefinition, ResolvedComponentMeta } from "../types";
@@ -48,6 +48,8 @@ export class SceneManager {
   readonly root = new THREE.Group();
   readonly components = new Map<string, RuntimeComponent>();
   readonly cutPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
+  /** Second face of a cross-section slab. */
+  readonly sectionPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0);
   definition: ModelDefinition | null = null;
   metas: Map<string, ResolvedComponentMeta> = new Map();
   /** Model bounds at rest (explosion 0). */
@@ -56,10 +58,14 @@ export class SceneManager {
   missing: string[] = [];
   private model: THREE.Object3D | null = null;
   private cutPlanes = [this.cutPlane];
+  private sectionPlanes = [this.cutPlane, this.sectionPlane];
+  /** Clipping planes in effect after the last apply() (empty when nothing is cut). */
+  activePlanes: THREE.Plane[] = [];
   private glowSolid = createGlowMaterial({ throughSurfaces: false });
   private glowThrough = createGlowMaterial({ throughSurfaces: true });
   private xrayHighlight = createXRayMaterial({ color: HIGHLIGHT_STYLE.layer.color, opacity: 0.8 });
   private lastExplosion = -1;
+  private lastLayerKey = "";
 
   constructor() {
     this.root.name = "semitree-model-root";
@@ -123,6 +129,8 @@ export class SceneManager {
     this.missing = [];
     this.restBounds.makeEmpty();
     this.lastExplosion = -1;
+    this.lastLayerKey = "";
+    this.activePlanes = [];
   }
 
   /** Release shared materials. Call when the viewport unmounts. */
@@ -142,19 +150,26 @@ export class SceneManager {
     return this.model;
   }
 
-  /** Apply the explorer state. `explosion` is the current (animated) factor. */
-  apply(data: ExplorerData, explosion: number): void {
+  /**
+   * Apply the explorer state. `explosion` is the current (animated) global
+   * factor and `layerFactors` the current per-layer factors.
+   */
+  apply(data: ExplorerData, explosion: number, layerFactors?: Readonly<Record<string, number>> | null): void {
     if (!this.model) return;
-    if (explosion !== this.lastExplosion) {
-      applyExplosion(this.components.values(), explosion);
+    const layerKey = layerFactorsKey(layerFactors);
+    if (explosion !== this.lastExplosion || layerKey !== this.lastLayerKey) {
+      applyExplosion(this.components.values(), explosion, layerFactors);
       this.lastExplosion = explosion;
+      this.lastLayerKey = layerKey;
     }
 
     const vis = resolveVisibility(this.metas, data.layers, data.visualization);
     const mode = data.visualization.mode;
     const cut = data.visualization.cutaway.enabled && !!this.definition?.supportsCutaway;
-    if (cut) updateCutPlane(this.cutPlane, this.restBounds, data.visualization.cutaway);
-    const planes = cut ? this.cutPlanes : null;
+    const section = data.visualization.cutaway.style === "section";
+    if (cut) updateCutPlanes(this.sectionPlanes, this.restBounds, data.visualization.cutaway);
+    const planes = cut ? (section ? this.sectionPlanes : this.cutPlanes) : null;
+    this.activePlanes = planes ?? [];
     const selectedId = data.selection.selectedId;
     const selectedSubtree = selectedId ? subtreeIds(selectedId, this.metas) : undefined;
 
@@ -180,7 +195,7 @@ export class SceneManager {
           m.mesh.material = m.base;
           const opacity = m.baseOpacity * v.opacity;
           const transparent = m.baseTransparent || opacity < 0.999;
-          const flags = `${transparent}|${cut}|${mode === "wireframe"}`;
+          const flags = `${transparent}|${cut}|${section}|${mode === "wireframe"}`;
           if (flags !== m.flags) {
             m.base.transparent = transparent;
             m.base.depthWrite = !transparent;
@@ -223,7 +238,7 @@ export class SceneManager {
       const obj = h.object;
       if (obj.name === GLOW_OVERLAY || obj.userData.isOverlay) continue;
       if (!isWorldVisible(obj)) continue;
-      if (cutEnabled && this.cutPlane.distanceToPoint(h.point) < 0) continue;
+      if (cutEnabled && this.activePlanes.some((p) => p.distanceToPoint(h.point) < 0)) continue;
       const id = componentIdOf(obj);
       if (!id) continue;
       const meta = this.metas.get(id);

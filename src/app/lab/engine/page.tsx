@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LAB_ENABLED } from "@/lib/features";
+import { contentLinksFor } from "@/lib/learn/labContent";
 import { EngineSandbox } from "./EngineSandbox";
 
 export const metadata: Metadata = {
@@ -14,7 +15,7 @@ export default function EngineSandboxPage() {
   return (
     <div className="bg-background">
       <h1 className="sr-only">3D engine sandbox</h1>
-      <EngineSandbox />
+      <EngineSandbox links={contentLinksFor()} />
     </div>
   );
 }

@@ -10,6 +10,7 @@ export function LayersPanel() {
   const hidden = useExplorer((s) => s.visualization.hiddenComponentIds);
   const isolatedComponent = useExplorer((s) => s.visualization.isolatedComponentId);
   const selectedId = useExplorer((s) => s.selection.selectedId);
+  const separated = useExplorer((s) => s.animation.layerExplosion);
   const a = useEngine().store.getState();
   if (!def) return null;
   const views = layerViews(def, layers);
@@ -56,6 +57,15 @@ export function LayersPanel() {
                 title="Highlight this layer"
               >
                 Hi
+              </LabButton>
+              <LabButton
+                className="h-6 px-1.5 text-[11px]"
+                active={(separated[l.id] ?? 0) > 0}
+                onClick={() => a.setLayerExplosion(l.id, (separated[l.id] ?? 0) > 0 ? null : 1)}
+                title="Pull this layer out on its own"
+                aria-label={`Separate ${l.name}`}
+              >
+                Out
               </LabButton>
             </div>
             <label className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground">
@@ -105,6 +115,7 @@ export function LayersPanel() {
       <div className="flex flex-wrap gap-2">
         <LabButton onClick={() => a.restoreLayers(def)}>Restore default visibility</LabButton>
         {(hidden.length > 0 || isolatedComponent) && <LabButton onClick={() => a.showAllComponents()}>Show all parts</LabButton>}
+        {Object.keys(separated).length > 0 && <LabButton onClick={() => a.resetExplosion()}>Put layers back</LabButton>}
       </div>
     </div>
   );

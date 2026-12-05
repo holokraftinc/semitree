@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { getGLTFLoader, loadTexture } from "../loaders";
 import type { ModelDefinition, ModelParams } from "../types";
 import { disposeObject } from "../utils/modelUtils";
 
@@ -42,7 +42,6 @@ const now = () => (typeof performance !== "undefined" ? performance.now() : Date
 export class ModelManager {
   private cache = new Map<string, Promise<Template>>();
   private textures = new Map<string, Promise<THREE.Texture>>();
-  private gltfLoader: GLTFLoader | null = null;
   /** Live clones per template; templates in use are never evicted. */
   private uses = new Map<string, number>();
 
@@ -96,7 +95,8 @@ export class ModelManager {
       }
       const asset = def.asset;
       onProgress?.({ progress: 0, phase: "fetching" });
-      const loader = (this.gltfLoader ??= new GLTFLoader());
+      // Shared loader with Meshopt, Draco and (once a renderer exists) KTX2 decoders.
+      const loader = getGLTFLoader();
       const gltf = await new Promise<{ scene: THREE.Object3D }>((resolve, reject) => {
         loader.load(
           asset.url,
@@ -120,16 +120,12 @@ export class ModelManager {
     }
   }
 
-  /** Load a texture once and share it (sRGB colour textures by default). */
+  /** Load a texture once and share it (sRGB colour textures by default; .ktx2 supported). */
   loadTexture(url: string, opts: { srgb?: boolean; anisotropy?: number } = {}): Promise<THREE.Texture> {
     let t = this.textures.get(url);
     if (!t) {
-      t = new THREE.TextureLoader().loadAsync(url).then((tex) => {
-        if (opts.srgb !== false) tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = opts.anisotropy ?? 4;
-        tex.generateMipmaps = true;
-        return tex;
-      });
+      // .ktx2 textures stay GPU-compressed; other formats use the image decoder.
+      t = loadTexture(url, opts);
       t.catch(() => this.textures.delete(url));
       this.textures.set(url, t);
     }

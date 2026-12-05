@@ -390,3 +390,49 @@ API only: the initial model id, `setLevel`, `select` and `focusComponent`
 the lesson strip for every lab that uses it; the chip explorer adds it under
 its top bar. Quiz model questions use a small `EngineViewport` and read the
 answer from `onComponentSelected`. See [LEARNING_PLATFORM.md](./LEARNING_PLATFORM.md).
+
+## As implemented (Phase 2 engine brief, 2026-12-05)
+
+Ankur's "Phase 2 – Semitree interactive 3D lab engine" brief was checked point
+by point against `src/three`. Most of it already existed from the 2026-11
+phases; only the gaps below were added. The design system is unchanged.
+
+| Brief point | Status |
+|---|---|
+| 1. Viewport: rotate, zoom, pan, focus, reset, fullscreen, smooth transitions, mouse and touch, no auth | Existed (`CameraManager`, `CameraControls`, `engine.api`) |
+| 2. Raycast selection with id, name, parent, type, material, description, specifications, content reference | Selection existed. **Added** `ComponentMeta.content` (lesson refs and glossary ids); specifications are `facts` (`ComponentSpecification` alias) |
+| 3. Layers: show/hide, isolate, transparency, highlight, select, restore | Existed (`explorerStore` layer actions, `LayerSystem`) |
+| 4. Exploded view: slider, full explode, animation, reset, **individual layer separation** | **Added** per-layer explosion: `setLayerExplosion`, `resetExplosion`, `api.explodeLayer`, animated by `LayerExplosionAnimator`; a layer never sits closer than the global factor |
+| 5. Modes: normal, X-ray, cutaway, **cross-section**, highlight, labels, measurements | **Added** cutaway style `"section"`: two clipping planes keep a slab of adjustable thickness (`updateCutPlanes`, `sectionBounds`). Open faces are not capped; the slab shows each layer's cut edges |
+| 6. Models: procedural, GLB, textures, metadata, lazy loading, caching, **versioned registry** | **Added** versions to the registry: `registerModel` keeps every version, `getModel(id, version?)`, `listModelVersions`. **Added** `src/three/loaders/` (Meshopt, Draco, KTX2) |
+| 7. Info panel tabs with beginner and engineering modes | **Added** `src/components/lab/engine/ComponentInfoPanel.tsx` (Overview, Structure, Specifications, How It Works, Related) |
+| 8. Zustand state incl. **lesson step** and explosion config, JSON export/import | **Added** `lesson` slice (`setLesson`, `api.setLesson`); exploration format **v2** adds `animation.explosionDuration`, `animation.layerExplosion`, `cutaway.style/thickness`, `lesson`. v1 files still import (upgraded, with a note) |
+| 9. Performance: adaptive DPR, instancing, compression, lazy loading, cleanup, WebGL fallback, mobile | Existed, plus KTX2 (GPU-compressed textures) and Draco/Meshopt geometry via the loaders |
+| 10. Folder structure core, controls, systems, materials, effects, models, state, loaders, utils | `loaders/` **added**; the others existed |
+
+### Loaders and decoders
+
+`src/three/loaders/gltfLoader.ts` shares one `GLTFLoader` with a Meshopt decoder
+(bundled JS), a Draco decoder and, once a viewport mounts, a KTX2 loader
+(`attachRenderer` is called by `RendererManager`). Decoder files are copied from
+`node_modules/three/examples/jsm/libs` to `public/three/decoders/` by
+`scripts/copy-three-decoders.mjs` (runs as `predev` and `prebuild`; the folder is
+gitignored). They are only fetched when a file uses that compression.
+`configureLoaders({ dracoPath, basisPath })` moves them, for example to a CDN.
+`ModelManager.loadTexture` accepts `.ktx2`.
+
+### Lesson and glossary links
+
+Components carry refs such as `semi:flip-chip`, `learn:inside-a-chip` and
+glossary ids. The engine only checks their shape (`LESSON_REF`). Lab pages build
+the links on the server with `contentLinksFor()` (`src/lib/learn/labContent.ts`)
+and pass them through `ContentLinksProvider`, so lesson content never enters the
+3D bundle. `src/lib/learn/learn.test.ts` fails if any ref does not resolve. The
+processor package model has refs on its main parts.
+
+### Verify
+
+`npx vitest run src/three src/lib/learn`, then
+`NEXT_PUBLIC_LAB_ENABLED=true npm run build && npm run e2e:lab` (25 checks,
+including per-layer separation, the cross-section slab, the info panel tabs and
+modes, labels and measurements, v2 export and v1 import).

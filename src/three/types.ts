@@ -139,7 +139,26 @@ export interface ComponentMeta {
   labelPriority?: number;
   /** Educational content shown by explorers. */
   edu?: ComponentEducation;
+  /**
+   * References to the learning platform: lesson refs ("semi:<slug>",
+   * "learn:<slug>", "material:<slug>", "equipment:<slug>") and glossary ids.
+   * The engine never resolves them (it knows nothing about the site); hosts
+   * turn them into links, and the learning tests check every one exists.
+   */
+  content?: ComponentContentRef;
 }
+
+export interface ComponentContentRef {
+  lessons?: string[];
+  glossary?: string[];
+}
+
+/**
+ * Technical specifications of a component are its `facts` (label and value
+ * with units), shown on the info panel's Specifications tab next to the
+ * material, layer, dimensions and fidelity.
+ */
+export type ComponentSpecification = ComponentFact;
 
 /**
  * Educational metadata for a component. `beginner` and `engineering` are
@@ -194,7 +213,15 @@ export interface ExplorationLevel {
   /** Explosion factor (0..1) applied on entering the level. */
   explosion?: number;
   /** Cross-section on entering the level. Levels without it switch the cutaway off. */
-  cutaway?: { axis: CutawayAxis; offset: number; flip?: boolean };
+  cutaway?: {
+    axis: CutawayAxis;
+    offset: number;
+    flip?: boolean;
+    /** "section" keeps a thin slab around `offset` (default "cut"). */
+    style?: "cut" | "section";
+    /** Section slab thickness, fraction of the model extent along the axis. */
+    thickness?: number;
+  };
   /** Visualisation mode on entering the level (unchanged if omitted). */
   mode?: VisualizationMode;
 }
