@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { GoToDashboard } from "./GoToDashboard";
+import { DashboardPage } from "@/components/auth/pages/DashboardPage";
+import { lessonIndex, recommendationCatalog } from "@/lib/auth/lessonIndex";
 
 export const metadata: Metadata = { title: "My dashboard" };
 
-/** /dashboard/ is the same place as /account/. */
 export default function Page() {
-  return <GoToDashboard />;
+  return <DashboardPage lessons={lessonIndex()} catalog={recommendationCatalog()} />;
 }

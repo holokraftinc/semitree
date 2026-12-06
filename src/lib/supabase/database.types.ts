@@ -273,6 +273,9 @@ export type Database = {
           show_company: boolean;
           show_institution: boolean;
           show_job_title: boolean;
+          education_stage: string | null;
+          branch: string | null;
+          current_year: number | null;
         };
         Insert: {
           id: string;
@@ -303,6 +306,9 @@ export type Database = {
           show_company?: boolean;
           show_institution?: boolean;
           show_job_title?: boolean;
+          education_stage?: string | null;
+          branch?: string | null;
+          current_year?: number | null;
         };
         Update: {
           id?: string;
@@ -333,6 +339,9 @@ export type Database = {
           show_company?: boolean;
           show_institution?: boolean;
           show_job_title?: boolean;
+          education_stage?: string | null;
+          branch?: string | null;
+          current_year?: number | null;
         };
         Relationships: [];
       };

@@ -9,6 +9,7 @@ import { Container } from "@/components/ui/Container";
 import { listExplorations, shareExploration } from "@/lib/supabase/explorations";
 import { EXPERIENCE_LEVELS, INTERESTS, USER_TYPE_LABEL, displayName } from "@/lib/auth/profile";
 import { ROUTES } from "@/lib/auth/routes";
+import { recommend, type Catalog } from "@/lib/auth/recommend";
 import { useAuth } from "../context";
 import { Avatar } from "../ProfileFields";
 import { RequireAccount } from "./shared";
@@ -16,10 +17,10 @@ import { RequireAccount } from "./shared";
 /** Titles and links for lesson refs ("semi:…", "learn:…"), built at build time by the page. */
 export type LessonIndex = Record<string, { title: string; href: string }>;
 
-export function DashboardPage({ lessons }: { lessons: LessonIndex }) {
+export function DashboardPage({ lessons, catalog }: { lessons: LessonIndex; catalog: Catalog }) {
   return (
     <RequireAccount>
-      <Dashboard lessons={lessons} />
+      <Dashboard lessons={lessons} catalog={catalog} />
     </RequireAccount>
   );
 }
@@ -61,7 +62,7 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <p className="text-sm text-muted-foreground">{children}</p>;
 }
 
-function Dashboard({ lessons }: { lessons: LessonIndex }) {
+function Dashboard({ lessons, catalog }: { lessons: LessonIndex; catalog: Catalog }) {
   const { db, profile, user } = useAuth();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState(false);
@@ -75,7 +76,7 @@ function Dashboard({ lessons }: { lessons: LessonIndex }) {
         listExplorations(db, 20),
         db.from("exploration_shares").select("id, exploration_id, share_slug, visibility, revoked_at").is("revoked_at", null),
         db.from("bookmarks").select("id, resource_type, resource_id, created_at").order("created_at", { ascending: false }).limit(50),
-        db.from("learning_progress").select("module_id, lesson_id, completion_percentage, status, last_accessed_at").order("last_accessed_at", { ascending: false }).limit(12),
+        db.from("learning_progress").select("module_id, lesson_id, completion_percentage, status, last_accessed_at").order("last_accessed_at", { ascending: false }).limit(200),
         db.from("exploration_notes").select("id, learning_module_id, title, content, updated_at").order("updated_at", { ascending: false }).limit(10),
         db.from("learning_activity").select("id, resource_id, metadata, created_at").eq("activity_type", "quiz_attempt").order("created_at", { ascending: false }).limit(10),
       ]);
@@ -123,6 +124,17 @@ function Dashboard({ lessons }: { lessons: LessonIndex }) {
 
   const name = displayName(profile);
   const level = EXPERIENCE_LEVELS.find((l) => l.id === profile?.experience_level)?.label;
+  const picks = (v: unknown) => (Array.isArray(v) ? (v as unknown[]).filter((x): x is string => typeof x === "string") : []);
+  const recs = data
+    ? recommend({
+        interests: picks(profile?.areas_of_interest),
+        goals: picks(profile?.learning_goals),
+        level: profile?.experience_level,
+        completed: new Set(data.progress.filter((p) => p.status === "completed" || p.completion_percentage >= 100).map((p) => p.lesson_id)),
+        started: new Set(data.progress.map((p) => p.lesson_id)),
+        catalog,
+      })
+    : [];
   const interests = (Array.isArray(profile?.areas_of_interest) ? (profile.areas_of_interest as string[]) : []).map((id) => INTERESTS.find((i) => i.id === id)?.label).filter(Boolean);
 
   return (
@@ -162,6 +174,20 @@ function Dashboard({ lessons }: { lessons: LessonIndex }) {
         <p className="text-sm text-muted-foreground">Loading your work…</p>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
+          <div className="lg:col-span-2">
+            <Section title="Recommended for you" testid="dash-recommendations" action={<Link href={ROUTES.settings} className="text-sm text-brand hover:underline">Change interests →</Link>}>
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {recs.map((r) => (
+                  <li key={r.key} className="rounded-lg border border-border p-3 text-sm">
+                    <Link href={r.href} className="font-medium text-brand hover:underline" data-testid="recommendation">
+                      {r.title}
+                    </Link>
+                    <p className="mt-1 text-xs text-muted-foreground">{r.reason}</p>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          </div>
           <Section
             title="Saved explorations"
             testid="dash-explorations"
@@ -205,7 +231,7 @@ function Dashboard({ lessons }: { lessons: LessonIndex }) {
               <Empty>Open a lesson and your progress appears here, on every device you sign in on.</Empty>
             ) : (
               <ul className="space-y-2.5">
-                {data.progress.map((p) => {
+                {data.progress.slice(0, 12).map((p) => {
                   const l = lessonFor(lessons, p.module_id, p.lesson_id);
                   const pct = p.status === "completed" ? 100 : p.completion_percentage;
                   return (

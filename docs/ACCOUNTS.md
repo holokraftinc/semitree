@@ -44,10 +44,10 @@ those names. They are set in `.github/workflows/deploy.yml`.
 | `/account/callback/` | Where Google, confirmation and reset links land. Handles errors such as a cancelled sign-in, an expired link or a different browser. |
 | `/account/forgot-password/`, `/account/reset-password/` | Password recovery by email link |
 | `/account/onboarding/` | Five steps, described under Onboarding. |
-| `/account/` | Dashboard: saved explorations (open, share, stop sharing), learning progress, bookmarks, notes and quiz results |
+| `/dashboard/` | Dashboard (moved here in Phase 9; `/account/` forwards to it): saved explorations (open, share, stop sharing), learning progress, bookmarks, notes and quiz results |
 | `/account/settings/` | Profile, picture, privacy, password (or set one for Google accounts), sign out on this device or everywhere, and delete the account |
 | `/profile/?u=<username>` | Public profile. It shows only what the owner made public. |
-| `/dashboard/library/`, `/dashboard/notes/` | The chip library and all notes (Phase 8, see [LIBRARY.md](LIBRARY.md)). `/dashboard/` goes to `/account/`. |
+| `/dashboard/library/`, `/dashboard/notes/` | The chip library and all notes (Phase 8, see [LIBRARY.md](LIBRARY.md)).  |
 
 Account pages are client pages.
 
@@ -109,6 +109,13 @@ Onboarding then asks for:
 Answers that belong to a category other than the chosen one are not saved. The
 email, course, graduation year, goals and settings are never shown publicly
 (see `get_public_profile`).
+
+## Phase 9 changes (December 2026)
+
+- **Dashboard address:** `/dashboard/` is the dashboard, and onboarding ends there. `/account/` forwards to it, so old links still work. The dashboard starts with **Recommended for you** (`src/lib/auth/recommend.ts`): it continues a lesson the learner started, then offers the next unfinished lesson in each category they chose as an interest or goal, plus pages that match a goal (projects, quizzes, careers). It runs in the browser from data already loaded; nothing extra is sent anywhere.
+- **Student status:** onboarding offers College student, Diploma student, School student, Working professional, Researcher, Semiconductor enthusiast and Other. The three student kinds are the `student` category plus `profiles.education_stage`. Students also give institution, degree (course), branch, current year and graduation year, all optional. An earlier "entrepreneur" profile keeps its category. These fields are private (migration 12).
+- **Interests and goals:** the lists in the brief. Choices saved under the older lists stay valid and are shown, but are no longer offered.
+- **Already in place and unchanged:** Google and email sign-in, confirmation emails, password reset, sign-out, cookie sessions, the login prompt that returns a guest to the action, avatar upload, privacy settings (private by default; the email is never public).
 
 ## Account management
 

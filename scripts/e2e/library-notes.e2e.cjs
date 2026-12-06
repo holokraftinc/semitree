@@ -115,7 +115,7 @@ const PASSWORD = "chips4ever";
     await page.fill("[data-testid=username]", "meera_chips");
     await page.waitForSelector("text=Available.");
     for (let i = 0; i < 5; i++) await page.click("[data-testid=onboarding-next]");
-    await page.waitForURL((u) => samePath(u.pathname, "/account/"), { timeout: 20000 });
+    await page.waitForURL((u) => samePath(u.pathname, "/dashboard/"), { timeout: 20000 });
   });
 
   // ------------------------------------------------------------------ save a chip

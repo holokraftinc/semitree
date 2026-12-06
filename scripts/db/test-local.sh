@@ -46,6 +46,9 @@ for f in "$MIGRATIONS"/*.sql; do
 done
 echo "  seed    course_content.sql"
 run_sql "$ROOT/supabase/seed/course_content.sql"
+echo "  verify  verify_phase8.sql"
+BAD="$(psql "$URL" -X -t -A -F "|" -f "$ROOT/supabase/seed/verify_phase8.sql" | grep -vc "|OK$" || true)"
+if [[ "$BAD" != "0" ]]; then echo "    FAILED: verify_phase8 has rows that are not OK"; psql "$URL" -X -f "$ROOT/supabase/seed/verify_phase8.sql"; exit 1; fi
 status=0
 for f in "$TESTS"/*.sql; do
   echo "  test    $(basename "$f")"

@@ -8,7 +8,9 @@
  */
 
 export const ROUTES = {
-  dashboard: "/account/",
+  dashboard: "/dashboard/",
+  /** The old address of the dashboard; it forwards to `dashboard`. */
+  legacyDashboard: "/account/",
   signIn: "/account/sign-in/",
   signUp: "/account/sign-up/",
   forgot: "/account/forgot-password/",
