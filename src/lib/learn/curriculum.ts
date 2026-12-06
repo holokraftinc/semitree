@@ -9,6 +9,7 @@ import { MATERIAL_TOPICS } from "@/lib/knowledge/material-topics";
 import { EQUIPMENT_TOPICS } from "@/lib/knowledge/equipment-topics";
 import type { Activity, Category, CategoryId, GlossaryEntry, LessonExtras, LessonType, ModuleItem, Reference, StructuredLesson } from "./types";
 import type { Quiz } from "./quiz";
+import { FAB_MODULES } from "@/lib/labs/fabModules";
 
 export const CATEGORIES = CATEGORY_FILE as Category[];
 export const STRUCTURED_LESSONS = LESSON_FILES as StructuredLesson[];
@@ -19,12 +20,15 @@ const EXTRAS = EXTRAS_FILE as Record<string, LessonExtras>;
 
 export const getCategory = (id: string) => CATEGORIES.find((c) => c.id === id);
 export const getStructuredLesson = (slug: string) => STRUCTURED_LESSONS.find((l) => l.slug === slug);
+/** Every quiz on /quizzes: the learning quizzes plus the module-end checks of the manufacturing lab lessons. */
+export const ALL_QUIZZES: Quiz[] = [...QUIZZES, ...FAB_MODULES.map((m) => m.quiz)];
 export const getQuiz = (id: string) => QUIZZES.find((q) => q.id === id);
+export const getAnyQuiz = (id: string) => ALL_QUIZZES.find((q) => q.id === id);
 export const getGlossaryEntry = (id: string) => GLOSSARY.find((g) => g.id === id);
 export const getReference = (id: string) => REFERENCES.find((r) => r.id === id);
 export const EXTRA_SLUGS = Object.keys(EXTRAS);
 export const extrasFor = (semiSlug: string): LessonExtras => EXTRAS[semiSlug] ?? {};
-export const quizHref = (id: string) => `/semiconductors/learn/quiz/${id}/`;
+export const quizHref = (id: string) => `/quizzes/${id}/`;
 export const glossaryHref = (id?: string) => `/semiconductors/glossary/${id ? `#${id}` : ""}`;
 export const categoryHref = (id: string) => `/semiconductors/learn/category/${id}/`;
 

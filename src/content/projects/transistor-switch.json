@@ -1,0 +1,110 @@
+{
+  "id": "transistor-switch",
+  "level": "beginner",
+  "title": "Switch a transistor on and off",
+  "category": "transistors",
+  "minutes": 15,
+  "summary": "Use the gate voltage to turn a transistor on and off, and watch the current change on a live graph.",
+  "objective": "Find the threshold voltage where a transistor turns on.",
+  "prerequisites": [
+    "learn:transistor-as-a-switch"
+  ],
+  "skills": [
+    "What a transistor does",
+    "Threshold voltage",
+    "Reading an I–V graph"
+  ],
+  "components": [
+    {
+      "name": "Gate",
+      "note": "The voltage here opens or closes the channel."
+    },
+    {
+      "name": "Source and drain",
+      "note": "Current flows between them."
+    },
+    {
+      "name": "Channel",
+      "note": "Forms under the gate when it is on."
+    }
+  ],
+  "steps": [
+    {
+      "text": "Open the switching simulator with the transistor off. No current flows.",
+      "lab": {
+        "lab": "switching",
+        "preset": "off"
+      }
+    },
+    {
+      "text": "Raise the gate voltage to just below the threshold and see a tiny leakage current.",
+      "lab": {
+        "lab": "switching",
+        "preset": "weak"
+      }
+    },
+    {
+      "text": "Turn it fully on and watch the channel fill with carriers and the current jump.",
+      "lab": {
+        "lab": "switching",
+        "preset": "sat"
+      }
+    },
+    {
+      "text": "Note the gate voltage where the current starts to rise: that is the threshold voltage."
+    }
+  ],
+  "workspace": {
+    "lab": "switching",
+    "preset": "off"
+  },
+  "view3d": {
+    "lab": "transistors",
+    "model": "planar-mosfet",
+    "component": "channel"
+  },
+  "expected": "Almost no current when off, a small leakage just below threshold, and a large current when fully on. You can name the gate voltage where the current starts to rise.",
+  "explanation": "A gate voltage above the threshold attracts carriers into the channel under the gate, joining source and drain. Below it the channel is closed and only a small leakage current flows.",
+  "lessons": [
+    "learn:transistor-as-a-switch"
+  ],
+  "assessment": [
+    {
+      "id": "ts-a1",
+      "kind": "mcq",
+      "prompt": "What turns an n-channel MOSFET on?",
+      "options": [
+        "A high gate voltage above the threshold",
+        "A low drain voltage",
+        "Light",
+        "Heat only"
+      ],
+      "answer": 0,
+      "explanation": "A gate voltage above the threshold forms the channel.",
+      "source": "hu-2010"
+    },
+    {
+      "id": "ts-a2",
+      "kind": "true-false",
+      "prompt": "Below the threshold voltage a transistor passes exactly zero current.",
+      "answer": false,
+      "explanation": "A small leakage (subthreshold) current still flows.",
+      "source": "hu-2010"
+    },
+    {
+      "id": "ts-a3",
+      "kind": "mcq",
+      "prompt": "Which part carries the current when the transistor is on?",
+      "options": [
+        "The substrate bulk",
+        "The channel",
+        "The gate metal",
+        "The spacers"
+      ],
+      "answer": 1,
+      "explanation": "Current flows through the channel between source and drain.",
+      "source": "hu-2010"
+    }
+  ],
+  "group": "library"
+}

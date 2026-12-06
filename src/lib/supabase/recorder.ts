@@ -15,7 +15,7 @@ export function supabaseRecorder(db: SupabaseClient<Database>): LearningRecorder
         activity_type: "quiz_attempt",
         resource_type: "quiz",
         resource_id: a.quizId,
-        metadata: { score: a.score, total: a.total, finishedAt: a.finishedAt, answers: a.answers.map((x) => ({ q: x.questionId, correct: x.correct })) },
+        metadata: { score: a.score, total: a.total, finishedAt: a.finishedAt, difficulty: a.difficulty ?? "medium", timed: a.timed ?? false, seconds: a.seconds ?? null, answers: a.answers.map((x) => ({ q: x.questionId, correct: x.correct })) },
       });
       return error ? { saved: false, note: "Your result could not be saved. Please try again later." } : { saved: true, note: "Your result is saved to your account." };
     },

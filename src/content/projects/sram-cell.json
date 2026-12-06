@@ -1,0 +1,109 @@
+{
+  "id": "sram-cell",
+  "level": "intermediate",
+  "title": "Explore how an SRAM cell holds a bit",
+  "category": "vlsi-design",
+  "minutes": 35,
+  "summary": "Use the cross-coupled latch as a model of the storage loop in an SRAM cell, and find the caches built from SRAM in a CPU.",
+  "objective": "Explain how two cross-coupled inverters store a bit and why SRAM is used for caches.",
+  "prerequisites": [
+    "learn:sequential-circuits",
+    "learn:logic-gates-from-transistors"
+  ],
+  "skills": [
+    "Cross-coupled inverters",
+    "SRAM versus DRAM",
+    "Cache memory"
+  ],
+  "components": [
+    {
+      "name": "Cross-coupled gates",
+      "note": "Hold the stored bit."
+    },
+    {
+      "name": "L1 and L3 caches (CPU)",
+      "note": "Fast on-chip memory built from SRAM cells."
+    }
+  ],
+  "steps": [
+    {
+      "text": "Open the SR latch and use it as a stand-in for the storage loop: set it, release, and see the bit stay.",
+      "lab": {
+        "lab": "circuits",
+        "preset": "sr-latch"
+      }
+    },
+    {
+      "text": "Read how a CMOS inverter is built from two transistors, then picture two inverters joined in a loop.",
+      "lab": {
+        "lab": "switching",
+        "preset": "sat"
+      }
+    },
+    {
+      "text": "Open the CPU explorer, select the L3 cache and note that it sits on the die with the cores.",
+      "lab": {
+        "lab": "cpu",
+        "level": "overview",
+        "component": "l3-cache"
+      }
+    },
+    {
+      "text": "Write down one advantage and one drawback of SRAM compared with DRAM."
+    }
+  ],
+  "workspace": {
+    "lab": "circuits",
+    "preset": "sr-latch"
+  },
+  "view3d": {
+    "lab": "cpu",
+    "level": "overview",
+    "component": "l3-cache"
+  },
+  "expected": "You can explain that an SRAM cell is a latch-like loop (the usual cell uses six transistors) read and written through access transistors, and that caches use it because it is fast and needs no refresh.",
+  "explanation": "The SR latch is a simplified model: a real 6-transistor SRAM cell holds its bit in two cross-coupled inverters and uses two access transistors for reading and writing. The circuit builder does not simulate SRAM transistors.",
+  "lessons": [
+    "learn:sequential-circuits",
+    "learn:memory-wall"
+  ],
+  "assessment": [
+    {
+      "id": "sr-a1",
+      "kind": "mcq",
+      "prompt": "How many transistors are in the common SRAM cell?",
+      "options": [
+        "2",
+        "4",
+        "6",
+        "12"
+      ],
+      "answer": 2,
+      "explanation": "The usual cell has six transistors: two cross-coupled inverters and two access transistors.",
+      "source": "rabaey-2003"
+    },
+    {
+      "id": "sr-a2",
+      "kind": "mcq",
+      "prompt": "Why are on-chip caches built from SRAM?",
+      "options": [
+        "It is fast and needs no refresh",
+        "It is the densest memory",
+        "It stores data with no power",
+        "It is the cheapest per bit"
+      ],
+      "answer": 0,
+      "explanation": "SRAM is fast and holds its bit while powered, but takes more area than DRAM.",
+      "source": "hennessy-patterson-2017"
+    },
+    {
+      "id": "sr-a3",
+      "kind": "true-false",
+      "prompt": "The SR latch in the circuit builder is exactly a 6-transistor SRAM cell.",
+      "answer": false,
+      "explanation": "It is a simplified model of the storage loop only.",
+      "source": "rabaey-2003"
+    }
+  ],
+  "group": "library"
+}

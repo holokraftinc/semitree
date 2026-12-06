@@ -1,0 +1,105 @@
+{
+  "id": "register",
+  "level": "intermediate",
+  "title": "Store a bit in a latch and find the registers",
+  "category": "vlsi-design",
+  "minutes": 35,
+  "summary": "Make an SR latch hold a bit, then find the registers in a CPU core and see what they hold at each stage.",
+  "objective": "Show that feedback gives memory, and relate the idea to a processor's register file.",
+  "prerequisites": [
+    "learn:sequential-circuits",
+    "learn:flip-flops"
+  ],
+  "skills": [
+    "Latches",
+    "Feedback",
+    "Registers in a CPU"
+  ],
+  "components": [
+    {
+      "name": "SR latch",
+      "note": "Two cross-coupled gates that hold one bit."
+    },
+    {
+      "name": "Register file (CPU)",
+      "note": "A small, fast store next to the ALU."
+    }
+  ],
+  "steps": [
+    {
+      "text": "Open the SR latch. Press S to set it and release: the output stays 1.",
+      "lab": {
+        "lab": "circuits",
+        "preset": "sr-latch"
+      }
+    },
+    {
+      "text": "Press R to reset it, then release R and check it stays 0."
+    },
+    {
+      "text": "Open the CPU explorer at the execute stage and select the register file of core 0.",
+      "lab": {
+        "lab": "cpu",
+        "level": "execute",
+        "component": "c0-registers"
+      }
+    },
+    {
+      "text": "Say why a register must be built from flip-flops that update on the clock edge rather than from a bare latch."
+    }
+  ],
+  "workspace": {
+    "lab": "circuits",
+    "preset": "sr-latch"
+  },
+  "view3d": {
+    "lab": "cpu",
+    "level": "execute",
+    "component": "c0-registers"
+  },
+  "expected": "The latch keeps 1 after S is released and 0 after R is released. You can point to the register file in the CPU model.",
+  "explanation": "Feeding outputs back to inputs gives a gate circuit memory. A register is a group of flip-flops sharing a clock, so all bits change together.",
+  "lessons": [
+    "learn:sequential-circuits",
+    "learn:flip-flops"
+  ],
+  "assessment": [
+    {
+      "id": "rg-a1",
+      "kind": "mcq",
+      "prompt": "What gives an SR latch memory?",
+      "options": [
+        "Feedback between its gates",
+        "A clock",
+        "A bigger supply voltage",
+        "A resistor"
+      ],
+      "answer": 0,
+      "explanation": "Cross-coupled gates hold their state.",
+      "source": "mano-ciletti-2018"
+    },
+    {
+      "id": "rg-a2",
+      "kind": "true-false",
+      "prompt": "In a NOR SR latch, S = 1 and R = 1 together is a valid input.",
+      "answer": false,
+      "explanation": "Both outputs go to 0 and the next state is unpredictable.",
+      "source": "mano-ciletti-2018"
+    },
+    {
+      "id": "rg-a3",
+      "kind": "mcq",
+      "prompt": "A register is made of…",
+      "options": [
+        "Flip-flops sharing a clock",
+        "One big NAND gate",
+        "Only resistors",
+        "A multiplexer only"
+      ],
+      "answer": 0,
+      "explanation": "Flip-flops sharing a clock update together.",
+      "source": "harris-harris-2012"
+    }
+  ],
+  "group": "library"
+}

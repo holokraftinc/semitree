@@ -1,0 +1,106 @@
+{
+  "id": "full-adder",
+  "level": "beginner",
+  "title": "Check a full adder",
+  "category": "fundamentals",
+  "minutes": 25,
+  "summary": "Add three bits (two inputs and a carry-in) and verify all eight rows of the truth table.",
+  "objective": "Verify the full adder's truth table and see that it is two half adders and an OR gate.",
+  "prerequisites": [
+    "learn:combinational-circuits"
+  ],
+  "skills": [
+    "Carry-in and carry-out",
+    "Combining half adders",
+    "Verifying with a truth table"
+  ],
+  "components": [
+    {
+      "name": "Two half adders",
+      "note": "The first adds A and B, the second adds the result and the carry-in."
+    },
+    {
+      "name": "OR gate",
+      "note": "Combines the two carry outputs."
+    }
+  ],
+  "steps": [
+    {
+      "text": "Open the full adder and set the switches to each of the eight input combinations.",
+      "lab": {
+        "lab": "circuits",
+        "preset": "full-adder"
+      }
+    },
+    {
+      "text": "For each row, write down sum and carry-out, then check that the number of 1s in the inputs equals 2 × carry-out + sum."
+    },
+    {
+      "text": "Find the two half adders and the OR gate inside the circuit and say what each does."
+    }
+  ],
+  "workspace": {
+    "lab": "circuits",
+    "preset": "full-adder"
+  },
+  "view3d": {
+    "lab": "logic",
+    "preset": "XOR"
+  },
+  "expected": "Eight rows in which (inputs that are 1) = 2 × Cout + S. For example 1 + 1 + 1 gives S = 1 and Cout = 1.",
+  "explanation": "The first half adder adds A and B; the second adds that sum to the carry-in; the OR gate gives a carry-out if either stage produced a carry (both cannot at once).",
+  "lessons": [
+    "learn:combinational-circuits"
+  ],
+  "assessment": [
+    {
+      "id": "fa-a1",
+      "kind": "logic",
+      "prompt": "Full adder sum with A = 1, B = 1, Cin = 1: what is S?",
+      "inputs": {
+        "A": 1,
+        "B": 1,
+        "Cin": 1
+      },
+      "nodes": [
+        {
+          "id": "x",
+          "gate": "XOR",
+          "from": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "id": "S",
+          "gate": "XOR",
+          "from": [
+            "x",
+            "Cin"
+          ]
+        }
+      ],
+      "ask": "S",
+      "explanation": "1 XOR 1 = 0, then 0 XOR 1 = 1.",
+      "source": "harris-harris-2012"
+    },
+    {
+      "id": "fa-a2",
+      "kind": "calculation",
+      "prompt": "What is the total of the three input bits 1, 1 and 1 in decimal (which the sum and carry-out together represent)?",
+      "answer": 3,
+      "tolerance": 0,
+      "working": "1 + 1 + 1 = 3, which is binary 11: sum 1 and carry-out 1.",
+      "explanation": "1 + 1 + 1 = 3, which is binary 11: sum 1 and carry-out 1."
+    },
+    {
+      "id": "fa-a3",
+      "kind": "true-false",
+      "prompt": "A full adder can be built from two half adders and an OR gate.",
+      "answer": true,
+      "explanation": "That is the standard construction.",
+      "source": "harris-harris-2012"
+    }
+  ],
+  "group": "library"
+}

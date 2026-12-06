@@ -1,0 +1,75 @@
+{
+  "group": "explore",
+  "id": "finfet-vs-gaa",
+  "level": "intermediate",
+  "title": "Compare FinFET and gate-all-around transistors",
+  "summary": "Cut open a FinFET and a nanosheet transistor and work out why chipmakers moved from one to the other.",
+  "objective": "Cut open a FinFET and a nanosheet transistor and work out why chipmakers moved from one to the other.",
+  "minutes": 25,
+  "category": "transistors",
+  "prerequisites": [
+    "learn:finfet",
+    "learn:gate-all-around"
+  ],
+  "lessons": [
+    "learn:finfet",
+    "learn:gate-all-around"
+  ],
+  "skills": [
+    "Transistor shapes",
+    "Gate control",
+    "Why leakage matters"
+  ],
+  "components": [],
+  "steps": [
+    {
+      "text": "Open the FinFET and select its fins.",
+      "lab": {
+        "lab": "transistors",
+        "model": "finfet",
+        "component": "fins"
+      }
+    },
+    {
+      "text": "Switch to the nanosheet and select the stacked sheets.",
+      "lab": {
+        "lab": "transistors",
+        "model": "gaa-nanosheet",
+        "component": "nanosheets"
+      }
+    },
+    {
+      "text": "Count how many sides of the channel the gate touches in each one."
+    },
+    {
+      "text": "In two sentences, explain why wrapping the gate around the channel helps at small sizes."
+    }
+  ],
+  "workspace": {
+    "lab": "transistors",
+    "model": "finfet",
+    "component": "fins"
+  },
+  "view3d": {
+    "lab": "transistors",
+    "model": "finfet",
+    "component": "fins"
+  },
+  "expected": "Your written notes for the last step.",
+  "explanation": "A guided look in the labs; see the lessons for the explanation.",
+  "assessment": [
+    {
+      "id": "fin-a1",
+      "kind": "mcq",
+      "prompt": "What did you look at in this exploration?",
+      "options": [
+        "The labs listed in the steps",
+        "A video",
+        "A spreadsheet",
+        "Nothing"
+      ],
+      "answer": 0,
+      "explanation": "These explorations are guided looks in the 3D labs."
+    }
+  ]
+}

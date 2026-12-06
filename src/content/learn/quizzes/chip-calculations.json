@@ -1,0 +1,64 @@
+{
+  "id": "chip-calculations",
+  "title": "Chip calculations",
+  "summary": "Binary numbers, wafer area, dynamic power and yield, worked step by step.",
+  "category": "fundamentals",
+  "sample": true,
+  "type": "topic",
+  "difficulty": "hard",
+  "timeLimitSec": 600,
+  "questions": [
+    {
+      "id": "cc1",
+      "kind": "calculation",
+      "prompt": "What decimal number is the binary number 1011?",
+      "answer": 11,
+      "tolerance": 0,
+      "working": "1×8 + 0×4 + 1×2 + 1×1 = 11.",
+      "explanation": "1×8 + 0×4 + 1×2 + 1×1 = 11.",
+      "source": "harris-harris-2012"
+    },
+    {
+      "id": "cc2",
+      "kind": "calculation",
+      "prompt": "What is the area of a 300 mm wafer? (Use π ≈ 3.1416; answer to the nearest 100 mm².)",
+      "answer": 70700,
+      "tolerance": 100,
+      "working": "Radius 150 mm: area = π × 150² ≈ 70686 mm², about 70700 mm² to the nearest hundred.",
+      "explanation": "Radius 150 mm: area = π × 150² ≈ 70686 mm², about 70700 mm² to the nearest hundred.",
+      "unit": "mm²"
+    },
+    {
+      "id": "cc3",
+      "kind": "calculation",
+      "prompt": "Dynamic power is P = α·C·V²·f. With α = 0.1, C = 1 nF, V = 1 V and f = 2 GHz, what is P?",
+      "answer": 0.2,
+      "tolerance": 0.005,
+      "working": "P = 0.1 × 1×10⁻⁹ F × (1 V)² × 2×10⁹ Hz = 0.2 W.",
+      "explanation": "P = 0.1 × 1×10⁻⁹ F × (1 V)² × 2×10⁹ Hz = 0.2 W.",
+      "unit": "W",
+      "source": "weste-harris-2011"
+    },
+    {
+      "id": "cc4",
+      "kind": "calculation",
+      "prompt": "Lowering the supply voltage to 70 % of its old value, with everything else equal, what percent of the old dynamic power remains? (Round to the nearest whole number.)",
+      "answer": 49,
+      "tolerance": 1,
+      "working": "Power scales with V², so 0.7² = 0.49, or 49 %.",
+      "explanation": "Power scales with V², so 0.7² = 0.49, or 49 %.",
+      "unit": "%",
+      "source": "weste-harris-2011"
+    },
+    {
+      "id": "cc5",
+      "kind": "calculation",
+      "prompt": "A wafer has 600 dies and 85 % of them are good. How many good dies is that?",
+      "answer": 510,
+      "tolerance": 0,
+      "working": "600 × 0.85 = 510 good dies.",
+      "explanation": "600 × 0.85 = 510 good dies.",
+      "unit": "dies"
+    }
+  ]
+}

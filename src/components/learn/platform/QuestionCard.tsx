@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { cn } from "@/lib/utils/cn";
-import { KIND_LABEL, grade, orderScore, shuffled, type Question, type Response } from "@/lib/learn/quiz";
+import { KIND_LABEL, grade, logicOutput, logicTrace, orderScore, shuffled, type CalculationQuestion, type LogicQuestion, type MatchQuestion, type Question, type Response } from "@/lib/learn/quiz";
 import { LABS, labHref } from "@/lib/learn/labLaunch";
 import { LAB_ENABLED } from "@/lib/features";
 import { FlowRunner, defaultValues, stepIndex } from "@/lib/lab/fab/flow";
@@ -92,6 +92,9 @@ export function QuestionCard({
         )}
         {q.kind === "order" && <OrderList items={q.items} seed={`${q.id}:${attempt}`} answered={answered} onSubmit={(choice) => submit({ kind: "order", choice })} />}
         {q.kind === "identify" && <IdentifyPick step={q.scene.step} answer={q.answer} answered={answered} onSubmit={(m) => submit({ kind: "identify", choice: m })} />}
+        {q.kind === "match" && <MatchPairs q={q} seed={`${q.id}:${attempt}`} answered={answered} onSubmit={(choice) => submit({ kind: "match", choice })} />}
+        {q.kind === "logic" && <LogicAnswer q={q} answered={answered} picked={result ? (result.response as { choice: 0 | 1 }).choice : null} onPick={(choice) => submit({ kind: "logic", choice })} />}
+        {q.kind === "calculation" && <CalcAnswer q={q} answered={answered} onSubmit={(choice) => submit({ kind: "calculation", choice })} />}
         {q.kind === "model" && <ModelAnswer modelId={q.modelId} level={q.level} answered={answered} onSubmit={(id, ancestors) => submit({ kind: "model", choice: id, ancestors })} />}
       </div>
       {result && (
@@ -102,6 +105,18 @@ export function QuestionCard({
               {Math.round(orderScore(q, (result.response as { choice: string[] }).choice) * q.items.length)} of {q.items.length} in the right place. The order is: {q.items.join(" → ")}.
             </p>
           )}
+          {q.kind === "calculation" && (
+            <p className="mt-1 text-foreground">
+              Answer: {q.answer}
+              {q.unit ? ` ${q.unit}` : ""}. {q.working}
+            </p>
+          )}
+          {q.kind === "logic" && (
+            <p className="mt-1 font-mono text-xs text-foreground">
+              {logicTrace(q).map((n) => `${n.id} = ${n.gate}(${n.from.join(", ")}) = ${n.value}`).join("; ")}
+            </p>
+          )}
+          {q.kind === "match" && !result.correct && <p className="mt-1 text-foreground">{q.pairs.map((p) => `${p.left}: ${p.right}`).join("; ")}.</p>}
           {q.kind === "identify" && !result.correct && <p className="mt-1 text-foreground">The answer is {q.answer.map((m) => MATERIAL_LABEL[m as RenderMaterial] ?? m).join(" or ")}.</p>}
           <p className="mt-1 text-muted-foreground">{q.explanation}</p>
           {q.source && sources?.[q.source] && <p className="mt-1 text-xs text-muted-foreground">Source: {sources[q.source]}</p>}
@@ -252,6 +267,97 @@ function ModelAnswer({ modelId, level, answered, onSubmit }: { modelId: string; 
         </p>
       )}
       {!answered && <CheckButton disabled={!pick} onClick={() => pick && onSubmit(pick.id, pick.ancestors)} />}
+    </div>
+  );
+}
+
+function MatchPairs({ q, seed, answered, onSubmit }: { q: MatchQuestion; seed: string; answered: boolean; onSubmit(c: Record<string, string>): void }) {
+  const rights = useMemo(() => shuffled(q.pairs.map((p) => p.right), seed), [q.pairs, seed]);
+  const [pick, setPick] = useState<Record<string, string>>({});
+  const ready = q.pairs.every((p) => pick[p.left]);
+  return (
+    <div className="space-y-2">
+      {q.pairs.map((p) => (
+        <div key={p.left} className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="w-40 shrink-0 font-medium">{p.left}</span>
+          <select
+            value={pick[p.left] ?? ""}
+            disabled={answered}
+            onChange={(e) => setPick({ ...pick, [p.left]: e.target.value })}
+            aria-label={`Match for ${p.left}`}
+            className={cn("min-w-0 flex-1 rounded-lg border bg-background px-2 py-1.5", answered ? (pick[p.left] === p.right ? "border-success/50" : "border-danger/50") : "border-border")}
+            data-testid={`match-${p.left}`}
+          >
+            <option value="">Choose…</option>
+            {rights.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+        </div>
+      ))}
+      {!answered && <CheckButton disabled={!ready} onClick={() => onSubmit(pick)} />}
+    </div>
+  );
+}
+
+function LogicAnswer({ q, answered, picked, onPick }: { q: LogicQuestion; answered: boolean; picked: 0 | 1 | null; onPick(v: 0 | 1): void }) {
+  const right = logicOutput(q);
+  return (
+    <div className="space-y-2">
+      <div className="rounded-lg border border-border bg-muted/30 p-3 font-mono text-xs leading-relaxed" data-testid="logic-circuit">
+        <p>Inputs: {Object.entries(q.inputs).map(([k, v]) => `${k} = ${v}`).join(", ")}</p>
+        {q.nodes.map((n) => (
+          <p key={n.id}>
+            {n.id} = {n.gate}({n.from.join(", ")})
+          </p>
+        ))}
+        <p className="font-semibold">What is {q.ask}?</p>
+      </div>
+      <div className="flex gap-2" role="group" aria-label="Output value">
+        {([0, 1] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            disabled={answered}
+            onClick={() => onPick(v)}
+            className={cn(
+              "w-16 rounded-lg border py-2 font-mono text-sm",
+              !answered && "border-border hover:border-brand/40 hover:bg-muted/40",
+              answered && v === right && "border-success/50 bg-success/5",
+              answered && picked === v && v !== right && "border-danger/50 bg-danger/5",
+            )}
+            data-testid={`logic-${v}`}
+          >
+            {v}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CalcAnswer({ q, answered, onSubmit }: { q: CalculationQuestion; answered: boolean; onSubmit(n: number): void }) {
+  const [v, setV] = useState("");
+  const n = Number(v);
+  const ok = v.trim() !== "" && Number.isFinite(n);
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        <input
+          type="number"
+          inputMode="decimal"
+          value={v}
+          disabled={answered}
+          onChange={(e) => setV(e.target.value)}
+          aria-label="Your answer"
+          className="w-40 rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
+          data-testid="calc-input"
+        />
+        {q.unit && <span className="text-sm text-muted-foreground">{q.unit}</span>}
+      </div>
+      {!answered && <CheckButton disabled={!ok} onClick={() => onSubmit(n)} />}
     </div>
   );
 }

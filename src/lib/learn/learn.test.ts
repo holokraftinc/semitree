@@ -53,7 +53,7 @@ describe("learning content", () => {
 
   it("uses every quiz question kind", () => {
     const kinds = new Set(QUIZZES.flatMap((q) => q.questions.map((x) => x.kind)));
-    expect([...kinds].sort()).toEqual(["identify", "mcq", "model", "order", "true-false"]);
+    expect([...kinds].sort()).toEqual(["calculation", "identify", "logic", "match", "mcq", "model", "order", "true-false"]);
   });
 
   it("gives glossary entries both explanations and a source", () => {

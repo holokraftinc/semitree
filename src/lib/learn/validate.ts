@@ -85,6 +85,23 @@ export function checkQuestion(q: Question, where: string): string[] {
   const e: string[] = [];
   if (q.source && !getReference(q.source)) e.push(`${where}: unknown source "${q.source}"`);
   if (q.kind === "mcq" && (q.answer < 0 || q.answer >= q.options.length)) e.push(`${where}: answer out of range`);
+  if (q.kind === "match") {
+    if (q.pairs.length < 2) e.push(`${where}: needs at least two pairs`);
+    if (new Set(q.pairs.map((p) => p.left)).size !== q.pairs.length) e.push(`${where}: duplicate left items`);
+    if (new Set(q.pairs.map((p) => p.right)).size !== q.pairs.length) e.push(`${where}: duplicate right items`);
+  }
+  if (q.kind === "logic") {
+    const known = new Set(Object.keys(q.inputs));
+    for (const n of q.nodes) {
+      if (known.has(n.id)) e.push(`${where}: duplicate name "${n.id}"`);
+      if (n.from.length !== GATES[n.gate].arity) e.push(`${where}: ${n.id} needs ${GATES[n.gate].arity} input(s)`);
+      for (const f of n.from) if (!known.has(f)) e.push(`${where}: ${n.id} reads "${f}" before it exists`);
+      known.add(n.id);
+    }
+    if (!q.nodes.some((n) => n.id === q.ask)) e.push(`${where}: asks for unknown node "${q.ask}"`);
+    if (q.lab) e.push(...checkTarget(q.lab, `${where} lab`));
+  }
+  if (q.kind === "calculation" && (!(q.tolerance >= 0) || !Number.isFinite(q.answer) || !q.working)) e.push(`${where}: calculation needs a finite answer, a tolerance and working`);
   if (q.kind === "order" && new Set(q.items).size !== q.items.length) e.push(`${where}: duplicate order items`);
   if (q.kind === "identify") {
     const i = stepIndex(q.scene.step);
@@ -163,6 +180,8 @@ export function validateCurriculum(): string[] {
   }
   for (const q of QUIZZES) {
     if (!q.questions.length) e.push(`quiz ${q.id}: no questions`);
+    if (q.type && !["topic", "module-end"].includes(q.type)) e.push(`quiz ${q.id}: unknown type`);
+    if (q.timeLimitSec !== undefined && !(q.timeLimitSec >= 60)) e.push(`quiz ${q.id}: time limit under a minute`);
     const qids = new Set<string>();
     for (const x of q.questions) {
       if (qids.has(x.id)) e.push(`quiz ${q.id}: duplicate question ${x.id}`);

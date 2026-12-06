@@ -1,0 +1,69 @@
+{
+  "group": "explore",
+  "id": "chips-per-wafer",
+  "level": "intermediate",
+  "title": "Work out how many chips fit on a wafer",
+  "summary": "Pick a die size, see the dies on a real wafer layout, then estimate how many good chips you would get.",
+  "objective": "Pick a die size, see the dies on a real wafer layout, then estimate how many good chips you would get.",
+  "minutes": 20,
+  "category": "manufacturing",
+  "prerequisites": [
+    "learn:anatomy-of-a-wafer"
+  ],
+  "lessons": [
+    "learn:anatomy-of-a-wafer"
+  ],
+  "skills": [
+    "Wafer sizes",
+    "Dies per wafer",
+    "Yield"
+  ],
+  "components": [],
+  "steps": [
+    {
+      "text": "Open a 300 mm wafer and look at the dies, scribe lines and edge.",
+      "lab": {
+        "lab": "wafer",
+        "model": "wafer-300"
+      }
+    },
+    {
+      "text": "Use the die-per-wafer calculator for a 10 mm × 10 mm die.",
+      "href": "/semiconductors/tools/die-per-wafer",
+      "linkLabel": "Open the calculator"
+    },
+    {
+      "text": "Use the yield calculator to estimate how many of those dies work.",
+      "href": "/semiconductors/tools/wafer-yield",
+      "linkLabel": "Open the calculator"
+    },
+    {
+      "text": "Double the die area and repeat. What happens to the number of good chips?"
+    }
+  ],
+  "workspace": {
+    "lab": "wafer",
+    "model": "wafer-300"
+  },
+  "view3d": {
+    "lab": "wafer",
+    "model": "wafer-300"
+  },
+  "expected": "Your written notes for the last step.",
+  "explanation": "A guided look in the labs; see the lessons for the explanation.",
+  "assessment": [
+    {
+      "id": "chi-a1",
+      "kind": "mcq",
+      "prompt": "What did you look at in this exploration?",
+      "options": [
+        "The labs listed in the steps",
+        "A video",
+        "A spreadsheet",
+        "Nothing"
+      ],
+      "answer": 0,
+      "explanation": "These explorations are guided looks in the 3D labs."
+    }
+  ]
+}

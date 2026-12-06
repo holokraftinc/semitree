@@ -1,0 +1,114 @@
+{
+  "id": "transistor-3d",
+  "title": "Find the part in 3D",
+  "summary": "Click the named part in 3D models of transistors, a package, a wafer and a CPU.",
+  "category": "transistors",
+  "sample": true,
+  "type": "topic",
+  "difficulty": "medium",
+  "timeLimitSec": 420,
+  "questions": [
+    {
+      "id": "t3d1",
+      "kind": "model",
+      "prompt": "Click the channel of the planar MOSFET (the inversion layer).",
+      "modelId": "planar-mosfet",
+      "answer": [
+        "channel"
+      ],
+      "explanation": "The channel forms under the gate, between source and drain, when the gate voltage is high enough.",
+      "source": "hu-2010",
+      "lab": {
+        "lab": "transistors",
+        "model": "planar-mosfet",
+        "component": "channel"
+      }
+    },
+    {
+      "id": "t3d2",
+      "kind": "model",
+      "prompt": "Click the fins of this FinFET.",
+      "modelId": "finfet",
+      "answer": [
+        "fins",
+        "fin-1",
+        "fin-2",
+        "fin-3"
+      ],
+      "explanation": "The channel is in the thin vertical fins; the gate wraps three sides of each fin.",
+      "source": "hisamoto-2000",
+      "lab": {
+        "lab": "transistors",
+        "model": "finfet",
+        "component": "fins"
+      }
+    },
+    {
+      "id": "t3d3",
+      "kind": "model",
+      "prompt": "Click the nanosheet channels of this gate-all-around transistor.",
+      "modelId": "gaa-nanosheet",
+      "answer": [
+        "nanosheets",
+        "sheet-1",
+        "sheet-2",
+        "sheet-3"
+      ],
+      "explanation": "The channel is a stack of thin horizontal sheets that the gate surrounds on all sides.",
+      "source": "loubet-2017",
+      "lab": {
+        "lab": "transistors",
+        "model": "gaa-nanosheet",
+        "component": "nanosheets"
+      }
+    },
+    {
+      "id": "t3d4",
+      "kind": "model",
+      "prompt": "Click the C4 solder bumps of the flip-chip package.",
+      "modelId": "flip-chip-bga",
+      "answer": [
+        "c4-bumps"
+      ],
+      "explanation": "C4 bumps join the die face to the package substrate.",
+      "source": "tummala-2001",
+      "lab": {
+        "lab": "packaging",
+        "model": "flip-chip-bga",
+        "component": "c4-bumps"
+      }
+    },
+    {
+      "id": "t3d5",
+      "kind": "model",
+      "prompt": "Click the notch on this 300 mm wafer.",
+      "modelId": "wafer-300",
+      "answer": [
+        "notch"
+      ],
+      "explanation": "The notch marks a crystal direction so tools can orient the wafer.",
+      "source": "semi-m1",
+      "lab": {
+        "lab": "wafer",
+        "model": "wafer-300",
+        "component": "notch"
+      }
+    },
+    {
+      "id": "t3d6",
+      "kind": "model",
+      "prompt": "Click the shared L3 cache of this CPU.",
+      "modelId": "cpu-architecture",
+      "answer": [
+        "l3-cache"
+      ],
+      "explanation": "The L3 cache is larger than the per-core caches and is shared by all cores.",
+      "source": "hennessy-patterson-2017",
+      "lab": {
+        "lab": "cpu",
+        "level": "overview",
+        "component": "l3-cache"
+      }
+    }
+  ]
+}

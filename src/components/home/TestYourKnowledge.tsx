@@ -14,7 +14,7 @@ export function TestYourKnowledge() {
       eyebrow="Test your knowledge"
       title="Quick quizzes, with answers explained"
       lead="Five-minute checks for each topic. Some questions ask you to find a part in a 3D model."
-      action={{ label: "All quizzes", href: "/semiconductors/learn/quiz" }}
+      action={{ label: "All quizzes", href: "/quizzes" }}
       tinted
     >
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -5,7 +5,7 @@ import { TOOLS } from "@/lib/data/tools";
 import { LESSONS } from "@/lib/data/lessons";
 import { GLOSSARY } from "@/lib/data/glossary";
 import { SEMI_LESSONS } from "@/lib/knowledge/semi-lessons";
-import { CATEGORIES as LEARN_CATEGORIES, QUIZZES, STRUCTURED_LESSONS } from "@/lib/learn/curriculum";
+import { CATEGORIES as LEARN_CATEGORIES, ALL_QUIZZES, STRUCTURED_LESSONS } from "@/lib/learn/curriculum";
 import { SEMI_TOOLS } from "@/lib/data/semi-tools";
 import { MFG_PROCESSES } from "@/lib/knowledge/manufacturing";
 import { FAB_MODULES } from "@/lib/labs/fabModules";
@@ -20,6 +20,7 @@ import { CMS_TYPES } from "@/lib/wordpress/config";
 import { INDIA_STATES } from "@/lib/india/ecosystem";
 import { PROBLEMS } from "@/lib/opportunities/opportunities";
 import { PROJECTS } from "@/lib/projects/projects";
+import { BUILD_PROJECTS } from "@/lib/projects/build-projects";
 
 // Required for `output: "export"` — emit a static sitemap.xml.
 export const dynamic = "force-static";
@@ -85,8 +86,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // Learning platform (src/content/learn).
     ...STRUCTURED_LESSONS.map((l) => ({ path: `/semiconductors/learn/${l.slug}`, priority: 0.7 })),
     ...LEARN_CATEGORIES.map((c) => ({ path: `/semiconductors/learn/category/${c.id}`, priority: 0.7 })),
-    { path: "/semiconductors/learn/quiz", priority: 0.5 },
-    ...QUIZZES.map((q) => ({ path: `/semiconductors/learn/quiz/${q.id}`, priority: 0.4 })),
+    { path: "/quizzes", priority: 0.6 },
+    ...ALL_QUIZZES.map((q) => ({ path: `/quizzes/${q.id}`, priority: 0.4 })),
     { path: "/semiconductors/glossary", priority: 0.7 },
     ...SEMI_TOOLS.map((t) => ({
       path: `/semiconductors/tools/${t.slug}`,
@@ -121,6 +122,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...INDIA_STATES.map((s) => ({ path: `/india/states/${s.slug}`, priority: 0.7 })),
     ...PROBLEMS.map((p) => ({ path: `/opportunities/problems/${p.slug}`, priority: 0.6 })),
     ...PROJECTS.map((p) => ({ path: `/projects/${p.slug}`, priority: 0.6 })),
+    ...BUILD_PROJECTS.map((p) => ({ path: `/projects/build/${p.id}`, priority: 0.5 })),
   ];
 
   // The site is served with `trailingSlash: true`, so canonical URLs (and the

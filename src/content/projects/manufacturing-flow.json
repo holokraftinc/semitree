@@ -1,0 +1,119 @@
+{
+  "id": "manufacturing-flow",
+  "level": "advanced",
+  "title": "Walk a simplified manufacturing flow",
+  "category": "manufacturing",
+  "minutes": 50,
+  "summary": "Follow the example fab flow from oxide growth to wiring and name the material added or removed at each step.",
+  "objective": "Describe how a transistor is built step by step in the example flow, without treating it as a universal recipe.",
+  "prerequisites": [
+    "semi:oxidation",
+    "semi:lithography",
+    "semi:etching"
+  ],
+  "skills": [
+    "Process flow order",
+    "Add, pattern and remove",
+    "Reading a cross-section"
+  ],
+  "components": [
+    {
+      "name": "Wafer",
+      "note": "The silicon starting point."
+    },
+    {
+      "name": "Photoresist and mask",
+      "note": "Define where each step acts."
+    },
+    {
+      "name": "Films and implants",
+      "note": "Oxide, polysilicon, dopants and metal."
+    }
+  ],
+  "steps": [
+    {
+      "text": "Grow the first oxide layer on the polished wafer.",
+      "lab": {
+        "lab": "process",
+        "step": "oxidize"
+      }
+    },
+    {
+      "text": "Expose and develop the photoresist, then etch the oxide.",
+      "lab": {
+        "lab": "process",
+        "step": "expose"
+      }
+    },
+    {
+      "text": "Implant the source and drain.",
+      "lab": {
+        "lab": "process",
+        "step": "sd-implant"
+      }
+    },
+    {
+      "text": "Watch the same steps in cross-section, from the oxide to the first copper layer.",
+      "lab": {
+        "lab": "cross-section",
+        "step": "oxidize"
+      }
+    },
+    {
+      "text": "Name the material added or removed at each step."
+    }
+  ],
+  "workspace": {
+    "lab": "process",
+    "step": "oxidize"
+  },
+  "view3d": {
+    "lab": "fab",
+    "preset": "photolithography"
+  },
+  "expected": "A table naming, for each step, whether material is added, removed or changed, and which.",
+  "explanation": "Chip fabrication repeats add (deposit or grow), pattern (lithography) and remove (etch) steps, plus doping. This example flow is a teaching sequence; real flows differ between companies and technology nodes.",
+  "lessons": [
+    "semi:oxidation",
+    "semi:lithography",
+    "semi:etching"
+  ],
+  "assessment": [
+    {
+      "id": "mf-a1",
+      "kind": "order",
+      "prompt": "Put these example steps in order.",
+      "items": [
+        "Coat with photoresist",
+        "Align the mask",
+        "Expose",
+        "Develop"
+      ],
+      "explanation": "The example lithography sequence.",
+      "source": "plummer-2000"
+    },
+    {
+      "id": "mf-a2",
+      "kind": "mcq",
+      "prompt": "What does etching do?",
+      "options": [
+        "Removes film where the resist does not protect it",
+        "Adds a film",
+        "Polishes the wafer",
+        "Adds dopants"
+      ],
+      "answer": 0,
+      "explanation": "Etching removes material in the pattern.",
+      "source": "plummer-2000"
+    },
+    {
+      "id": "mf-a3",
+      "kind": "true-false",
+      "prompt": "This flow is the one recipe every fab uses.",
+      "answer": false,
+      "explanation": "Real flows differ; this is a teaching sequence.",
+      "source": "plummer-2000"
+    }
+  ],
+  "group": "library"
+}

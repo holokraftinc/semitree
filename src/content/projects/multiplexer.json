@@ -1,0 +1,124 @@
+{
+  "id": "multiplexer",
+  "level": "intermediate",
+  "title": "Route data with a multiplexer",
+  "category": "vlsi-design",
+  "minutes": 25,
+  "summary": "Use the select input of a 2-to-1 multiplexer to choose between two data inputs, then read the same circuit as Verilog.",
+  "objective": "Explain Y = S′·A + S·B and test the multiplexer for all input combinations.",
+  "prerequisites": [
+    "learn:combinational-circuits",
+    "learn:verilog-introduction"
+  ],
+  "skills": [
+    "Multiplexers",
+    "Select lines",
+    "Reading simple Verilog"
+  ],
+  "components": [
+    {
+      "name": "2-to-1 multiplexer",
+      "note": "Passes A when S = 0 and B when S = 1."
+    }
+  ],
+  "steps": [
+    {
+      "text": "Open the multiplexer and set A = 1, B = 0, then flip the select input and watch the output.",
+      "lab": {
+        "lab": "circuits",
+        "preset": "mux"
+      }
+    },
+    {
+      "text": "Test all eight combinations of A, B and S and write the truth table."
+    },
+    {
+      "text": "Read the Verilog version in the lesson: assign y = sel ? b : a; and match each part to the circuit."
+    }
+  ],
+  "workspace": {
+    "lab": "circuits",
+    "preset": "mux"
+  },
+  "view3d": {
+    "lab": "logic",
+    "preset": "AND"
+  },
+  "expected": "With select 0 the output equals A; with select 1 it equals B, in all eight rows.",
+  "explanation": "A multiplexer is combinational logic: Y = S′·A + S·B. Processors use multiplexers to choose which register or result goes to the next stage.",
+  "lessons": [
+    "learn:combinational-circuits",
+    "learn:verilog-introduction"
+  ],
+  "assessment": [
+    {
+      "id": "mx-a1",
+      "kind": "logic",
+      "prompt": "Mux built from gates: what is Y when A = 1, B = 0, S = 1?",
+      "inputs": {
+        "A": 1,
+        "B": 0,
+        "S": 1
+      },
+      "nodes": [
+        {
+          "id": "ns",
+          "gate": "NOT",
+          "from": [
+            "S"
+          ]
+        },
+        {
+          "id": "p",
+          "gate": "AND",
+          "from": [
+            "A",
+            "ns"
+          ]
+        },
+        {
+          "id": "q",
+          "gate": "AND",
+          "from": [
+            "B",
+            "S"
+          ]
+        },
+        {
+          "id": "Y",
+          "gate": "OR",
+          "from": [
+            "p",
+            "q"
+          ]
+        }
+      ],
+      "ask": "Y",
+      "explanation": "With S = 1 the path from B is chosen, so Y = B = 0.",
+      "source": "harris-harris-2012"
+    },
+    {
+      "id": "mx-a2",
+      "kind": "mcq",
+      "prompt": "In Verilog, which statement describes a 2-to-1 mux?",
+      "options": [
+        "always @(posedge clk) y <= a;",
+        "assign y = sel ? b : a;",
+        "module y;",
+        "initial y = 1;"
+      ],
+      "answer": 1,
+      "explanation": "The conditional operator selects b when sel is 1.",
+      "source": "ieee-1364-2005"
+    },
+    {
+      "id": "mx-a3",
+      "kind": "true-false",
+      "prompt": "A multiplexer has memory.",
+      "answer": false,
+      "explanation": "It is combinational: the output depends only on the present inputs.",
+      "source": "harris-harris-2012"
+    }
+  ],
+  "group": "library"
+}

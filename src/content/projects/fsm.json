@@ -1,0 +1,111 @@
+{
+  "id": "fsm",
+  "level": "intermediate",
+  "title": "Design a finite state machine",
+  "category": "vlsi-design",
+  "minutes": 45,
+  "summary": "Design a 2-state machine on paper, write it as Verilog and check the next-state logic in the circuit builder.",
+  "objective": "Draw a state diagram, derive the next-state logic and test its combinational part.",
+  "prerequisites": [
+    "learn:sequential-circuits",
+    "learn:verilog-introduction"
+  ],
+  "skills": [
+    "State diagrams",
+    "Next-state logic",
+    "Moore and Mealy machines"
+  ],
+  "components": [
+    {
+      "name": "State register",
+      "note": "One flip-flop holds the state."
+    },
+    {
+      "name": "Next-state logic",
+      "note": "Gates that compute the next state from state and input."
+    }
+  ],
+  "steps": [
+    {
+      "text": "Pick the machine: a toggle that flips its state when input T = 1 and holds it when T = 0. Draw its two states and four transitions."
+    },
+    {
+      "text": "Write the next-state equation: next = state XOR T. Test an XOR gate in the logic lab for all four combinations.",
+      "lab": {
+        "lab": "logic",
+        "preset": "XOR"
+      }
+    },
+    {
+      "text": "Build next = state XOR T in the circuit builder with two input switches and an XOR gate.",
+      "lab": {
+        "lab": "circuits",
+        "preset": "empty"
+      }
+    },
+    {
+      "text": "Write the machine in Verilog: a clocked always block that assigns state <= state ^ t; and compare it with the lesson's flip-flop example."
+    }
+  ],
+  "workspace": {
+    "lab": "circuits",
+    "preset": "empty"
+  },
+  "view3d": {
+    "lab": "logic",
+    "preset": "XOR"
+  },
+  "expected": "Your XOR circuit matches the equation for all four rows, and your state diagram shows state changing only when T = 1.",
+  "explanation": "A finite state machine is a state register plus next-state logic. The circuit builder tests the logic; the register needs a clock, which is described in the Verilog.",
+  "lessons": [
+    "learn:sequential-circuits",
+    "learn:flip-flops"
+  ],
+  "assessment": [
+    {
+      "id": "fs-a1",
+      "kind": "logic",
+      "prompt": "Toggle machine: current state 1 and T = 1. What is the next state?",
+      "inputs": {
+        "state": 1,
+        "T": 1
+      },
+      "nodes": [
+        {
+          "id": "next",
+          "gate": "XOR",
+          "from": [
+            "state",
+            "T"
+          ]
+        }
+      ],
+      "ask": "next",
+      "explanation": "1 XOR 1 = 0: the state toggles.",
+      "source": "harris-harris-2012"
+    },
+    {
+      "id": "fs-a2",
+      "kind": "mcq",
+      "prompt": "In a Moore machine the outputs depend on…",
+      "options": [
+        "The state only",
+        "The inputs only",
+        "The clock only",
+        "Nothing"
+      ],
+      "answer": 0,
+      "explanation": "Moore outputs depend only on the state; Mealy outputs also depend on inputs.",
+      "source": "mano-ciletti-2018"
+    },
+    {
+      "id": "fs-a3",
+      "kind": "true-false",
+      "prompt": "A synchronous FSM changes state on a clock edge.",
+      "answer": true,
+      "explanation": "Its state register is made of edge-triggered flip-flops.",
+      "source": "harris-harris-2012"
+    }
+  ],
+  "group": "library"
+}
