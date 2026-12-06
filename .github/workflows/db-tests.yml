@@ -4,9 +4,9 @@ name: Database security tests
 
 on:
   push:
-    paths: ["supabase/**", "scripts/db/**", ".github/workflows/db-tests.yml"]
+    paths: ["supabase/**", "scripts/db/**", "src/content/**", ".github/workflows/db-tests.yml"]
   pull_request:
-    paths: ["supabase/**", "scripts/db/**", ".github/workflows/db-tests.yml"]
+    paths: ["supabase/**", "scripts/db/**", "src/content/**", ".github/workflows/db-tests.yml"]
 
 permissions:
   contents: read
@@ -18,3 +18,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Migrations and RLS tests
         run: bash scripts/db/test-local.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Seed file is up to date with src/content
+        run: npm run db:seed -- --check

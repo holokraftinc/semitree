@@ -66,7 +66,7 @@ function Onboarding() {
     const here: FormErrors = {};
     const onStep: Record<string, (keyof ProfileForm)[]> = {
       basic: ["username", "first_name", "last_name"],
-      category: ["institution", "course", "field_of_study", "graduation_year", "company", "job_title", "industry", "years_of_experience", "startup_name", "business_interest", "research_field"],
+      category: ["institution", "course", "branch", "current_year", "field_of_study", "graduation_year", "company", "job_title", "industry", "years_of_experience", "startup_name", "business_interest", "research_field"],
     };
     for (const k of onStep[s.id] ?? []) if (all[k]) here[k] = all[k];
     if (Object.keys(here).length) {

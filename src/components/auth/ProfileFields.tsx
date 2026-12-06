@@ -10,12 +10,16 @@ import {
   INTERESTS,
   LEARNING_GOALS,
   USERNAME_RULE,
-  USER_TYPES,
+  LEGACY_GOALS,
+  LEGACY_INTERESTS,
+  STUDENT_STATUSES,
   normalizeUsername,
+  statusOf,
   profileUpdate,
   usernameError,
   type FormErrors,
   type ProfileForm,
+  type UserType,
 } from "@/lib/auth/profile";
 import { useAuth } from "./context";
 
@@ -185,12 +189,24 @@ export function CategoryFields({ form, set, errors }: FieldsProps) {
   );
   return (
     <div className="space-y-5">
-      <ChoiceCards name="I am a" value={t} options={USER_TYPES} onChange={(v) => set("user_type", v)} testid="user-type" />
+      <ChoiceCards
+        name="I am a"
+        value={statusOf(t, form.education_stage)}
+        options={[...STUDENT_STATUSES.map((o) => ({ id: o.id, label: o.label })), ...(t === "entrepreneur" ? [{ id: "entrepreneur", label: "Entrepreneur" }] : [])]}
+        onChange={(id) => {
+          const o = STUDENT_STATUSES.find((x) => x.id === id);
+          set("user_type", o ? o.user_type : (id as UserType));
+          set("education_stage", o?.stage ?? "");
+        }}
+        testid="user-type"
+      />
       {t === "student" && (
         <div className="grid gap-4 sm:grid-cols-2">
           {field("institution", "Institution")}
-          {field("course", "Course", { placeholder: "e.g. B.Tech, M.Sc." })}
+          {field("course", form.education_stage === "school" ? "Class or board" : form.education_stage === "diploma" ? "Diploma" : "Degree", { placeholder: form.education_stage === "diploma" ? "e.g. Diploma in Electronics" : "e.g. B.Tech, M.Sc." })}
+          {field("branch", "Branch", { placeholder: "e.g. Electronics and Communication" })}
           {field("field_of_study", "Field of study", { placeholder: "e.g. Electronics" })}
+          {field("current_year", "Current year", { inputMode: "numeric", placeholder: "e.g. 2" })}
           {field("graduation_year", "Graduation year", { inputMode: "numeric", placeholder: "e.g. 2027" })}
         </div>
       )}
@@ -247,11 +263,11 @@ export function InterestFields({ form, set }: FieldsProps) {
     <div className="space-y-6">
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Interests (choose any)</legend>
-        <Chips options={INTERESTS} value={form.areas_of_interest} onChange={(v) => set("areas_of_interest", v)} testid="interest" />
+        <Chips options={[...INTERESTS, ...LEGACY_INTERESTS.filter((l) => form.areas_of_interest.includes(l.id))]} value={form.areas_of_interest} onChange={(v) => set("areas_of_interest", v)} testid="interest" />
       </fieldset>
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Learning goals (choose any)</legend>
-        <Chips options={LEARNING_GOALS} value={form.learning_goals} onChange={(v) => set("learning_goals", v)} testid="goal" />
+        <Chips options={[...LEARNING_GOALS, ...LEGACY_GOALS.filter((l) => form.learning_goals.includes(l.id))]} value={form.learning_goals} onChange={(v) => set("learning_goals", v)} testid="goal" />
       </fieldset>
     </div>
   );

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { DashboardPage } from "@/components/auth/pages/DashboardPage";
-import { lessonIndex } from "@/lib/auth/lessonIndex";
+import { GoToDashboard } from "@/app/dashboard/GoToDashboard";
 
 export const metadata: Metadata = { title: "My dashboard" };
 
+/** /account/ was the dashboard's address before /dashboard/; it forwards there. */
 export default function Page() {
-  return <DashboardPage lessons={lessonIndex()} />;
+  return <GoToDashboard />;
 }

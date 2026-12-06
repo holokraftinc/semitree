@@ -7,6 +7,28 @@ import type { Database, TablesUpdate } from "@/lib/supabase/database.types";
 export type UserType = Database["public"]["Enums"]["user_type"];
 export type ExperienceLevel = Database["public"]["Enums"]["experience_level"];
 
+export type EducationStage = "college" | "diploma" | "school";
+
+/**
+ * The student statuses offered in onboarding. The three kinds of student are one category (`student`) with an
+ * `education_stage`; `status` below maps a choice to both. An earlier "entrepreneur" profile keeps its category.
+ */
+export const STUDENT_STATUSES: { id: string; label: string; user_type: UserType; stage: EducationStage | null }[] = [
+  { id: "college", label: "College student", user_type: "student", stage: "college" },
+  { id: "diploma", label: "Diploma student", user_type: "student", stage: "diploma" },
+  { id: "school", label: "School student", user_type: "student", stage: "school" },
+  { id: "working_professional", label: "Working professional", user_type: "working_professional", stage: null },
+  { id: "researcher", label: "Researcher", user_type: "researcher", stage: null },
+  { id: "enthusiast", label: "Semiconductor enthusiast", user_type: "enthusiast", stage: null },
+  { id: "other", label: "Other", user_type: "other", stage: null },
+];
+
+/** The status id for a profile's category and stage (a student with no stage counts as a college student). */
+export function statusOf(userType: UserType | "", stage: EducationStage | "" | null): string {
+  if (userType === "student") return stage || "college";
+  return userType || "";
+}
+
 export const USER_TYPES: { id: UserType; label: string }[] = [
   { id: "student", label: "Student" },
   { id: "working_professional", label: "Working professional" },
@@ -33,18 +55,36 @@ export const USER_TYPE_LABEL: Record<UserType, string> = {
 /** Ids match the learning categories where one exists. */
 export const INTERESTS = [
   { id: "fundamentals", label: "Semiconductor fundamentals" },
+  { id: "electronics", label: "Electronics" },
   { id: "vlsi", label: "VLSI" },
-  { id: "chip-design", label: "Chip design" },
-  { id: "transistors", label: "Transistor technology" },
-  { id: "manufacturing", label: "Manufacturing" },
+  { id: "rtl-verilog", label: "RTL and Verilog" },
+  { id: "chip-architecture", label: "Chip architecture" },
+  { id: "manufacturing", label: "Semiconductor manufacturing" },
+  { id: "transistors", label: "Transistors" },
   { id: "packaging", label: "Packaging" },
   { id: "testing", label: "Testing" },
-  { id: "materials", label: "Materials" },
-  { id: "supply-chain", label: "Supply chain" },
+  { id: "materials", label: "Semiconductor materials" },
+  { id: "supply-chain", label: "Semiconductor supply chain" },
+] as const;
+
+/** Interests chosen before December 2026 stay valid and shown, but are no longer offered. */
+export const LEGACY_INTERESTS = [
+  { id: "chip-design", label: "Chip design" },
   { id: "ai-chips", label: "AI chips" },
 ] as const;
 
 export const LEARNING_GOALS = [
+  { id: "semiconductor-basics", label: "Understand semiconductor basics" },
+  { id: "vlsi-career", label: "Prepare for VLSI careers" },
+  { id: "learn-chip-design", label: "Learn chip design" },
+  { id: "understand-manufacturing", label: "Understand manufacturing" },
+  { id: "build-projects", label: "Build practical projects" },
+  { id: "interview-prep", label: "Prepare for interviews" },
+  { id: "india-careers", label: "Explore semiconductor careers in India" },
+] as const;
+
+/** Goals chosen earlier stay valid; they are no longer offered. */
+export const LEGACY_GOALS = [
   { id: "how-chips-work", label: "Understand how chips work" },
   { id: "learn-manufacturing", label: "Learn semiconductor manufacturing" },
   { id: "transistor-technology", label: "Study transistor technology" },
@@ -62,8 +102,8 @@ export const EXPERIENCE_LEVELS: { id: ExperienceLevel; label: string; hint: stri
   { id: "expert", label: "Expert", hint: "Deep professional experience" },
 ];
 
-const INTEREST_IDS = new Set<string>(INTERESTS.map((i) => i.id));
-const GOAL_IDS = new Set<string>(LEARNING_GOALS.map((g) => g.id));
+const INTEREST_IDS = new Set<string>([...INTERESTS, ...LEGACY_INTERESTS].map((i) => i.id));
+const GOAL_IDS = new Set<string>([...LEARNING_GOALS, ...LEGACY_GOALS].map((g) => g.id));
 
 /** Everything the onboarding and settings forms edit. All but the username are optional. */
 export interface ProfileForm {
@@ -73,8 +113,11 @@ export interface ProfileForm {
   avatar_url: string | null;
   user_type: UserType | "";
   institution: string;
+  education_stage: EducationStage | "";
   course: string;
   field_of_study: string;
+  branch: string;
+  current_year: string;
   graduation_year: string;
   company: string;
   job_title: string;
@@ -105,8 +148,11 @@ export function formFromProfile(p: Partial<ProfileRow> | null | undefined): Prof
     avatar_url: p?.avatar_url ?? null,
     user_type: p?.user_type ?? "",
     institution: str(p?.institution),
+    education_stage: (p?.education_stage as EducationStage | null | undefined) ?? "",
     course: str(p?.course),
     field_of_study: str(p?.field_of_study),
+    branch: str(p?.branch),
+    current_year: p?.current_year != null ? String(p.current_year) : "",
     graduation_year: p?.graduation_year != null ? String(p.graduation_year) : "",
     company: str(p?.company),
     job_title: str(p?.job_title),
@@ -147,6 +193,7 @@ const LIMITS: Partial<Record<keyof ProfileForm, number>> = {
   institution: 160,
   course: 160,
   field_of_study: 160,
+  branch: 160,
   company: 160,
   job_title: 160,
   industry: 160,
@@ -167,6 +214,10 @@ export function validateProfile(f: ProfileForm): FormErrors {
   if (f.graduation_year.trim()) {
     const y = Number(f.graduation_year);
     if (!Number.isInteger(y) || y < 1950 || y > 2100) e.graduation_year = "A year between 1950 and 2100.";
+  }
+  if (f.current_year.trim()) {
+    const y = Number(f.current_year);
+    if (!Number.isInteger(y) || y < 1 || y > 12) e.current_year = "A whole number from 1 to 12.";
   }
   if (f.years_of_experience.trim()) {
     const y = Number(f.years_of_experience);
@@ -200,7 +251,10 @@ export function profileUpdate(f: ProfileForm, opts: { completeOnboarding?: boole
     user_type: t || null,
     institution: student || researcher ? clean(f.institution) : null,
     course: student ? clean(f.course) : null,
+    education_stage: student ? f.education_stage || "college" : null,
     field_of_study: student ? clean(f.field_of_study) : null,
+    branch: student ? clean(f.branch) : null,
+    current_year: student ? int(f.current_year) : null,
     graduation_year: student ? int(f.graduation_year) : null,
     company: pro ? clean(f.company) : founder ? clean(f.startup_name) : null,
     job_title: pro ? clean(f.job_title) : null,

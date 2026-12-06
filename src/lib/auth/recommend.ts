@@ -1,0 +1,131 @@
+/**
+ * Personalised learning recommendations for the dashboard. Pure: it takes the profile's interests, goals and
+ * level, the lessons already finished, and a catalogue of categories built at build time (see
+ * recommendationCatalog in lessonIndex.ts). No data leaves the browser.
+ */
+export interface CatalogLesson {
+  slug: string;
+  title: string;
+  href: string;
+}
+export interface CatalogCategory {
+  id: string;
+  title: string;
+  lessons: CatalogLesson[];
+}
+export type Catalog = CatalogCategory[];
+
+export interface Recommendation {
+  key: string;
+  title: string;
+  href: string;
+  reason: string;
+}
+
+/** Interest id → learning categories (ids from src/content/learn/categories.json). */
+const INTEREST_CATEGORY: Record<string, string[]> = {
+  fundamentals: ["fundamentals"],
+  electronics: ["fundamentals", "transistors"],
+  vlsi: ["vlsi-design"],
+  "rtl-verilog": ["vlsi-design"],
+  "chip-architecture": ["chip-architecture"],
+  manufacturing: ["manufacturing"],
+  transistors: ["transistors"],
+  packaging: ["packaging"],
+  testing: ["testing"],
+  materials: ["materials"],
+  "supply-chain": ["supply-chain"],
+  // earlier choices
+  "chip-design": ["vlsi-design", "chip-architecture"],
+  "ai-chips": ["ai-chips"],
+};
+
+/** Goal id → categories, and fixed pages worth showing for that goal. */
+const GOAL_CATEGORY: Record<string, string[]> = {
+  "semiconductor-basics": ["fundamentals"],
+  "vlsi-career": ["vlsi-design"],
+  "learn-chip-design": ["vlsi-design", "chip-architecture"],
+  "understand-manufacturing": ["manufacturing"],
+  "india-careers": ["india"],
+  "how-chips-work": ["fundamentals"],
+  "learn-manufacturing": ["manufacturing"],
+  "transistor-technology": ["transistors"],
+  "learn-vlsi": ["vlsi-design"],
+  "explore-packaging": ["packaging"],
+  "enter-industry": ["india", "supply-chain"],
+  "professional-knowledge": ["chip-architecture"],
+  research: ["materials"],
+};
+const GOAL_PAGE: Record<string, { title: string; href: string; reason: string }> = {
+  "build-projects": { title: "Hands-on projects", href: "/projects/build/", reason: "You want to build practical projects" },
+  "interview-prep": { title: "Practice quizzes", href: "/quizzes/", reason: "You are preparing for interviews" },
+  "india-careers": { title: "Semiconductor careers in India", href: "/opportunities/careers/", reason: "You want to explore careers in India" },
+  "vlsi-career": { title: "Hands-on projects", href: "/projects/build/", reason: "Projects help for VLSI careers" },
+};
+
+const BEGINNER_START: Recommendation = { key: "start", title: "Inside a chip: a guided 3D tour", href: "/labs/inside-a-chip/", reason: "A good first look at how a chip is built" };
+
+export function recommend(input: {
+  interests: string[];
+  goals: string[];
+  level?: string | null;
+  /** Lesson slugs the learner has finished. */
+  completed: Set<string>;
+  /** Lesson slugs the learner has started. */
+  started: Set<string>;
+  catalog: Catalog;
+  max?: number;
+}): Recommendation[] {
+  const max = input.max ?? 6;
+  const out: Recommendation[] = [];
+  const seen = new Set<string>();
+  const add = (r: Recommendation) => {
+    if (!seen.has(r.href) && out.length < max) {
+      seen.add(r.href);
+      out.push(r);
+    }
+  };
+  const byId = new Map(input.catalog.map((c) => [c.id, c]));
+
+  // 1. Pick up where they left off: a started lesson that is not finished.
+  for (const c of input.catalog) {
+    const l = c.lessons.find((x) => input.started.has(x.slug) && !input.completed.has(x.slug));
+    if (l && (categoriesWanted(input).includes(c.id) || out.length === 0)) add({ key: `resume:${l.slug}`, title: l.title, href: l.href, reason: "Continue where you left off" });
+  }
+
+  // 2. The next unfinished lesson in each category they asked about, interests first, then goals.
+  const wanted = categoriesWanted(input);
+  for (const id of wanted) {
+    const c = byId.get(id);
+    if (!c) continue;
+    const l = c.lessons.find((x) => !input.completed.has(x.slug));
+    if (!l) continue;
+    const viaInterest = input.interests.some((i) => INTEREST_CATEGORY[i]?.includes(id));
+    add({ key: `next:${id}`, title: l.title, href: l.href, reason: viaInterest ? `Because you chose ${c.title}` : `For your goal: ${c.title}` });
+  }
+
+  // 3. Pages that match a goal.
+  for (const g of input.goals) {
+    const p = GOAL_PAGE[g];
+    if (p) add({ key: `goal:${g}`, ...p });
+  }
+
+  // 4. Nothing chosen yet, or everything done: a sensible start.
+  if (out.length === 0) {
+    add(BEGINNER_START);
+    const f = byId.get("fundamentals")?.lessons.find((x) => !input.completed.has(x.slug));
+    if (f) add({ key: "next:fundamentals", title: f.title, href: f.href, reason: "Semiconductor basics are where most people begin" });
+    add({ key: "quizzes", title: "Try a quiz", href: "/quizzes/", reason: "See what you already know" });
+  }
+  if (input.level === "advanced" || input.level === "expert") {
+    add({ key: "advanced-projects", title: "Advanced projects", href: "/projects/build/", reason: "Longer builds that combine several labs" });
+  }
+  return out;
+}
+
+function categoriesWanted(i: { interests: string[]; goals: string[] }): string[] {
+  const ids: string[] = [];
+  for (const x of i.interests) for (const c of INTEREST_CATEGORY[x] ?? []) if (!ids.includes(c)) ids.push(c);
+  for (const x of i.goals) for (const c of GOAL_CATEGORY[x] ?? []) if (!ids.includes(c)) ids.push(c);
+  return ids;
+}
