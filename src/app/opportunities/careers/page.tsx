@@ -6,14 +6,16 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { CAREER_ROLES } from "@/lib/careers/roles";
-import { CATEGORIES, categoryHref } from "@/lib/learn/curriculum";
+import { CATEGORIES, categoryHref, resolveLesson } from "@/lib/learn/curriculum";
+import { getBuildProject, projectHref } from "@/lib/projects/build-projects";
+import { SEGMENTS } from "@/lib/india/explorer";
 import { LAB_ENABLED } from "@/lib/features";
 import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Careers and skills in semiconductors",
   description:
-    "What design, fab, equipment, device, packaging and test jobs in the semiconductor industry involve, the skills they use, and the Semitree learning paths and labs that prepare you for them.",
+    "What RTL design, verification, physical design, DFT, process, equipment, packaging, test and supply chain jobs in the semiconductor industry involve, the skills they use, and the Semitree learning paths and labs that prepare you for them.",
   path: "/opportunities/careers",
 });
 
@@ -38,7 +40,7 @@ export default function CareersPage() {
           roles involve, and where to start learning for each one on Semitree.
         </p>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          These are general role descriptions, not job listings. For openings, check the official careers pages of the companies in the{" "}
+          These are general role descriptions, not job listings. Semitree shows no vacancies and no salaries. For openings, check the official careers pages of the companies in the{" "}
           <Link href="/industry/companies" className="font-medium text-brand hover:underline">
             company directory
           </Link>{" "}
@@ -61,6 +63,16 @@ export default function CareersPage() {
               <p className="mt-1 text-sm text-muted-foreground">{r.summary}</p>
               <dl className="mt-4 flex-1 space-y-3 text-sm">
                 <div>
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">What they do</dt>
+                  <dd className="mt-1">
+                    <ul className="list-disc space-y-0.5 pl-5">
+                      {r.does.map((d) => (
+                        <li key={d}>{d}</li>
+                      ))}
+                    </ul>
+                  </dd>
+                </div>
+                <div>
                   <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Skills</dt>
                   <dd className="mt-1 flex flex-wrap gap-1.5">
                     {r.skills.map((s) => (
@@ -75,18 +87,62 @@ export default function CareersPage() {
                   <dd className="mt-1">{r.background}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Learn on Semitree</dt>
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Learning path</dt>
+                  <dd className="mt-1">
+                    <ol data-testid="role-learning" className="list-decimal space-y-0.5 pl-5">
+                      {r.learning.map((ref) => {
+                        const l = resolveLesson(ref);
+                        return l ? (
+                          <li key={ref}>
+                            <Link href={l.href} className="font-medium text-brand hover:underline">
+                              {l.title}
+                            </Link>
+                          </li>
+                        ) : null;
+                      })}
+                    </ol>
+                    <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                      {r.paths.map((id) => (
+                        <Link key={id} href={categoryHref(id)} className="font-medium text-brand hover:underline">
+                          {CATEGORIES.find((c) => c.id === id)?.title ?? id} →
+                        </Link>
+                      ))}
+                    </p>
+                  </dd>
+                </div>
+                {LAB_ENABLED && (
+                  <div>
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">3D labs</dt>
+                    <dd className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                      {r.labs.map((l) => (
+                        <Link key={l.href} href={l.href} className="font-medium text-brand hover:underline">
+                          {l.label} →
+                        </Link>
+                      ))}
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recommended projects</dt>
                   <dd className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-                    {r.paths.map((id) => (
-                      <Link key={id} href={categoryHref(id)} className="font-medium text-brand hover:underline">
-                        {CATEGORIES.find((c) => c.id === id)?.title ?? id} →
+                    {r.projects.map((id) => (
+                      <Link key={id} href={projectHref(id)} className="font-medium text-brand hover:underline">
+                        {getBuildProject(id)?.title ?? id} →
                       </Link>
                     ))}
-                    {LAB_ENABLED && (
-                      <Link href={r.lab.href} className="font-medium text-brand hover:underline">
-                        Try the {r.lab.label} →
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Related industry segments</dt>
+                  <dd className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                    <Link href={`/supply-chain/${r.stage}`} className="font-medium text-brand hover:underline">
+                      {r.stageLabel} stage →
+                    </Link>
+                    {r.segments.map((id) => (
+                      <Link key={id} href={`/industry/map/india/?segment=${id}#explorer`} className="font-medium text-brand hover:underline">
+                        {SEGMENTS.find((x) => x.id === id)?.plural ?? id} in India →
                       </Link>
-                    )}
+                    ))}
                   </dd>
                 </div>
               </dl>

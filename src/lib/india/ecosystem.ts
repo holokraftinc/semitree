@@ -37,7 +37,12 @@ export interface IndiaState {
 }
 
 export type ProjectKind = "fab" | "atmp" | "osat" | "rd";
-export type ProjectStatus = "operational" | "under-construction" | "announced";
+/**
+ * announced: publicly announced by the company or government, no approval or construction reported.
+ * proposed: under discussion or sought (for example a state proposal), not yet approved. No entries yet.
+ * under-construction: approved and being built. operational: in commercial production.
+ */
+export type ProjectStatus = "operational" | "under-construction" | "announced" | "proposed";
 
 export interface Project {
   slug: string;
@@ -51,6 +56,8 @@ export interface Project {
   investmentSlug?: string;
   confidence: RelationStatus;
   lastVerified: string;
+  /** The official page the status comes from. */
+  source?: { label: string; url: string };
 }
 
 export interface Investment {
@@ -86,8 +93,8 @@ export const INDIA_STATES: IndiaState[] = [
       "Gujarat anchors the front end of India's semiconductor ambitions — the first fab and multiple ATMP plants give the country its initial end-to-end manufacturing footprint.",
     developments: [
       "Tata Electronics' fab at Dholera (with Powerchip/PSMC as technology partner) under construction.",
-      "Micron's assembly & test facility at Sanand.",
-      "CG Power and Kaynes building ATMP/OSAT plants at Sanand.",
+      "Micron's assembly & test facility at Sanand, listed by the India Semiconductor Mission as in commercial production.",
+      "CG Power and Kaynes OSAT plants at Sanand, also listed as in commercial production.",
     ],
     insightSlugs: ["india-semiconductor-overview"],
   },
@@ -184,6 +191,7 @@ export const INDIA_PROJECTS: Project[] = [
     investmentSlug: "tata-dholera-investment",
     confidence: "reported",
     lastVerified: V,
+    source: { label: "India Semiconductor Mission (official site)", url: "https://ism.gov.in/" },
   },
   {
     slug: "micron-sanand-atmp",
@@ -192,12 +200,13 @@ export const INDIA_PROJECTS: Project[] = [
     stateSlug: "gujarat",
     city: "Sanand",
     kind: "atmp",
-    status: "under-construction",
+    status: "operational",
     summary:
       "Micron's assembly, test, marking, and packaging facility at Sanand — among the first ATMP plants approved under the India Semiconductor Mission.",
     investmentSlug: "micron-sanand-investment",
     confidence: "reported",
-    lastVerified: V,
+    lastVerified: "2026-12-06",
+    source: { label: "India Semiconductor Mission (official site)", url: "https://ism.gov.in/" },
   },
   {
     slug: "tata-jagiroad-atmp",
@@ -212,6 +221,7 @@ export const INDIA_PROJECTS: Project[] = [
     investmentSlug: "tata-jagiroad-investment",
     confidence: "reported",
     lastVerified: V,
+    source: { label: "India Semiconductor Mission (official site)", url: "https://ism.gov.in/" },
   },
   {
     slug: "cg-power-sanand-atmp",
@@ -220,12 +230,13 @@ export const INDIA_PROJECTS: Project[] = [
     stateSlug: "gujarat",
     city: "Sanand",
     kind: "atmp",
-    status: "under-construction",
+    status: "operational",
     summary:
       "CG Power's assembly and test facility at Sanand, developed with Renesas and Stars Microelectronics as partners.",
     investmentSlug: "cg-power-sanand-investment",
     confidence: "reported",
-    lastVerified: V,
+    lastVerified: "2026-12-06",
+    source: { label: "India Semiconductor Mission (official site)", url: "https://ism.gov.in/" },
   },
   {
     slug: "kaynes-sanand-osat",
@@ -234,12 +245,27 @@ export const INDIA_PROJECTS: Project[] = [
     stateSlug: "gujarat",
     city: "Sanand",
     kind: "osat",
-    status: "under-construction",
+    status: "operational",
     summary:
       "Kaynes Technology's outsourced assembly and test facility at Sanand, approved under the India Semiconductor Mission.",
     investmentSlug: "kaynes-sanand-investment",
     confidence: "reported",
-    lastVerified: V,
+    lastVerified: "2026-12-06",
+    source: { label: "India Semiconductor Mission (official site)", url: "https://ism.gov.in/" },
+  },
+  {
+    slug: "hcl-foxconn-jewar-osat",
+    name: "HCL–Foxconn display-driver chip unit, Jewar",
+    companySlug: "hcltech",
+    stateSlug: "uttar-pradesh",
+    city: "Jewar",
+    kind: "osat",
+    status: "under-construction",
+    summary:
+      "A display-driver chip assembly and test unit by an HCL–Foxconn joint venture in the YEIDA area near Jewar, approved under the India Semiconductor Mission. The ISM site lists a February 2026 groundbreaking.",
+    confidence: "reported",
+    lastVerified: "2026-12-06",
+    source: { label: "India Semiconductor Mission (official site)", url: "https://ism.gov.in/" },
   },
 ];
 
@@ -356,6 +382,7 @@ export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
   operational: "Operational",
   "under-construction": "Under construction",
   announced: "Announced",
+  proposed: "Proposed",
 };
 
 /** Count of India facilities by category, for the landing dashboard. */

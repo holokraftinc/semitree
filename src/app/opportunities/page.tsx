@@ -61,6 +61,15 @@ export default function OpportunitiesPage() {
           ecosystem — not startup hype. Every entry carries an honest evidence
           level, and nothing here is presented as more certain than it is.
         </p>
+        <p className="max-w-2xl text-sm">
+          Student?{" "}
+          <Link href="/opportunities/student" className="font-medium text-brand hover:underline">
+            Internships, workshops, hackathons and training →
+          </Link>{" "}
+          <Link href="/opportunities/careers" className="ml-3 font-medium text-brand hover:underline">
+            Careers and skills →
+          </Link>
+        </p>
       </div>
 
       {/* Careers (Phase 1): learning paths connected to industry roles. */}

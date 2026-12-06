@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { IndiaMap } from "@/components/industry/IndiaMap";
+import { IndiaExplorer } from "@/components/industry/IndiaExplorer";
+import { explorerEntries } from "@/lib/india/explorer";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
@@ -35,6 +37,8 @@ export default function IndiaMapPage() {
       </div>
 
       <IndiaMap />
+
+      <IndiaExplorer entries={explorerEntries()} />
 
       <p className="text-sm text-muted-foreground">
         Prefer a list? Browse the{" "}

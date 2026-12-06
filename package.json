@@ -24,6 +24,7 @@
     "db:test": "bash scripts/db/test-local.sh",
     "db:seed": "tsx scripts/db/gen-seed.mts",
     "e2e:accounts": "node scripts/e2e/accounts.e2e.cjs",
+    "e2e:india": "node scripts/e2e/india-ecosystem.e2e.cjs",
     "e2e:library": "node scripts/e2e/library-notes.e2e.cjs",
     "build:accounts-e2e": "node scripts/copy-three-decoders.mjs && NEXT_PUBLIC_ACCOUNTS_ENABLED=true NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54398 NEXT_PUBLIC_SUPABASE_ANON_KEY=e2e-anon-key NEXT_PUBLIC_LAB_ENABLED=true next build"
   },
