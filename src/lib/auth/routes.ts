@@ -21,6 +21,11 @@ export const ROUTES = {
   checkEmail: "/account/check-email/",
   profile: "/profile/",
   library: "/dashboard/library/",
+  explorations: "/dashboard/explorations/",
+  projects: "/dashboard/projects/",
+  quizzes: "/dashboard/quizzes/",
+  learning: "/dashboard/learning/",
+  bookmarks: "/dashboard/bookmarks/",
   notes: "/dashboard/notes/",
 } as const;
 

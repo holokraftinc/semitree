@@ -322,6 +322,17 @@ function createServer(pool, { confirmEmail = true } = {}) {
     return send(res, status, rows);
   }
 
+  // Native array columns (e.g. smallint[]) take a Postgres array literal; jsonb columns take JSON.
+  const arrayCache = new Map();
+  async function arrayColumns(c, table) {
+    if (!arrayCache.has(table)) {
+      const r = await c.query("select column_name from information_schema.columns where table_schema = 'public' and table_name = $1 and data_type = 'ARRAY'", [table]);
+      arrayCache.set(table, new Set(r.rows.map((x) => x.column_name)));
+    }
+    return arrayCache.get(table);
+  }
+  const pgArray = (a) => `{${a.map((v) => (typeof v === "number" ? String(v) : `"${String(v).replace(/(["\\])/g, "\\$1")}"`)).join(",")}}`;
+
   async function rest(req, res, url, body, claims) {
     const p = url.pathname.replace(/^\/rest\/v1\//, "");
     if (p.startsWith("rpc/")) {
@@ -365,8 +376,15 @@ function createServer(pool, { confirmEmail = true } = {}) {
           const out = [];
           for (const row of list) {
             const cols = Object.keys(row).filter((k) => IDENT.test(k));
-            const vals = cols.map((k) => (row[k] !== null && typeof row[k] === "object" ? JSON.stringify(row[k]) : row[k]));
-            const sql = `insert into ${table} (${cols.map((x) => `"${x}"`).join(", ")}) values (${cols.map((_, i) => `$${i + 1}`).join(", ")})${returning}`;
+            const arr = await arrayColumns(c, p);
+            const vals = cols.map((k) => (Array.isArray(row[k]) && arr.has(k) ? pgArray(row[k]) : row[k] !== null && typeof row[k] === "object" ? JSON.stringify(row[k]) : row[k]));
+            // PostgREST upsert: ?on_conflict=a,b with Prefer: resolution=merge-duplicates
+            const oc = url.searchParams.get("on_conflict");
+            const ocCols = oc ? oc.split(",") : [];
+            const conflict = oc && (req.headers.prefer || "").includes("resolution=merge-duplicates") && ocCols.every((x) => IDENT.test(x))
+              ? ` on conflict (${ocCols.map((x) => `"${x}"`).join(", ")}) do update set ${cols.filter((k) => !ocCols.includes(k)).map((k) => `"${k}" = excluded."${k}"`).join(", ")}`
+              : "";
+            const sql = `insert into ${table} (${cols.map((x) => `"${x}"`).join(", ")}) values (${cols.map((_, i) => `$${i + 1}`).join(", ")})${conflict}${returning}`;
             const r = await c.query(sql, vals);
             out.push(...r.rows);
           }

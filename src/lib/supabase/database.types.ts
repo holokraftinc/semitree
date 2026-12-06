@@ -708,7 +708,7 @@ export type Database = {
       learning_mode: "beginner" | "intermediate" | "advanced" | "all";
       profile_visibility: "private" | "members" | "public";
       progress_status: "not_started" | "in_progress" | "completed";
-      resource_type: "category" | "learning_path" | "module" | "lesson" | "quiz" | "glossary_term" | "material" | "equipment" | "tool" | "lab" | "model" | "model_component" | "exploration" | "shared_exploration";
+      resource_type: "category" | "learning_path" | "module" | "lesson" | "quiz" | "glossary_term" | "material" | "equipment" | "tool" | "lab" | "model" | "model_component" | "exploration" | "shared_exploration" | "project" | "industry_resource";
       share_visibility: "unlisted" | "public";
       theme_preference: "system" | "light" | "dark";
       user_type: "student" | "educator" | "researcher" | "engineer" | "industry_professional" | "hobbyist" | "other" | "working_professional" | "entrepreneur" | "enthusiast";

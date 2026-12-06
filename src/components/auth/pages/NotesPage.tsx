@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils/cn";
 import { useAuth } from "../context";
 import type { LessonIndex } from "./DashboardPage";
 import { RequireAccount } from "./shared";
+import { WorkspaceNav } from "./WorkspaceNav";
 
 export function NotesPage({ lessons }: { lessons: LessonIndex }) {
   return (
@@ -44,6 +45,8 @@ function Notes({ lessons }: { lessons: LessonIndex }) {
   const [view, setView] = useState<NoteView>("all");
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [attach, setAttach] = useState("");
 
   const load = useCallback(async () => {
     if (!db) return;
@@ -78,7 +81,7 @@ function Notes({ lessons }: { lessons: LessonIndex }) {
     const s = noteScope(n);
     if (n.learning_module_id) {
       const l = lessonOf(lessons, n.learning_module_id)!;
-      return { label: `Lesson: ${l.title}`, href: `${l.href}#my-notes`, open: "Open the lesson" };
+      return { label: `${n.learning_module_id.startsWith("project:") ? "Project" : "Lesson"}: ${l.title}`, href: `${l.href}#my-notes`, open: "Open the lesson" };
     }
     if (s === "component") return { label: `${partName(n.model_id, n.component_id)} · ${chipModelName(n.model_id)}`, href: chipHref({ modelId: n.model_id!, levelId: n.level_id, componentId: n.component_id }), open: "Show this part in 3D" };
     if (s === "chip") return { label: `Whole chip · ${chipModelName(n.model_id)}`, href: chipHref({ modelId: n.model_id!, levelId: n.level_id }), open: "Open in 3D" };
@@ -151,7 +154,44 @@ function Notes({ lessons }: { lessons: LessonIndex }) {
           </ButtonLink>
         </div>
       </div>
+      <WorkspaceNav current="notes" />
       {error && <Alert variant="warning">{error}</Alert>}
+      <div>
+        {!creating ? (
+          <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted" onClick={() => setCreating(true)} data-testid="note-new">
+            + New note
+          </button>
+        ) : (
+          <div className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-card" data-testid="note-new-form">
+            <label className="block text-sm font-medium">
+              Attach it to
+              <select value={attach} onChange={(e) => setAttach(e.target.value)} className="mt-1 block w-full max-w-md rounded-md border border-input bg-background px-2 py-2 text-sm" data-testid="note-new-target">
+                <option value="">Choose a project or a lesson…</option>
+                <optgroup label="Projects">
+                  {Object.entries(lessons).filter(([k]) => k.startsWith("project:")).map(([k, v]) => <option key={k} value={k}>{v.title}</option>)}
+                </optgroup>
+                <optgroup label="Lessons">
+                  {Object.entries(lessons).filter(([k]) => k.startsWith("semi:") || k.startsWith("learn:")).map(([k, v]) => <option key={k} value={k}>{v.title}</option>)}
+                </optgroup>
+              </select>
+            </label>
+            <p className="text-xs text-muted-foreground">To attach a note to a part of a chip, open the part in the <Link href="/labs/inside-a-chip/" className="text-brand hover:underline">chip explorer</Link> and press Notes.</p>
+            {attach && db && (
+              <NoteEditor
+                key={attach}
+                db={db}
+                target={{ learning_module_id: attach }}
+                draftKey={`new:${attach}`}
+                autoFocus
+                contextLabel={lessonOf(lessons, attach)?.title}
+                onSaved={(row) => setNotes((l) => [row, ...(l ?? []).filter((x) => x.id !== row.id)])}
+                onClose={() => { setCreating(false); setAttach(""); }}
+              />
+            )}
+            {!attach && <button type="button" className="text-sm text-muted-foreground hover:underline" onClick={() => setCreating(false)}>Cancel</button>}
+          </div>
+        )}
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Show notes">
           {NOTE_VIEWS.map((v) => (

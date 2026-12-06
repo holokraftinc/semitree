@@ -43,6 +43,11 @@ export function ProjectWorkspace({ project }: { project: BuildProject }) {
   const { status, requireAuth } = useAuth();
   const [active, setActive] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // /dashboard/projects/ links here with ?copy=<id>, so Continue reopens that copy.
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get("copy");
+    if (c) setActive(c);
+  }, []);
   const copies = store ? copiesOf(store, project.id).sort((a, b) => a.startedAt.localeCompare(b.startedAt)) : [];
   const copy: ProjectCopy | undefined = (store && active ? getCopy(store, active) : undefined) ?? copies[0];
   const sources = useMemo(() => sourcesFor(project.assessment), [project]);

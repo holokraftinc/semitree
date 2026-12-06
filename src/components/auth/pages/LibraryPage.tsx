@@ -34,6 +34,7 @@ import type { SemitreeSupabase } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils/cn";
 import { useAuth } from "../context";
 import { RequireAccount } from "./shared";
+import { WorkspaceNav } from "./WorkspaceNav";
 
 export function LibraryPage() {
   return (
@@ -83,6 +84,7 @@ function Library() {
 
   return (
     <Container className="space-y-6 py-10" data-testid="library">
+      <WorkspaceNav current="explorations" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">My chip library</h1>

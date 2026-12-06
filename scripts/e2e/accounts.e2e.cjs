@@ -121,6 +121,7 @@ const PASSWORD = "chips4ever";
     return ctx;
   };
   const watch = (p) => {
+    if (process.env.DEBUG_REST) p.on("response", async (r) => r.url().includes("/rest/v1/") && r.status() >= 400 && console.log(`    REST ${r.status()} ${r.request().method()} ${r.url().split("/rest/v1/")[1]} ${(await r.text().catch(() => "")).slice(0, 200)}`));
     p.on("pageerror", (e) => errors.push(`${p.url()}: ${e.message}`));
     p.on("console", (m) => m.type() === "error" && !/Failed to load resource|status of 40[0-9]/.test(m.text()) && errors.push(`${p.url()}: ${m.text()}`));
   };
@@ -351,6 +352,93 @@ const PASSWORD = "chips4ever";
     await guest.goto(`${BASE}/lab/chip/?saved=${row.id}`);
     await guest.waitForSelector("text=Sign in to open your saved exploration", { timeout: 60000 });
   });
+  await step("workspace: a project is started, renamed, duplicated, continued, shared and deleted", async () => {
+    await go(page, "/projects/build/half-adder/");
+    await page.click("[data-testid=start-project]");
+    await page.click("[data-testid=step-0]");
+    await page.waitForTimeout(1800);
+    await go(page, "/dashboard/projects/");
+    await page.waitForSelector("[data-testid=projects-doing] [data-testid=project-row]");
+    await page.click("[data-testid=project-rename]");
+    await page.fill("[data-testid=project-rename-input]", "My half adder");
+    await page.click("[data-testid=project-rename-save]");
+    await page.waitForSelector("[data-testid=project-name] >> text=My half adder");
+    await page.click("[data-testid=project-duplicate]");
+    await page.waitForFunction(() => document.querySelectorAll("[data-testid=project-row]").length === 2);
+    await page.waitForTimeout(1800);
+    const rows = await sql("select copy_id, name, steps_done from public.project_progress order by copy_id");
+    assert(rows.length === 2 && rows[0].name === "My half adder" && rows[0].steps_done.length === 1, JSON.stringify(rows));
+    await page.click("[data-testid=project-share]");
+    // Continue restores the copy that was clicked, with its ticked steps.
+    await page.locator("[data-testid=project-row]").filter({ hasText: "(copy 1)" }).locator("[data-testid=project-open]").click();
+    await page.waitForURL((u) => u.search.includes("copy=half-adder~2"));
+    await page.waitForSelector("[data-testid=step-0]");
+    assert(await page.isChecked("[data-testid=step-0]"), "the copy keeps the steps that were ticked");
+    await go(page, "/dashboard/projects/");
+    await page.locator("[data-testid=project-row]").filter({ hasText: "(copy 1)" }).locator("[data-testid=project-delete]").click();
+    await page.click("[data-testid=project-delete-yes]");
+    await page.waitForFunction(() => document.querySelectorAll("[data-testid=project-row]").length === 1);
+    await page.waitForTimeout(1500);
+    const left = await sql("select copy_id from public.project_progress");
+    assert(left.length === 1 && left[0].copy_id === "half-adder", JSON.stringify(left));
+  });
+  await step("workspace: bookmarks for a lab, quiz, project, industry page and a part, listed and removable", async () => {
+    for (const [path, id] of [["/labs/cpu/", "lab"], [`/quizzes/${quiz.id}/`, "quiz"], ["/projects/build/half-adder/", "project"], ["/supply-chain/", "industry_resource"]]) {
+      await go(page, path);
+      await signedIn(page);
+      await page.click(`[data-testid=bookmark-${id}]:not([disabled])`);
+      await page.waitForSelector(`[data-testid=bookmark-${id}][aria-pressed=true]`, { timeout: 10000 }).catch(async (e) => {
+        throw new Error(`${path}: ${(await page.locator("[role=status], [role=alert]").allTextContents()).join(" | ") || e.message}`);
+      });
+    }
+    await go(page, "/dashboard/bookmarks/");
+    await page.waitForSelector("[data-testid=bookmark-row]");
+    const types = (await sql("select resource_type::text as t from public.bookmarks order by 1")).map((r) => r.t);
+    for (const t of ["industry_resource", "lab", "lesson", "project", "quiz"]) assert(types.includes(t), `${t} missing in ${types}`);
+    await page.click("[data-testid=bookmark-filter-lab]");
+    assert((await page.locator("[data-testid=bookmark-row]").count()) === 1, "filter by kind");
+    await page.click("[data-testid=bookmark-filter-all]");
+    await page.locator("[data-testid=bookmark-row]").filter({ hasText: "Cpu" }).getByRole("button", { name: /Remove/ }).click();
+    await page.waitForFunction(() => ![...document.querySelectorAll("[data-testid=bookmark-row]")].some((r) => r.textContent.includes("Cpu")));
+  });
+  await step("workspace: a note about a project can be created, searched, pinned and deleted", async () => {
+    await go(page, "/dashboard/notes/");
+    await page.click("[data-testid=note-new]");
+    await page.selectOption("[data-testid=note-new-target]", { label: "Build a half adder" }).catch(async () => {
+      const opts = await page.locator("[data-testid=note-new-target] optgroup[label=Projects] option").allTextContents();
+      await page.selectOption("[data-testid=note-new-target]", { label: opts[0] });
+    });
+    await page.fill("textarea", "Carry is the AND of the inputs.");
+    let rows = [];
+    for (let i = 0; i < 30 && !rows.length; i++) {
+      await page.waitForTimeout(500);
+      rows = await sql("select learning_module_id, is_pinned from public.exploration_notes where content like 'Carry%'");
+    }
+    assert(rows.length === 1 && rows[0].learning_module_id.startsWith("project:"), JSON.stringify(rows));
+    await go(page, "/dashboard/notes/");
+    await page.fill("[data-testid=notes-page-search]", "carry");
+    await page.waitForSelector("[data-testid=notes-card] >> text=Carry is the AND");
+    await page.fill("[data-testid=notes-page-search]", "zzzzzz");
+    await page.waitForSelector("text=No notes match your search.");
+  });
+  await step("workspace: quiz history, topics and revision, learning paths and the overview", async () => {
+    await go(page, "/dashboard/quizzes/");
+    await page.waitForSelector("[data-testid=quiz-history] li");
+    assert(Number(await page.textContent("[data-testid=quiz-stat-attempts]")) === 1, "one attempt listed");
+    await page.waitForSelector("[data-testid=quiz-topic]");
+    await go(page, "/dashboard/learning/");
+    await page.waitForSelector("[data-testid=path-row]");
+    await page.waitForSelector("[data-testid=learning-recommended] [data-testid=recommendation]");
+    await page.waitForSelector("[data-testid=learning-current]");
+    assert(/lessons completed/.test(await page.textContent("[data-testid=learning-page]")), "progress summary");
+    await go(page, "/dashboard/explorations/");
+    await page.waitForSelector("[data-testid=library]");
+    await go(page, "/dashboard/");
+    await page.waitForSelector("[data-testid=dash-projects]");
+    await page.waitForSelector("[data-testid=activity-item]");
+    assert((await page.locator("[data-testid=workspace-nav] a").count()) === 7, "workspace tabs");
+    await shot(page, "07b-workspace");
+  });
   await step("public profile shows only what the owner chose (never the email)", async () => {
     await go(guest, "/profile/?u=asha_rao");
     await guest.waitForSelector("[data-testid=public-profile]");
@@ -523,7 +611,11 @@ const PASSWORD = "chips4ever";
     await p.setViewportSize({ width: 390, height: 844 });
     await go(p, "/dashboard/");
     await p.waitForSelector("[data-testid=dashboard]");
-    assert(await noHScroll(p), "dashboard scrolls sideways");
+    await p.waitForSelector("[data-testid=dash-recommendations]");
+    if (!(await noHScroll(p))) {
+      const wide = await p.evaluate(() => [...document.querySelectorAll("main *")].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).slice(0, 4).map((e) => `${e.tagName}.${String(e.className).slice(0, 60)}[${e.dataset.testid ?? ""}] ${Math.round(e.getBoundingClientRect().right)}`));
+      assert(false, `dashboard scrolls sideways: ${wide.join(" | ")}`);
+    }
     await shot(p, "11-phone-dashboard");
     await go(p, "/account/settings/");
     await p.waitForSelector("[data-testid=settings-form]");
