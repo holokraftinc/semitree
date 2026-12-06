@@ -497,6 +497,7 @@ const ALL_IA_SECTIONS: IaSection[] = [
         title: "Opportunities",
         items: [
           A("Careers and skills", "/opportunities/careers"),
+          A("Student opportunities", "/opportunities/student"),
           A("Problems worth solving", "/opportunities#problems-h"),
           A("Supplier opportunities", "/opportunities#gaps-h"),
           A("Market signals", "/opportunities#signals-h"),

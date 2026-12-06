@@ -73,6 +73,9 @@ export default function ProjectsPage() {
               {LEVEL_META[l].label} · {projectsAt(l).length}
             </a>
           ))}
+          <Link href="/projects/industry" className="rounded-full border border-border px-3 py-1 text-sm font-medium text-muted-foreground hover:border-brand/50 hover:text-brand">
+            Industry problems
+          </Link>
           <a href="#research-h" className="rounded-full border border-border px-3 py-1 text-sm font-medium text-muted-foreground hover:border-brand/50 hover:text-brand">
             Semitree research
           </a>

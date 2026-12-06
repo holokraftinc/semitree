@@ -111,7 +111,7 @@ export const COMPANIES: Company[] = [
       { label: "Hyderabad design center", kind: "rd", ...IN_("Hyderabad", 17.3850, 78.4867, "Telangana") },
     ],
     description:
-      "A memory-focused IDM (DRAM, NAND). It is building an assembly-and-test (ATMP) facility at Sanand, Gujarat — one of India's first announced large semiconductor facilities.",
+      "A memory-focused IDM (DRAM, NAND). Its assembly-and-test (ATMP) facility at Sanand, Gujarat — one of India's first approved large semiconductor facilities — is listed by the India Semiconductor Mission as in commercial production (2026).",
     technologies: ["DRAM", "NAND flash", "HBM"],
     products: ["Memory"],
     processes: ["Packaging", "Testing"],
@@ -482,7 +482,7 @@ export const COMPANIES: Company[] = [
     hq: { label: "HQ", kind: "hq", ...IN_("Mumbai", 19.0760, 72.8777, "Maharashtra") },
     sites: [{ label: "Sanand OSAT", kind: "osat", ...IN_("Sanand", 22.9880, 72.3813, "Gujarat") }],
     description:
-      "An Indian industrial and power company that, with partners (Renesas and Stars Microelectronics), has announced an OSAT / assembly-and-test facility at Sanand, Gujarat.",
+      "An Indian industrial and power company that, with partners (Renesas and Stars Microelectronics), has set up an OSAT / assembly-and-test facility at Sanand, Gujarat, which the India Semiconductor Mission lists as in commercial production (2026).",
     technologies: ["Assembly & test (planned)"],
     products: ["OSAT services (in development)"],
     research: ["Domestic packaging and test capability"],
@@ -500,9 +500,9 @@ export const COMPANIES: Company[] = [
     hq: { label: "HQ", kind: "hq", ...IN_("Mysuru", 12.2958, 76.6394, "Karnataka") },
     sites: [{ label: "Sanand OSAT", kind: "osat", ...IN_("Sanand", 22.9880, 72.3813, "Gujarat") }],
     description:
-      "An Indian electronics-manufacturing company that has announced an OSAT / assembly-and-test facility at Sanand, Gujarat.",
-    technologies: ["Assembly & test (planned)", "Electronics manufacturing"],
-    products: ["OSAT services (in development)"],
+      "An Indian electronics-manufacturing company that has set up an OSAT / assembly-and-test facility at Sanand, Gujarat, which the India Semiconductor Mission lists as in commercial production (2026).",
+    technologies: ["Assembly & test", "Electronics manufacturing"],
+    products: ["OSAT services"],
     research: ["Domestic packaging and test capability"],
     relatedCompanies: ["cg-power", "tata-electronics"],
     relatedProcesses: ["packaging", "final-test"],

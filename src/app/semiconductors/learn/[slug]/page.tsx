@@ -6,6 +6,7 @@ import { TrackView } from "@/components/analytics/TrackView";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SEMI_LESSONS, getSemiLesson } from "@/lib/knowledge/semi-lessons";
 import { STRUCTURED_LESSONS, getCategory, getStructuredLesson } from "@/lib/learn/curriculum";
+import { IndustryConnection } from "@/components/learn/IndustryConnection";
 import { StructuredLessonView } from "@/components/learn/platform/StructuredLessonView";
 import { pageMeta, jsonLdGraph, breadcrumbLd, learningResourceLd } from "@/lib/seo";
 
@@ -57,6 +58,7 @@ export default async function SemiLessonPage({
           ])}
         />
         <StructuredLessonView lesson={structured} />
+        <IndustryConnection lessonRef={`learn:${slug}`} />
       </Container>
     );
   }
@@ -84,6 +86,7 @@ export default async function SemiLessonPage({
         ])}
       />
       <SemiLessonView lesson={lesson} />
+      <IndustryConnection lessonRef={`semi:${slug}`} />
     </Container>
   );
 }
