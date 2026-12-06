@@ -1,5 +1,6 @@
 "use client";
 
+import { BookmarkToggle } from "@/components/auth/BookmarkToggle";
 import { getModel, materialInfo, useEngine, useEngineApi, useExplorer, useModelDefinition, type Fidelity } from "@/three";
 import { cn } from "@/lib/utils/cn";
 import { LabButton, Segmented } from "../engine/ui";
@@ -95,6 +96,7 @@ export function PartInspector({
   if (tabs) {
     return (
       <div className="p-3">
+        <BookmarkToggle type="model_component" id={`${def.id}:${meta.id}`} title={meta.name} noun="part" compact className="mb-2" />
         <ComponentInfoPanel mode={mode} setMode={setMode} tabs={tabs} renderIndia={renderIndia} onClose={() => api.select(null)} />
       </div>
     );
@@ -119,6 +121,8 @@ export function PartInspector({
           ✕
         </LabButton>
       </div>
+
+      <BookmarkToggle type="model_component" id={`${def.id}:${meta.id}`} title={meta.name} noun="part" compact />
 
       <Segmented
         label="Explanation level"

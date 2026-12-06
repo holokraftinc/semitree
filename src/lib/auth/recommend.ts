@@ -69,6 +69,10 @@ export function recommend(input: {
   interests: string[];
   goals: string[];
   level?: string | null;
+  /** school, diploma or college (students only). */
+  stage?: string | null;
+  /** Categories whose quiz accuracy is under 70 %: their lessons are suggested for revision first. */
+  weakCategories?: string[];
   /** Lesson slugs the learner has finished. */
   completed: Set<string>;
   /** Lesson slugs the learner has started. */
@@ -91,6 +95,19 @@ export function recommend(input: {
   for (const c of input.catalog) {
     const l = c.lessons.find((x) => input.started.has(x.slug) && !input.completed.has(x.slug));
     if (l && (categoriesWanted(input).includes(c.id) || out.length === 0)) add({ key: `resume:${l.slug}`, title: l.title, href: l.href, reason: "Continue where you left off" });
+  }
+
+  // 1b. Revise topics the quizzes showed to be weak.
+  for (const id of input.weakCategories ?? []) {
+    const c = byId.get(id);
+    const l = c?.lessons.find((x) => !input.completed.has(x.slug));
+    if (c && l) add({ key: `revise:${id}`, title: l.title, href: l.href, reason: `Revise ${c.title}: your quiz scores there are under 70%` });
+  }
+
+  // 1c. A school student starts with the basics whatever else they chose.
+  if (input.stage === "school") {
+    const f = byId.get("fundamentals")?.lessons.find((x) => !input.completed.has(x.slug));
+    if (f) add({ key: "school:fundamentals", title: f.title, href: f.href, reason: "A good place to start before the advanced topics" });
   }
 
   // 2. The next unfinished lesson in each category they asked about, interests first, then goals.
@@ -117,7 +134,7 @@ export function recommend(input: {
     if (f) add({ key: "next:fundamentals", title: f.title, href: f.href, reason: "Semiconductor basics are where most people begin" });
     add({ key: "quizzes", title: "Try a quiz", href: "/quizzes/", reason: "See what you already know" });
   }
-  if (input.level === "advanced" || input.level === "expert") {
+  if ((input.level === "advanced" || input.level === "expert") && input.stage !== "school") {
     add({ key: "advanced-projects", title: "Advanced projects", href: "/projects/build/", reason: "Longer builds that combine several labs" });
   }
   return out;

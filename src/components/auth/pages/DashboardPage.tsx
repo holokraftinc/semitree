@@ -9,7 +9,11 @@ import { Container } from "@/components/ui/Container";
 import { listExplorations, shareExploration } from "@/lib/supabase/explorations";
 import { EXPERIENCE_LEVELS, INTERESTS, USER_TYPE_LABEL, displayName } from "@/lib/auth/profile";
 import { ROUTES } from "@/lib/auth/routes";
-import { recommend, type Catalog } from "@/lib/auth/recommend";
+import { recommend } from "@/lib/auth/recommend";
+import type { WorkspaceData } from "@/lib/auth/lessonIndex";
+import { mergeActivity, resolveBookmark, type ActivityItem } from "@/lib/auth/workspace";
+import { useProjects } from "@/components/projects/useProjects";
+import { WorkspaceNav } from "./WorkspaceNav";
 import { useAuth } from "../context";
 import { Avatar } from "../ProfileFields";
 import { RequireAccount } from "./shared";
@@ -17,10 +21,10 @@ import { RequireAccount } from "./shared";
 /** Titles and links for lesson refs ("semi:…", "learn:…"), built at build time by the page. */
 export type LessonIndex = Record<string, { title: string; href: string }>;
 
-export function DashboardPage({ lessons, catalog }: { lessons: LessonIndex; catalog: Catalog }) {
+export function DashboardPage({ data: ws }: { data: WorkspaceData }) {
   return (
     <RequireAccount>
-      <Dashboard lessons={lessons} catalog={catalog} />
+      <Dashboard ws={ws} />
     </RequireAccount>
   );
 }
@@ -49,7 +53,7 @@ function lessonFor(lessons: LessonIndex, module: string, lesson: string) {
 function Section({ title, children, action, testid }: { title: string; children: React.ReactNode; action?: React.ReactNode; testid: string }) {
   return (
     <section className="rounded-xl border border-border bg-card p-5 shadow-card" data-testid={testid}>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className="text-lg font-semibold">{title}</h2>
         {action}
       </div>
@@ -62,7 +66,9 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <p className="text-sm text-muted-foreground">{children}</p>;
 }
 
-function Dashboard({ lessons, catalog }: { lessons: LessonIndex; catalog: Catalog }) {
+function Dashboard({ ws }: { ws: WorkspaceData }) {
+  const { lessons, catalog } = ws;
+  const { store: projectStore } = useProjects();
   const { db, profile, user } = useAuth();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState(false);
@@ -130,15 +136,46 @@ function Dashboard({ lessons, catalog }: { lessons: LessonIndex; catalog: Catalo
         interests: picks(profile?.areas_of_interest),
         goals: picks(profile?.learning_goals),
         level: profile?.experience_level,
+        stage: profile?.education_stage,
         completed: new Set(data.progress.filter((p) => p.status === "completed" || p.completion_percentage >= 100).map((p) => p.lesson_id)),
         started: new Set(data.progress.map((p) => p.lesson_id)),
         catalog,
       })
     : [];
+  const copies = projectStore?.copies ?? [];
+  const inProgress = copies.filter((c) => c.status !== "completed").sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const finished = copies.filter((c) => c.status === "completed");
+  const quizPercents = (data?.quizzes ?? []).map((q) => {
+    const m = (q.metadata ?? {}) as { score?: number; total?: number };
+    return m.total ? (m.score ?? 0) / m.total : null;
+  }).filter((x): x is number => x !== null);
+  const avgQuiz = quizPercents.length ? Math.round((quizPercents.reduce((a, b) => a + b, 0) / quizPercents.length) * 100) : null;
+  const activity = data
+    ? (() => {
+        const items: ActivityItem[] = [];
+        for (const p of data.progress.slice(0, 8)) {
+          const l = lessonFor(lessons, p.module_id, p.lesson_id);
+          items.push({ key: `p:${p.lesson_id}`, at: p.last_accessed_at, text: `${p.status === "completed" ? "Completed" : "Studied"} ${l.title}`, href: l.href });
+        }
+        for (const e of data.explorations.slice(0, 5)) items.push({ key: `e:${e.id}`, at: e.updated_at, text: `Saved exploration ${e.title}`, href: savedHref(e.id) });
+        for (const n of data.notes.slice(0, 5)) items.push({ key: `n:${n.id}`, at: n.updated_at, text: `Wrote a note${n.title ? `: ${n.title}` : ""}`, href: ROUTES.notes });
+        for (const b of data.bookmarks.slice(0, 5)) {
+          const r = resolveBookmark(b.resource_type, b.resource_id, { lessons });
+          items.push({ key: `b:${b.id}`, at: b.created_at, text: `Bookmarked ${r.title}`, href: r.href ?? undefined });
+        }
+        for (const q of data.quizzes.slice(0, 5)) {
+          const m = (q.metadata ?? {}) as { score?: number; total?: number };
+          items.push({ key: `q:${q.id}`, at: q.created_at, text: `Quiz ${ws.quizzes[q.resource_id]?.title ?? q.resource_id}: ${m.score ?? "?"} of ${m.total ?? "?"}`, href: `/quizzes/${q.resource_id}/` });
+        }
+        for (const c of copies.slice(0, 8)) items.push({ key: `c:${c.copyId}`, at: c.updatedAt, text: `${c.status === "completed" ? "Submitted" : "Worked on"} ${c.name}`, href: ws.projects[c.projectId]?.href });
+        return mergeActivity(items, 10);
+      })()
+    : [];
   const interests = (Array.isArray(profile?.areas_of_interest) ? (profile.areas_of_interest as string[]) : []).map((id) => INTERESTS.find((i) => i.id === id)?.label).filter(Boolean);
 
   return (
     <Container className="space-y-6 py-10" data-testid="dashboard">
+      <WorkspaceNav current="overview" />
       <div className="flex flex-wrap items-center gap-4">
         <Avatar url={profile?.avatar_url} name={name} size={72} />
         <div className="min-w-0 flex-1">
@@ -174,7 +211,7 @@ function Dashboard({ lessons, catalog }: { lessons: LessonIndex; catalog: Catalo
         <p className="text-sm text-muted-foreground">Loading your work…</p>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="lg:col-span-2">
+          <div className="min-w-0 lg:col-span-2">
             <Section title="Recommended for you" testid="dash-recommendations" action={<Link href={ROUTES.settings} className="text-sm text-brand hover:underline">Change interests →</Link>}>
               <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {recs.map((r) => (
@@ -188,6 +225,36 @@ function Dashboard({ lessons, catalog }: { lessons: LessonIndex; catalog: Catalo
               </ul>
             </Section>
           </div>
+          <Section title="Projects in progress" testid="dash-projects" action={<Link href={ROUTES.projects} className="text-sm text-brand hover:underline">My projects →</Link>}>
+            {inProgress.length === 0 ? (
+              <Empty>No projects in progress. <Link href="/projects/build/" className="text-brand hover:underline">Start one</Link>.</Empty>
+            ) : (
+              <ul className="divide-y divide-border">
+                {inProgress.slice(0, 5).map((c) => (
+                  <li key={c.copyId} className="flex items-center justify-between gap-2 py-2.5 text-sm">
+                    <Link href={`${ws.projects[c.projectId]?.href ?? "/projects/build/"}?copy=${encodeURIComponent(c.copyId)}`} className="min-w-0 truncate font-medium text-brand hover:underline">{c.name}</Link>
+                    <span className="shrink-0 text-xs text-muted-foreground">{c.steps.length} of {ws.projects[c.projectId]?.steps ?? "?"} steps</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          <Section title="Completed projects" testid="dash-projects-done" action={<span className="text-sm text-muted-foreground" data-testid="dash-projects-done-count">{finished.length}</span>}>
+            {finished.length === 0 ? (
+              <Empty>Submit a finished project and it appears here.</Empty>
+            ) : (
+              <ul className="divide-y divide-border">
+                {finished.slice(0, 5).map((c) => (
+                  <li key={c.copyId} className="flex items-center justify-between gap-2 py-2.5 text-sm">
+                    <Link href={`${ws.projects[c.projectId]?.href ?? "/projects/build/"}?copy=${encodeURIComponent(c.copyId)}`} className="min-w-0 truncate font-medium text-brand hover:underline">{c.name}</Link>
+                    <span className="shrink-0 text-xs text-muted-foreground">{date(c.submittedAt ?? c.updatedAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
           <Section
             title="Saved explorations"
             testid="dash-explorations"
@@ -226,7 +293,7 @@ function Dashboard({ lessons, catalog }: { lessons: LessonIndex; catalog: Catalo
             )}
           </Section>
 
-          <Section title="Learning progress" testid="dash-progress" action={<Link href="/semiconductors/learn/" className="text-sm text-brand hover:underline">Lessons →</Link>}>
+          <Section title="Learning progress" testid="dash-progress" action={<Link href={ROUTES.learning} className="text-sm text-brand hover:underline">My learning →</Link>}>
             {data.progress.length === 0 ? (
               <Empty>Open a lesson and your progress appears here, on every device you sign in on.</Empty>
             ) : (
@@ -252,23 +319,23 @@ function Dashboard({ lessons, catalog }: { lessons: LessonIndex; catalog: Catalo
             )}
           </Section>
 
-          <Section title="Bookmarks" testid="dash-bookmarks">
+          <Section title="Bookmarks" testid="dash-bookmarks" action={<Link href={ROUTES.bookmarks} className="text-sm text-brand hover:underline">All bookmarks →</Link>}>
             {data.bookmarks.length === 0 ? (
               <Empty>Bookmark a lesson with the ☆ Bookmark button at the top of the lesson.</Empty>
             ) : (
               <ul className="divide-y divide-border">
-                {data.bookmarks.map((b) => {
-                  const l = lessons[b.resource_id];
+                {data.bookmarks.slice(0, 8).map((b) => {
+                  const r = resolveBookmark(b.resource_type, b.resource_id, { lessons });
                   return (
                     <li key={b.id} className="flex items-center gap-2 py-2.5 text-sm">
-                      {l ? (
-                        <Link href={l.href} className="min-w-0 flex-1 truncate font-medium text-brand hover:underline">
-                          {l.title}
+                      {r.href ? (
+                        <Link href={r.href} className="min-w-0 flex-1 truncate font-medium text-brand hover:underline">
+                          {r.title}
                         </Link>
                       ) : (
-                        <span className="min-w-0 flex-1 truncate text-muted-foreground">{b.resource_id}</span>
+                        <span className="min-w-0 flex-1 truncate text-muted-foreground">{r.title}</span>
                       )}
-                      <button type="button" className="text-xs text-muted-foreground hover:underline" onClick={() => void removeBookmark(b.id)} aria-label={`Remove bookmark ${l?.title ?? b.resource_id}`}>
+                      <button type="button" className="text-xs text-muted-foreground hover:underline" onClick={() => void removeBookmark(b.id)} aria-label={`Remove bookmark ${r.title}`}>
                         Remove
                       </button>
                     </li>
@@ -310,7 +377,7 @@ function Dashboard({ lessons, catalog }: { lessons: LessonIndex; catalog: Catalo
             )}
           </Section>
 
-          <Section title="Quiz results" testid="dash-quizzes" action={<Link href="/quizzes/" className="text-sm text-brand hover:underline">Quizzes →</Link>}>
+          <Section title="Quiz scores" testid="dash-quizzes" action={<Link href={ROUTES.quizzes} className="text-sm text-brand hover:underline">{avgQuiz !== null ? `Average ${avgQuiz}% · ` : ""}My quizzes →</Link>}>
             {data.quizzes.length === 0 ? (
               <Empty>Take a quiz and your results are kept here.</Empty>
             ) : (
@@ -331,6 +398,22 @@ function Dashboard({ lessons, catalog }: { lessons: LessonIndex; catalog: Catalo
               </ul>
             )}
           </Section>
+          <div className="min-w-0 lg:col-span-2">
+            <Section title="Recent activity" testid="dash-activity">
+              {activity.length === 0 ? (
+                <Empty>Your recent lessons, notes, saves and quizzes will be listed here.</Empty>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {activity.map((a) => (
+                    <li key={a.key} className="flex items-center justify-between gap-2 py-2 text-sm" data-testid="activity-item">
+                      {a.href ? <Link href={a.href} className="min-w-0 truncate text-brand hover:underline">{a.text}</Link> : <span className="min-w-0 truncate">{a.text}</span>}
+                      <span className="shrink-0 text-xs text-muted-foreground">{date(a.at)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
+          </div>
         </div>
       )}
       <p className="text-xs text-muted-foreground">Signed in as {user?.email}. Your email is never shown to anyone.</p>
