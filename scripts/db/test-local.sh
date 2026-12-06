@@ -44,6 +44,8 @@ for f in "$MIGRATIONS"/*.sql; do
   echo "  migrate $(basename "$f")"
   run_sql "$f"
 done
+echo "  seed    course_content.sql"
+run_sql "$ROOT/supabase/seed/course_content.sql"
 status=0
 for f in "$TESTS"/*.sql; do
   echo "  test    $(basename "$f")"

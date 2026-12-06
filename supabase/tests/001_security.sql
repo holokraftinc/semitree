@@ -55,7 +55,7 @@ select tests.ok(not exists (
   where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity), 'RLS is enabled on every table in public');
 select tests.ok(not exists (
   select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
-  where n.nspname = 'public' and c.relkind = 'r' and not exists (select 1 from pg_policy p where p.polrelid = c.oid)), 'every table has at least one policy');
+  where n.nspname = 'public' and c.relkind = 'r' and c.relname <> 'quiz_answer_keys' and not exists (select 1 from pg_policy p where p.polrelid = c.oid)), 'every table has at least one policy (the answer-key table deliberately has none)');
 select tests.ok(not exists (
   select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prosecdef and not exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')), 'every security definer function pins its search_path');

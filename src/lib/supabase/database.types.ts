@@ -151,6 +151,33 @@ export type Database = {
         };
         Relationships: [];
       };
+      learning_paths: {
+        Row: {
+          id: string;
+          title: string;
+          description: string;
+          difficulty: string;
+          published: boolean;
+          content: Json;
+        };
+        Insert: {
+          id: string;
+          title: string;
+          description?: string;
+          difficulty?: string;
+          published?: boolean;
+          content?: Json;
+        };
+        Update: {
+          id?: string;
+          title?: string;
+          description?: string;
+          difficulty?: string;
+          published?: boolean;
+          content?: Json;
+        };
+        Relationships: [];
+      };
       learning_progress: {
         Row: {
           id: string;
@@ -183,6 +210,38 @@ export type Database = {
           completed_at?: string | null;
         };
         Relationships: [];
+      };
+      lessons: {
+        Row: {
+          id: string;
+          learning_path_id: string | null;
+          title: string;
+          content: Json;
+          lab_model_id: string | null;
+          sequence_number: number;
+          published: boolean;
+        };
+        Insert: {
+          id: string;
+          learning_path_id?: string | null;
+          title: string;
+          content?: Json;
+          lab_model_id?: string | null;
+          sequence_number?: number;
+          published?: boolean;
+        };
+        Update: {
+          id?: string;
+          learning_path_id?: string | null;
+          title?: string;
+          content?: Json;
+          lab_model_id?: string | null;
+          sequence_number?: number;
+          published?: boolean;
+        };
+        Relationships: [
+          { foreignKeyName: "lessons_learning_path_id_fkey"; columns: ["learning_path_id"]; isOneToOne: false; referencedRelation: "learning_paths"; referencedColumns: ["id"] },
+        ];
       };
       profiles: {
         Row: {
@@ -277,6 +336,35 @@ export type Database = {
         };
         Relationships: [];
       };
+      project_notes: {
+        Row: {
+          id: string;
+          user_id: string;
+          project_id: string;
+          content: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          project_id: string;
+          content?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          project_id?: string;
+          content?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "project_notes_project_id_fkey"; columns: ["project_id"]; isOneToOne: false; referencedRelation: "student_projects"; referencedColumns: ["id"] },
+        ];
+      };
       project_progress: {
         Row: {
           id: string;
@@ -328,6 +416,133 @@ export type Database = {
           revision?: number;
           created_at?: string;
           updated_at?: string;
+        };
+        Relationships: [];
+      };
+      project_templates: {
+        Row: {
+          id: string;
+          title: string;
+          description: string;
+          category: string;
+          difficulty: string;
+          prerequisites: Json;
+          instructions: Json;
+          default_configuration: Json;
+          published: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          title: string;
+          description?: string;
+          category?: string;
+          difficulty?: string;
+          prerequisites?: Json;
+          instructions?: Json;
+          default_configuration?: Json;
+          published?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          title?: string;
+          description?: string;
+          category?: string;
+          difficulty?: string;
+          prerequisites?: Json;
+          instructions?: Json;
+          default_configuration?: Json;
+          published?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      quiz_answer_keys: {
+        Row: {
+          quiz_id: string;
+          keys: Json;
+        };
+        Insert: {
+          quiz_id: string;
+          keys: Json;
+        };
+        Update: {
+          quiz_id?: string;
+          keys?: Json;
+        };
+        Relationships: [
+          { foreignKeyName: "quiz_answer_keys_quiz_id_fkey"; columns: ["quiz_id"]; isOneToOne: false; referencedRelation: "quizzes"; referencedColumns: ["id"] },
+        ];
+      };
+      quiz_attempts: {
+        Row: {
+          id: string;
+          user_id: string;
+          quiz_id: string;
+          score: number;
+          total_questions: number;
+          answers: Json;
+          results: Json;
+          seconds: number | null;
+          completed_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          quiz_id: string;
+          score: number;
+          total_questions: number;
+          answers?: Json;
+          results?: Json;
+          seconds?: number | null;
+          completed_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          quiz_id?: string;
+          score?: number;
+          total_questions?: number;
+          answers?: Json;
+          results?: Json;
+          seconds?: number | null;
+          completed_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "quiz_attempts_quiz_id_fkey"; columns: ["quiz_id"]; isOneToOne: false; referencedRelation: "quizzes"; referencedColumns: ["id"] },
+        ];
+      };
+      quizzes: {
+        Row: {
+          id: string;
+          title: string;
+          lesson_id: string | null;
+          difficulty: string;
+          time_limit_sec: number | null;
+          questions: Json;
+          published: boolean;
+        };
+        Insert: {
+          id: string;
+          title: string;
+          lesson_id?: string | null;
+          difficulty?: string;
+          time_limit_sec?: number | null;
+          questions?: Json;
+          published?: boolean;
+        };
+        Update: {
+          id?: string;
+          title?: string;
+          lesson_id?: string | null;
+          difficulty?: string;
+          time_limit_sec?: number | null;
+          questions?: Json;
+          published?: boolean;
         };
         Relationships: [];
       };
@@ -391,6 +606,50 @@ export type Database = {
         };
         Relationships: [];
       };
+      student_projects: {
+        Row: {
+          id: string;
+          user_id: string;
+          project_template_id: string | null;
+          title: string;
+          description: string;
+          project_state: Json;
+          status: string;
+          completion_percentage: number;
+          thumbnail_url: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          project_template_id?: string | null;
+          title: string;
+          description?: string;
+          project_state?: Json;
+          status?: string;
+          completion_percentage?: number;
+          thumbnail_url?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          project_template_id?: string | null;
+          title?: string;
+          description?: string;
+          project_state?: Json;
+          status?: string;
+          completion_percentage?: number;
+          thumbnail_url?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "student_projects_project_template_id_fkey"; columns: ["project_template_id"]; isOneToOne: false; referencedRelation: "project_templates"; referencedColumns: ["id"] },
+        ];
+      };
       user_preferences: {
         Row: {
           id: string;
@@ -432,6 +691,7 @@ export type Database = {
       list_public_explorations: { Args: { p_limit?: number; p_before?: string }; Returns: { share_slug: string | null; title: string | null; description: string | null; shared_at: string | null; model_id: string | null; thumbnail_url: string | null; author_username: string | null }[] };
       record_progress: { Args: { p_module_id: string; p_lesson_id: string; p_percentage: number }; Returns: Database["public"]["Tables"]["learning_progress"]["Row"] };
       revoke_exploration_share: { Args: { p_share_id: string }; Returns: undefined };
+      submit_quiz_attempt: { Args: { p_quiz_id: string; p_answers: Json; p_seconds?: number }; Returns: Json };
       username_available: { Args: { p_username: string }; Returns: boolean };
     };
     Enums: {
