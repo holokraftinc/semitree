@@ -29,11 +29,26 @@ begin
   raise exception 'FAIL: % (statement was allowed)', what;
 end $$;
 grant execute on function tests.refused(text, text) to anon, authenticated;
+create function tests.blocked(stmt text, what text) returns void language plpgsql as $$
+declare n bigint;
+begin
+  begin
+    execute stmt;
+    get diagnostics n = row_count;
+  exception when insufficient_privilege or check_violation or unique_violation or not_null_violation or foreign_key_violation or raise_exception or invalid_text_representation then
+    if sqlerrm like 'FAIL:%' then raise; end if;
+    raise notice 'ok - % (refused: %)', what, sqlstate;
+    return;
+  end;
+  if n > 0 then raise exception 'FAIL: % (changed % rows)', what, n; end if;
+  raise notice 'ok - % (changed no rows)', what;
+end $$;
+grant execute on function tests.blocked(text, text) to anon, authenticated;
 
 -- Fixtures (as the owner of the database): a quiz with every question kind, and an unpublished draft.
-insert into public.quizzes (id, title, difficulty, questions, published) values
-  ('t-all', 'All kinds', 'medium', '[{"id":"q1","kind":"mcq","prompt":"p","options":["a","b"]}]', true),
-  ('t-draft', 'Draft', 'medium', '[]', false);
+insert into public.quizzes (id, title, difficulty, questions, published, visibility) values
+  ('t-all', 'All kinds', 'medium', '[{"id":"q1","kind":"mcq","prompt":"p","options":["a","b"]}]', true, 'public'),
+  ('t-draft', 'Draft', 'medium', '[]', false, 'public');
 insert into public.quiz_answer_keys (quiz_id, keys) values
   ('t-all', '{
     "q1": {"kind":"mcq","answer":1,"explanation":"b is right"},
@@ -46,7 +61,7 @@ insert into public.quiz_answer_keys (quiz_id, keys) values
     "q8": {"kind":"model","answer":["fin","fin-1"],"explanation":"x"}
   }'),
   ('t-draft', '{"q1": {"kind":"mcq","answer":0,"explanation":"x"}}');
-insert into public.project_templates (id, title, published) values ('t-pub', 'Published', true), ('t-hidden', 'Hidden', false);
+insert into public.project_templates (id, title, published, visibility) values ('t-pub', 'Published', true, 'public'), ('t-hidden', 'Hidden', false, 'public');
 insert into public.learning_paths (id, title, published) values ('t-path', 'Path', true), ('t-path-hidden', 'Hidden path', false);
 insert into public.lessons (id, learning_path_id, title, published) values ('t-lesson', 't-path', 'Lesson', true), ('t-lesson-hidden', 't-path-hidden', 'Hidden', false);
 
@@ -57,7 +72,7 @@ select tests.ok((select count(*) from public.quizzes where id = 't-draft') = 0, 
 select tests.ok((select count(*) from public.learning_paths where id = 't-path') = 1 and (select count(*) from public.learning_paths where id = 't-path-hidden') = 0, 'only published paths are public');
 select tests.ok((select count(*) from public.lessons where id = 't-lesson') = 1 and (select count(*) from public.lessons where id = 't-lesson-hidden') = 0, 'only published lessons are public');
 select tests.ok((select count(*) from public.project_templates where id = 't-pub') = 1 and (select count(*) from public.project_templates where id = 't-hidden') = 0, 'only published templates are public');
-select tests.ok((select count(*) from public.quizzes) >= 30, 'the seeded course content is readable');
+select tests.ok((select count(*) from public.quizzes where id in ('fundamentals-sample', 'transistors-sample')) = 2 and (select count(*) from public.quizzes where id like 'vlsi%') = 0, 'visitors read the designated public quizzes only (see 008 for the rest)');
 select tests.refused($$select * from public.quiz_answer_keys$$, 'anonymous visitors cannot read answer keys');
 select tests.refused($$select * from public.quiz_attempts$$, 'anonymous visitors cannot read quiz attempts');
 select tests.refused($$select * from public.student_projects$$, 'anonymous visitors cannot read student projects');
@@ -71,12 +86,12 @@ set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-0000000000a5", "role": "authenticated"}';
 
 -- Published content cannot be changed by a learner.
-select tests.refused($$update public.quizzes set title = 'hacked' where id = 't-all'$$, 'a learner cannot edit a quiz');
+select tests.blocked($$update public.quizzes set title = 'hacked' where id = 't-all'$$, 'a learner cannot edit a quiz');
 select tests.refused($$insert into public.quizzes (id, title, questions, published) values ('mine', 'x', '[]', true)$$, 'a learner cannot add a quiz');
-select tests.refused($$delete from public.quizzes where id = 't-all'$$, 'a learner cannot delete a quiz');
-select tests.refused($$update public.lessons set title = 'hacked'$$, 'a learner cannot edit a lesson');
+select tests.blocked($$delete from public.quizzes where id = 't-all'$$, 'a learner cannot delete a quiz');
+select tests.blocked($$update public.lessons set title = 'hacked'$$, 'a learner cannot edit a lesson');
 select tests.refused($$insert into public.learning_paths (id, title, published) values ('mine', 'x', true)$$, 'a learner cannot add a learning path');
-select tests.refused($$update public.project_templates set title = 'hacked'$$, 'a learner cannot edit a project template');
+select tests.blocked($$update public.project_templates set title = 'hacked'$$, 'a learner cannot edit a project template');
 select tests.refused($$insert into public.quiz_answer_keys (quiz_id, keys) values ('t-draft', '{}')$$, 'a learner cannot write an answer key');
 select tests.refused($$update public.quiz_answer_keys set keys = '{}'$$, 'a learner cannot change an answer key');
 select tests.refused($$select keys from public.quiz_answer_keys$$, 'a learner cannot read answer keys');

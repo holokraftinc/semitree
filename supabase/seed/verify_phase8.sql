@@ -14,8 +14,12 @@ select 'answer keys closed to visitors and learners',
 union all
 select 'content is read-only for learners',
   case when to_regclass('public.quizzes') is not null
-        and not has_table_privilege('authenticated', 'public.quizzes', 'update') and not has_table_privilege('authenticated', 'public.lessons', 'insert')
-       then 'OK' else 'CHECK: a client role can edit course content' end
+        and not exists (
+          select 1 from pg_policies
+           where schemaname = 'public' and tablename in ('quizzes', 'lessons', 'learning_paths', 'project_templates')
+             and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')
+             and coalesce(qual, '') || coalesce(with_check, '') not like '%is_admin%')
+       then 'OK' else 'CHECK: a learner can edit course content (only administrators may)' end
 union all
 select 'quiz grading function',
   case when to_regprocedure('public.submit_quiz_attempt(text,jsonb,integer)') is not null

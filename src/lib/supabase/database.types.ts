@@ -159,6 +159,7 @@ export type Database = {
           difficulty: string;
           published: boolean;
           content: Json;
+          visibility: Database["public"]["Enums"]["resource_visibility"];
         };
         Insert: {
           id: string;
@@ -167,6 +168,7 @@ export type Database = {
           difficulty?: string;
           published?: boolean;
           content?: Json;
+          visibility?: Database["public"]["Enums"]["resource_visibility"];
         };
         Update: {
           id?: string;
@@ -175,6 +177,7 @@ export type Database = {
           difficulty?: string;
           published?: boolean;
           content?: Json;
+          visibility?: Database["public"]["Enums"]["resource_visibility"];
         };
         Relationships: [];
       };
@@ -220,6 +223,7 @@ export type Database = {
           lab_model_id: string | null;
           sequence_number: number;
           published: boolean;
+          visibility: Database["public"]["Enums"]["resource_visibility"];
         };
         Insert: {
           id: string;
@@ -229,6 +233,7 @@ export type Database = {
           lab_model_id?: string | null;
           sequence_number?: number;
           published?: boolean;
+          visibility?: Database["public"]["Enums"]["resource_visibility"];
         };
         Update: {
           id?: string;
@@ -238,6 +243,7 @@ export type Database = {
           lab_model_id?: string | null;
           sequence_number?: number;
           published?: boolean;
+          visibility?: Database["public"]["Enums"]["resource_visibility"];
         };
         Relationships: [
           { foreignKeyName: "lessons_learning_path_id_fkey"; columns: ["learning_path_id"]; isOneToOne: false; referencedRelation: "learning_paths"; referencedColumns: ["id"] },
@@ -441,6 +447,7 @@ export type Database = {
           published: boolean;
           created_at: string;
           updated_at: string;
+          visibility: Database["public"]["Enums"]["resource_visibility"];
         };
         Insert: {
           id: string;
@@ -454,6 +461,7 @@ export type Database = {
           published?: boolean;
           created_at?: string;
           updated_at?: string;
+          visibility?: Database["public"]["Enums"]["resource_visibility"];
         };
         Update: {
           id?: string;
@@ -467,6 +475,7 @@ export type Database = {
           published?: boolean;
           created_at?: string;
           updated_at?: string;
+          visibility?: Database["public"]["Enums"]["resource_visibility"];
         };
         Relationships: [];
       };
@@ -534,6 +543,7 @@ export type Database = {
           time_limit_sec: number | null;
           questions: Json;
           published: boolean;
+          visibility: Database["public"]["Enums"]["resource_visibility"];
         };
         Insert: {
           id: string;
@@ -543,6 +553,7 @@ export type Database = {
           time_limit_sec?: number | null;
           questions?: Json;
           published?: boolean;
+          visibility?: Database["public"]["Enums"]["resource_visibility"];
         };
         Update: {
           id?: string;
@@ -552,6 +563,31 @@ export type Database = {
           time_limit_sec?: number | null;
           questions?: Json;
           published?: boolean;
+          visibility?: Database["public"]["Enums"]["resource_visibility"];
+        };
+        Relationships: [];
+      };
+      resource_access: {
+        Row: {
+          resource_kind: string;
+          resource_id: string;
+          visibility: Database["public"]["Enums"]["resource_visibility"];
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          resource_kind: string;
+          resource_id: string;
+          visibility: Database["public"]["Enums"]["resource_visibility"];
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          resource_kind?: string;
+          resource_id?: string;
+          visibility?: Database["public"]["Enums"]["resource_visibility"];
+          updated_by?: string | null;
+          updated_at?: string;
         };
         Relationships: [];
       };
@@ -689,15 +725,39 @@ export type Database = {
         };
         Relationships: [];
       };
+      user_roles: {
+        Row: {
+          user_id: string;
+          role: string;
+          granted_by: string | null;
+          granted_at: string;
+        };
+        Insert: {
+          user_id: string;
+          role: string;
+          granted_by?: string | null;
+          granted_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          role?: string;
+          granted_by?: string | null;
+          granted_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
+      can_read_visibility: { Args: { v: Database["public"]["Enums"]["resource_visibility"] }; Returns: boolean };
       create_exploration_share: { Args: { p_exploration_id: string; p_visibility?: Database["public"]["Enums"]["share_visibility"]; p_title?: string; p_description?: string }; Returns: Database["public"]["Tables"]["exploration_shares"]["Row"] };
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
       get_public_profile: { Args: { p_username: string }; Returns: { username: string | null; first_name: string | null; last_name: string | null; avatar_url: string | null; bio: string | null; user_type: Database["public"]["Enums"]["user_type"] | null; institution: string | null; company: string | null; job_title: string | null; experience_level: Database["public"]["Enums"]["experience_level"] | null; areas_of_interest: Json | null }[] };
       get_shared_exploration: { Args: { p_slug: string }; Returns: { share_slug: string | null; visibility: Database["public"]["Enums"]["share_visibility"] | null; title: string | null; description: string | null; shared_at: string | null; model_id: string | null; model_version: number | null; exploration_level: string | null; selected_component_id: string | null; snapshot: Json | null; thumbnail_url: string | null; author_username: string | null; author_name: string | null }[] };
+      is_admin: { Args: { uid?: string }; Returns: boolean };
       is_shared_thumbnail: { Args: { p_path: string }; Returns: boolean };
       list_public_explorations: { Args: { p_limit?: number; p_before?: string }; Returns: { share_slug: string | null; title: string | null; description: string | null; shared_at: string | null; model_id: string | null; thumbnail_url: string | null; author_username: string | null }[] };
+      my_access_level: { Args: Record<PropertyKey, never>; Returns: string };
       record_progress: { Args: { p_module_id: string; p_lesson_id: string; p_percentage: number }; Returns: Database["public"]["Tables"]["learning_progress"]["Row"] };
       revoke_exploration_share: { Args: { p_share_id: string }; Returns: undefined };
       submit_quiz_attempt: { Args: { p_quiz_id: string; p_answers: Json; p_seconds?: number }; Returns: Json };
@@ -709,6 +769,7 @@ export type Database = {
       profile_visibility: "private" | "members" | "public";
       progress_status: "not_started" | "in_progress" | "completed";
       resource_type: "category" | "learning_path" | "module" | "lesson" | "quiz" | "glossary_term" | "material" | "equipment" | "tool" | "lab" | "model" | "model_component" | "exploration" | "shared_exploration" | "project" | "industry_resource";
+      resource_visibility: "public" | "authenticated_only" | "admin_only";
       share_visibility: "unlisted" | "public";
       theme_preference: "system" | "light" | "dark";
       user_type: "student" | "educator" | "researcher" | "engineer" | "industry_professional" | "hobbyist" | "other" | "working_professional" | "entrepreneur" | "enthusiast";

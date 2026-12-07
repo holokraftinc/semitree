@@ -15,6 +15,10 @@ import { CATEGORIES, STRUCTURED_LESSONS, ALL_QUIZZES } from "../../src/lib/learn
 import { BUILD_PROJECTS } from "../../src/lib/projects/build-projects.ts";
 import { logicOutput, shuffled, type Question, type Quiz } from "../../src/lib/learn/quiz.ts";
 import { getModel } from "../../src/three/index.ts";
+import { PUBLIC_PROJECT_IDS, PUBLIC_QUIZ_IDS } from "../../src/lib/access/access-config.ts";
+
+/** Database visibility for a project or quiz, from the one access config (src/lib/access). */
+const vis = (publicIds: readonly string[], id: string) => (publicIds.includes(id) ? "'public'" : "'authenticated_only'");
 
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), "../../supabase/seed/course_content.sql");
 
@@ -117,8 +121,8 @@ for (const q of ALL_QUIZZES as Quiz[]) {
   const keys = Object.fromEntries(q.questions.map((x) => [x.id, answerKey(x)]));
   const diff = q.difficulty ?? "medium";
   lines.push(
-    `insert into public.quizzes (id, title, lesson_id, difficulty, time_limit_sec, questions, published) values (${str(q.id)}, ${str(q.title)}, ${str(lessonOfQuiz.get(q.id))}, ${str(diff)}, ${q.timeLimitSec ?? "null"}, ${lit(pub)}, true)` +
-      ` on conflict (id) do update set title = excluded.title, lesson_id = excluded.lesson_id, difficulty = excluded.difficulty, time_limit_sec = excluded.time_limit_sec, questions = excluded.questions, published = excluded.published;`,
+    `insert into public.quizzes (id, title, lesson_id, difficulty, time_limit_sec, questions, published, visibility) values (${str(q.id)}, ${str(q.title)}, ${str(lessonOfQuiz.get(q.id))}, ${str(diff)}, ${q.timeLimitSec ?? "null"}, ${lit(pub)}, true, ${vis(PUBLIC_QUIZ_IDS, q.id)})` +
+      ` on conflict (id) do update set title = excluded.title, lesson_id = excluded.lesson_id, difficulty = excluded.difficulty, time_limit_sec = excluded.time_limit_sec, questions = excluded.questions, published = excluded.published, visibility = excluded.visibility;`,
     `insert into public.quiz_answer_keys (quiz_id, keys) values (${str(q.id)}, ${lit(keys)}) on conflict (quiz_id) do update set keys = excluded.keys;`,
   );
 }
@@ -126,8 +130,8 @@ for (const q of ALL_QUIZZES as Quiz[]) {
 // Project templates (the final assessment stays out: it is graded in the browser workspace for now).
 for (const p of BUILD_PROJECTS) {
   lines.push(
-    `insert into public.project_templates (id, title, description, category, difficulty, prerequisites, instructions, default_configuration, published) values (${str(p.id)}, ${str(p.title)}, ${str(p.summary)}, ${str(p.category)}, ${str(p.level)}, ${lit(p.prerequisites)}, ${lit(p.steps)}, ${lit({ group: p.group, objective: p.objective, minutes: p.minutes, skills: p.skills, components: p.components, view3d: p.view3d ?? null, workspace: p.workspace ?? null, lessons: p.lessons })}, true)` +
-      ` on conflict (id) do update set title = excluded.title, description = excluded.description, category = excluded.category, difficulty = excluded.difficulty, prerequisites = excluded.prerequisites, instructions = excluded.instructions, default_configuration = excluded.default_configuration, published = excluded.published;`,
+    `insert into public.project_templates (id, title, description, category, difficulty, prerequisites, instructions, default_configuration, published, visibility) values (${str(p.id)}, ${str(p.title)}, ${str(p.summary)}, ${str(p.category)}, ${str(p.level)}, ${lit(p.prerequisites)}, ${lit(p.steps)}, ${lit({ group: p.group, objective: p.objective, minutes: p.minutes, skills: p.skills, components: p.components, view3d: p.view3d ?? null, workspace: p.workspace ?? null, lessons: p.lessons })}, true, ${vis(PUBLIC_PROJECT_IDS, p.id)})` +
+      ` on conflict (id) do update set title = excluded.title, description = excluded.description, category = excluded.category, difficulty = excluded.difficulty, prerequisites = excluded.prerequisites, instructions = excluded.instructions, default_configuration = excluded.default_configuration, published = excluded.published, visibility = excluded.visibility;`,
   );
 }
 lines.push("commit;", "");
