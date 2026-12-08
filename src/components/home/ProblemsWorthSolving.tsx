@@ -20,7 +20,7 @@ const AREAS = [
 
 export function ProblemsWorthSolving() {
   return (
-    <section aria-labelledby="problems-h" className="border-b border-border">
+    <section aria-labelledby="problems-h" className="border-b border-border bg-muted/20">
       <Container className="py-16 sm:py-20">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl">

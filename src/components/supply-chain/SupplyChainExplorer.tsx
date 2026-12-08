@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { MaybeLink } from "@/components/ui/MaybeLink";
 import type { StageView } from "@/lib/knowledge/supply-chain-explorer";
 import { cn } from "@/lib/utils/cn";
 
@@ -18,12 +19,14 @@ function Chips({ items }: { items: { name: string; href: string }[] }) {
     <ul className="flex flex-wrap gap-2">
       {items.map((it) => (
         <li key={it.href + it.name}>
-          <Link
+          {/* Company pages left with the Industry section: names render as plain chips. */}
+          <MaybeLink
             href={it.href}
             className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-sm font-medium transition-colors hover:border-brand/50 hover:text-brand"
+            plainClassName="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-sm font-medium"
           >
             {it.name}
-          </Link>
+          </MaybeLink>
         </li>
       ))}
     </ul>

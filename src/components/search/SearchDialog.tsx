@@ -16,9 +16,8 @@ import {
 } from "@/lib/search/types";
 
 /**
- * Global discovery search across the whole Semitree ecosystem — companies,
- * people, facilities, states, projects, investments, insights, supply-chain
- * stages, opportunities, learning topics, tools, and more. Opens from the header
+ * Global discovery search across Semitree — lessons, labs, projects, tools,
+ * concepts, supply-chain stages, research, opportunities and more. Opens from the header
  * button or ⌘K / Ctrl+K. The index is a static JSON file fetched on first open,
  * so no heavy data ships in the page bundle.
  */
@@ -26,7 +25,7 @@ import {
 // Module-level cache so the index is fetched at most once per session.
 let INDEX_CACHE: SearchDoc[] | null = null;
 
-const EXAMPLES = ["Tata", "OSAT", "Photolithography", "EUV", "Gujarat"];
+const EXAMPLES = ["FinFET", "OSAT", "Photolithography", "EUV", "Wafer"];
 const RECENT_KEY = "semitree:recent-searches";
 
 function loadRecent(): string[] {
@@ -204,7 +203,7 @@ export function SearchDialog() {
                 aria-expanded={results.length > 0}
                 aria-controls="search-listbox"
                 aria-label="Search the Semitree ecosystem"
-                placeholder="Search companies, technologies, states, insights…"
+                placeholder="Search lessons, labs, tools, technologies…"
                 className="h-14 w-full bg-transparent text-base text-foreground placeholder:text-muted-foreground focus:outline-none"
                 autoComplete="off"
                 spellCheck={false}
@@ -262,7 +261,7 @@ export function SearchDialog() {
                 <p className="mt-1 text-xs text-muted-foreground">Try browsing a section:</p>
                 <div className="mt-3 flex flex-wrap justify-center gap-2">
                   {[
-                    { label: "Companies", href: "/industry/companies" },
+                    { label: "Learn", href: "/semiconductors/learn" },
                     { label: "Technologies", href: "/explore" },
                     { label: "Supply chain", href: "/supply-chain" },
                     { label: "Insights", href: "/insights" },
@@ -302,7 +301,7 @@ export function SearchDialog() {
                   </div>
                 </div>
                 <p className="text-center text-[11px] text-muted-foreground">
-                  Searches across companies, people, states, projects, insights, supply-chain stages, opportunities, learning topics, and tools.
+                  Searches across lessons, labs, projects, tools, concepts, supply-chain stages, research and opportunities.
                 </p>
               </div>
             )}

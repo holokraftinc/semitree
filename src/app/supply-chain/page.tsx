@@ -13,7 +13,7 @@ import { pageMeta, jsonLdGraph, breadcrumbLd, SITE } from "@/lib/seo";
 export const metadata: Metadata = pageMeta({
   title: "Semiconductor Supply Chain Explorer",
   description:
-    "Walk the semiconductor supply chain from design to end markets. Tap any stage to see what it is, why it matters, its inputs and outputs, the technologies, equipment, materials, companies, Indian companies, and suppliers behind it — then follow the relationships into deeper discovery.",
+    "Walk the semiconductor supply chain from design to end markets. Tap any stage to see what it is, why it matters, its inputs and outputs, the technologies, equipment, materials and companies behind it — then follow the relationships into deeper discovery.",
   path: "/supply-chain",
 });
 
@@ -81,7 +81,7 @@ export default function SupplyChainPage() {
             <h2 id="relationship-h" className="text-xl font-semibold tracking-tight">Follow the relationships</h2>
             <p className="max-w-2xl text-muted-foreground">
               Every entity connects to the next. Walk one real chain — from a piece
-              of equipment all the way to the insight that explains why it matters.
+              of equipment to the process it runs and the material that process needs.
             </p>
           </div>
           <RelationshipChain steps={RELATIONSHIP_CHAIN} />
@@ -92,12 +92,12 @@ export default function SupplyChainPage() {
           See the{" "}
           <Link href="/manufacturing" className="font-medium text-brand hover:underline">Manufacturing Explorer</Link>{" "}
           for fab-level process detail, the{" "}
-          <Link href="/industry" className="font-medium text-brand hover:underline">industry directory &amp; maps</Link>{" "}
-          for the companies, and the{" "}
-          <Link href="/india" className="font-medium text-brand hover:underline">India ecosystem</Link>{" "}
-          for projects and investments. Following{" "}
-          <Link href="/events/semicon-india-2026" className="font-medium text-brand hover:underline">SEMICON India 2026</Link>
-          ? Its themes span this whole chain.
+          <Link href="/semiconductors/equipment" className="font-medium text-brand hover:underline">equipment</Link>{" "}
+          and{" "}
+          <Link href="/semiconductors/materials" className="font-medium text-brand hover:underline">materials</Link>{" "}
+          guides for what each stage uses, and{" "}
+          <Link href="/opportunities" className="font-medium text-brand hover:underline">Opportunities</Link>{" "}
+          for careers and problems worth solving.
         </section>
       </Container>
     </>

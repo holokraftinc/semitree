@@ -178,7 +178,6 @@ export function PowerDensityCalculator() {
       ]}
       relatedTools={[
         ...getRelatedSemiToolLinks("power-density"),
-        { label: "Explore semiconductor companies", href: "/industry" },
       ]}
     />
   );

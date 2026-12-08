@@ -207,14 +207,8 @@ export default function SemiconductorPackagingPage() {
           <Link href="/supply-chain" className="font-medium text-brand hover:underline">
             Supply chain →
           </Link>
-          <Link href="/industry" className="font-medium text-brand hover:underline">
-            Industry (OSAT & more) →
-          </Link>
           <Link href="/semiconductors/learn" className="font-medium text-brand hover:underline">
             Learn paths →
-          </Link>
-          <Link href="/events/semicon-india-2026" className="font-medium text-brand hover:underline">
-            SEMICON India 2026 →
           </Link>
         </div>
       </Card>

@@ -11,7 +11,7 @@ export function LearningHero() {
     { label: "Learn", text: "Short lessons that start from zero." },
     { label: "Explore", text: "3D labs you can rotate and take apart." },
     { label: "Build", text: "Hands-on projects, from first switch to adder." },
-    { label: "Discover India", text: "The companies, fabs and jobs near you." },
+    { label: "Test", text: "Quick quizzes, with every answer explained." },
   ];
   return (
     <section className="relative overflow-hidden border-b border-border">
@@ -30,7 +30,7 @@ export function LearningHero() {
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand">Semitree</p>
         <h1 className="mt-3 max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">Explore the World of Semiconductors.</h1>
         <p className="mt-6 max-w-2xl text-lg text-muted-foreground sm:text-xl">
-          Learn how chips work, experiment with semiconductor technology and discover India&rsquo;s growing semiconductor ecosystem.
+          Learn how chips work, experiment in interactive 3D labs and build hands-on semiconductor projects, one step at a time.
         </p>
         <div className="mt-9 flex flex-wrap gap-3">
           <ButtonLink href="/semiconductors/learn" size="lg" variant="primary">

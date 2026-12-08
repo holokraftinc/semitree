@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { visibleLink } from "@/lib/features";
 
 /**
  * Reusable "what else is related" rail. Every major page can eventually render
@@ -17,7 +18,10 @@ export interface RelatedGroup {
 }
 
 export function RelatedRail({ groups }: { groups: RelatedGroup[] }) {
-  const present = groups.filter((g) => g.links.length > 0);
+  // Links into hidden or retired sections (e.g. company pages) are dropped.
+  const present = groups
+    .map((g) => ({ ...g, links: g.links.filter(visibleLink) }))
+    .filter((g) => g.links.length > 0);
   if (present.length === 0) return null;
 
   return (

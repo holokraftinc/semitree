@@ -142,9 +142,6 @@ export default async function ProcessPage({
           <ButtonLink href={understandHref} variant="outline" size="sm">
             Understand {understand ? understand.label.toLowerCase() : "the concept"}
           </ButtonLink>
-          <ButtonLink href="/industry" variant="outline" size="sm">
-            Explore the industry
-          </ButtonLink>
           <ButtonLink href={calculateHref} variant="outline" size="sm">
             {firstTool ? `Calculate: ${firstTool.name}` : "Explore tools"}
           </ButtonLink>
@@ -243,8 +240,8 @@ export default async function ProcessPage({
                 </li>
               ))}
             </ul>
-            <Link href="/industry" className={linkClass}>
-              Explore the industry <span aria-hidden="true">→</span>
+            <Link href="/supply-chain" className={linkClass}>
+              See the supply chain <span aria-hidden="true">→</span>
             </Link>
           </div>
 

@@ -158,9 +158,6 @@ export default function OpportunitiesPage() {
             </li>
           ))}
         </ul>
-        <p className="text-xs text-muted-foreground">
-          See the <Link href="/suppliers" className={linkClass}>supplier directory</Link> for categories that are already covered.
-        </p>
       </section>
 
       {/* Market signals (reported) */}
@@ -180,7 +177,7 @@ export default function OpportunitiesPage() {
                 <span className="text-sm font-medium">{inv.label}</span>
                 <span className="flex items-center gap-3 text-sm">
                   <span className="font-semibold">{inv.amountText}</span>
-                  {st && <Link href={`/india/states/${st.slug}`} className="text-xs text-muted-foreground hover:text-brand">{st.name}</Link>}
+                  {st && <span className="text-xs text-muted-foreground">{st.name}</span>}
                 </span>
               </li>
             );
@@ -208,17 +205,13 @@ export default function OpportunitiesPage() {
       <SubmitCta />
 
       <p className="text-sm text-muted-foreground">
-        Grounded in the <Link href="/supply-chain" className={linkClass}>supply chain</Link>, the{" "}
-        <Link href="/industry/companies" className={linkClass}>company registry</Link>, the{" "}
+        Grounded in the <Link href="/supply-chain" className={linkClass}>supply chain</Link>, Semitree&apos;s company registry
         {INSIGHTS_ENABLED ? (
           <>
-            <Link href="/india" className={linkClass}>India ecosystem</Link>, and{" "}
-            <Link href="/insights" className={linkClass}>insights</Link>.
+            {" "}and <Link href="/insights" className={linkClass}>insights</Link>.
           </>
         ) : (
-          <>
-            <Link href="/india" className={linkClass}>India ecosystem</Link>.
-          </>
+          <>.</>
         )}
       </p>
     </Container>

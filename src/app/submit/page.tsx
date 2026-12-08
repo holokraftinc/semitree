@@ -38,7 +38,7 @@ export default function SubmitPage() {
       <nav aria-label="Keep exploring" className="border-t border-border pt-6 text-sm text-muted-foreground">
         Prefer to look around first? Head to{" "}
         <Link href="/explore" className="font-medium text-brand hover:underline">Explore</Link>, the{" "}
-        <Link href="/industry" className="font-medium text-brand hover:underline">Industry</Link> section, or{" "}
+        <Link href="/supply-chain" className="font-medium text-brand hover:underline">supply chain</Link>, or{" "}
         <Link href="/opportunities" className="font-medium text-brand hover:underline">see tracked opportunities</Link>.
       </nav>
     </Container>

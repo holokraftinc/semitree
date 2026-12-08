@@ -45,12 +45,6 @@ const ALL_OFFERINGS: { title: string; href: string; description: string }[] = [
     description:
       "News, explainers, articles, research and industry analysis — everything Semitree publishes, in one place.",
   },
-  {
-    title: "Industry",
-    href: "/industry",
-    description:
-      "A company directory and semiconductor maps to explore who does what, and where, across the industry.",
-  },
 ];
 
 const OFFERINGS = ALL_OFFERINGS.filter(visibleLink);

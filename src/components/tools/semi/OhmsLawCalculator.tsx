@@ -234,7 +234,6 @@ export function OhmsLawCalculator() {
       ]}
       relatedTools={[
         ...getRelatedSemiToolLinks("ohms-law"),
-        { label: "Explore semiconductor companies", href: "/industry" },
       ]}
     />
   );

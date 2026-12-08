@@ -1,28 +1,9 @@
-import type { Metadata } from "next";
-import { SectionHub } from "@/components/platform/SectionHub";
-import { getIaSection } from "@/lib/data/ia";
-import { pageMeta } from "@/lib/seo";
+import { RetiredSection, retiredMetadata } from "@/components/layout/RetiredSection";
 
-const section = getIaSection("companies")!;
-
-export const metadata: Metadata = pageMeta({
-  title: "Companies",
-  description:
-    "Discover the companies participating in India's semiconductor ecosystem — fabs, OSAT, design, equipment, materials, suppliers, testing, startups, and research organizations.",
-  path: "/companies",
-});
+// Removed 2026-12-08 with the Explore India and Industry sections: the old URL
+// forwards to the homepage (see components/layout/RetiredSection).
+export const metadata = retiredMetadata;
 
 export default function Page() {
-  return (
-    <SectionHub
-      section={section}
-      related={[
-      { title: "Related sections", links: [
-        { label: "Industry", href: "/industry" },
-        { label: "India", href: "/india" },
-        { label: "Supply chain", href: "/supply-chain" },
-      ] },
-    ]}
-    />
-  );
+  return <RetiredSection />;
 }

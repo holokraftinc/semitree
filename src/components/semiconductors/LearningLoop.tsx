@@ -108,11 +108,10 @@ export function LearningLoop({
               </a>
             </PathRow>
           )}
-          <PathRow label="Explore the industry">
+          <PathRow label="See the bigger picture">
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               <Link href="/semiconductors/ecosystem" className="font-medium text-brand hover:underline">Ecosystem →</Link>
               <Link href="/supply-chain" className="font-medium text-brand hover:underline">Supply chain →</Link>
-              <Link href="/industry" className="font-medium text-brand hover:underline">Industry →</Link>
             </div>
           </PathRow>
         </div>

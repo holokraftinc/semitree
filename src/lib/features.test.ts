@@ -14,10 +14,10 @@ describe("feature flags", () => {
     for (const href of ["/insights", "/insights/news", "/articles/x", "/blog", "/cms/news", "/newsletter", "/newsletter/issue-1"]) {
       expect(f.isHiddenHref(href)).toBe(true);
     }
-    for (const href of ["/", "/india", "/industry", "/insightsx", "/unsubscribe", undefined]) {
+    for (const href of ["/", "/opportunities", "/supply-chain", "/insightsx", "/unsubscribe", undefined]) {
       expect(f.isHiddenHref(href)).toBe(false);
     }
-    expect([{ href: "/india" }, { href: "/insights" }].filter(f.visibleLink)).toEqual([{ href: "/india" }]);
+    expect([{ href: "/opportunities" }, { href: "/insights" }].filter(f.visibleLink)).toEqual([{ href: "/opportunities" }]);
   });
 
   it("shows everything when both flags are on", async () => {
@@ -40,5 +40,16 @@ describe("feature flags", () => {
     expect(off.isHiddenHref("/laboratory")).toBe(false);
     const on = await load({ NEXT_PUBLIC_LAB_ENABLED: "true" });
     expect(on.isHiddenHref("/lab/engine")).toBe(false);
+  });
+
+  it("always hides the retired Explore India and Industry sections", async () => {
+    const f = await load({ NEXT_PUBLIC_INSIGHTS_ENABLED: "true", NEXT_PUBLIC_NEWSLETTER_ENABLED: "true", NEXT_PUBLIC_LAB_ENABLED: "true" });
+    for (const href of ["/india", "/india/", "/india/states/gujarat", "/india#projects-h", "/industry", "/industry/companies/tata-electronics", "/industry/map/india/?segment=osat", "/companies", "/suppliers#x", "/ecosystem", "/events/semicon-india-2026", "/semiconductors/testing/india"]) {
+      expect(f.isRetiredHref(href)).toBe(true);
+      expect(f.isHiddenHref(href)).toBe(true);
+    }
+    for (const href of ["/opportunities", "/opportunities/careers", "/projects/industry", "/projects/india-semiconductor-map", "/semiconductors/ecosystem", "/semiconductors/testing", "/supply-chain", "/indiana", "/semiconductors/learn/india-semiconductor-mission"]) {
+      expect(f.isHiddenHref(href)).toBe(false);
+    }
   });
 });

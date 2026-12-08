@@ -19,6 +19,7 @@ import {
 
 import { SEMI_TOOLS, SEMI_CATEGORY_LABELS } from "@/lib/data/semi-tools";
 import { SEMI_LESSONS } from "@/lib/knowledge/semi-lessons";
+import { isHiddenHref } from "@/lib/features";
 import { COMPANIES } from "@/lib/industry/companies";
 import { COMPANY_TYPE_LABELS, SITE_KIND_LABELS } from "@/lib/industry/types";
 import { SUPPLY_STAGES, SEGMENTS } from "@/lib/knowledge/supply-chain";
@@ -284,5 +285,7 @@ const SEARCH_SOURCES: SearchSource[] = [
 
 /** Build the flat index from all sources. */
 export function buildSearchIndex(): SearchDoc[] {
-  return SEARCH_SOURCES.flatMap((s) => s.load());
+  // Drop entries that point into hidden or retired sections (lib/features):
+  // e.g. company, state and supplier pages left with Explore India / Industry.
+  return SEARCH_SOURCES.flatMap((s) => s.load()).filter((d) => !isHiddenHref(d.href));
 }

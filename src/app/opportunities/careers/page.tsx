@@ -8,7 +8,6 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { CAREER_ROLES } from "@/lib/careers/roles";
 import { CATEGORIES, categoryHref, resolveLesson } from "@/lib/learn/curriculum";
 import { getBuildProject, projectHref } from "@/lib/projects/build-projects";
-import { SEGMENTS } from "@/lib/india/explorer";
 import { LAB_ENABLED } from "@/lib/features";
 import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
 
@@ -40,13 +39,10 @@ export default function CareersPage() {
           roles involve, and where to start learning for each one on Semitree.
         </p>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          These are general role descriptions, not job listings. Semitree shows no vacancies and no salaries. For openings, check the official careers pages of the companies in the{" "}
-          <Link href="/industry/companies" className="font-medium text-brand hover:underline">
-            company directory
-          </Link>{" "}
-          and the{" "}
-          <Link href="/india#projects-h" className="font-medium text-brand hover:underline">
-            projects being built in India
+          These are general role descriptions, not job listings. Semitree shows no vacancies and no salaries. For openings, check the official
+          careers pages of semiconductor companies, and see{" "}
+          <Link href="/opportunities/student" className="font-medium text-brand hover:underline">
+            student opportunities
           </Link>
           .
         </p>
@@ -133,16 +129,11 @@ export default function CareersPage() {
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Related industry segments</dt>
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Supply-chain stage</dt>
                   <dd className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
                     <Link href={`/supply-chain/${r.stage}`} className="font-medium text-brand hover:underline">
                       {r.stageLabel} stage →
                     </Link>
-                    {r.segments.map((id) => (
-                      <Link key={id} href={`/industry/map/india/?segment=${id}#explorer`} className="font-medium text-brand hover:underline">
-                        {SEGMENTS.find((x) => x.id === id)?.plural ?? id} in India →
-                      </Link>
-                    ))}
                   </dd>
                 </div>
               </dl>

@@ -62,7 +62,7 @@ const ALL_PERSONAS: Persona[] = [
     label: "Industry professional",
     blurb: "Track the ecosystem: companies, equipment, and news.",
     recommendations: [
-      { label: "Industry overview", href: "/industry", status: "live" },
+      { label: "Supply chain explorer", href: "/supply-chain", status: "live" },
       { label: "Directory", href: "/directory", status: "live" },
       { label: "Weekly newsletter", href: "/newsletter", status: "live" },
     ],
@@ -72,7 +72,7 @@ const ALL_PERSONAS: Persona[] = [
     label: "Founder",
     blurb: "Understand the landscape and where to plug in.",
     recommendations: [
-      { label: "Industry overview", href: "/industry", status: "live" },
+      { label: "Supply chain explorer", href: "/supply-chain", status: "live" },
       { label: "Company directory", href: "/directory", status: "live" },
       { label: "Newsletter", href: "/newsletter", status: "live" },
     ],
@@ -82,7 +82,7 @@ const ALL_PERSONAS: Persona[] = [
     label: "Investor",
     blurb: "Follow technologies, players, and research signals.",
     recommendations: [
-      { label: "Industry overview", href: "/industry", status: "live" },
+      { label: "Supply chain explorer", href: "/supply-chain", status: "live" },
       { label: "Research hub", href: "/research", status: "live" },
       { label: "Newsletter", href: "/newsletter", status: "live" },
     ],

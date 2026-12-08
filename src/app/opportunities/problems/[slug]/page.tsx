@@ -137,7 +137,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ slug: 
               <h3 className="text-sm font-semibold">Related companies</h3>
               <ul className="space-y-1.5">
                 {companies.map((c) => (
-                  <li key={c.slug}><Link href={`/industry/companies/${c.slug}`} className={linkClass}>{c.name} →</Link></li>
+                  <li key={c.slug}><span className="text-sm text-foreground">{c.name}</span></li>
                 ))}
               </ul>
             </div>

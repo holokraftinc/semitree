@@ -198,7 +198,6 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
             <ButtonLink href={firstTool ? `/semiconductors/tools/${firstTool.slug}` : "/semiconductors/tools"} variant="outline" size="sm">
               {firstTool ? `Try: ${firstTool.name}` : "Try the tools"}
             </ButtonLink>
-            <ButtonLink href="/industry/companies" variant="outline" size="sm">Explore companies</ButtonLink>
             <ButtonLink href="/newsletter" variant="primary" size="sm">Subscribe to the newsletter</ButtonLink>
           </div>
         </section>

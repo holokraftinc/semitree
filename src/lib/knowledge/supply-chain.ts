@@ -287,7 +287,7 @@ export const SUPPLY_STAGES: SupplyStage[] = [
       { label: "Packaging (process)", href: "/manufacturing/packaging" },
       { label: "Bonder / molding (equipment)" },
       { label: "Substrate & mold compound (materials)" },
-      { label: "OSAT (company)", href: "/industry/companies/ase" },
+      { label: "OSAT (company)" },
       { label: "End application", href: "/supply-chain/end-markets" },
     ],
   },

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { toolEcosystem } from "@/lib/data/tool-ecosystem";
+import { visibleLink } from "@/lib/features";
 
 /**
  * Server component: connects a tool outward into the ecosystem. Rendered on each
@@ -11,7 +12,9 @@ import { toolEcosystem } from "@/lib/data/tool-ecosystem";
 const linkClass =
   "inline-flex items-baseline gap-1 rounded-sm text-sm font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-function LinkGroup({ title, links }: { title: string; links: { label: string; href: string }[] }) {
+function LinkGroup({ title, links: all }: { title: string; links: { label: string; href: string }[] }) {
+  // Drops links into hidden or retired sections (e.g. company pages).
+  const links = all.filter(visibleLink);
   if (links.length === 0) return null;
   return (
     <div className="space-y-2">

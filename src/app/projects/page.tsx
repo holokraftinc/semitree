@@ -165,8 +165,7 @@ export default function ProjectsPage() {
 
       <p className="text-sm text-muted-foreground">
         These research projects feed the{" "}
-        <Link href="/india" className="font-medium text-brand hover:underline">India ecosystem</Link>,{" "}
-        <Link href="/supply-chain" className="font-medium text-brand hover:underline">supply chain</Link>, and{" "}
+        <Link href="/supply-chain" className="font-medium text-brand hover:underline">supply chain</Link> and{" "}
         <Link href="/opportunities" className="font-medium text-brand hover:underline">opportunities</Link>. Spot a gap?{" "}
         <Link href="/submit" className="font-medium text-brand hover:underline">Tell us →</Link>
       </p>

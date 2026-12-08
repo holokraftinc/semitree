@@ -4065,7 +4065,6 @@ export const SEMI_LESSONS: SemiLesson[] = [
       { label: "All equipment", href: "/semiconductors/equipment" },
       { label: "Test methods & measurements (next)", href: "/semiconductors/learn/test-methods" },
       { label: "The testing supply-chain stage", href: "/supply-chain/testing" },
-      { label: "Test & packaging companies", href: "/industry/companies" },
     ],
     example: "A high-pin-count processor at final test needs a handler, a socket on a load board with careful power delivery, temperature control, and parallel sites to keep cost per device down — a simple sensor may need far less.",
     commonMistakes: [

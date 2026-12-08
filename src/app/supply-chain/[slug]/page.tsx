@@ -177,12 +177,7 @@ export default async function StagePage({ params }: { params: Promise<{ slug: st
                   <ul className="flex flex-wrap gap-2">
                     {indianCompanies.map((c) => (
                       <li key={c.slug}>
-                        <Link
-                          href={`/industry/companies/${c.slug}`}
-                          className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-sm font-medium transition-colors hover:border-brand/50 hover:text-brand"
-                        >
-                          {c.name}
-                        </Link>
+                        <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-sm font-medium">{c.name}</span>
                       </li>
                     ))}
                   </ul>
@@ -198,12 +193,7 @@ export default async function StagePage({ params }: { params: Promise<{ slug: st
                   <ul className="flex flex-wrap gap-2">
                     {globalCompanies.map((c) => (
                       <li key={c.slug}>
-                        <Link
-                          href={`/industry/companies/${c.slug}`}
-                          className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-sm font-medium transition-colors hover:border-brand/50 hover:text-brand"
-                        >
-                          {c.name}
-                        </Link>
+                        <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-sm font-medium">{c.name}</span>
                       </li>
                     ))}
                   </ul>
@@ -213,16 +203,13 @@ export default async function StagePage({ params }: { params: Promise<{ slug: st
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              From Semitree&apos;s{" "}
-              <Link href="/industry/companies" className={linkClass}>directory</Link>{" "}
-              (a curated sample) — types:{" "}
+              From Semitree&apos;s company registry (a curated sample) — types:{" "}
               {stage.companyTypes.map((t) => COMPANY_TYPE_LABELS[t]).join(", ")}.
             </p>
           </>
         ) : (
           <p className="text-sm text-muted-foreground">
-            No companies of this type are in the directory yet.{" "}
-            <Link href="/industry/companies" className={linkClass}>Browse the directory →</Link>
+            No companies of this type are in the directory yet.
           </p>
         )}
       </section>
