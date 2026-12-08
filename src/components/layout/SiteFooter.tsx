@@ -8,7 +8,6 @@ const FOOTER_SECTIONS = [
     title: "Explore",
     links: [
       { href: "/explore", label: "Explore" },
-      { href: "/industry", label: "Industry" },
     ],
   },
   {
@@ -48,6 +47,7 @@ const FOOTER_SECTIONS = [
       { href: "/semiconductors/learn/journey", label: "How chips are made" },
       { href: "/semiconductors/glossary", label: "Glossary" },
       { href: "/concepts", label: "Concepts" },
+      { href: "/supply-chain", label: "Value chain" },
       { href: "/learn/microfluidics", label: "Microfluidics" },
     ],
   },
@@ -61,14 +61,15 @@ const FOOTER_SECTIONS = [
     ],
   },
   {
-    title: "India and industry",
+    // Was "India and industry" (Explore India, Industry, Company directory,
+    // Value chain, Suppliers, Opportunities) until those sections were removed
+    // on 2026-12-08. Value chain moved to Learn.
+    title: "Opportunities",
     links: [
-      { href: "/india", label: "Explore India" },
-      { href: "/industry", label: "Industry" },
-      { href: "/industry/companies", label: "Company directory" },
-      { href: "/supply-chain", label: "Value chain" },
-      { href: "/suppliers", label: "Suppliers" },
       { href: "/opportunities", label: "Opportunities" },
+      { href: "/opportunities/careers", label: "Careers and skills" },
+      { href: "/opportunities/student", label: "Student opportunities" },
+      { href: "/opportunities#problems-h", label: "Problems worth solving" },
     ],
   },
   {
@@ -99,8 +100,8 @@ export function SiteFooter() {
               Semi<span className="text-brand">tree</span>
             </Link>
             <p className="max-w-xs text-sm text-muted-foreground">
-              Learn how chips work, experiment in 3D labs and discover
-              India&rsquo;s semiconductor ecosystem.
+              Learn how chips work, experiment in 3D labs and build
+              hands-on semiconductor projects.
             </p>
           </div>
           {FOOTER_SECTIONS.map((section) => (

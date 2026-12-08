@@ -1,5 +1,7 @@
 # India ecosystem, careers and opportunities (Phase 11)
 
+> **2026-12-08:** the Explore India and Industry website sections were removed (see `docs/RETIRED_SECTIONS.md`). `/industry/map/india/` and the "In India" block of the lesson panel are gone, and `e2e:india` was retired. Careers, student opportunities, industry projects and the data in `src/lib/india` stay.
+
 Phase 11 joins the learning platform to the Indian semiconductor industry. Nothing existing was removed.
 
 ## Pages

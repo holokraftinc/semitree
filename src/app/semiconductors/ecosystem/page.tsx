@@ -24,7 +24,6 @@ const CHAIN: { label: string; href: string }[] = [
   { label: "Packaging", href: "/semiconductors/packaging" },
   { label: "Testing", href: "/semiconductors/equipment#testing" },
   { label: "Supply chain", href: "/supply-chain" },
-  { label: "Industry", href: "/industry" },
 ];
 
 const EQUIPMENT_CATEGORIES: { label: string; href: string }[] = [
@@ -196,11 +195,8 @@ export default function SemiconductorEcosystemPage() {
           </div>
         </Card>
         <p className="text-sm text-muted-foreground">
-          Which vendor supplies a given category — and how strong each one is —
-          lives in the{" "}
-          <Link href="/industry" className="font-medium text-brand hover:underline">industry section</Link>, not
-          in these learning pages. This page teaches the categories; it is not a
-          ranking of companies.
+          This page teaches the categories of equipment and who builds them; it
+          is not a ranking of vendors or a guide to which company supplies what.
         </p>
       </Section>
 
@@ -238,14 +234,13 @@ export default function SemiconductorEcosystemPage() {
         <DefGrid items={INDUSTRY_ROLES} />
         <Alert variant="info" title="On naming companies">
           Company capabilities change over time, and marketing claims are not
-          technical facts. Semitree keeps specific companies in the industry
-          directory (with context) rather than baking them into learning pages —
-          so a category here is never a stand-in for one vendor.
+          technical facts. Semitree&rsquo;s learning pages teach the categories
+          rather than naming vendors, so a category here is never a stand-in for
+          one company.
         </Alert>
         <div className="flex flex-wrap gap-4 text-sm">
-          <Link href="/industry" className="font-medium text-brand hover:underline">Industry →</Link>
-          <Link href="/industry/companies" className="font-medium text-brand hover:underline">Company directory →</Link>
-          <Link href="/industry/map" className="font-medium text-brand hover:underline">Global map →</Link>
+          <Link href="/supply-chain" className="font-medium text-brand hover:underline">Supply chain →</Link>
+          <Link href="/opportunities/careers" className="font-medium text-brand hover:underline">Careers and skills →</Link>
         </div>
       </Section>
 
@@ -265,10 +260,9 @@ export default function SemiconductorEcosystemPage() {
           Which specific facilities and projects are operating, and what they can
           do, changes over time. Semitree does not assert particular Indian
           manufacturing capabilities here — for current, official status, see the
-          India Semiconductor Mission and the India view in the industry section.
+          India Semiconductor Mission.
         </Alert>
         <div className="flex flex-wrap gap-4 text-sm">
-          <Link href="/industry/map/india" className="font-medium text-brand hover:underline">India map →</Link>
           <a
             href="https://www.ism.gov.in/"
             target="_blank"
@@ -290,7 +284,7 @@ export default function SemiconductorEcosystemPage() {
           <Link href="/semiconductors/materials" className="font-medium text-brand hover:underline">Materials →</Link>
           <Link href="/manufacturing" className="font-medium text-brand hover:underline">Manufacturing →</Link>
           <Link href="/supply-chain" className="font-medium text-brand hover:underline">Supply chain →</Link>
-          <Link href="/industry" className="font-medium text-brand hover:underline">Industry →</Link>
+          <Link href="/opportunities" className="font-medium text-brand hover:underline">Opportunities →</Link>
         </div>
       </Card>
     </Container>

@@ -183,7 +183,6 @@ export function DiePerWaferCalculator() {
       ]}
       relatedTools={[
         ...getRelatedSemiToolLinks("die-per-wafer"),
-        { label: "Explore semiconductor companies", href: "/industry" },
       ]}
     />
   );

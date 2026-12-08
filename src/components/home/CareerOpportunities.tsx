@@ -15,7 +15,7 @@ export function CareerOpportunities() {
       id="careers-h"
       eyebrow="Career and industry opportunities"
       title="Where this learning can take you"
-      lead="India is building fabs, packaging plants and design centres. Here is what some of the jobs involve, and which Semitree paths prepare you for them."
+      lead="Chips need designers, process engineers, packaging and test specialists. Here is what some of the jobs involve, and which Semitree paths prepare you for them."
       action={{ label: "All roles and skills", href: "/opportunities/careers" }}
     >
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

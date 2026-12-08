@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { CHECKED, indiaConnection } from "@/lib/india/chipConnections";
 
 /** "India" tab of the Inside a Chip info panel: verified activity in India for the selected part's segment. */
@@ -37,7 +36,7 @@ export function IndiaConnection({ modelId, componentId }: { modelId: string; com
       ))}
       {c.note && <p className="rounded-md border border-warning/40 bg-warning/10 p-2 leading-relaxed text-foreground/85">{c.note}</p>}
       <p className="text-[11px] text-muted-foreground">
-        Checked {CHECKED}. More on the <Link href="/india/" className="text-brand underline-offset-2 hover:underline">Explore India</Link> pages.
+        Checked {CHECKED}.
       </p>
     </div>
   );

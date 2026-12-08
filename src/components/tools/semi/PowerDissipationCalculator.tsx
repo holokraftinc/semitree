@@ -211,7 +211,6 @@ export function PowerDissipationCalculator() {
       ]}
       relatedTools={[
         ...getRelatedSemiToolLinks("power-dissipation"),
-        { label: "Explore semiconductor companies", href: "/industry" },
       ]}
     />
   );

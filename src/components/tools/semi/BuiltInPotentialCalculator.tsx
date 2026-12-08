@@ -192,7 +192,6 @@ export function BuiltInPotentialCalculator() {
       ]}
       relatedTools={[
         ...getRelatedSemiToolLinks("built-in-potential"),
-        { label: "Explore semiconductor companies", href: "/industry" },
       ]}
     />
   );

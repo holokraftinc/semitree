@@ -9,7 +9,6 @@ import { CATEGORIES as LEARN_CATEGORIES, ALL_QUIZZES, STRUCTURED_LESSONS } from 
 import { SEMI_TOOLS } from "@/lib/data/semi-tools";
 import { MFG_PROCESSES } from "@/lib/knowledge/manufacturing";
 import { FAB_MODULES } from "@/lib/labs/fabModules";
-import { COMPANIES } from "@/lib/industry/companies";
 import { SUPPLY_STAGES } from "@/lib/knowledge/supply-chain";
 import { RESEARCH_TOPICS } from "@/lib/research/registry";
 import { EQUIPMENT_TOPICS } from "@/lib/knowledge/equipment-topics";
@@ -17,7 +16,6 @@ import { MATERIAL_TOPICS } from "@/lib/knowledge/material-topics";
 import { ARTICLES } from "@/lib/content/articles";
 import { NEWSLETTER_ISSUES } from "@/lib/content/newsletter";
 import { CMS_TYPES } from "@/lib/wordpress/config";
-import { INDIA_STATES } from "@/lib/india/ecosystem";
 import { PROBLEMS } from "@/lib/opportunities/opportunities";
 import { PROJECTS } from "@/lib/projects/projects";
 import { BUILD_PROJECTS } from "@/lib/projects/build-projects";
@@ -43,21 +41,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/semiconductors/ecosystem", priority: 0.7 },
     { path: "/semiconductors/packaging", priority: 0.8 },
     { path: "/semiconductors/testing", priority: 0.8 },
-    { path: "/semiconductors/testing/india", priority: 0.7 },
     { path: "/manufacturing", priority: 0.9 },
     { path: "/supply-chain", priority: 0.9 },
     { path: "/tools", priority: 0.9 },
     { path: "/learn", priority: 0.9 },
     { path: "/learn/microfluidics", priority: 0.8 },
     { path: "/concepts", priority: 0.8 },
-    { path: "/industry", priority: 0.8 },
-    { path: "/industry/companies", priority: 0.8 },
-    { path: "/suppliers", priority: 0.8 },
-    { path: "/ecosystem", priority: 0.7 },
-    { path: "/industry/map", priority: 0.7 },
-    { path: "/industry/map/india", priority: 0.7 },
-    { path: "/companies", priority: 0.7 },
-    { path: "/india", priority: 0.9 },
     { path: "/opportunities", priority: 0.7 },
     { path: "/opportunities/careers", priority: 0.6 },
     { path: "/opportunities/student", priority: 0.6 },
@@ -73,8 +62,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...CMS_TYPES.map((t) => ({ path: `/insights/${t.key}`, priority: 0.5 })),
     { path: "/newsletter", priority: 0.5 },
     { path: "/hub", priority: 0.4 },
-    { path: "/events", priority: 0.5 },
-    { path: "/events/semicon-india-2026", priority: 0.7 },
   ];
 
   const dynamicPaths: { path: string; priority: number }[] = [
@@ -99,10 +86,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       path: `/manufacturing/${p.slug}`,
       priority: 0.7,
     })),
-    ...COMPANIES.map((c) => ({
-      path: `/industry/companies/${c.slug}`,
-      priority: 0.6,
-    })),
     ...SUPPLY_STAGES.map((s) => ({
       path: `/supply-chain/${s.slug}`,
       priority: 0.7,
@@ -121,11 +104,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     })),
     ...ARTICLES.map((a) => ({ path: `/articles/${a.slug}`, priority: 0.7 })),
     ...NEWSLETTER_ISSUES.map((i) => ({ path: `/newsletter/${i.slug}`, priority: 0.5 })),
-    ...INDIA_STATES.map((s) => ({ path: `/india/states/${s.slug}`, priority: 0.7 })),
     ...PROBLEMS.map((p) => ({ path: `/opportunities/problems/${p.slug}`, priority: 0.6 })),
     ...PROJECTS.map((p) => ({ path: `/projects/${p.slug}`, priority: 0.6 })),
     ...BUILD_PROJECTS.map((p) => ({ path: `/projects/build/${p.id}`, priority: 0.5 })),
   ];
+
+  // Retired sections (Explore India, Industry; see RETIRED_PREFIXES) are not
+  // listed above, and the isHiddenHref filter below drops any that slip in.
 
   // The site is served with `trailingSlash: true`, so canonical URLs (and the
   // pages themselves) end in a slash. Emit matching trailing-slash URLs so no

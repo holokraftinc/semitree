@@ -43,9 +43,34 @@ function matches(href: string, prefixes: string[]): boolean {
   );
 }
 
-/** True when `href` points at a section that is currently hidden. */
+/**
+ * Retired sections (2026-12-08): "Explore India" and "Industry" are no longer
+ * part of the website. Their old URLs (listed here) render a redirect to the
+ * homepage, are left out of the sitemap and search index, and every link that
+ * goes through visibleLink/isHiddenHref is dropped. Unlike the flags above this
+ * is not a toggle: the pages were removed. The data behind them (src/lib/india,
+ * src/lib/industry, src/lib/events) stays because Opportunities, Projects, the
+ * labs and the admin/database layer still use it.
+ */
+export const RETIRED_PREFIXES = [
+  "/india",
+  "/industry",
+  "/companies",
+  "/suppliers",
+  "/ecosystem",
+  "/events",
+  "/semiconductors/testing/india",
+];
+
+/** True when `href` points at a retired section (see RETIRED_PREFIXES). */
+export function isRetiredHref(href: string | undefined | null): boolean {
+  return !!href && matches(href, RETIRED_PREFIXES);
+}
+
+/** True when `href` points at a section that is currently hidden or retired. */
 export function isHiddenHref(href: string | undefined | null): boolean {
   if (!href) return false;
+  if (isRetiredHref(href)) return true;
   if (!INSIGHTS_ENABLED && matches(href, INSIGHTS_PREFIXES)) return true;
   if (!NEWSLETTER_ENABLED && matches(href, NEWSLETTER_PREFIXES)) return true;
   if (!LAB_ENABLED && matches(href, LAB_PREFIXES)) return true;

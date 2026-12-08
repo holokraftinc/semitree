@@ -183,15 +183,13 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
                   if (!co) return null;
                   return (
                     <li key={cslug}>
-                      <Link href={`/industry/companies/${cslug}`} className={linkClass}>{co.name} →</Link>
+                      <span className="text-sm text-foreground">{co.name}</span>
                     </li>
                   );
                 })}
               </ul>
             ) : (
-              <p className="text-sm text-muted-foreground">
-                <Link href="/industry/companies" className={linkClass}>Directory →</Link>
-              </p>
+              <p className="text-sm text-muted-foreground">None listed yet.</p>
             )}
           </div>
         </div>

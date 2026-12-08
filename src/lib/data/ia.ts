@@ -2,7 +2,7 @@ import { visibleLink } from "@/lib/features";
 
 /**
  * Semitree information architecture — the single source of truth for the new
- * "India's Semiconductor Ecosystem" section hierarchy.
+ * site section hierarchy (Learn, 3D Labs, Projects, Quizzes, Opportunities).
  *
  * This module declares the sections, their sub-items, and whether each item is
  * `available` (a real route today) or `coming-soon` (scaffolded for a later
@@ -52,11 +52,11 @@ const A = (label: string, href: string, description?: string): IaItem => ({ labe
 const SOON = (label: string, description?: string): IaItem => ({ label, description, status: "coming-soon" });
 
 /* ------------------------------------------------------------------ *
- * Previous primary sections (Explore, Industry, Companies, India, Supply
- * chain, Insights, Opportunities, Projects), used in the header until the
- * Phase 1 revamp (2026-12-05). Kept, not deleted: their landing pages
- * (/explore, /companies) still read their section from here through
- * getIaSection, and every link in them is still reachable from the new nav.
+ * Previous primary sections (Explore, Supply chain, Insights, Opportunities,
+ * Projects), used in the header until the Phase 1 revamp (2026-12-05). Kept,
+ * not deleted: /explore still reads its section from here through
+ * getIaSection. The Industry, Companies and India sections were removed on
+ * 2026-12-08 with the Explore India and Industry website sections.
  * ------------------------------------------------------------------ */
 
 const LEGACY_IA_SECTIONS: IaSection[] = [
@@ -101,116 +101,6 @@ const LEGACY_IA_SECTIONS: IaSection[] = [
           A("Manufacturing tools", "/semiconductors/tools?category=manufacturing"),
           A("Packaging tools", "/semiconductors/tools?category=packaging"),
           A("Device physics", "/semiconductors/tools?category=device-physics"),
-        ],
-      },
-    ],
-  },
-  {
-    key: "industry",
-    href: "/industry",
-    label: "Industry",
-    tagline: "Understand the industry structure.",
-    landing: "existing",
-    items: [
-      A("Value chain", "/supply-chain", "Design through end markets."),
-      A("Company directory", "/industry/companies", "Companies across the ecosystem."),
-      A("Ecosystem graph", "/ecosystem", "How every entity connects."),
-      A("Global map", "/industry/map", "The industry plotted by location."),
-      SOON("Fabs", "Wafer fabrication facilities."),
-      SOON("OSAT / ATMP", "Assembly, test, and packaging."),
-      SOON("Design & IP", "Fabless design houses and IP."),
-      SOON("Equipment", "Equipment makers."),
-      SOON("Materials", "Materials and consumables suppliers."),
-      SOON("Packaging", "Advanced packaging players."),
-      SOON("Testing", "Test houses and services."),
-      A("Suppliers", "/suppliers", "The broader supplier base."),
-      SOON("Startups", "Emerging companies."),
-      SOON("Electronics", "Downstream electronics."),
-    ],
-    menu: [
-      {
-        title: "Value chain",
-        items: [
-          A("Design", "/supply-chain/chip-design"),
-          A("EDA / IP", "/supply-chain/eda"),
-          A("Equipment", "/supply-chain/semiconductor-equipment"),
-          A("Materials", "/supply-chain/raw-materials"),
-          A("Fab", "/supply-chain/fab"),
-          A("Packaging", "/supply-chain/packaging"),
-          A("Testing", "/supply-chain/testing"),
-          A("Electronics", "/supply-chain/electronics"),
-        ],
-      },
-      {
-        title: "Industry",
-        items: [
-          A("Company directory", "/industry/companies"),
-          A("Ecosystem graph", "/ecosystem"),
-          A("Global map", "/industry/map"),
-          A("Suppliers", "/suppliers"),
-          SOON("Fabs"),
-          SOON("OSAT / ATMP"),
-          SOON("Startups"),
-        ],
-      },
-    ],
-  },
-  {
-    key: "companies",
-    href: "/companies",
-    label: "Companies",
-    tagline: "Discover the companies.",
-    landing: "scaffold",
-    items: [
-      A("Company directory", "/industry/companies", "Browse all companies."),
-      A("Supplier directory", "/suppliers", "Equipment, chemicals, wafers, materials, and the support base."),
-      A("Global map", "/industry/map", "Companies by location."),
-      SOON("Fabs", "Foundries and IDMs."),
-      SOON("OSAT / ATMP", "Assembly and test."),
-      SOON("Design companies", "Fabless and IP."),
-      SOON("Equipment companies", "Tooling vendors."),
-      SOON("Materials companies", "Materials suppliers."),
-      SOON("Startups", "Emerging companies."),
-      SOON("Research organizations", "Labs and institutes."),
-    ],
-  },
-  {
-    key: "india",
-    href: "/india",
-    label: "India",
-    tagline: "Understand India's ecosystem.",
-    landing: "existing",
-    items: [
-      A("India overview", "/india", "The ecosystem at a glance."),
-      A("India semiconductor map", "/industry/map/india", "Projects and companies across India."),
-      A("States", "/india#states-h", "Ecosystem by state."),
-      A("Projects", "/india#projects-h", "Announced fabs, ATMP, and facilities."),
-      A("Investments", "/india#investments-h", "Announced funding and incentives."),
-      A("Indian companies", "/industry/companies", "Companies operating in India."),
-      A("Suppliers", "/suppliers", "The supplier base."),
-      A("Talent", "/india#talent-h", "Research institutions and skills."),
-      SOON("Government & policy", "Schemes and policy tracker."),
-    ],
-    menu: [
-      {
-        title: "India",
-        items: [
-          A("India overview", "/india"),
-          A("Map", "/industry/map/india"),
-          A("Projects", "/india#projects-h"),
-          A("Investments", "/india#investments-h"),
-          A("Companies", "/industry/companies"),
-          A("Talent", "/india#talent-h"),
-        ],
-      },
-      {
-        title: "Top states",
-        items: [
-          A("Gujarat", "/india/states/gujarat"),
-          A("Karnataka", "/india/states/karnataka"),
-          A("Telangana", "/india/states/telangana"),
-          A("Tamil Nadu", "/india/states/tamil-nadu"),
-          A("Assam", "/india/states/assam"),
         ],
       },
     ],
@@ -276,8 +166,8 @@ const LEGACY_IA_SECTIONS: IaSection[] = [
 ];
 
 /* ------------------------------------------------------------------ *
- * Primary navigation (Phase 1 revamp, 2026-12-05): Home, Learn, 3D Labs,
- * Projects, Quizzes, Explore India, Industry, Opportunities. Sign in / the
+ * Primary navigation (Phase 1 revamp, 2026-12-05; Explore India and Industry
+ * removed 2026-12-08): Home, Learn, 3D Labs, Projects, Quizzes, Opportunities. Sign in / the
  * account menu sits on the right of the header (UserMenu).
  * ------------------------------------------------------------------ */
 
@@ -407,82 +297,6 @@ const ALL_IA_SECTIONS: IaSection[] = [
     items: [],
   },
   {
-    key: "india",
-    href: "/india",
-    label: "Explore India",
-    tagline: "Understand India's semiconductor ecosystem.",
-    landing: "existing",
-    items: [
-      A("India overview", "/india", "The ecosystem at a glance."),
-      A("India semiconductor map", "/industry/map/india", "Projects and companies across India."),
-      A("Projects and facilities", "/india#projects-h", "Announced fabs, ATMP and OSAT facilities."),
-    ],
-    menu: [
-      {
-        title: "India",
-        items: [
-          A("India overview", "/india"),
-          A("Semiconductor map", "/industry/map/india"),
-          A("Projects and facilities", "/india#projects-h"),
-          A("Investments", "/india#investments-h"),
-          A("Talent and institutes", "/india#talent-h"),
-          A("Indian companies", "/industry/companies"),
-        ],
-      },
-      {
-        title: "Top states",
-        items: [
-          A("Gujarat", "/india/states/gujarat"),
-          A("Karnataka", "/india/states/karnataka"),
-          A("Telangana", "/india/states/telangana"),
-          A("Tamil Nadu", "/india/states/tamil-nadu"),
-          A("Assam", "/india/states/assam"),
-        ],
-      },
-    ],
-  },
-  {
-    key: "industry",
-    href: "/industry",
-    label: "Industry",
-    tagline: "Understand the industry structure.",
-    landing: "existing",
-    items: [
-      A("Value chain", "/supply-chain", "Design through end markets."),
-      A("Company directory", "/industry/companies", "Companies across the ecosystem."),
-      A("Suppliers", "/suppliers", "The supplier base."),
-    ],
-    menu: [
-      {
-        title: "Value chain",
-        items: [
-          A("Supply chain explorer", "/supply-chain"),
-          A("Design", "/supply-chain/chip-design"),
-          A("EDA / IP", "/supply-chain/eda"),
-          A("Equipment", "/supply-chain/semiconductor-equipment"),
-          A("Materials", "/supply-chain/raw-materials"),
-          A("Fab", "/supply-chain/fab"),
-          A("Packaging", "/supply-chain/packaging"),
-          A("Testing", "/supply-chain/testing"),
-          A("Electronics", "/supply-chain/electronics"),
-        ],
-      },
-      {
-        title: "Companies and research",
-        items: [
-          A("Company directory", "/industry/companies"),
-          A("Supplier directory", "/suppliers"),
-          A("Ecosystem graph", "/ecosystem"),
-          A("Global map", "/industry/map"),
-          A("Semitree research projects", "/projects#research-h"),
-          SOON("Fabs"),
-          SOON("OSAT / ATMP"),
-          SOON("Startups"),
-        ],
-      },
-    ],
-  },
-  {
     key: "opportunities",
     href: "/opportunities",
     label: "Opportunities",
@@ -534,12 +348,12 @@ const visibleSection = (s: IaSection): IaSection => ({
   menu: s.menu?.map((g) => ({ ...g, items: g.items.filter(visibleLink) })),
 });
 
-/** Previous sections, filtered the same way (for /explore and /companies). */
+/** Previous sections, filtered the same way (for /explore). */
 export const LEGACY_SECTIONS: IaSection[] = LEGACY_IA_SECTIONS.filter(visibleLink).map(visibleSection);
 
 const BY_KEY = new Map(IA_SECTIONS.map((s) => [s.key, s]));
 const LEGACY_BY_KEY = new Map(LEGACY_SECTIONS.map((s) => [s.key, s]));
-/** A section by key: the current nav first, then the previous sections (explore, companies, supply-chain, insights). */
+/** A section by key: the current nav first, then the previous sections (explore, supply-chain, insights). */
 export function getIaSection(key: string): IaSection | undefined {
   return BY_KEY.get(key) ?? LEGACY_BY_KEY.get(key);
 }

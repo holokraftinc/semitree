@@ -205,7 +205,6 @@ export function WaferYieldCalculator() {
       ]}
       relatedTools={[
         ...getRelatedSemiToolLinks("wafer-yield"),
-        { label: "Explore semiconductor companies", href: "/industry" },
       ]}
     />
   );

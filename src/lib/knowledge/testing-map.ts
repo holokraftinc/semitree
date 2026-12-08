@@ -78,7 +78,6 @@ export const TESTING_PATHWAYS: Pathway[] = [
       { label: "Test equipment ecosystem", href: "/semiconductors/equipment" },
       { label: "Advanced packaging & chiplet testing", href: "/semiconductors/learn/advanced-testing" },
       { label: "Reliability & failure analysis", href: "/semiconductors/learn/test-yield-reliability" },
-      { label: "Test economics & India's ecosystem", href: "/india" },
     ],
   },
 ];
@@ -173,8 +172,6 @@ export const TESTING_GROUPS: TopicGroup[] = [
     blurb: "The companies, facilities, and ecosystem behind test.",
     topics: [
       { name: "Test supply chain", blurb: "Test houses, OSAT/ATMP, and equipment vendors.", href: "/supply-chain/testing", status: "available", difficulty: "Beginner" },
-      { name: "Test & packaging companies", blurb: "OSAT/ATMP and test-equipment companies.", href: "/industry/companies", status: "available", difficulty: "Beginner" },
-      { name: "Testing in India", blurb: "India's assembly-and-test ecosystem.", href: "/semiconductors/testing/india", status: "available", difficulty: "Beginner" },
       { name: "Careers & skills in testing", blurb: "Roles and skills in semiconductor test.", status: "planned", difficulty: "Beginner" },
     ],
   },
@@ -193,7 +190,6 @@ export const TESTING_RELATED: RelatedLink[] = [
   { label: "Equipment", href: "/semiconductors/equipment", note: "Probers, ATE, handlers, inspection." },
   { label: "Materials", href: "/semiconductors/materials", note: "Probe cards, sockets, substrates, interconnects." },
   { label: "Supply chain", href: "/supply-chain/testing", note: "The testing stage, end to end." },
-  { label: "Companies", href: "/industry/companies", note: "OSAT/ATMP and test-equipment companies." },
   { label: "Insights", href: "/insights", note: "News, explainers, and analysis." },
 ].filter(visibleLink);
 

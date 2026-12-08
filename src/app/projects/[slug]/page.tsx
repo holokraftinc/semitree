@@ -8,6 +8,7 @@ import { TrackView } from "@/components/analytics/TrackView";
 import { PROJECTS, getProject, PROJECT_STATUS_META, projectNeighbors } from "@/lib/projects/projects";
 import { PrevNext } from "@/components/platform/PrevNext";
 import { getCompany } from "@/lib/industry/companies";
+import { isHiddenHref } from "@/lib/features";
 import { getArticle } from "@/lib/content/articles";
 import { getProblem, PROBLEM_STATUS_META } from "@/lib/opportunities/opportunities";
 import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
@@ -90,11 +91,14 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
         </div>
         <h1 className="text-3xl font-bold tracking-tight">{p.title}</h1>
         <p className="max-w-2xl text-muted-foreground">{p.tagline}</p>
-        <div className="pt-1">
-          <Link href={p.primaryHref} className="inline-flex items-center rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            {p.primaryLabel} →
-          </Link>
-        </div>
+        {/* No button when the destination left the site (the India and Industry pages were removed 2026-12-08). */}
+        {!isHiddenHref(p.primaryHref) && (
+          <div className="pt-1">
+            <Link href={p.primaryHref} className="inline-flex items-center rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {p.primaryLabel} →
+            </Link>
+          </div>
+        )}
       </header>
 
       {/* Coverage stats — research-asset dashboard */}
@@ -156,7 +160,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
                 <h3 className="text-sm font-semibold">Related companies</h3>
                 <ul className="space-y-1.5">
                   {companies.map((c) => (
-                    <li key={c.slug}><Link href={`/industry/companies/${c.slug}`} className={linkClass}>{c.name} →</Link></li>
+                    <li key={c.slug}><span className="text-sm text-foreground">{c.name}</span></li>
                   ))}
                 </ul>
               </div>

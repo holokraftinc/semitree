@@ -36,13 +36,6 @@ export default function InsightsPage() {
           connects to the companies, technologies, and supply-chain stages behind
           it, so you can read the story and then explore the ecosystem around it.
         </p>
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          Featured:{" "}
-          <Link href="/events/semicon-india-2026" className="font-medium text-brand hover:underline">
-            Semitree&rsquo;s SEMICON India 2026 coverage &amp; learning hub
-          </Link>
-          .
-        </p>
       </div>
 
       {/* Featured + popular (editorial) */}

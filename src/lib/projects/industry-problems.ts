@@ -33,7 +33,7 @@ export const INDUSTRY_PROBLEMS: IndustryProblem[] = [
     projects: ["take-a-chip-apart", "finfet-vs-gaa"],
     labs: [{ label: "Wafer cross-section", href: "/labs/manufacturing/cross-section/" }, { label: "Inside a Chip", href: "/labs/inside-a-chip/" }],
     lessons: ["semi:silicon", "semi:deposition", "semi:metallization"],
-    industry: [{ label: "Materials in the supply chain", href: "/semiconductors/materials/" }, { label: "Material suppliers in India", href: "/industry/map/india/?segment=materials#explorer" }],
+    industry: [{ label: "Materials in the supply chain", href: "/semiconductors/materials/" }],
     roles: ["process-engineer", "supply-chain-professional"],
   },
   {
@@ -45,7 +45,6 @@ export const INDUSTRY_PROBLEMS: IndustryProblem[] = [
     labs: [{ label: "Manufacturing process explorer", href: "/labs/manufacturing/process/" }],
     lessons: ["learn:semiconductor-value-chain", "learn:chip-business-models", "learn:india-fabs-and-materials"],
     industry: [
-      { label: "Company directory", href: "/industry/companies/" },
       { label: "Supply chain stages", href: "/supply-chain/" },
       { label: "Supplier categories with no verified player yet", href: "/opportunities#gaps-h" },
     ],
@@ -59,7 +58,7 @@ export const INDUSTRY_PROBLEMS: IndustryProblem[] = [
     projects: ["manufacturing-flow"],
     labs: [{ label: "Manufacturing process explorer", href: "/labs/manufacturing/process/" }, { label: "Wafer Manufacturing Lab", href: "/labs/manufacturing/" }],
     lessons: ["equipment:lithography", "equipment:etching", "equipment:metrology", "equipment:inspection"],
-    industry: [{ label: "Semiconductor equipment", href: "/semiconductors/equipment/" }, { label: "Equipment companies in India", href: "/industry/map/india/?segment=equipment#explorer" }],
+    industry: [{ label: "Semiconductor equipment", href: "/semiconductors/equipment/" }],
     roles: ["equipment-engineer", "process-engineer"],
   },
   {
@@ -70,7 +69,7 @@ export const INDUSTRY_PROBLEMS: IndustryProblem[] = [
     projects: ["open-a-package"],
     labs: [{ label: "Chip Packaging Lab", href: "/lab/packaging/" }],
     lessons: ["semi:what-is-packaging", "semi:wire-bonding", "semi:flip-chip", "semi:advanced-packaging"],
-    industry: [{ label: "Packaging overview", href: "/semiconductors/packaging/" }, { label: "ATMP facilities in India", href: "/industry/map/india/?segment=atmp#explorer" }, { label: "OSAT in India", href: "/industry/map/india/?segment=osat#explorer" }],
+    industry: [{ label: "Packaging overview", href: "/semiconductors/packaging/" }],
     roles: ["packaging-engineer", "test-engineer"],
   },
   {

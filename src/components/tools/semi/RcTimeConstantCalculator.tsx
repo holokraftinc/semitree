@@ -172,7 +172,6 @@ export function RcTimeConstantCalculator() {
       ]}
       relatedTools={[
         ...getRelatedSemiToolLinks("rc-time-constant"),
-        { label: "Explore semiconductor companies", href: "/industry" },
       ]}
     />
   );

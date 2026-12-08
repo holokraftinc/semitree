@@ -186,7 +186,6 @@ export function JunctionTemperatureCalculator() {
       ]}
       relatedTools={[
         ...getRelatedSemiToolLinks("junction-temperature"),
-        { label: "Explore semiconductor companies", href: "/industry" },
       ]}
     />
   );
