@@ -4,7 +4,7 @@ import { Container } from "@/components/ui/Container";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { StudentOpportunities } from "@/components/opportunities/StudentOpportunities";
-import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
+import { pageMeta, jsonLdGraph } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Student opportunities in semiconductors",
@@ -18,12 +18,7 @@ export default function StudentOpportunitiesPage() {
     <Container className="space-y-8 py-10">
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Opportunities", path: "/opportunities" },
-            { name: "Student opportunities", path: "/opportunities/student" },
-          ]),
-        ])}
+          ])}
       />
       <div className="space-y-3">
         <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Opportunities", href: "/opportunities" }, { label: "Student opportunities" }]} />

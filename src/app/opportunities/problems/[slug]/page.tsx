@@ -14,7 +14,7 @@ import {
 } from "@/lib/opportunities/opportunities";
 import { getCompany } from "@/lib/industry/companies";
 import { getStage } from "@/lib/knowledge/supply-chain";
-import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
+import { pageMeta, jsonLdGraph } from "@/lib/seo";
 
 export const dynamicParams = false;
 
@@ -72,12 +72,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ slug: 
     <Container className="space-y-10 py-10">
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Opportunities", path: "/opportunities" },
-            { name: p.title, path: `/opportunities/problems/${p.slug}` },
-          ]),
-        ])}
+          ])}
       />
       <TrackView event="directory_clicked" payload={{ entry: p.slug, type: "problem" }} />
 

@@ -15,7 +15,7 @@ import {
   processNeighbors,
 } from "@/lib/knowledge/manufacturing";
 import { getSemiTool } from "@/lib/data/semi-tools";
-import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
+import { pageMeta, jsonLdGraph } from "@/lib/seo";
 
 export const dynamicParams = false;
 
@@ -92,13 +92,7 @@ export default async function ProcessPage({
     <Container className="space-y-10 py-10">
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Semiconductors", path: "/explore" },
-            { name: "Manufacturing", path: "/manufacturing" },
-            { name: process.name, path: `/manufacturing/${process.slug}` },
-          ]),
-        ])}
+          ])}
       />
       <TrackView
         event="manufacturing_process_opened"

@@ -8,7 +8,7 @@ import { pageMeta } from "@/lib/seo";
 import { LAB_ENABLED } from "@/lib/features";
 
 export const metadata: Metadata = pageMeta({
-  title: "Semiconductor glossary",
+  title: "Semiconductor Glossary – Key Terms Explained",
   description: "Searchable glossary of semiconductor terms, each with a simple and a technical explanation, related concepts, 3D models and sources.",
   path: "/semiconductors/glossary",
 });

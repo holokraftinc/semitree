@@ -9,10 +9,10 @@ import { CAREER_ROLES } from "@/lib/careers/roles";
 import { CATEGORIES, categoryHref, resolveLesson } from "@/lib/learn/curriculum";
 import { getBuildProject, projectHref } from "@/lib/projects/build-projects";
 import { LAB_ENABLED } from "@/lib/features";
-import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
+import { pageMeta, jsonLdGraph } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
-  title: "Careers and skills in semiconductors",
+  title: "Semiconductor Careers and Skills – Explore Career Paths",
   description:
     "What RTL design, verification, physical design, DFT, process, equipment, packaging, test and supply chain jobs in the semiconductor industry involve, the skills they use, and the Semitree learning paths and labs that prepare you for them.",
   path: "/opportunities/careers",
@@ -24,12 +24,7 @@ export default function CareersPage() {
     <Container className="space-y-10 py-10">
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Opportunities", path: "/opportunities" },
-            { name: "Careers and skills", path: "/opportunities/careers" },
-          ]),
-        ])}
+          ])}
       />
       <div className="space-y-3">
         <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Opportunities", href: "/opportunities" }, { label: "Careers and skills" }]} />

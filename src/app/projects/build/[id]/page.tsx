@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/Badge";
 import { ProjectWorkspace } from "@/components/projects/ProjectWorkspace";
 import { BUILD_PROJECTS, LEVEL_META, getBuildProject, projectHref } from "@/lib/projects/build-projects";
 import { categoryHref, getCategory } from "@/lib/learn/curriculum";
-import { pageMeta } from "@/lib/seo";
+import { jsonLdGraph, learningResourceLd, pageMeta } from "@/lib/seo";
+import { JsonLd } from "@/components/seo/JsonLd";
 
 export const dynamicParams = false;
 
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const p = getBuildProject(id);
   if (!p) return { title: "Project not found" };
-  return pageMeta({ title: `${p.title} · Project`, description: p.summary, path: projectHref(p.id).replace(/\/$/, "") });
+  return pageMeta({ title: `${p.title} – Semiconductor Project`, description: p.summary, path: projectHref(p.id) });
 }
 
 export default async function BuildProjectPage({ params }: { params: Promise<{ id: string }> }) {
@@ -29,6 +30,11 @@ export default async function BuildProjectPage({ params }: { params: Promise<{ i
   const category = getCategory(project.category);
   return (
     <Container className="space-y-6 py-10">
+      <JsonLd
+        data={jsonLdGraph([
+          learningResourceLd({ name: project.title, description: project.summary, path: projectHref(project.id), type: "project", level: LEVEL_META[project.level].label, teaches: category ? [category.title] : undefined }),
+        ])}
+      />
       <div className="space-y-3">
         <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Projects", href: "/projects" }, { label: project.title }]} />
         <div className="flex flex-wrap items-center gap-2">

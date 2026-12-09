@@ -8,7 +8,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { TrackView } from "@/components/analytics/TrackView";
 import { SUPPLY_STAGES } from "@/lib/knowledge/supply-chain";
 import { buildStageViews, RELATIONSHIP_CHAIN } from "@/lib/knowledge/supply-chain-explorer";
-import { pageMeta, jsonLdGraph, breadcrumbLd, SITE } from "@/lib/seo";
+import { pageMeta, jsonLdGraph, SITE } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Semiconductor Supply Chain Explorer",
@@ -40,11 +40,6 @@ export default function SupplyChainPage() {
         <Container className="py-14 sm:py-16">
           <JsonLd
             data={jsonLdGraph([
-              breadcrumbLd([
-                { name: "Home", path: "/" },
-                { name: "Semiconductors", path: "/explore" },
-                { name: "Supply chain", path: "/supply-chain" },
-              ]),
               itemListLd,
             ])}
           />

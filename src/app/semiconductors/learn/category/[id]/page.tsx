@@ -9,7 +9,8 @@ import { TypeBadges } from "@/components/learn/platform/parts";
 import { CATEGORIES, categoryCounts, categoryHref, getCategory, getQuiz, quizHref, resolveLesson } from "@/lib/learn/curriculum";
 import { LABS, labHref } from "@/lib/learn/labLaunch";
 import { LESSON_TYPES } from "@/lib/learn/types";
-import { pageMeta } from "@/lib/seo";
+import { courseLd, jsonLdGraph, pageMeta } from "@/lib/seo";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { LAB_ENABLED } from "@/lib/features";
 
 export const dynamicParams = false;
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const c = getCategory(id);
   if (!c) return { title: "Category not found" };
-  return pageMeta({ title: `${c.title} · Learn semiconductors`, description: c.summary, path: categoryHref(c.id).replace(/\/$/, "") });
+  return pageMeta({ title: `${c.title} – Learning Path`, description: c.summary, path: categoryHref(c.id) });
 }
 
 export default async function CategoryPage({ params }: { params: Promise<{ id: string }> }) {
@@ -33,8 +34,13 @@ export default async function CategoryPage({ params }: { params: Promise<{ id: s
   const i = CATEGORIES.indexOf(c);
   const prev = CATEGORIES[i - 1];
   const next = CATEGORIES[i + 1];
+  // The lessons listed on this page, in order (each only once).
+  const lessons = [...new Map(
+    c.paths.flatMap((p) => p.modules.flatMap((m) => m.items)).flatMap((it) => (it.type === "lesson" ? [resolveLesson(it.ref)] : [])).filter((l): l is NonNullable<typeof l> => !!l).map((l) => [l.href, { name: l.title, path: l.href }]),
+  ).values()];
   return (
     <Container className="space-y-8 py-10" data-testid="category-page">
+      <JsonLd data={jsonLdGraph([courseLd({ name: c.title, description: c.summary, path: categoryHref(c.id), lessons })])} />
       <div className="space-y-3">
         <Breadcrumbs
           items={[

@@ -15,7 +15,7 @@ export function PageBookmark() {
   const { status } = useAuth();
   const page = classifyPage(pathname ?? "/");
   if (!page || status === "disabled") return null;
-  const title = typeof document !== "undefined" ? document.title.replace(/ · Semitree$/, "") : page.id;
+  const title = typeof document !== "undefined" ? document.title.replace(/ (?:·|\|) Semitree$/, "") : page.id;
   return (
     <div className="border-b border-border bg-background" data-testid="page-bookmark-bar">
       <Container className="flex justify-end py-1.5">

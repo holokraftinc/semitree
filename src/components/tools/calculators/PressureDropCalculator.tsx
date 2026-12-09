@@ -101,7 +101,7 @@ export function PressureDropCalculator() {
           <Alert variant="info" title="Circular channel">
             This tool uses the circular-channel Hagen–Poiseuille equation. For a
             rectangular channel, use the{" "}
-            <a href="/tools/flow-resistance" className="font-medium text-brand hover:underline">
+            <a href="/tools/flow-resistance/" className="font-medium text-brand hover:underline">
               flow resistance
             </a>{" "}
             tool.

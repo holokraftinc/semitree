@@ -9,6 +9,18 @@ import { ProblemsWorthSolving } from "@/components/home/ProblemsWorthSolving";
 import { HomeInsights } from "@/components/home/HomeInsights";
 import { LearningFinalCta } from "@/components/home/LearningFinalCta";
 import { Container } from "@/components/ui/Container";
+import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { HOME_TITLE, OG_IMAGE, SITE, jsonLdGraph, organizationLd, webSiteLd } from "@/lib/seo";
+
+export const metadata: Metadata = {
+  // `absolute` skips the "| Semitree" template: the homepage title already leads with the name.
+  title: { absolute: HOME_TITLE },
+  description: SITE.description,
+  alternates: { canonical: "/" },
+  openGraph: { type: "website", siteName: SITE.name, locale: "en_US", url: "/", title: HOME_TITLE, description: SITE.description, images: [OG_IMAGE] },
+  twitter: { card: "summary_large_image", title: HOME_TITLE, description: SITE.description, images: [OG_IMAGE.url] },
+};
 
 /**
  * The Semitree homepage: a semiconductor learning platform with 3D labs and
@@ -25,6 +37,7 @@ import { Container } from "@/components/ui/Container";
 export default function HomePage() {
   return (
     <>
+      <JsonLd data={jsonLdGraph([webSiteLd(), organizationLd()])} />
       <LearningHero />
       <Container className="py-10 empty:hidden">
         <ContinueLearning />

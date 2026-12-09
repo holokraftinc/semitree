@@ -8,6 +8,8 @@ export const metadata: Metadata = pageMeta({
   title: "Unsubscribe",
   description: "Manage your Semitree newsletter subscription.",
   path: "/unsubscribe",
+  // A per-subscriber utility page: keep it out of search results.
+  noindex: true,
 });
 
 export default function UnsubscribePage() {

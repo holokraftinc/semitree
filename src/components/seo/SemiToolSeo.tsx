@@ -1,6 +1,6 @@
 import { getSemiTool } from "@/lib/data/semi-tools";
 import { JsonLd } from "./JsonLd";
-import { jsonLdGraph, breadcrumbLd, softwareApplicationLd } from "@/lib/seo";
+import { jsonLdGraph, softwareApplicationLd } from "@/lib/seo";
 
 /** BreadcrumbList + SoftwareApplication structured data for a semiconductor tool. */
 export function SemiToolSeo({ slug }: { slug: string }) {
@@ -10,12 +10,6 @@ export function SemiToolSeo({ slug }: { slug: string }) {
   return (
     <JsonLd
       data={jsonLdGraph([
-        breadcrumbLd([
-          { name: "Home", path: "/" },
-          { name: "Semiconductors", path: "/explore" },
-          { name: "Tools", path: "/semiconductors/tools" },
-          { name: tool.name, path },
-        ]),
         softwareApplicationLd({
           name: tool.name,
           description: tool.summary,

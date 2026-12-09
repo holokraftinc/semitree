@@ -9,11 +9,10 @@ import { ProjectStatus } from "@/components/projects/ProjectStatus";
 import { getCategory, categoryHref } from "@/lib/learn/curriculum";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
-import { JsonLd } from "@/components/seo/JsonLd";
-import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
+import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
-  title: "Projects",
+  title: "Semiconductor Projects for Engineering Students",
   description:
     "Hands-on semiconductor projects for beginners to advanced learners, done in Semitree's 3D labs and simulators, plus Semitree's own research projects: the India semiconductor map, company and supplier databases and more.",
   path: "/projects",
@@ -58,7 +57,6 @@ function ProjectCard({ p }: { p: BuildProject }) {
 export default function ProjectsPage() {
   return (
     <Container className="space-y-10 py-10">
-      <JsonLd data={jsonLdGraph([breadcrumbLd([{ name: "Home", path: "/" }, { name: "Projects", path: "/projects" }])])} />
       <div className="space-y-3">
         <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Projects" }]} />
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Projects</h1>

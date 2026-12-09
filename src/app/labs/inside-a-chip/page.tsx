@@ -5,7 +5,7 @@ import { pageMeta } from "@/lib/seo";
 import { ChipExplorerLoader } from "@/app/lab/chip/ChipExplorerLoader";
 
 export const metadata: Metadata = pageMeta({
-  title: "Inside a Chip: 3D lab",
+  title: "Inside a Chip – 3D Processor Lab",
   description:
     "See what is inside a processor in 3D: package, heat spreader, substrate, silicon die, wiring, a single transistor and its nanometre-thin gate dielectric, with a ten-step guided tour.",
   path: "/labs/inside-a-chip/",

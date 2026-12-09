@@ -11,7 +11,7 @@ import { getCompany } from "@/lib/industry/companies";
 import { isHiddenHref } from "@/lib/features";
 import { getArticle } from "@/lib/content/articles";
 import { getProblem, PROBLEM_STATUS_META } from "@/lib/opportunities/opportunities";
-import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
+import { pageMeta, jsonLdGraph } from "@/lib/seo";
 
 export const dynamicParams = false;
 
@@ -71,12 +71,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
     <Container className="space-y-10 py-10">
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Projects", path: "/projects" },
-            { name: p.title, path: `/projects/${p.slug}` },
-          ]),
-        ])}
+          ])}
       />
       <TrackView event="directory_clicked" payload={{ entry: p.slug, type: "project" }} />
 

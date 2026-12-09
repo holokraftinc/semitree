@@ -5,7 +5,7 @@ import { ProcessFlow } from "@/components/manufacturing/ProcessFlow";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { TrackView } from "@/components/analytics/TrackView";
 import { MFG_PROCESSES } from "@/lib/knowledge/manufacturing";
-import { pageMeta, jsonLdGraph, breadcrumbLd, SITE } from "@/lib/seo";
+import { pageMeta, jsonLdGraph, SITE } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Semiconductor Manufacturing Explorer",
@@ -39,11 +39,6 @@ export default function ManufacturingPage() {
     <Container className="space-y-10 py-10">
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Semiconductors", path: "/explore" },
-            { name: "Manufacturing", path: "/manufacturing" },
-          ]),
           itemListLd,
         ])}
       />

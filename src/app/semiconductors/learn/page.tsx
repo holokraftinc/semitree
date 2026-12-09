@@ -9,7 +9,7 @@ import { LAB_ENABLED } from "@/lib/features";
 import { CATEGORIES, categoryCounts, categoryHref, GLOSSARY, QUIZZES } from "@/lib/learn/curriculum";
 
 export const metadata: Metadata = pageMeta({
-  title: "Semiconductor learning paths",
+  title: "Semiconductor Learning Paths – Learn Chips from Zero",
   description:
     "Semiconductor learning in eleven categories, from fundamentals and materials to manufacturing, chip design, packaging and AI chips, with lessons that open interactive 3D labs.",
   path: "/semiconductors/learn",

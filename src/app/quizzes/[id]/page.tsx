@@ -6,7 +6,9 @@ import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { QuizRunner } from "@/components/quizzes/QuizRunner";
 import { DIFFICULTY_LABEL, KIND_LABEL, difficultyOf } from "@/lib/learn/quiz";
 import { ALL_QUIZZES, categoryHref, getAnyQuiz, getCategory, quizHref, sourcesFor } from "@/lib/learn/curriculum";
-import { pageMeta } from "@/lib/seo";
+import { jsonLdGraph, learningResourceLd, pageMeta } from "@/lib/seo";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { quizDescription } from "@/lib/seo-content";
 
 export const dynamicParams = false;
 
@@ -18,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const q = getAnyQuiz(id);
   if (!q) return { title: "Quiz not found" };
-  return pageMeta({ title: `${q.title} · Semiconductor quiz`, description: q.summary, path: quizHref(q.id).replace(/\/$/, "") });
+  return pageMeta({ title: `${q.title} – Semiconductor Quiz`, description: quizDescription(q), path: quizHref(q.id) });
 }
 
 export default async function QuizPage({ params }: { params: Promise<{ id: string }> }) {
@@ -29,6 +31,12 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
   const kinds = [...new Set(quiz.questions.map((q) => KIND_LABEL[q.kind]))];
   return (
     <Container size="prose" className="space-y-6 py-10">
+      {/* Describes the quiz only: no questions or answers go into structured data. */}
+      <JsonLd
+        data={jsonLdGraph([
+          learningResourceLd({ name: quiz.title, description: quiz.summary, path: quizHref(quiz.id), type: "quiz", level: DIFFICULTY_LABEL[difficultyOf(quiz)], teaches: category ? [category.title] : undefined }),
+        ])}
+      />
       <div className="space-y-3">
         <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Learn", href: "/learn" }, { label: "Quizzes", href: "/quizzes" }, { label: quiz.title }]} />
         <h1 className="text-3xl font-bold tracking-tight">{quiz.title}</h1>

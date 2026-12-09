@@ -8,9 +8,12 @@ import { SEMI_LESSONS, getSemiLesson } from "@/lib/knowledge/semi-lessons";
 import { STRUCTURED_LESSONS, getCategory, getStructuredLesson } from "@/lib/learn/curriculum";
 import { IndustryConnection } from "@/components/learn/IndustryConnection";
 import { StructuredLessonView } from "@/components/learn/platform/StructuredLessonView";
-import { pageMeta, jsonLdGraph, breadcrumbLd, learningResourceLd } from "@/lib/seo";
+import { pageMeta, jsonLdGraph, learningResourceLd } from "@/lib/seo";
 
 export const dynamicParams = false;
+
+/** Readable names of the semi-lesson learning paths (SemiLesson.pathId), for disambiguating titles. */
+const PATH_NAMES: Record<string, string> = { fundamentals: "Semiconductor Fundamentals", manufacturing: "Chip Manufacturing" };
 
 export function generateStaticParams() {
   // Existing lessons plus the learning-platform lessons in src/content/learn/lessons.
@@ -25,8 +28,13 @@ export async function generateMetadata({
   const { slug } = await params;
   const lesson = getSemiLesson(slug) ?? getStructuredLesson(slug);
   if (!lesson) return { title: "Lesson not found" };
+  // Two lessons can share a title (e.g. "Doping" in Fundamentals and in Manufacturing):
+  // name the learning path then, so every page title stays unique.
+  const sameTitle = [...SEMI_LESSONS, ...STRUCTURED_LESSONS].filter((l) => l.title === lesson.title);
+  const pathName = "pathId" in lesson ? PATH_NAMES[lesson.pathId] ?? lesson.pathId : undefined;
+  const title = sameTitle.length > 1 && pathName ? `${lesson.title} in ${pathName}` : lesson.title;
   return pageMeta({
-    title: `${lesson.title} · Semiconductors`,
+    title: `${title} – Semiconductor Lesson`,
     description: lesson.summary,
     path: `/semiconductors/learn/${slug}`,
   });
@@ -47,14 +55,7 @@ export default async function SemiLessonPage({
         <TrackView event="lesson_opened" payload={{ lesson: `learn:${slug}` }} />
         <JsonLd
           data={jsonLdGraph([
-            breadcrumbLd([
-              { name: "Home", path: "/" },
-              { name: "Learn", path: "/learn" },
-              { name: "Semiconductors", path: "/semiconductors/learn" },
-              ...(category ? [{ name: category.title, path: `/semiconductors/learn/category/${category.id}` }] : []),
-              { name: structured.title, path },
-            ]),
-            learningResourceLd({ name: structured.title, description: structured.summary, path, level: 0 }),
+            learningResourceLd({ name: structured.title, description: structured.summary, path, teaches: category ? [category.title] : undefined }),
           ])}
         />
         <StructuredLessonView lesson={structured} />
@@ -71,17 +72,10 @@ export default async function SemiLessonPage({
       <TrackView event="lesson_opened" payload={{ lesson: `semi:${slug}` }} />
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Learn", path: "/learn" },
-            { name: "Semiconductors", path: "/semiconductors/learn" },
-            { name: lesson.title, path },
-          ]),
           learningResourceLd({
             name: lesson.title,
             description: lesson.summary,
             path,
-            level: 0,
           }),
         ])}
       />
