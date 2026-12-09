@@ -17,7 +17,7 @@ import { getAuthor } from "@/lib/content/authors";
 import { CONTENT_TYPE_LABELS, readingTimeMinutes, type ArticleAnalysis } from "@/lib/content/types";
 import { getSemiTool } from "@/lib/data/semi-tools";
 import { RelatedRail, type RelatedGroup } from "@/components/platform/RelatedRail";
-import { articleMeta, jsonLdGraph, breadcrumbLd, articleLd } from "@/lib/seo";
+import { articleMeta, jsonLdGraph, articleLd } from "@/lib/seo";
 import { cn } from "@/lib/utils/cn";
 
 const ANALYSIS_FIELDS: { key: keyof ArticleAnalysis; label: string }[] = [
@@ -105,11 +105,6 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
     <Container className="py-10">
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Insights", path: "/insights" },
-            { name: article.title, path },
-          ]),
           articleLd({
             headline: article.title,
             description: article.excerpt,

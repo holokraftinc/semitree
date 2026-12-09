@@ -10,7 +10,8 @@ import { RESEARCH_TOPICS, getTopic } from "@/lib/research/registry";
 import { getProcess } from "@/lib/knowledge/manufacturing";
 import { getSemiTool } from "@/lib/data/semi-tools";
 import { getCompany } from "@/lib/industry/companies";
-import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
+import { researchTopicDescription } from "@/lib/seo-content";
+import { pageMeta, jsonLdGraph } from "@/lib/seo";
 
 export const dynamicParams = false;
 
@@ -27,8 +28,8 @@ export async function generateMetadata({
   const topic = getTopic(slug);
   if (!topic) return pageMeta({ title: "Research topic", description: "", path: "/research/topics" });
   return pageMeta({
-    title: `${topic.name} — Research`,
-    description: topic.summary,
+    title: `${topic.name} – Semiconductor Research Topic`,
+    description: researchTopicDescription(topic),
     path: `/research/topics/${topic.slug}`,
   });
 }
@@ -59,13 +60,7 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
     <Container className="space-y-10 py-10">
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Research", path: "/research" },
-            { name: "Topics", path: "/research/topics" },
-            { name: topic.name, path: `/research/topics/${topic.slug}` },
-          ]),
-        ])}
+          ])}
       />
       <TrackView event="research_topic_opened" payload={{ topic: topic.slug }} />
 

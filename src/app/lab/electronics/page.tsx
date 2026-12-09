@@ -8,8 +8,8 @@ import { LabCardGrid } from "@/components/lab/LabCardGrid";
 import { ELECTRONICS_LABS } from "@/components/lab/electronics/labs";
 
 export const metadata: Metadata = pageMeta({
-  title: "Electronics lab",
-  description: "Interactive transistor, logic and processor labs.",
+  title: "Electronics Labs – Transistors, Logic Gates and a CPU",
+  description: "Interactive electronics labs: switch a transistor, wire logic gates, build circuits and step a simple processor through its instructions.",
   path: "/lab/electronics/",
 });
 

@@ -4,7 +4,7 @@ import { Container } from "@/components/ui/Container";
 import { ConceptView } from "@/components/concepts/ConceptView";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { GLOSSARY, getConcept } from "@/lib/data/glossary";
-import { pageMeta, jsonLdGraph, breadcrumbLd, definedTermLd } from "@/lib/seo";
+import { pageMeta, jsonLdGraph, definedTermLd } from "@/lib/seo";
 
 export const dynamicParams = false;
 
@@ -21,7 +21,7 @@ export async function generateMetadata({
   const concept = getConcept(slug);
   if (!concept) return { title: "Concept not found" };
   return pageMeta({
-    title: `${concept.title} · Concepts`,
+    title: `${concept.title} – Microfluidics Concept`,
     description: concept.summary,
     path: `/concepts/${slug}`,
   });
@@ -41,11 +41,6 @@ export default async function ConceptPage({
     <Container className="py-10">
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Concepts", path: "/concepts" },
-            { name: concept.title, path },
-          ]),
           definedTermLd({
             name: concept.title,
             description: concept.summary,

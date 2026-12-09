@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LAB_ENABLED } from "@/lib/features";
-import { pageMeta } from "@/lib/seo";
+import { itemListLd, jsonLdGraph, pageMeta } from "@/lib/seo";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { Container } from "@/components/ui/Container";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { Section } from "@/components/ui/Section";
@@ -10,7 +11,7 @@ import { LabCardGrid } from "@/components/lab/LabCardGrid";
 import { FEATURED_LABS, MORE_LABS } from "@/components/lab/catalog";
 
 export const metadata: Metadata = pageMeta({
-  title: "3D Labs",
+  title: "Interactive 3D Semiconductor Labs – Explore Inside a Chip",
   description:
     "Interactive semiconductor labs: look inside a chip, compare transistors, follow a wafer through the fab, build logic gates and open a chip package in 3D.",
   path: "/lab/",
@@ -21,6 +22,7 @@ export default function LabPage() {
   if (!LAB_ENABLED) notFound();
   return (
     <Container className="space-y-12 py-10">
+      <JsonLd data={jsonLdGraph([itemListLd("Semitree 3D labs", [...FEATURED_LABS, ...MORE_LABS].map((l) => ({ name: l.title, path: l.href })))])} />
       <div className="space-y-3">
         <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "3D Labs" }]} />
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">3D Labs</p>

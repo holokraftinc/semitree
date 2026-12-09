@@ -7,6 +7,7 @@ import { QuizPlayer } from "@/components/learn/platform/QuizPlayer";
 import { KIND_LABEL } from "@/lib/learn/quiz";
 import { QUIZZES, categoryHref, getCategory, getQuiz, quizHref, sourcesFor } from "@/lib/learn/curriculum";
 import { pageMeta } from "@/lib/seo";
+import { quizDescription } from "@/lib/seo-content";
 
 export const dynamicParams = false;
 
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const q = getQuiz(id);
   if (!q) return { title: "Quiz not found" };
-  return pageMeta({ title: `${q.title} · Semiconductor quiz`, description: q.summary, path: quizHref(q.id).replace(/\/$/, "") });
+  return pageMeta({ title: `${q.title} – Semiconductor Quiz`, description: quizDescription(q), path: quizHref(q.id) });
 }
 
 export default async function QuizPage({ params }: { params: Promise<{ id: string }> }) {

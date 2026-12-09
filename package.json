@@ -15,6 +15,7 @@
     "test:watch": "vitest",
     "cheatsheet": "node scripts/generate-cheatsheet.mjs",
     "models:build": "tsx scripts/build-models.mts",
+    "seo:audit": "node scripts/seo/audit.mjs",
     "e2e:lab": "node scripts/e2e/lab-engine.e2e.cjs",
     "e2e:chip": "node scripts/e2e/lab-chip.e2e.cjs",
     "e2e:electronics": "node scripts/e2e/lab-electronics.e2e.cjs",

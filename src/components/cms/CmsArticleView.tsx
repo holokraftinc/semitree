@@ -19,7 +19,7 @@ function formatDate(iso: string): string {
 function applySeo(item: CmsArticle) {
   if (typeof document === "undefined") return;
   const seo = item.seo;
-  document.title = `${seo?.title || item.title} · Semitree`;
+  document.title = `${seo?.title || item.title} | Semitree`;
   const setMeta = (attr: "name" | "property", key: string, content: string) => {
     if (!content) return;
     let el = document.head.querySelector(`meta[${attr}="${key}"]`);

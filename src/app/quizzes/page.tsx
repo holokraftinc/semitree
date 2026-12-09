@@ -8,7 +8,7 @@ import { pageMeta } from "@/lib/seo";
 import { ACCOUNTS_ENABLED } from "@/lib/features";
 
 export const metadata: Metadata = pageMeta({
-  title: "Semiconductor quizzes",
+  title: "Semiconductor Quizzes – Test Your Knowledge",
   description: "Topic and module-end quizzes with multiple choice, true or false, matching, ordering, logic circuits, calculations and 3D questions. Choose a difficulty, take it timed or untimed and review your results.",
   path: "/quizzes",
 });

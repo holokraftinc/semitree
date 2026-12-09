@@ -9,7 +9,7 @@ import { getIaSection } from "@/lib/data/ia";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
-  title: "Explore",
+  title: "Explore Semiconductor Technology",
   description:
     "Understand the technology behind the semiconductor ecosystem — from fundamentals to manufacturing, packaging, equipment, materials and supply chains. Free, forever.",
   path: "/explore",

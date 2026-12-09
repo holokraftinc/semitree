@@ -12,8 +12,14 @@ export const SITE = {
   name: "Semitree",
   url: process.env.NEXT_PUBLIC_SITE_URL || "https://semitree.in",
   description:
-    "Semitree — a knowledge, tools, and research platform for the semiconductor industry. Learn the concepts, explore the technology, use the tools, and discover the industry. Includes a full microfluidics domain.",
+    "Learn semiconductors from the fundamentals to chip design. Explore interactive 3D semiconductor labs, understand transistors and chip manufacturing, and build hands-on projects with Semitree.",
 } as const;
+
+/** Homepage title (the root layout's default title; other pages use "<page> | Semitree"). */
+export const HOME_TITLE = "Semitree | Learn Semiconductors Through Interactive 3D Labs and Projects";
+
+/** Separator for the "<page> | Semitree" title template, shared by every layout. */
+export const TITLE_TEMPLATE = "%s | Semitree";
 
 export function absoluteUrl(path: string): string {
   return new URL(path, SITE.url).toString();
@@ -24,32 +30,63 @@ export function absoluteUrl(path: string): string {
  * branded PNG served at a real .png URL so link previews (LinkedIn, X, Slack)
  * always show an image with the correct content type on static hosting.
  */
-export const OG_IMAGE = absoluteUrl("/og.png");
+export const OG_IMAGE_PATH = "/og/semitree-learn-semiconductors-3d-labs.png";
+export const OG_IMAGE = {
+  url: absoluteUrl(OG_IMAGE_PATH),
+  width: 1200,
+  height: 630,
+  alt: "Semitree: learn semiconductors through interactive 3D labs and projects",
+  type: "image/png",
+} as const;
 
-/** Build per-page metadata with canonical + OpenGraph + Twitter. */
+/** Robots directive for pages that must stay out of search results but may be crawled. */
+export const NOINDEX: Metadata["robots"] = { index: false, follow: false, googleBot: { index: false, follow: false } };
+
+/**
+ * The canonical form of a site path: the site is exported with
+ * `trailingSlash: true`, so every page lives at a URL ending in "/". Query
+ * strings and fragments never belong in a canonical.
+ */
+export function canonicalPath(path: string): string {
+  const p = path.split("#")[0].split("?")[0] || "/";
+  if (p === "/" || p.endsWith("/") || /\.[a-z0-9]+$/i.test(p)) return p;
+  return `${p}/`;
+}
+
+/**
+ * Build per-page metadata with canonical + Open Graph + Twitter. `title` is the
+ * page part only; the layout template adds " | Semitree". Social titles get
+ * the full form so shares read well out of context.
+ */
 export function pageMeta({
   title,
   description,
   path,
+  noindex = false,
 }: {
   title: string;
   description: string;
   path: string;
+  /** Keep this page out of search results (it stays crawlable so Google can read the noindex). */
+  noindex?: boolean;
 }): Metadata {
+  const url = canonicalPath(path);
+  const socialTitle = title.endsWith(SITE.name) ? title : `${title} | ${SITE.name}`;
   return {
     title,
     description,
-    alternates: { canonical: path },
+    alternates: { canonical: url },
+    ...(noindex ? { robots: NOINDEX } : {}),
     openGraph: {
       type: "website",
       siteName: SITE.name,
       locale: "en_US",
-      url: path,
-      title,
+      url,
+      title: socialTitle,
       description,
       images: [OG_IMAGE],
     },
-    twitter: { card: "summary_large_image", title, description, images: [OG_IMAGE] },
+    twitter: { card: "summary_large_image", title: socialTitle, description, images: [OG_IMAGE.url] },
   };
 }
 
@@ -62,16 +99,25 @@ export function jsonLdGraph(nodes: LdNode[]): LdNode {
   return { "@context": "https://schema.org", "@graph": nodes };
 }
 
-export function breadcrumbLd(items: { name: string; path: string }[]): LdNode {
+/**
+ * BreadcrumbList. Every crumb but the last needs a path; the last one (the
+ * current page) may leave it out, as Google allows.
+ */
+export function breadcrumbLd(items: { name: string; path?: string }[]): LdNode {
   return {
     "@type": "BreadcrumbList",
     itemListElement: items.map((item, i) => ({
       "@type": "ListItem",
       position: i + 1,
       name: item.name,
-      item: absoluteUrl(item.path),
+      ...(item.path ? { item: absoluteUrl(canonicalPath(item.path)) } : {}),
     })),
   };
+}
+
+/** Publisher/provider reference used by content nodes (a full node, so each page stands alone). */
+export function publisherRef(): LdNode {
+  return { "@type": "Organization", name: SITE.name, url: SITE.url };
 }
 
 /** Stable @id anchors so the WebSite and Organization nodes link to each other. */
@@ -102,6 +148,8 @@ export function organizationLd(): LdNode {
     "@id": ORG_ID,
     name: SITE.name,
     url: SITE.url,
+    // public/semitree-logo.png: the site icon (src/app/icon.svg) rendered at 512 px.
+    logo: absoluteUrl("/semitree-logo.png"),
     description: SITE.description,
   };
 }
@@ -192,16 +240,52 @@ export function learningResourceLd(lesson: {
   name: string;
   description: string;
   path: string;
-  level: number;
+  /** Numeric level (rendered "Level n") or a label such as "Beginner". */
+  level?: number | string;
+  /** schema.org learningResourceType, e.g. "lesson", "quiz", "interactive simulation", "project". */
+  type?: string;
+  /** Topics the resource teaches (visible on the page). */
+  teaches?: string[];
 }): LdNode {
+  const level = lesson.level === undefined ? undefined : typeof lesson.level === "number" ? `Level ${lesson.level}` : lesson.level;
   return {
     "@type": "LearningResource",
     name: lesson.name,
     description: lesson.description,
-    url: absoluteUrl(lesson.path),
-    learningResourceType: "lesson",
-    educationalLevel: `Level ${lesson.level}`,
+    url: absoluteUrl(canonicalPath(lesson.path)),
+    learningResourceType: lesson.type ?? "lesson",
+    ...(level ? { educationalLevel: level } : {}),
+    ...(lesson.teaches && lesson.teaches.length ? { teaches: lesson.teaches } : {}),
+    inLanguage: "en",
     isAccessibleForFree: true,
+    publisher: publisherRef(),
+  };
+}
+
+/**
+ * Course node for a learning path: an ordered, self-paced set of free lessons
+ * that Semitree provides. Only name, description, provider and the lessons it
+ * is made of are stated; no dates, prices, instructors, ratings or durations.
+ */
+export function courseLd(course: { name: string; description: string; path: string; lessons: { name: string; path: string }[] }): LdNode {
+  return {
+    "@type": "Course",
+    name: course.name,
+    description: course.description,
+    url: absoluteUrl(canonicalPath(course.path)),
+    provider: publisherRef(),
+    inLanguage: "en",
+    isAccessibleForFree: true,
+    hasPart: course.lessons.map((l) => ({ "@type": "LearningResource", name: l.name, url: absoluteUrl(canonicalPath(l.path)) })),
+  };
+}
+
+/** An ordered list of links (hub pages: lab list, quiz list, project list). */
+export function itemListLd(name: string, items: { name: string; path: string }[]): LdNode {
+  return {
+    "@type": "ItemList",
+    name,
+    itemListElement: items.map((it, i) => ({ "@type": "ListItem", position: i + 1, name: it.name, url: absoluteUrl(canonicalPath(it.path)) })),
   };
 }
 
@@ -223,15 +307,16 @@ export function articleMeta({
   authors?: string[];
   tags?: string[];
 }): Metadata {
+  const url = canonicalPath(path);
   return {
     title,
     description,
-    alternates: { canonical: path },
+    alternates: { canonical: url },
     openGraph: {
       type: "article",
       siteName: SITE.name,
       locale: "en_US",
-      url: path,
+      url,
       title,
       description,
       publishedTime,
@@ -240,7 +325,7 @@ export function articleMeta({
       tags,
       images: [OG_IMAGE],
     },
-    twitter: { card: "summary_large_image", title, description, images: [OG_IMAGE] },
+    twitter: { card: "summary_large_image", title, description, images: [OG_IMAGE.url] },
   };
 }
 

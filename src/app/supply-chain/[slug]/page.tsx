@@ -20,7 +20,7 @@ import { COMPANY_TYPE_LABELS } from "@/lib/industry/types";
 import { getProcess } from "@/lib/knowledge/manufacturing";
 import { getSemiTool } from "@/lib/data/semi-tools";
 import { publishedArticles } from "@/lib/content/articles";
-import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
+import { pageMeta, jsonLdGraph } from "@/lib/seo";
 
 export const dynamicParams = false;
 
@@ -90,13 +90,7 @@ export default async function StagePage({ params }: { params: Promise<{ slug: st
     <Container className="space-y-10 py-10">
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Semiconductors", path: "/explore" },
-            { name: "Supply chain", path: "/supply-chain" },
-            { name: stage.name, path: `/supply-chain/${stage.slug}` },
-          ]),
-        ])}
+          ])}
       />
       <TrackView event="supply_chain_stage_opened" payload={{ stage: stage.slug }} />
 

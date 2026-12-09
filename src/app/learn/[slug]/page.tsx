@@ -5,7 +5,7 @@ import { LessonView } from "@/components/learn/LessonView";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { TrackView } from "@/components/analytics/TrackView";
 import { LESSONS, getLesson } from "@/lib/data/lessons";
-import { pageMeta, jsonLdGraph, breadcrumbLd, learningResourceLd } from "@/lib/seo";
+import { pageMeta, jsonLdGraph, learningResourceLd } from "@/lib/seo";
 
 export const dynamicParams = false;
 
@@ -22,7 +22,7 @@ export async function generateMetadata({
   const lesson = getLesson(slug);
   if (!lesson) return { title: "Lesson not found" };
   return pageMeta({
-    title: `${lesson.title} · Learn`,
+    title: `${lesson.title} – Microfluidics Lesson`,
     description: lesson.summary,
     path: `/learn/${slug}`,
   });
@@ -46,12 +46,6 @@ export default async function LessonPage({
       />
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Learn", path: "/learn" },
-            { name: "Microfluidics", path: "/learn/microfluidics" },
-            { name: lesson.title, path },
-          ]),
           learningResourceLd({
             name: lesson.title,
             description: lesson.summary,

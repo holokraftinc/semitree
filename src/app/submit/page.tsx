@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
-import { JsonLd } from "@/components/seo/JsonLd";
 import { IndustryProblemForm } from "@/components/submit/IndustryProblemForm";
-import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
+import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Submit an industry problem",
@@ -16,7 +15,6 @@ export const metadata: Metadata = pageMeta({
 export default function SubmitPage() {
   return (
     <Container className="space-y-10 py-10">
-      <JsonLd data={jsonLdGraph([breadcrumbLd([{ name: "Home", path: "/" }, { name: "Submit an industry problem", path: "/submit" }])])} />
       <div className="space-y-3">
         <Breadcrumbs
           items={[

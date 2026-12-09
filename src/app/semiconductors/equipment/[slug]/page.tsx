@@ -6,7 +6,7 @@ import {
   getEquipmentTopic,
 } from "@/lib/knowledge/equipment-topics";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { pageMeta, jsonLdGraph, breadcrumbLd, definedTermLd } from "@/lib/seo";
+import { pageMeta, jsonLdGraph, definedTermLd } from "@/lib/seo";
 
 export const dynamicParams = false;
 
@@ -23,7 +23,7 @@ export async function generateMetadata({
   const topic = getEquipmentTopic(slug);
   if (!topic) return { title: "Equipment not found" };
   return pageMeta({
-    title: `${topic.title} · Equipment`,
+    title: `${topic.title} – Semiconductor Equipment`,
     description: topic.summary,
     path: `/semiconductors/equipment/${slug}`,
   });
@@ -42,12 +42,6 @@ export default async function EquipmentTopicPage({
     <>
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Explore", path: "/explore" },
-            { name: "Equipment", path: "/semiconductors/equipment" },
-            { name: topic.title, path },
-          ]),
           definedTermLd({
             name: topic.title,
             description: topic.quickAnswer ?? topic.summary,

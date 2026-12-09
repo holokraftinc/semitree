@@ -11,7 +11,7 @@ import {
   resourcesByType,
 } from "@/lib/research/registry";
 import { RESOURCE_TYPE_LABELS, type ResourceType } from "@/lib/research/types";
-import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
+import { pageMeta, jsonLdGraph } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Research hub",
@@ -73,11 +73,7 @@ export default function ResearchPage() {
     <Container className="space-y-12 py-10">
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Research", path: "/research" },
-          ]),
-        ])}
+          ])}
       />
       <TrackView event="research_hub_opened" payload={{}} />
 

@@ -10,7 +10,7 @@ import { getBuildProject, projectHref } from "@/lib/projects/build-projects";
 import { resolveLesson } from "@/lib/learn/curriculum";
 import { CAREER_ROLES } from "@/lib/careers/roles";
 import { LAB_ENABLED } from "@/lib/features";
-import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
+import { pageMeta, jsonLdGraph } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Projects linked to real industry problems",
@@ -26,12 +26,7 @@ export default function IndustryProjectsPage() {
     <Container className="space-y-8 py-10">
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Projects", path: "/projects" },
-            { name: "Industry problems", path: "/projects/industry" },
-          ]),
-        ])}
+          ])}
       />
       <div className="space-y-3">
         <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Projects", href: "/projects" }, { label: "Industry problems" }]} />

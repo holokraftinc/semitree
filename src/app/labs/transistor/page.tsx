@@ -5,7 +5,7 @@ import { pageMeta } from "@/lib/seo";
 import { TransistorExplorerLoader } from "@/app/lab/electronics/Loaders";
 
 export const metadata: Metadata = pageMeta({
-  title: "Transistor explorer",
+  title: "Transistor Explorer – MOSFET, FinFET and GAA in 3D",
   description: "Planar MOSFET, FinFET, gate-all-around nanowire and nanosheet transistors in 3D: rotate, isolate, explode and inspect source, drain, gate, channel, gate dielectric, substrate and contacts.",
   path: "/labs/transistor/",
 });

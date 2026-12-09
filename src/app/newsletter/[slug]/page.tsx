@@ -12,7 +12,7 @@ import { NEWSLETTER_ISSUES, getIssue } from "@/lib/content/newsletter";
 import { getArticle } from "@/lib/content/articles";
 import { getSemiTool } from "@/lib/data/semi-tools";
 import { getTopic } from "@/lib/research/registry";
-import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
+import { pageMeta, jsonLdGraph } from "@/lib/seo";
 
 export const dynamicParams = false;
 
@@ -55,12 +55,7 @@ export default async function IssuePage({ params }: { params: Promise<{ slug: st
     <Container className="py-10">
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Newsletter", path: "/newsletter" },
-            { name: `Issue #${issue.number}`, path: `/newsletter/${issue.slug}` },
-          ]),
-        ])}
+          ])}
       />
       <TrackView event="newsletter_issue_opened" payload={{ issue: issue.slug }} />
 

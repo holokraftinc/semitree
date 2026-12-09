@@ -13,7 +13,7 @@ import {
 } from "@/lib/knowledge/materials-map";
 import { getSemiLesson } from "@/lib/knowledge/semi-lessons";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
+import { pageMeta, jsonLdGraph } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Semiconductor materials — what chips are built from",
@@ -45,12 +45,7 @@ export default function SemiconductorMaterialsPage() {
     <Container className="space-y-10 py-10">
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Explore", path: "/explore" },
-            { name: "Materials", path: "/semiconductors/materials" },
-          ]),
-        ])}
+          ])}
       />
       <div className="space-y-3">
         <Breadcrumbs

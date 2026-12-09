@@ -1,126 +1,30 @@
-import { isHiddenHref, LAB_ENABLED } from "@/lib/features";
 import type { MetadataRoute } from "next";
 import { SITE } from "@/lib/seo";
-import { TOOLS } from "@/lib/data/tools";
-import { LESSONS } from "@/lib/data/lessons";
-import { GLOSSARY } from "@/lib/data/glossary";
-import { SEMI_LESSONS } from "@/lib/knowledge/semi-lessons";
-import { CATEGORIES as LEARN_CATEGORIES, ALL_QUIZZES, STRUCTURED_LESSONS } from "@/lib/learn/curriculum";
-import { SEMI_TOOLS } from "@/lib/data/semi-tools";
-import { MFG_PROCESSES } from "@/lib/knowledge/manufacturing";
-import { FAB_MODULES } from "@/lib/labs/fabModules";
-import { SUPPLY_STAGES } from "@/lib/knowledge/supply-chain";
-import { RESEARCH_TOPICS } from "@/lib/research/registry";
-import { EQUIPMENT_TOPICS } from "@/lib/knowledge/equipment-topics";
-import { MATERIAL_TOPICS } from "@/lib/knowledge/material-topics";
-import { ARTICLES } from "@/lib/content/articles";
-import { NEWSLETTER_ISSUES } from "@/lib/content/newsletter";
-import { CMS_TYPES } from "@/lib/wordpress/config";
-import { PROBLEMS } from "@/lib/opportunities/opportunities";
-import { PROJECTS } from "@/lib/projects/projects";
-import { BUILD_PROJECTS } from "@/lib/projects/build-projects";
+import { sitemapRoutes } from "@/lib/seo-sitemap/routes";
+import { lastModifiedFromGit } from "@/lib/seo-sitemap/lastmod";
 
-// Required for `output: "export"` — emit a static sitemap.xml.
+// Required for `output: "export"`: emit a static /sitemap.xml at build time.
 export const dynamic = "force-static";
 
 /**
- * Sitemap of all indexable routes. The design-preview route (/tools/preview) is
- * intentionally omitted (it duplicates a real tool and is noindex).
+ * https://semitree.in/sitemap.xml: every public page meant for Google's index
+ * (the list and its rules live in src/lib/seo-sitemap/routes.ts).
+ *
+ * lastmod is a real date: an article's own updated date, or else the last git
+ * commit that touched the page's source files. Without git history it is left
+ * out rather than guessed. changefreq is not emitted (Google ignores it).
+ *
+ * One file holds up to 50,000 URLs; Semitree has a few hundred. The unit test
+ * (routes.test.ts) fails at 45,000 so there is time to split into a sitemap
+ * index (Next's generateSitemaps) before the limit is reached.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const staticPaths: { path: string; priority: number }[] = [
-    { path: "/", priority: 1 },
-    { path: "/about", priority: 0.6 },
-    { path: "/explore", priority: 0.9 },
-    { path: "/semiconductors/learn", priority: 0.9 },
-    { path: "/semiconductors/tools", priority: 0.9 },
-    { path: "/semiconductors/concepts", priority: 0.8 },
-    { path: "/semiconductors/design", priority: 0.8 },
-    { path: "/semiconductors/equipment", priority: 0.8 },
-    { path: "/semiconductors/materials", priority: 0.8 },
-    { path: "/semiconductors/ecosystem", priority: 0.7 },
-    { path: "/semiconductors/packaging", priority: 0.8 },
-    { path: "/semiconductors/testing", priority: 0.8 },
-    { path: "/manufacturing", priority: 0.9 },
-    { path: "/supply-chain", priority: 0.9 },
-    { path: "/tools", priority: 0.9 },
-    { path: "/learn", priority: 0.9 },
-    { path: "/learn/microfluidics", priority: 0.8 },
-    { path: "/concepts", priority: 0.8 },
-    { path: "/opportunities", priority: 0.7 },
-    { path: "/opportunities/careers", priority: 0.6 },
-    { path: "/opportunities/student", priority: 0.6 },
-    { path: "/projects/industry", priority: 0.5 },
-    ...(LAB_ENABLED ? [{ path: "/lab", priority: 0.8 }, { path: "/labs/inside-a-chip", priority: 0.8 }, { path: "/lab/electronics", priority: 0.6 }, ...["transistor", "transistor-simulator", "logic-gates", "circuit-builder", "cpu"].map((l) => ({ path: `/labs/${l}`, priority: 0.7 })), { path: "/labs/manufacturing", priority: 0.8 }, ...["wafer", "process", "cross-section", ...FAB_MODULES.map((m) => m.id)].map((l) => ({ path: `/labs/manufacturing/${l}`, priority: 0.6 }))] : []),
-    { path: "/projects", priority: 0.7 },
-    { path: "/submit", priority: 0.4 },
-    { path: "/research", priority: 0.7 },
-    { path: "/research/topics", priority: 0.7 },
-    { path: "/resources", priority: 0.6 },
-    { path: "/directory", priority: 0.6 },
-    { path: "/insights", priority: 0.7 },
-    ...CMS_TYPES.map((t) => ({ path: `/insights/${t.key}`, priority: 0.5 })),
-    { path: "/newsletter", priority: 0.5 },
-    { path: "/hub", priority: 0.4 },
-  ];
-
-  const dynamicPaths: { path: string; priority: number }[] = [
-    ...TOOLS.map((t) => ({ path: `/tools/${t.slug}`, priority: 0.8 })),
-    ...LESSONS.map((l) => ({ path: `/learn/${l.slug}`, priority: 0.7 })),
-    ...GLOSSARY.map((c) => ({ path: `/concepts/${c.slug}`, priority: 0.6 })),
-    ...SEMI_LESSONS.map((l) => ({
-      path: `/semiconductors/learn/${l.slug}`,
-      priority: 0.7,
-    })),
-    // Learning platform (src/content/learn).
-    ...STRUCTURED_LESSONS.map((l) => ({ path: `/semiconductors/learn/${l.slug}`, priority: 0.7 })),
-    ...LEARN_CATEGORIES.map((c) => ({ path: `/semiconductors/learn/category/${c.id}`, priority: 0.7 })),
-    { path: "/quizzes", priority: 0.6 },
-    ...ALL_QUIZZES.map((q) => ({ path: `/quizzes/${q.id}`, priority: 0.4 })),
-    { path: "/semiconductors/glossary", priority: 0.7 },
-    ...SEMI_TOOLS.map((t) => ({
-      path: `/semiconductors/tools/${t.slug}`,
-      priority: 0.8,
-    })),
-    ...MFG_PROCESSES.map((p) => ({
-      path: `/manufacturing/${p.slug}`,
-      priority: 0.7,
-    })),
-    ...SUPPLY_STAGES.map((s) => ({
-      path: `/supply-chain/${s.slug}`,
-      priority: 0.7,
-    })),
-    ...RESEARCH_TOPICS.map((t) => ({
-      path: `/research/topics/${t.slug}`,
-      priority: 0.6,
-    })),
-    ...EQUIPMENT_TOPICS.map((t) => ({
-      path: `/semiconductors/equipment/${t.slug}`,
-      priority: 0.7,
-    })),
-    ...MATERIAL_TOPICS.map((t) => ({
-      path: `/semiconductors/materials/${t.slug}`,
-      priority: 0.7,
-    })),
-    ...ARTICLES.map((a) => ({ path: `/articles/${a.slug}`, priority: 0.7 })),
-    ...NEWSLETTER_ISSUES.map((i) => ({ path: `/newsletter/${i.slug}`, priority: 0.5 })),
-    ...PROBLEMS.map((p) => ({ path: `/opportunities/problems/${p.slug}`, priority: 0.6 })),
-    ...PROJECTS.map((p) => ({ path: `/projects/${p.slug}`, priority: 0.6 })),
-    ...BUILD_PROJECTS.map((p) => ({ path: `/projects/build/${p.id}`, priority: 0.5 })),
-  ];
-
-  // Retired sections (Explore India, Industry; see RETIRED_PREFIXES) are not
-  // listed above, and the isHiddenHref filter below drops any that slip in.
-
-  // The site is served with `trailingSlash: true`, so canonical URLs (and the
-  // pages themselves) end in a slash. Emit matching trailing-slash URLs so no
-  // sitemap entry is a redirect or a duplicate of its canonical form.
-  const withTrailingSlash = (p: string) =>
-    p === "/" || p.endsWith("/") ? p : `${p}/`;
-
-  return [...staticPaths, ...dynamicPaths].filter((p) => !isHiddenHref(p.path)).map(({ path, priority }) => ({
-    url: new URL(withTrailingSlash(path), SITE.url).toString(),
-    changeFrequency: "monthly",
-    priority,
-  }));
+  return sitemapRoutes().map((r) => {
+    const lastModified = r.contentDate ?? lastModifiedFromGit(r.sources);
+    return {
+      url: new URL(r.path, SITE.url).toString(),
+      ...(lastModified ? { lastModified } : {}),
+      priority: r.priority,
+    };
+  });
 }

@@ -11,7 +11,7 @@ import {
   TESTING_GROUPS,
   TESTING_RELATED,
 } from "@/lib/knowledge/testing-map";
-import { pageMeta, jsonLdGraph, breadcrumbLd } from "@/lib/seo";
+import { pageMeta, jsonLdGraph } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Semiconductor Testing",
@@ -28,12 +28,7 @@ export default function TestingPage() {
     <Container className="space-y-14 py-10">
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Explore", path: "/explore" },
-            { name: "Testing", path: "/semiconductors/testing" },
-          ]),
-        ])}
+          ])}
       />
 
       {/* Hero */}

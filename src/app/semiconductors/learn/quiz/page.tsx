@@ -9,7 +9,7 @@ import { pageMeta } from "@/lib/seo";
 import { ACCOUNTS_ENABLED } from "@/lib/features";
 
 export const metadata: Metadata = pageMeta({
-  title: "Semiconductor quizzes",
+  title: "Sample Semiconductor Quizzes by Topic",
   description: "Sample quizzes for each learning category: multiple choice, true or false, process ordering, and finding parts in cross-sections and 3D models.",
   path: "/semiconductors/learn/quiz",
 });

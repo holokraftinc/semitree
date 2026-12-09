@@ -6,7 +6,7 @@ import {
   getMaterialTopic,
 } from "@/lib/knowledge/material-topics";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { pageMeta, jsonLdGraph, breadcrumbLd, definedTermLd } from "@/lib/seo";
+import { pageMeta, jsonLdGraph, definedTermLd } from "@/lib/seo";
 
 export const dynamicParams = false;
 
@@ -23,7 +23,7 @@ export async function generateMetadata({
   const topic = getMaterialTopic(slug);
   if (!topic) return { title: "Material not found" };
   return pageMeta({
-    title: `${topic.title} · Materials`,
+    title: `${topic.title} – Semiconductor Materials`,
     description: topic.summary,
     path: `/semiconductors/materials/${slug}`,
   });
@@ -42,12 +42,6 @@ export default async function MaterialTopicPage({
     <>
       <JsonLd
         data={jsonLdGraph([
-          breadcrumbLd([
-            { name: "Home", path: "/" },
-            { name: "Explore", path: "/explore" },
-            { name: "Materials", path: "/semiconductors/materials" },
-            { name: topic.title, path },
-          ]),
           definedTermLd({
             name: topic.title,
             description: topic.quickAnswer ?? topic.summary,
