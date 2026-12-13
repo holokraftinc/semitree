@@ -9,11 +9,9 @@ import type {
   Subcategory,
 } from "./types";
 import { SEMICONDUCTORS } from "./semiconductors";
-import { MICROFLUIDICS } from "./microfluidics";
 
 export const KNOWLEDGE: Record<KnowledgeDomainId, KnowledgeBase> = {
   semiconductors: SEMICONDUCTORS,
-  microfluidics: MICROFLUIDICS,
 };
 
 export function getKnowledge(domainId: KnowledgeDomainId): KnowledgeBase {

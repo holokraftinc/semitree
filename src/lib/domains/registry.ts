@@ -7,23 +7,9 @@
  */
 import type { Domain, DomainId } from "./types";
 
+// The Microfluidics domain (root-mounted at /learn/microfluidics, /tools,
+// /concepts, /resources) was removed on 2026-12-13 (docs/MICROFLUIDICS_REMOVAL.md).
 export const DOMAINS: Domain[] = [
-  {
-    id: "microfluidics",
-    name: "Microfluidics",
-    slug: "microfluidics",
-    tagline:
-      "Learn microfluidics and design your chip in the same place — free.",
-    status: "live",
-    // Served at the site root today; existing routes are unchanged.
-    rootMounted: true,
-    sections: [
-      { key: "learn", label: "Learn", status: "live", href: "/learn/microfluidics", description: "Zero-to-competent curriculum." },
-      { key: "tools", label: "Tools", status: "live", href: "/tools", description: "Calculators & design utilities." },
-      { key: "concepts", label: "Concepts", status: "live", href: "/concepts", description: "Searchable glossary." },
-      { key: "resources", label: "Resources", status: "live", href: "/resources", description: "Curated references & downloads." },
-    ],
-  },
   {
     id: "semiconductors",
     name: "Semiconductor Industry",
@@ -61,13 +47,13 @@ export function getLiveDomains(): Domain[] {
   return DOMAINS.filter((d) => d.status === "live");
 }
 
-/** The domain currently mounted at the site root (Microfluidics, for now). */
+/** The domain mounted at the site root, if any (none since Microfluidics was removed on 2026-12-13). */
 export function getRootDomain(): Domain | undefined {
   return DOMAINS.find((d) => d.rootMounted);
 }
 
 /**
- * Resolve a section's path. Root-mounted domains keep their existing routes
+ * Resolve a section's path. Root-mounted domains are served at the root
  * (`/tools`); non-root domains resolve under their slug (`/{slug}/tools`).
  * This is the seam that lets a domain move off the root later with no consumer
  * changes.

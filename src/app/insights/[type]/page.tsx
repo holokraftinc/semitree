@@ -46,7 +46,7 @@ export default async function InsightsTypePage({ params }: { params: Promise<{ t
         />
         <h1 className="text-3xl font-bold tracking-tight">{label}</h1>
         <p className="max-w-2xl text-muted-foreground">
-          {label} across semiconductors and microfluidics, from the Semitree
+          {label} on semiconductors and the chip industry, from the Semitree
           editorial team.
         </p>
       </div>

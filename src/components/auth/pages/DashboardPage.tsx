@@ -46,7 +46,8 @@ export const shareHref = (slug: string) => `/labs/inside-a-chip/?share=${encodeU
 
 function lessonFor(lessons: LessonIndex, module: string, lesson: string) {
   if (module === "semiconductors") return lessons[`semi:${lesson}`] ?? lessons[`learn:${lesson}`] ?? { title: lesson.replace(/-/g, " "), href: `/semiconductors/learn/${lesson}/` };
-  if (module === "microfluidics") return { title: lesson.replace(/-/g, " "), href: `/learn/${lesson}/` };
+  // Progress rows saved for the removed Microfluidics module (2026-12-13) stay in the database
+  // but link nowhere, like any unknown module.
   return { title: lesson.replace(/-/g, " "), href: "#" };
 }
 
@@ -82,7 +83,7 @@ function Dashboard({ ws }: { ws: WorkspaceData }) {
         listExplorations(db, 20),
         db.from("exploration_shares").select("id, exploration_id, share_slug, visibility, revoked_at").is("revoked_at", null),
         db.from("bookmarks").select("id, resource_type, resource_id, created_at").order("created_at", { ascending: false }).limit(50),
-        db.from("learning_progress").select("module_id, lesson_id, completion_percentage, status, last_accessed_at").order("last_accessed_at", { ascending: false }).limit(200),
+        db.from("learning_progress").select("module_id, lesson_id, completion_percentage, status, last_accessed_at").neq("module_id", "microfluidics").order("last_accessed_at", { ascending: false }).limit(200),
         db.from("exploration_notes").select("id, learning_module_id, title, content, updated_at").order("updated_at", { ascending: false }).limit(10),
         db.from("learning_activity").select("id, resource_id, metadata, created_at").eq("activity_type", "quiz_attempt").order("created_at", { ascending: false }).limit(10),
       ]);

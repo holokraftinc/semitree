@@ -1,19 +1,18 @@
 /**
  * Domain model — the core of Semitree's multi-domain architecture.
  *
- * A **Domain** is a self-contained knowledge/tools area (e.g. Microfluidics,
- * Semiconductors). Everything domain-specific is expressed as *data* here, so
+ * A **Domain** is a self-contained knowledge/tools area (e.g. Semiconductors). Everything domain-specific is expressed as *data* here, so
  * new domains are added by registering a Domain object — not by rewriting UI.
  *
- * This layer is additive and does not change existing routes. The Microfluidics
- * domain is currently `rootMounted` (served at the site root, e.g. /tools,
- * /learn) for backward compatibility; the model already supports moving a domain
- * under its own base path (`/{slug}/…`) later without code changes to consumers.
+ * This layer is additive and does not change existing routes. A domain can be
+ * `rootMounted` (served at the site root) or live under its own base path
+ * (`/{slug}/…`). The Microfluidics domain, which was root-mounted, was removed
+ * on 2026-12-13 (docs/MICROFLUIDICS_REMOVAL.md).
  */
 
 export type DomainStatus = "live" | "planned";
 
-export type DomainId = "microfluidics" | "semiconductors";
+export type DomainId = "semiconductors";
 
 /** A section within a domain (Learn, Tools, Manufacturing, …). */
 export interface DomainSection {
@@ -35,8 +34,7 @@ export interface Domain {
   status: DomainStatus;
   /**
    * True when this domain is currently served at the site ROOT (no /{slug}
-   * prefix). Preserves today's live Microfluidics URLs. Exactly one domain
-   * should be root-mounted at a time.
+   * prefix). At most one domain should be root-mounted at a time.
    */
   rootMounted?: boolean;
   sections: DomainSection[];

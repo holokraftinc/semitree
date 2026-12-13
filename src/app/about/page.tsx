@@ -35,7 +35,7 @@ const ALL_OFFERINGS: { title: string; href: string; description: string }[] = [
   },
   {
     title: "Tools",
-    href: "/tools",
+    href: "/semiconductors/tools",
     description:
       "Interactive calculators and design utilities that turn the concepts into numbers you can use.",
   },
@@ -84,23 +84,16 @@ export default function AboutPage() {
           &ldquo;I know nothing about this&rdquo; to genuinely understanding how
           a chip is designed, made, packaged, and used.
         </p>
-        <p>
-          {INSIGHTS_ENABLED && (
-            <>
+        {INSIGHTS_ENABLED && (
+          <p>
               We pair that education with an ongoing stream of{" "}
               <Link href="/insights" className="font-medium text-brand hover:underline">
                 insights
               </Link>{" "}
               — news, explainers, articles, research and industry analysis — so the
-              fundamentals and the fast-moving industry live in the same place.{" "}
-            </>
-          )}
-          Semitree also covers a dedicated{" "}
-          <Link href="/learn/microfluidics" className="font-medium text-brand hover:underline">
-            microfluidics
-          </Link>{" "}
-          domain for lab-on-chip science.
-        </p>
+              fundamentals and the fast-moving industry live in the same place.
+          </p>
+        )}
       </section>
 
       {/* What you'll find */}

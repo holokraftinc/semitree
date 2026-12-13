@@ -11,26 +11,9 @@ import { LAB_ENABLED } from "@/lib/features";
 export const metadata: Metadata = pageMeta({
   title: "Learn semiconductors & technology",
   description:
-    "Learn across Semitree's knowledge domains — semiconductors (fundamentals, chip design, manufacturing, packaging, materials, equipment and the industry) and the specialized microfluidics domain.",
+    "Learn semiconductors on Semitree: fundamentals, chip design, manufacturing, packaging, materials, equipment and the industry, with structured paths, quizzes and 3D labs.",
   path: "/learn",
 });
-
-const DOMAINS = [
-  {
-    href: "/semiconductors/learn",
-    label: "Semiconductors",
-    description:
-      "Learn semiconductor fundamentals, chip design, manufacturing, wafer fabrication, lithography, materials, equipment, packaging, and the industry ecosystem.",
-    primary: true,
-  },
-  {
-    href: "/learn/microfluidics",
-    label: "Microfluidics",
-    description:
-      "Learn microfluidics fundamentals, lab-on-chip systems, devices, manufacturing, and applications.",
-    primary: false,
-  },
-];
 
 const ALL_PATHS = CATEGORIES.flatMap((c) => c.paths.map((p) => ({ ...p, category: c })));
 const FEATURED = ALL_PATHS.filter((p) => p.featured && p.category.id !== "india");
@@ -43,8 +26,8 @@ export default function LearnPage() {
         <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Learn" }]} />
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Learn</h1>
         <p className="max-w-2xl text-muted-foreground">
-          Build your understanding of the technologies shaping the future. Choose
-          a domain to start.
+          Build your understanding of the technologies shaping the future. Pick a
+          learning path or a category to start.
         </p>
       </div>
 
@@ -149,44 +132,9 @@ export default function LearnPage() {
         </ul>
       </section>
 
-      <h2 className="text-2xl font-semibold tracking-tight">Other knowledge domains</h2>
-      <div className="grid gap-5 lg:grid-cols-2">
-        {DOMAINS.map((d) => (
-          <Link
-            key={d.href}
-            href={d.href}
-            className="group rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Card
-              className={
-                "flex h-full flex-col p-6 transition-colors group-hover:border-brand/50 " +
-                (d.primary ? "border-brand/40 bg-brand/5 sm:p-8" : "")
-              }
-            >
-              {d.primary && (
-                <span className="mb-2 inline-flex w-fit items-center rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand">
-                  Primary domain
-                </span>
-              )}
-              <h2
-                className={
-                  "font-bold tracking-tight group-hover:text-brand " +
-                  (d.primary ? "text-2xl" : "text-xl")
-                }
-              >
-                {d.label}
-              </h2>
-              <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">
-                {d.description}
-              </p>
-              <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-brand">
-                Start learning
-                <span aria-hidden="true">→</span>
-              </span>
-            </Card>
-          </Link>
-        ))}
-      </div>
+      {/* The "Other knowledge domains" cards (Semiconductors + Microfluidics) were
+          removed on 2026-12-13 with the Microfluidics domain: semiconductors is
+          the only domain, and its paths and categories are listed above. */}
     </Container>
   );
 }

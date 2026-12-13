@@ -1,8 +1,7 @@
 /**
  * Knowledge entity + relationship model — domain-generic.
  *
- * One reusable set of entity types serves EVERY domain (Semiconductors,
- * Microfluidics, …). Domains differ only in *data*, never in UI or types. This
+ * One reusable set of entity types serves EVERY domain (Semiconductors, …). Domains differ only in *data*, never in UI or types. This
  * is the structured, relational content model behind the knowledge graph — no
  * graph database; relationships are slug references resolved by helpers.
  *
@@ -12,7 +11,7 @@
  * is added (no fabricated companies, technologies, or research).
  */
 
-export type KnowledgeDomainId = "semiconductors" | "microfluidics";
+export type KnowledgeDomainId = "semiconductors";
 
 /** Fields shared by every knowledge entity. */
 export interface EntityBase {

@@ -52,4 +52,14 @@ describe("feature flags", () => {
       expect(f.isHiddenHref(href)).toBe(false);
     }
   });
+
+  it("treats removed Microfluidics URLs as hidden and keeps /learn", async () => {
+    const f = await load({});
+    for (const href of ["/learn/microfluidics", "/learn/reynolds-number", "/concepts/pdms", "/tools", "/tools/reynolds-number", "/resources", "/directory", "/hub"]) {
+      expect(f.isHiddenHref(href), href).toBe(true);
+    }
+    for (const href of ["/learn", "/semiconductors/learn", "/semiconductors/tools", "/semiconductors/glossary", "/learnx"]) {
+      expect(f.isHiddenHref(href), href).toBe(false);
+    }
+  });
 });

@@ -35,7 +35,7 @@ function appRoutePatterns(): string[] {
 const patternRe = (pattern: string) =>
   new RegExp("^" + (pattern === "/" ? "/" : pattern.replace(/\[[^\]]+\]/g, "[^/]+") + "/") + "$");
 
-const PRIVATE = ["/account/", "/dashboard/", "/profile/", "/unsubscribe/", "/lab/engine/", "/tools/preview/"];
+const PRIVATE = ["/account/", "/dashboard/", "/profile/", "/unsubscribe/", "/lab/engine/"];
 const RETIRED = ["/india/", "/industry/", "/companies/", "/suppliers/", "/ecosystem/", "/events/", "/semiconductors/testing/india/"];
 
 describe("sitemap routes", () => {

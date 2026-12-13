@@ -31,10 +31,9 @@ const ALL_PERSONAS: Persona[] = [
     label: "Student",
     blurb: "Build intuition from zero, with worked examples and calculators.",
     recommendations: [
-      { label: "Start the Learn curriculum", href: "/learn/microfluidics", status: "live" },
-      { label: "Browse the concepts glossary", href: "/concepts", status: "live" },
-      { label: "Try the calculators", href: "/tools", status: "live" },
       { label: "Semiconductor learning paths", href: "/semiconductors/learn", status: "live" },
+      { label: "Browse the glossary", href: "/semiconductors/glossary", status: "live" },
+      { label: "Try the calculators", href: "/semiconductors/tools", status: "live" },
     ],
   },
   {
@@ -42,8 +41,7 @@ const ALL_PERSONAS: Persona[] = [
     label: "Researcher",
     blurb: "Reach for tools, references, and the physics behind them.",
     recommendations: [
-      { label: "Open the calculators", href: "/tools", status: "live" },
-      { label: "Reading list & cheat sheets", href: "/resources", status: "live" },
+      { label: "Open the calculators", href: "/semiconductors/tools", status: "live" },
       { label: "Research hub", href: "/research", status: "live" },
     ],
   },
@@ -63,7 +61,6 @@ const ALL_PERSONAS: Persona[] = [
     blurb: "Track the ecosystem: companies, equipment, and news.",
     recommendations: [
       { label: "Supply chain explorer", href: "/supply-chain", status: "live" },
-      { label: "Directory", href: "/directory", status: "live" },
       { label: "Weekly newsletter", href: "/newsletter", status: "live" },
     ],
   },
@@ -73,7 +70,6 @@ const ALL_PERSONAS: Persona[] = [
     blurb: "Understand the landscape and where to plug in.",
     recommendations: [
       { label: "Supply chain explorer", href: "/supply-chain", status: "live" },
-      { label: "Company directory", href: "/directory", status: "live" },
       { label: "Newsletter", href: "/newsletter", status: "live" },
     ],
   },
@@ -94,18 +90,6 @@ export const PERSONAS: Persona[] = ALL_PERSONAS.map((p) => ({
   ...p,
   recommendations: p.recommendations.filter(visibleLink),
 }));
-
-/** Popular topics — live microfluidics concepts + planned semiconductor topics. */
-export const POPULAR_TOPICS: PlatformLink[] = [
-  { label: "Reynolds number", href: "/concepts/reynolds-number", status: "live" },
-  { label: "Laminar flow", href: "/concepts/laminar-flow", status: "live" },
-  { label: "Droplet microfluidics", href: "/concepts/droplet-microfluidics", status: "live" },
-  { label: "Diffusion & mixing", href: "/concepts/diffusion", status: "live" },
-  { label: "Photolithography", status: "soon" },
-  { label: "Etching & deposition", status: "soon" },
-  { label: "Doping", status: "soon" },
-  { label: "Chip packaging", status: "soon" },
-];
 
 /** High-level, factual semiconductor manufacturing stages (teaser). */
 export interface ManufacturingStage {

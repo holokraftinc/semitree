@@ -122,23 +122,8 @@ export default function ExplorePage() {
           </div>
         </section>
 
-        {/* Other domains / specialized research */}
-        <section aria-labelledby="domains-h" className="space-y-4 border-t border-border pt-10">
-          <h2 id="domains-h" className="text-xl font-semibold tracking-tight">Other domains &amp; specialized research</h2>
-          <p className="max-w-2xl text-sm text-muted-foreground">
-            Semitree also covers adjacent fields. These are specialized tracks alongside the semiconductor focus.
-          </p>
-          <ul className="grid gap-4 sm:grid-cols-2">
-            <li>
-              <Link href="/learn/microfluidics" className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <Card className="h-full p-5 transition-colors group-hover:border-brand/50">
-                  <h3 className="text-base font-semibold tracking-tight group-hover:text-brand">Microfluidics</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">Fundamentals, lab-on-chip systems, devices, and the microfluidics toolset.</p>
-                </Card>
-              </Link>
-            </li>
-          </ul>
-        </section>
+        {/* "Other domains & specialized research" (a single Microfluidics card) was
+            removed on 2026-12-13 with the Microfluidics domain. */}
       </Container>
     </>
   );

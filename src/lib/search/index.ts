@@ -35,11 +35,6 @@ import { CONTENT_TYPE_LABELS } from "@/lib/content/types";
 import { PROBLEMS, OPPORTUNITY_CATEGORY_BY_KEY } from "@/lib/opportunities/opportunities";
 import { SUPPLIER_CATEGORIES } from "@/lib/industry/relationships";
 import { PROJECTS } from "@/lib/projects/projects";
-// legacy / microfluidics domain
-import { TOOLS, CATEGORY_LABELS } from "@/lib/data/tools";
-import { LESSONS } from "@/lib/data/lessons";
-import { GLOSSARY } from "@/lib/data/glossary";
-import { sampleResources } from "@/lib/data/samples";
 
 export { TYPE_META, typeLabel, categoryFor, whyRelevant, search };
 export type { SearchDoc, SearchResult, SearchType, MatchReason } from "./types";
@@ -234,51 +229,6 @@ const SEARCH_SOURCES: SearchSource[] = [
         description: l.summary,
         href: `/semiconductors/learn/${l.slug}`,
         keywords: "learning topic semiconductor",
-      })),
-  },
-  // ---- Legacy microfluidics domain (preserved) ----
-  {
-    load: () =>
-      TOOLS.map((t) => ({
-        id: `mf-tool:${t.slug}`,
-        type: "tool" as const,
-        title: t.name,
-        description: t.summary,
-        href: `/tools/${t.slug}`,
-        keywords: CATEGORY_LABELS[t.category],
-      })),
-  },
-  {
-    load: () =>
-      LESSONS.map((l) => ({
-        id: `mf-lesson:${l.slug}`,
-        type: "lesson" as const,
-        title: l.title,
-        description: l.summary,
-        href: `/learn/${l.slug}`,
-        keywords: l.whatYoullLearn.join(" "),
-      })),
-  },
-  {
-    load: () =>
-      GLOSSARY.map((c) => ({
-        id: `concept:${c.slug}`,
-        type: "concept" as const,
-        title: c.title,
-        description: c.summary,
-        href: `/concepts/${c.slug}`,
-        keywords: c.explanation?.join(" "),
-      })),
-  },
-  {
-    load: () =>
-      sampleResources.map((r) => ({
-        id: `resource:${r.slug}`,
-        type: "resource" as const,
-        title: r.title,
-        description: r.description ?? r.author ?? "",
-        href: "/resources",
-        keywords: r.author,
       })),
   },
 ];

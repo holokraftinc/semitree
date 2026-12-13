@@ -259,14 +259,14 @@ let base;
   }
 
   console.log("Phase 6: learning hub, paths and India");
-  await step("/learn is the learning hub and keeps microfluidics", async () => {
+  await step("/learn is the learning hub and has no microfluidics", async () => {
     await page.goto(base + "/learn/");
     await page.waitForSelector("[data-testid=learn-hub]");
     const paths = await page.locator("[data-testid=featured-paths] > li").count();
     assert(paths === 3, `${paths} featured paths`);
     const cats = await page.locator("[data-testid=learn-categories] > li").count();
     assert(cats === 11, `${cats} categories`);
-    assert((await page.locator("a[href^='/learn/microfluidics']").count()) > 0, "microfluidics link missing");
+    assert((await page.locator("a[href^='/learn/microfluidics']").count()) === 0, "microfluidics link still present");
     for (const lv of ["Beginner", "Intermediate", "Advanced"]) assert((await text(page, "[data-testid=paths-by-level]")).includes(lv + " paths"), lv);
     await shot(page, "learn-hub");
     return `${paths} paths, ${cats} categories`;

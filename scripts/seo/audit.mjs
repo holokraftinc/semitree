@@ -23,7 +23,7 @@ const JSON_OUT = arg("--json", null);
 const ORIGIN = "https://semitree.in";
 
 /** Areas that must never be indexed (keep in step with src/lib/seo-routes.ts). */
-const PRIVATE_PREFIXES = ["/account/", "/dashboard/", "/profile/", "/lab/engine/", "/tools/preview/", "/unsubscribe/"];
+const PRIVATE_PREFIXES = ["/account/", "/dashboard/", "/profile/", "/lab/engine/", "/unsubscribe/"];
 /** Retired sections: noindex forwarding pages (src/lib/features.ts RETIRED_PREFIXES). */
 const RETIRED_PREFIXES = ["/india/", "/industry/", "/companies/", "/suppliers/", "/ecosystem/", "/events/", "/semiconductors/testing/india/"];
 const startsWithAny = (p, list) => list.some((x) => p === x || p.startsWith(x));

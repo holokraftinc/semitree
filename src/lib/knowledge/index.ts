@@ -18,4 +18,3 @@ export {
   conceptsForResearch,
 } from "./graph";
 export { SEMICONDUCTORS, SEMI_CATEGORIES, SEMI_SUBCATEGORIES } from "./semiconductors";
-export { MICROFLUIDICS, MICRO_CATEGORIES } from "./microfluidics";

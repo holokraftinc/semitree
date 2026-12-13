@@ -76,7 +76,7 @@ const LEGACY_IA_SECTIONS: IaSection[] = [
       A("Equipment", "/semiconductors/equipment", "The tools that build chips."),
       A("Materials", "/semiconductors/materials", "The materials chips are built from."),
       A("Supply chain", "/supply-chain", "How the ecosystem connects, end to end."),
-      A("Glossary", "/concepts", "Key concepts and terminology."),
+      A("Glossary", "/semiconductors/glossary", "Key concepts and terminology."),
       A("Tools", "/semiconductors/tools", "Interactive calculators and explorers."),
     ],
     menu: [
@@ -91,7 +91,7 @@ const LEGACY_IA_SECTIONS: IaSection[] = [
           A("Testing", "/semiconductors/testing"),
           A("Equipment", "/semiconductors/equipment"),
           A("Materials", "/semiconductors/materials"),
-          A("Glossary", "/concepts"),
+          A("Glossary", "/semiconductors/glossary"),
         ],
       },
       {
@@ -215,8 +215,7 @@ const ALL_IA_SECTIONS: IaSection[] = [
           A("Equipment", "/semiconductors/equipment"),
           A("Materials", "/semiconductors/materials"),
           A("Glossary", "/semiconductors/glossary"),
-          A("Concepts", "/concepts"),
-          A("Microfluidics", "/learn/microfluidics"),
+          A("Concepts", "/semiconductors/concepts"),
         ],
       },
     ],

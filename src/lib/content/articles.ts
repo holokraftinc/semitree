@@ -232,7 +232,7 @@ export const ALL_ARTICLES: Article[] = [
     tags: ["semitree", "guide"],
     accent: "teal",
     body: [
-      { type: "p", text: "Semitree is a knowledge, tools, and research platform for the semiconductor industry (with a full microfluidics domain too). Here's how to get the most from it." },
+      { type: "p", text: "Semitree is a knowledge, tools, and research platform for the semiconductor industry. Here's how to get the most from it." },
       { type: "h2", text: "Learn the concepts" },
       { type: "p", text: "Start with the structured learning paths — from what a semiconductor is up to CMOS integrated circuits, chip manufacturing, the design flow, and advanced packaging." },
       { type: "h2", text: "Use the tools" },
