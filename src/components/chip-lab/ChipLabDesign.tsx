@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/context";
 import { useQueryParam } from "@/components/auth/pages/shared";
 import { Alert } from "@/components/ui/Alert";
@@ -8,20 +8,24 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { Input } from "@/components/ui/Input";
 import { ROUTES } from "@/lib/auth/routes";
-import { getDesign, HDL_LABEL, mainFile, MAX_SOURCE_CHARS, nameError, saveDesign, type DesignRow } from "@/lib/chip-lab/designs";
+import { getDesign, HDL_LABEL, MAX_SOURCE_CHARS, moduleName, nameError, saveDesign, type DesignRow } from "@/lib/chip-lab/designs";
+import { ChipLabEditor } from "./editor/ChipLabEditor";
+import { editorLanguage, mergeDesignFiles, splitDesignFiles } from "./editor/design-files";
+import { draftKey } from "./editor/editor-storage";
+import type { EditorFiles } from "./editor/editor-types";
 import { ChipLabHeader } from "./ChipLabWorkspace";
 
 /**
- * One saved design (/chip-lab/design/?id=…). For now the source is a plain text box; the full editor, compiler,
- * simulator and synthesis arrive in later phases. The id in the link is not a key: the database returns the
+ * One saved design (/chip-lab/design/?id=…), edited in the Verilog editor (./editor, Chip Lab Phase 2). The
+ * compiler, simulator and synthesis arrive in later phases. The id in the link is not a key: the database returns the
  * design only to its owner, so another user's link shows "not found".
  */
 export function ChipLabDesign() {
-  const { db } = useAuth();
+  const { db, user } = useAuth();
   const id = useQueryParam("id");
   const [row, setRow] = useState<DesignRow | null | undefined>(undefined);
   const [name, setName] = useState("");
-  const [text, setText] = useState("");
+  const [savedName, setSavedName] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -32,10 +36,50 @@ export function ChipLabDesign() {
       setRow(data ?? null);
       if (data) {
         setName(data.name);
-        setText(mainFile(data)?.text ?? "");
+        setSavedName(data.name);
       }
     });
   }, [db, id]);
+
+  const rowId = row?.id;
+  const lang = editorLanguage(row?.language);
+  const top = row?.top_module || moduleName(row?.name ?? "design");
+  // The editor's baseline, worked out once per design: the editor keeps its own state after that.
+  const savedFiles = useMemo(() => (row ? splitDesignFiles(row.files, lang, top) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rowId]);
+
+  /** Save from the editor: the name and both files, in one write. */
+  const saveFromEditor = useCallback(
+    async (files: EditorFiles): Promise<boolean> => {
+      if (!db || !row) return false;
+      const bad = nameError(name);
+      if (bad) {
+        setMsg({ ok: false, text: bad });
+        return false;
+      }
+      if (files.design.text.length > MAX_SOURCE_CHARS || files.testbench.text.length > MAX_SOURCE_CHARS) {
+        setMsg({ ok: false, text: "A file is too long to save (200,000 characters at most)." });
+        return false;
+      }
+      setMsg(null);
+      const merged = mergeDesignFiles(row.files, files);
+      const { data, error } = await saveDesign(db, row.id, { name, files: merged });
+      if (error) {
+        setMsg({ ok: false, text: "Couldn't save. Your changes are still kept as a draft in this browser. Check your connection and try again." });
+        return false;
+      }
+      if (!data) {
+        setMsg({ ok: false, text: "A newer version of this design was saved from another device, so this one wasn't saved. Your changes are kept as a draft in this browser." });
+        return false;
+      }
+      setRow({ ...row, name: name.trim(), files: merged, revision: data.revision, updated_at: data.updated_at });
+      setSavedName(name);
+      setMsg({ ok: true, text: "Saved to your account." });
+      return true;
+    },
+    [db, row, name],
+  );
 
   if (row === undefined)
     return (
@@ -59,20 +103,19 @@ export function ChipLabDesign() {
       </>
     );
 
-  const file = mainFile(row);
   const isCircuit = row.kind === "logic-circuit";
 
   const save = async () => {
     if (!db) return;
     const bad = nameError(name);
     if (bad) return setMsg({ ok: false, text: bad });
-    if (text.length > MAX_SOURCE_CHARS) return setMsg({ ok: false, text: "This file is too long to save." });
     setBusy(true);
     setMsg(null);
-    const { data, error } = await saveDesign(db, row.id, { name, files: !isCircuit && file ? { ...(row.files as Record<string, string>), [file.path]: text } : undefined });
+    const { data, error } = await saveDesign(db, row.id, { name });
     setBusy(false);
     if (error) return setMsg({ ok: false, text: "Couldn't save. Check your connection and try again." });
     if (!data) return setMsg({ ok: false, text: "A newer version of this design was saved from another device, so this one wasn't saved. Reload to see it." });
+    setSavedName(name);
     setMsg({ ok: true, text: "Saved to your account." });
   };
 
@@ -88,9 +131,12 @@ export function ChipLabDesign() {
             <ButtonLink href={ROUTES.chipLab} variant="outline">
               All designs
             </ButtonLink>
-            <Button onClick={() => void save()} disabled={busy} data-testid="design-save">
-              {busy ? "Saving…" : "Save"}
-            </Button>
+            {/* HDL designs save from the editor toolbar (name and files together). */}
+            {isCircuit && (
+              <Button onClick={() => void save()} disabled={busy} data-testid="design-save">
+                {busy ? "Saving…" : "Save"}
+              </Button>
+            )}
           </div>
         </div>
         <p className="text-sm text-muted-foreground">
@@ -105,20 +151,18 @@ export function ChipLabDesign() {
         {isCircuit ? (
           <Alert variant="info">This is a logic circuit from the circuit builder. It is kept safely in your account; opening it in Chip Lab arrives with the editor in a later phase.</Alert>
         ) : (
-          <div>
-            <label htmlFor="design-source" className="mb-1 block text-sm font-medium">
-              {file?.path ?? "Source"}
-            </label>
-            <textarea
-              id="design-source"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              spellCheck={false}
-              className="h-[50vh] w-full rounded-md border border-input bg-background p-3 font-mono text-sm"
-              data-testid="design-source"
+          savedFiles &&
+          user && (
+            <ChipLabEditor
+              storageKey={draftKey(user.id, row.id)}
+              saved={savedFiles}
+              savedAt={row.updated_at}
+              language={lang}
+              top={top}
+              externalDirty={name !== savedName}
+              onSave={saveFromEditor}
             />
-            <p className="mt-1 text-xs text-muted-foreground">A plain text box for now. Syntax highlighting, checks and the compiler come with the editor in the next phase.</p>
-          </div>
+          )
         )}
       </Container>
     </>
