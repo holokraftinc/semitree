@@ -1,0 +1,280 @@
+/**
+ * The simulation pipeline, without worker plumbing, so it can be tested in Node with the same WebAssembly modules.
+ *
+ *   1. Compile with the Phase 3 pipeline (ivlpp + ivl), keeping the vvp program.
+ *   2. Add the simulated-time watchdog to the program (simulation-limits.ts).
+ *   3. Run vvp on an in-memory filesystem with output, waveform and memory hooks that stop it at a limit.
+ *   4. Parse the VCD it wrote into typed arrays (vcd-parser.ts).
+ *   5. Evaluate the checks and decide PASS / FAIL / INCOMPLETE (test-result.ts).
+ *
+ * The wall-clock limit and Cancel are the page's job (it terminates the worker); see simulation-service.ts.
+ */
+import { compileWith, type EmscriptenModule, type ModuleOptions, type Toolchain } from "../compiler/compile-core";
+import type { CompileResult } from "../compiler/compiler-types";
+import { runtimeNotes } from "./runtime-notes";
+import { LimitHit, SIM_LIMITS, TIME_LIMIT_MARKER, addWatchdog, capMemory, programPrecision, type LimitKind } from "./simulation-limits";
+import type { EndReason, SimPhase, SimulationRequest, SimulationResult, WaveData } from "./simulation-types";
+import { checksFromOutput, decideVerdict, evaluateExpectations, noRunVerdict, parseExpectations, type CheckResult } from "./test-result";
+import { parseVcd } from "./vcd-parser";
+
+export type VvpFactory = (options: ModuleOptions, adjustImports?: (imports: WebAssembly.Imports) => void) => Promise<EmscriptenModule>;
+
+export interface SimToolchain extends Toolchain {
+  vvp: VvpFactory;
+}
+
+export interface SimLimits {
+  maxSimSteps: bigint;
+  maxValueChanges: number;
+  maxVcdBytes: number;
+  maxStdoutChars: number;
+  keptStdoutChars: number;
+  maxMemoryBytes: number;
+  maxSignals: number;
+}
+
+export interface SimulateHooks {
+  onProgress?(phase: SimPhase): void;
+  now?(): number;
+  /** Override limits (tests). */
+  limits?: Partial<SimLimits>;
+}
+
+export interface SimulateOutput {
+  result: SimulationResult;
+  wave: WaveData | null;
+  vcd: { name: string; bytes: Uint8Array } | null;
+}
+
+const WORK = "/work";
+const PROGRAM = "/.semitree/program.vvp";
+
+/** The part of Emscripten's FS that the hooks touch. */
+interface HookableFS {
+  write(stream: { path?: string }, buffer: Uint8Array, offset: number, length: number, position?: number, canOwn?: boolean): number;
+  readFile(path: string): Uint8Array;
+  analyzePath(path: string): { exists: boolean };
+  mkdirTree(path: string): void;
+  writeFile(path: string, data: string | Uint8Array): void;
+  chdir(path: string): void;
+}
+
+const UNIT_SECONDS: Record<string, number> = { s: 1, ms: 1e-3, us: 1e-6, ns: 1e-9, ps: 1e-12, fs: 1e-15 };
+
+function exitStatus(e: unknown): number | null {
+  const status = (e as { status?: unknown })?.status;
+  return typeof status === "number" && Number.isInteger(status) ? status : null;
+}
+
+/** Runs compile + simulation. Never throws for bad Verilog; throws only if the WebAssembly runtime fails to load. */
+export async function simulateWith(tools: SimToolchain, req: SimulationRequest, hooks: SimulateHooks = {}): Promise<SimulateOutput> {
+  const L: SimLimits = { ...SIM_LIMITS, ...hooks.limits };
+  const now = hooks.now ?? (() => Date.now());
+  const started = now();
+  const base = (outcome: SimulationResult["outcome"], compile: CompileResult | null, rest: Partial<SimulationResult>): SimulationResult => ({
+    outcome,
+    compile,
+    stdout: "",
+    stdoutCut: false,
+    exitCode: null,
+    endReason: null,
+    limit: null,
+    simTime: null,
+    precisionSeconds: null,
+    verdict: noRunVerdict("The simulation didn't run."),
+    notes: [],
+    durationMs: now() - started,
+    vcdBytes: 0,
+    vcdName: null,
+    ...rest,
+  });
+
+  // 1. Compile.
+  const compiled = await compileWith(tools, req, {
+    keepProgram: true,
+    now,
+    onProgress: (p) => hooks.onProgress?.(p === "compiling" ? "compiling" : p === "preprocessing" ? "preprocessing" : "loading"),
+  });
+  const program = compiled.program;
+  const compile: CompileResult = { ...compiled };
+  delete compile.program;
+  if (compiled.outcome !== "success" || !program) {
+    const outcome = compiled.outcome === "rejected" ? "rejected" : compiled.outcome === "crashed" ? "crashed" : "compile-failed";
+    return {
+      result: base(outcome, compile, {
+        message: compiled.message ?? (outcome === "compile-failed" ? "The code didn't compile, so it wasn't simulated. Fix the errors below and run again." : undefined),
+        verdict: noRunVerdict(outcome === "compile-failed" ? "The code didn't compile, so nothing was tested." : "The simulation didn't run."),
+      }),
+      wave: null,
+      vcd: null,
+    };
+  }
+
+  // 2. Watchdog.
+  const programText = new TextDecoder().decode(program);
+  const precision = programPrecision(programText);
+  const precisionSeconds = precision === null ? null : 10 ** precision;
+  const guarded = addWatchdog(programText, L.maxSimSteps);
+
+  // 3. Run vvp with hooks.
+  hooks.onProgress?.("simulating");
+  let limit: LimitKind | null = null;
+  let memoryHit = false;
+  const kept: string[] = [];
+  let keptSize = 0;
+  let printed = 0;
+  let cut = false;
+  // Set by `capture`; thrown by the FS.write hook below. (Emscripten's terminal driver turns any exception thrown
+  // from print() into an I/O error that vvp ignores, so the stop has to be thrown from outside it.)
+  let pendingLimit: LimitKind | null = null;
+  const capture = (text: string) => {
+    const line = `${text}\n`;
+    printed += line.length;
+    if (keptSize + line.length <= L.keptStdoutChars) {
+      kept.push(line);
+      keptSize += line.length;
+    } else cut = true;
+    if (printed > L.maxStdoutChars) pendingLimit ??= "output";
+  };
+  const vvp = await tools.vvp({ print: capture, printErr: capture }, (imports) => {
+    capMemory(imports, L.maxMemoryBytes, () => {
+      memoryHit = true;
+    });
+  });
+  const fs = vvp.FS as unknown as HookableFS;
+  fs.mkdirTree(WORK);
+  fs.mkdirTree("/.semitree");
+  fs.writeFile(PROGRAM, guarded);
+  fs.chdir(WORK);
+
+  // Count what the program writes to files (the VCD): bytes, and value-change lines after $enddefinitions.
+  const written = new Map<string, number>();
+  let vcdPath: string | null = null;
+  let inBody = false;
+  let atLineStart = true;
+  let changes = 0;
+  const tail: number[] = []; // last bytes, to spot "$enddefinitions" across chunk boundaries
+  const END_DEFS = Array.from("$enddefinitions", (c) => c.charCodeAt(0));
+  const originalWrite = fs.write.bind(fs);
+  fs.write = (stream, buffer, offset, length, position, canOwn) => {
+    const path = stream?.path ?? "";
+    if (path && !path.startsWith("/dev/")) {
+      const total = (written.get(path) ?? 0) + length;
+      written.set(path, total);
+      vcdPath ??= path;
+      if (path === vcdPath) {
+        if (total > L.maxVcdBytes) throw new LimitHit("vcd-size");
+        for (let i = offset; i < offset + length; i++) {
+          const c = buffer[i];
+          if (!inBody) {
+            tail.push(c);
+            if (tail.length > END_DEFS.length) tail.shift();
+            if (tail.length === END_DEFS.length && tail.every((b, k) => b === END_DEFS[k])) inBody = true;
+          } else if (atLineStart && c !== 35 /* # */ && c !== 36 /* $ */ && c !== 10 && c !== 13) {
+            if (++changes > L.maxValueChanges) throw new LimitHit("events");
+          }
+          atLineStart = c === 10;
+        }
+      }
+    }
+    const n = originalWrite(stream, buffer, offset, length, position, canOwn);
+    if (pendingLimit) throw new LimitHit(pendingLimit);
+    return n;
+  };
+
+  let exitCode: number | null = null;
+  let crash: string | null = null;
+  try {
+    exitCode = vvp.callMain(["-n", PROGRAM]) ?? 0;
+  } catch (e) {
+    if (e instanceof LimitHit) limit = e.limit;
+    else if (exitStatus(e) !== null) exitCode = exitStatus(e);
+    else if (memoryHit) limit = "memory";
+    else crash = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+  }
+  if (!limit && memoryHit && exitCode !== 0 && exitCode !== null) limit = "memory";
+
+  // Output: drop the watchdog's marker (and its $finish line), and notice how the run ended.
+  let raw = kept.join("");
+  let endReason: EndReason | null = null;
+  let simTime: string | null = null;
+  let simEndSeconds: number | null = null;
+  const markerAt = raw.indexOf(`${TIME_LIMIT_MARKER}\n`);
+  if (markerAt >= 0) {
+    limit ??= "sim-time";
+    raw = raw.slice(0, markerAt) + raw.slice(markerAt + TIME_LIMIT_MARKER.length + 1).replace(/^N\/A:0: \$finish called at \d+ \([^)]*\)\n/, "");
+    simTime = L.maxSimSteps.toString();
+    if (precisionSeconds) simEndSeconds = Number(L.maxSimSteps) * precisionSeconds;
+  }
+  if (!limit && !crash) {
+    const fin = /: \$(finish|stop) called at (\d+) \((\d+)(s|ms|us|ns|ps|fs)\)/.exec(raw);
+    if (/^FATAL: /m.test(raw)) endReason = "fatal";
+    else if (fin) endReason = fin[1] === "stop" ? "stop" : "finish";
+    else endReason = "no-more-events";
+    if (fin) {
+      simEndSeconds = Number(fin[2]) * Number(fin[3]) * UNIT_SECONDS[fin[4]];
+      if (precisionSeconds) simTime = String(Math.round(simEndSeconds / precisionSeconds));
+    }
+  }
+
+  // 4. Waveform.
+  let wave: WaveData | null = null;
+  let vcd: SimulateOutput["vcd"] = null;
+  let waveError: string | null = null;
+  const dumped = vcdPath as string | null; // assigned inside the write hook
+  if (dumped && fs.analyzePath(dumped).exists) {
+    hooks.onProgress?.("parsing");
+    const bytes = fs.readFile(dumped);
+    vcd = { name: dumped.split("/").pop() || "wave.vcd", bytes };
+    try {
+      wave = parseVcd(bytes, { maxSignals: L.maxSignals, cutShort: limit !== null || crash !== null });
+      if (simEndSeconds && wave.tickSeconds) wave.endTime = Math.max(wave.endTime, Math.round(simEndSeconds / wave.tickSeconds));
+    } catch (e) {
+      waveError = e instanceof Error ? e.message : String(e);
+    }
+    if (!simTime && wave && precisionSeconds) {
+      simEndSeconds = wave.endTime * wave.tickSeconds;
+      simTime = String(Math.round(simEndSeconds / precisionSeconds));
+    }
+  }
+
+  // 5. Checks and verdict.
+  const { specs, errors } = parseExpectations(req.files);
+  const checks: CheckResult[] = [
+    ...checksFromOutput(raw),
+    ...evaluateExpectations(specs, wave, simEndSeconds),
+    ...errors.map((e) => ({ source: "expect" as const, status: "error" as const, label: e.text, detail: e.error, file: e.file, line: e.line })),
+  ];
+  const ranToEnd = !limit && !crash;
+  const stoppedBecause = crash
+    ? "The simulator stopped unexpectedly"
+    : limit === "sim-time"
+      ? "The simulation hit the simulated-time limit without calling $finish"
+      : limit
+        ? "A simulation limit stopped the run"
+        : undefined;
+  const verdict = decideVerdict({ checks, ranToEnd, stoppedBecause });
+  const notes = runtimeNotes({ stdout: raw, endReason, hadVcd: !!wave, hadChecks: checks.length > 0, limit });
+  if (waveError) notes.push({ level: "warning", title: "Waveform couldn't be read", text: waveError });
+
+  const outcome: SimulationResult["outcome"] = crash ? "crashed" : limit ? "limit" : "completed";
+  return {
+    result: base(outcome, compile, {
+      stdout: raw,
+      stdoutCut: cut,
+      exitCode,
+      endReason,
+      limit,
+      simTime,
+      precisionSeconds,
+      verdict,
+      notes,
+      message: crash ? "The simulator stopped unexpectedly. Your design may be too large, or this is a simulator bug." : undefined,
+      vcdBytes: vcd?.bytes.length ?? 0,
+      vcdName: vcd?.name ?? null,
+      ...(crash ? { stdout: `${raw}${crash}\n` } : {}),
+    }),
+    wave,
+    vcd,
+  };
+}

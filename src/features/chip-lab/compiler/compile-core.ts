@@ -128,6 +128,8 @@ function ivlConfig(req: CompileRequest): string {
 export interface CompileHooks {
   onProgress?(phase: WorkerProgress): void;
   now?(): number;
+  /** Return the compiled vvp program in `program` (the simulator needs it; the compile panel doesn't). */
+  keepProgram?: boolean;
 }
 
 /** Runs the pipeline. Never throws for bad Verilog; throws only if the WebAssembly runtime itself fails. */
@@ -202,5 +204,5 @@ export async function compileWith(tools: Toolchain, req: CompileRequest, hooks: 
       message: !failedExit && !reportedError ? "The compiler exited without writing a compiled program, so this is not a success." : undefined,
     });
   }
-  return result("success", "compile", { exitCode: code, stdout, stderr, diagnostics });
+  return result("success", "compile", { exitCode: code, stdout, stderr, diagnostics, ...(hooks.keepProgram ? { program: ivl.FS.readFile(PROGRAM) } : {}) });
 }
