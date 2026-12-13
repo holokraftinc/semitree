@@ -136,7 +136,7 @@ export function explain(d: Diagnostic, source: string | undefined, all: Diagnost
       fix: "Open the module's port list and use exactly the same port names in the instance.",
     };
   }
-  if ((r = /Wrong number of ports\. Expecting (\d+), got (\d+)/.exec(m))) {
+  if ((r = /Wrong number of ports\. Expecting (?:at most )?(\d+), got (\d+)/.exec(m))) {
     return {
       kind: "port-connection",
       title: "Wrong number of port connections",
@@ -160,7 +160,7 @@ export function explain(d: Diagnostic, source: string | undefined, all: Diagnost
       fix: "Check the spelling against the module line in your Design file, and that the module is in a file being compiled.",
     };
   }
-  if ((r = /Port (\d+) \(([\w$]+)\) of ([\w$]+) expects (\d+) bits?, got (\d+)/.exec(m))) {
+  if ((r = /Port (\d+) \(([\w$]+)\) of (?:module )?([\w$]+) expects (\d+) bit(?:s|\(s\))?, (?:got|given) (\d+)/.exec(m))) {
     const exp = Number(r[4]);
     const got = Number(r[5]);
     return {
@@ -170,7 +170,7 @@ export function explain(d: Diagnostic, source: string | undefined, all: Diagnost
       fix: `Make both sides the same width, for example declare the signal as [${exp - 1}:0], or select the bits you mean, such as sig[${exp - 1}:0].`,
     };
   }
-  if (/(expects|got) \d+ bits|width mismatch|Padding \d+ high bits|Pruning \d+ high bits|out of range/i.test(m)) {
+  if (/(expects|got|given) \d+ bit|width mismatch|Padding \d+ high bits|Pruning \d+ high bits|out of range/i.test(m)) {
     return {
       kind: "width-mismatch",
       title: "Width mismatch",
@@ -178,8 +178,8 @@ export function explain(d: Diagnostic, source: string | undefined, all: Diagnost
       fix: "Compare the declared widths ([msb:lsb]) on both sides and make them match.",
     };
   }
-  if ((r = /([\w$.]+) is not a valid l-value/.exec(m))) {
-    const wire = d.notes.some((n) => /declared here as wire/.test(n));
+  if ((r = /'?([\w$.]+)'? is not a valid l-value/.exec(m))) {
+    const wire = d.notes.some((n) => /declared here as (?:a )?wire/.test(n));
     return {
       kind: "not-assignable",
       title: `Can't assign to "${r[1]}" here`,

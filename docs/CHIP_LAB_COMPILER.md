@@ -14,8 +14,12 @@ ever run on a Semitree server (there is none to run it on).
 | Regex or hand-written checks | Ruled out by the brief. Not done: every message shown comes from the real compiler. |
 | Server-side compile | Impossible on static hosting, and ruled out by the brief. |
 
-Size (to be confirmed by the build): ivl.wasm about 1.9 MB and ivlpp.wasm about 0.1 MB before compression, plus two
-~60 KB loaders. Downloaded on the first Compile only, cached by the browser after that.
+Size (built 2026-12-13): ivl.wasm 1.87 MB (625 KB gzipped), ivlpp.wasm 101 KB (41 KB gzipped), plus two ~60 KB
+loaders. Downloaded on the first Compile only, cached by the browser after that. A small design compiles in tens of
+milliseconds once loaded.
+
+Messages from this snapshot differ slightly from Icarus 12 (for example "expects 4 bit(s), given 8" and
+"'y' is not a valid l-value for a procedural assignment"); the explanations match both wordings.
 
 Mobile: plain WebAssembly (no threads, no SharedArrayBuffer, so no cross-origin-isolation headers needed, which
 GitHub Pages can't set). Memory starts at 16 MB and can grow; a small design needs a few tens of MB.
@@ -75,8 +79,8 @@ CompilePanel (editor page)
 - `npx vitest run src/features/chip-lab/compiler`: parser and explanations on verbatim Icarus output, request
   limits, the worker service (lazy worker, cancel, timeout, crash, stale replies). `compile-core.test.ts` runs the
   **real** WebAssembly compiler in Node (AND gate, half adder + testbench, missing semicolon, undeclared signal,
-  missing endmodule, wrong port, width warning, missing root). It is skipped until the compiler is built.
-- `npm run build:accounts-e2e && npm run e2e:chip-lab-compiler`: Chromium against the static build and the real
+  missing endmodule, wrong port, width warning, missing root). It is skipped if the compiler files are missing.
+- `npm run build:accounts-e2e && npm run e2e:chip-lab-compiler` (14 checks, all passing on 2026-12-13): Chromium against the static build and the real
   compiler: not downloaded before Compile, AND gate, half adder, the three errors, click-to-line (also into the
   Testbench tab), cancel during a slowed download, a corrupted download (crash, page still responsive, recovers),
   size limit, licence files served, Pixel 7 emulation.

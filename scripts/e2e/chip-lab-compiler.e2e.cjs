@@ -55,6 +55,9 @@ const assert = (cond, msg) => {
 const SHOTS = process.env.SHOTS_DIR;
 async function shot(page, name) {
   if (!SHOTS) return;
+  // Show the editor and the compiler output together.
+  await page.locator("[data-testid=verilog-editor]").evaluate((el) => el.scrollIntoView({ block: "start" })).catch(() => {});
+  await page.waitForTimeout(300);
   fs.mkdirSync(SHOTS, { recursive: true });
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: false });
 }
@@ -202,6 +205,7 @@ const HALF_TB = (top) => `\`timescale 1ns/1ps\nmodule ${top}_tb;\n  reg a, b;\n 
     await first.locator("[data-testid=diagnostic-likely-line]").click();
     assert((await focusedLineText(page)).includes("wire t"), "Go to line 2 didn't move");
     await shot(page, "compile-02-missing-semicolon");
+    if (SHOTS) await page.locator("[data-testid=compile-panel]").screenshot({ path: path.join(SHOTS, "compile-02b-output-panel.png") });
     return "error on line 3, cursor and highlight moved there; hint jumps to line 2";
   });
 

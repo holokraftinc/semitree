@@ -117,6 +117,18 @@ describe("explain", () => {
 
   it("wire assigned in an always block", () => {
     expect(ex(LVAL_OUT)[0]?.fix).toMatch(/reg/);
+    // Wording of the shipped snapshot build.
+    const snap = ex("d.v:2: error: 'y' is not a valid l-value for a procedural assignment.\nd.v:1:      : 'y' is declared here as a wire.\n")[0];
+    expect(snap?.kind).toBe("not-assignable");
+    expect(snap?.title).toContain('"y"');
+    expect(snap?.fix).toMatch(/output reg y/);
+  });
+
+  it("snapshot build wordings for ports and widths", () => {
+    expect(ex("d.v:6: error: Wrong number of ports. Expecting at most 3, got 4.\n")[0]?.kind).toBe("port-connection");
+    const [w] = ex("d.v:6: warning: Port 1 (a) of module w expects 4 bit(s), given 8.\nd.v:6:        : Pruning 4 high bits of the expression.\n", undefined, false);
+    expect(w?.kind).toBe("width-mismatch");
+    expect(w?.text).toMatch(/4 bits wide.*8 bits/);
   });
 
   it("root module not found", () => {
