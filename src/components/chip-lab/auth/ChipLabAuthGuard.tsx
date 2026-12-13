@@ -58,7 +58,10 @@ export function ChipLabAuthGuard({ children }: { children: ReactNode }) {
       router.replace("/");
       return;
     }
-    router.replace(chipLabSignInUrl(currentPath(), wasSignedIn.current ? "signed-out" : "required"));
+    // Signed in a moment ago and now not, without the user pressing Sign out here (leaving is handled above):
+    // the session ended. The auth client reports a failed refresh as a sign-out, which can arrive before our own
+    // expiry check, so both paths must say "expired".
+    router.replace(chipLabSignInUrl(currentPath(), wasSignedIn.current ? "expired" : "required"));
   }, [status, router]);
 
   // The session can't be refreshed or was ended elsewhere: clear it here and ask for a fresh sign-in.
