@@ -2,14 +2,11 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { getTool } from "@/lib/data/tools";
-import { getLesson } from "@/lib/data/lessons";
-import { getConcept } from "@/lib/data/glossary";
 import { getSemiLesson } from "@/lib/knowledge/semi-lessons";
 import { recordRecent } from "@/lib/continue-learning";
 
 /**
- * Records the current lesson/tool/concept page to local history so the homepage
+ * Records the current lesson page to local history so the homepage
  * can offer "Continue where you left off". Mounted once in the root layout;
  * no per-page wiring. Login-free (localStorage only).
  */
@@ -34,19 +31,7 @@ export function ContinueLearningTracker() {
       return;
     }
 
-    if (parts.length !== 2) return; // only /section/slug pages
-    const [section, slug] = parts;
-
-    if (section === "tools") {
-      const t = getTool(slug);
-      if (t) recordRecent({ type: "tool", slug, title: t.name, href: `/tools/${slug}` });
-    } else if (section === "learn") {
-      const l = getLesson(slug);
-      if (l) recordRecent({ type: "lesson", slug, title: l.title, href: `/learn/${slug}` });
-    } else if (section === "concepts") {
-      const c = getConcept(slug);
-      if (c) recordRecent({ type: "concept", slug, title: c.title, href: `/concepts/${slug}` });
-    }
+    // Microfluidics tool/lesson/concept pages were removed on 2026-12-13; only semiconductor lessons are tracked.
   }, [pathname]);
 
   return null;

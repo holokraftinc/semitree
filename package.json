@@ -2,7 +2,7 @@
   "name": "semitree",
   "version": "0.1.0",
   "private": true,
-  "description": "Semitree — a practical microfluidics platform: Tools, Learn, and Hub. Learn → Calculate → Understand → Apply.",
+  "description": "Semitree — semiconductor learning, interactive 3D labs, hands-on projects, quizzes and career opportunities.",
   "scripts": {
     "predev": "node scripts/copy-three-decoders.mjs",
     "dev": "next dev",
@@ -13,7 +13,6 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "cheatsheet": "node scripts/generate-cheatsheet.mjs",
     "models:build": "tsx scripts/build-models.mts",
     "seo:audit": "node scripts/seo/audit.mjs",
     "e2e:lab": "node scripts/e2e/lab-engine.e2e.cjs",

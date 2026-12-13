@@ -14,15 +14,6 @@
 
 import type { Quantity } from "@/lib/units/types";
 
-/** Category groupings mirror the product spec's tool sections. */
-export type CalculationCategory =
-  | "fluid-mechanics"
-  | "resistance-network"
-  | "droplet"
-  | "diffusion-mixing"
-  | "lab-utilities"
-  | "advanced";
-
 /** Release tier from the product spec. */
 export type Tier = "mvp" | "v1" | "v2";
 
@@ -85,7 +76,7 @@ export interface CalculationDefinition<
   name: string;
   /** One-line description for cards and search. */
   summary: string;
-  category: CalculationCategory;
+  category: string;
   tier: Tier;
   /** The equation, as a display string (rendered by the UI, e.g. KaTeX). */
   formula: string;

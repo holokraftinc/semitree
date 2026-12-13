@@ -40,7 +40,7 @@ function Learning({ data }: { data: WorkspaceData }) {
     let live = true;
     void (async () => {
       const [p, q] = await Promise.all([
-        db.from("learning_progress").select("module_id, lesson_id, completion_percentage, status, last_accessed_at").order("last_accessed_at", { ascending: false }).limit(500),
+        db.from("learning_progress").select("module_id, lesson_id, completion_percentage, status, last_accessed_at").neq("module_id", "microfluidics").order("last_accessed_at", { ascending: false }).limit(500),
         db.from("learning_activity").select("resource_id, metadata").eq("activity_type", "quiz_attempt").order("created_at", { ascending: false }).limit(100),
       ]);
       if (!live) return;

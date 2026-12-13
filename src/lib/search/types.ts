@@ -21,7 +21,7 @@ export type SearchType =
   | "tool"
   | "lesson"
   | "concept"
-  // legacy / microfluidics
+  // legacy
   | "resource"
   | "paper"
   | "equipment"

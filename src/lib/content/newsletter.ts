@@ -33,7 +33,7 @@ export const ALL_NEWSLETTER_ISSUES: NewsletterIssue[] = [
     title: "Semitree for semiconductors",
     date: "2026-08-01",
     summary:
-      "Semitree now covers the semiconductor industry — learning paths, calculators, and a knowledge base — alongside microfluidics.",
+      "Semitree now covers the semiconductor industry: learning paths, calculators, and a knowledge base.",
     body: [
       { type: "p", text: "Welcome to the first Semitree newsletter. Here's what's new for the semiconductor domain." },
       { type: "h2", text: "Learning paths" },

@@ -62,6 +62,47 @@ export const RETIRED_PREFIXES = [
   "/semiconductors/testing/india",
 ];
 
+/**
+ * Microfluidics was removed from Semitree on 2026-12-13 (see
+ * docs/MICROFLUIDICS_REMOVAL.md): its curriculum, lessons, concepts glossary,
+ * calculators, resources, directory and hub. The pages were deleted, so these
+ * URLs return the 404 page, except /tools, /tools/unit-converter and /concepts,
+ * which forward to their semiconductor replacements (components/layout/MovedPage).
+ * Listing them here keeps any remaining link (CMS content, saved history, old
+ * learning-progress rows) out of the UI, the sitemap and the search index.
+ * /learn itself is the semiconductor Learn hub and stays.
+ */
+export const MICROFLUIDICS_REMOVED_PREFIXES = [
+  "/learn/microfluidics",
+  "/concepts",
+  "/tools",
+  "/resources",
+  "/directory",
+  "/hub",
+  "/files",
+];
+
+/** Slugs of the removed Microfluidics lessons, which lived at /learn/<slug>. */
+export const MICROFLUIDICS_REMOVED_LESSONS = [
+  "what-is-microfluidics",
+  "why-microscale-is-different",
+  "major-applications",
+  "laminar-flow",
+  "reynolds-number",
+  "flow-pressure-resistance",
+  "surface-tension-wetting-capillarity",
+  "diffusion",
+  "dimensionless-numbers",
+  "pdms-soft-lithography",
+];
+
+/** True when `href` points at a removed Microfluidics page. */
+export function isMicrofluidicsHref(href: string | undefined | null): boolean {
+  if (!href) return false;
+  if (matches(href, MICROFLUIDICS_REMOVED_PREFIXES)) return true;
+  return matches(href, MICROFLUIDICS_REMOVED_LESSONS.map((s) => `/learn/${s}`));
+}
+
 /** True when `href` points at a retired section (see RETIRED_PREFIXES). */
 export function isRetiredHref(href: string | undefined | null): boolean {
   return !!href && matches(href, RETIRED_PREFIXES);
@@ -71,6 +112,7 @@ export function isRetiredHref(href: string | undefined | null): boolean {
 export function isHiddenHref(href: string | undefined | null): boolean {
   if (!href) return false;
   if (isRetiredHref(href)) return true;
+  if (isMicrofluidicsHref(href)) return true;
   if (!INSIGHTS_ENABLED && matches(href, INSIGHTS_PREFIXES)) return true;
   if (!NEWSLETTER_ENABLED && matches(href, NEWSLETTER_PREFIXES)) return true;
   if (!LAB_ENABLED && matches(href, LAB_PREFIXES)) return true;

@@ -2,7 +2,9 @@ import { visibleLink } from "@/lib/features";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 
-/* Footer groups before the Phase 1 revamp (2026-12-05), kept for reference:
+/* Footer groups before the Phase 1 revamp (2026-12-05), kept for reference.
+   The Microfluidics, Concepts, Tools, Resources and Directory links were removed
+   with the Microfluidics domain on 2026-12-13 (docs/MICROFLUIDICS_REMOVAL.md):
 const FOOTER_SECTIONS = [
   {
     title: "Explore",
@@ -14,17 +16,12 @@ const FOOTER_SECTIONS = [
     title: "Learn",
     links: [
       { href: "/semiconductors/learn", label: "Semiconductors" },
-      { href: "/learn/microfluidics", label: "Microfluidics" },
-      { href: "/concepts", label: "Concepts glossary" },
-      { href: "/tools", label: "Tools" },
     ],
   },
   {
     title: "Resources",
     links: [
-      { href: "/resources", label: "Resources & downloads" },
       { href: "/research", label: "Research" },
-      { href: "/directory", label: "Directory" },
     ],
   },
   {
@@ -46,9 +43,8 @@ const FOOTER_SECTIONS = [
       { href: "/quizzes", label: "Quizzes" },
       { href: "/semiconductors/learn/journey", label: "How chips are made" },
       { href: "/semiconductors/glossary", label: "Glossary" },
-      { href: "/concepts", label: "Concepts" },
       { href: "/supply-chain", label: "Value chain" },
-      { href: "/learn/microfluidics", label: "Microfluidics" },
+      // Microfluidics and the old /concepts glossary were removed on 2026-12-13.
     ],
   },
   {
@@ -57,7 +53,6 @@ const FOOTER_SECTIONS = [
       { href: "/lab", label: "3D Labs" },
       { href: "/projects", label: "Hands-on projects" },
       { href: "/semiconductors/tools", label: "Calculators and tools" },
-      { href: "/tools", label: "Microfluidics tools" },
     ],
   },
   {
@@ -77,9 +72,7 @@ const FOOTER_SECTIONS = [
     links: [
       { href: "/about", label: "About" },
       { href: "/explore", label: "Explore" },
-      { href: "/resources", label: "Resources & downloads" },
       { href: "/research", label: "Research" },
-      { href: "/directory", label: "Directory" },
       { href: "/insights", label: "Insights" },
       { href: "/newsletter", label: "Newsletter" },
     ],

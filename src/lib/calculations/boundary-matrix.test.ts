@@ -13,15 +13,6 @@
 import { describe, expect, it } from "vitest";
 import type { CalcResult } from "./result";
 
-import { reynolds } from "./reynolds";
-import { hydraulicDiameter } from "./hydraulicDiameter";
-import { pressureDrop } from "./pressureDrop";
-import { flowResistance } from "./flowResistance";
-import { diffusionTime } from "./diffusionTime";
-import { poissonLoading } from "./poissonLoading";
-import { syringePump } from "./syringePump";
-import { convertUnit } from "./unitConversion";
-
 import { ohmsLaw, power, rcTimeConstant } from "./semi/electrical";
 import { builtInPotential } from "./semi/physics";
 import { diePerWafer, waferYield } from "./semi/manufacturing";
@@ -66,16 +57,6 @@ interface Calc {
 }
 
 const CALCS: Calc[] = [
-  // ---- Microfluidics ----
-  { name: "reynolds (velocity)", run: (v) => reynolds({ density: 1000, velocity: v as number, hydraulicDiameter: 100e-6, viscosity: 1e-3 }) },
-  { name: "hydraulicDiameter (width)", run: (v) => hydraulicDiameter({ width: v as number, height: 50e-6 }) },
-  { name: "pressureDrop (flowRate)", run: (v) => pressureDrop({ shape: "circular", viscosity: 1e-3, length: 0.01, flowRate: v as number, diameter: 100e-6 }) },
-  { name: "flowResistance (diameter)", run: (v) => flowResistance({ method: "circular", viscosity: 1e-3, length: 0.01, diameter: v as number }) },
-  { name: "diffusionTime (length)", run: (v) => diffusionTime({ length: v as number, diffusionCoefficient: 1e-9 }) },
-  { name: "poissonLoading (lambda)", run: (v) => poissonLoading({ lambda: v as number }), validException: (l) => l === "zero" },
-  { name: "syringePump (plungerSpeed)", run: (v) => syringePump({ mode: "flow-from-speed", innerDiameter: 0.01, plungerSpeed: v as number }) },
-  { name: "convertUnit (value)", run: (v) => convertUnit({ value: v as number, from: "bar", to: "psi" }), validException: (l) => l === "zero" || l === "negative" },
-
   // ---- Semiconductors ----
   { name: "ohmsLaw (current)", run: (v) => ohmsLaw({ solveFor: "voltage", current: v as number, resistance: 500 }), validException: (l) => l === "zero" || l === "negative" },
   { name: "power (voltage)", run: (v) => power({ method: "vi", voltage: v as number, current: 0.01 }), validException: (l) => l === "zero" || l === "negative" },
@@ -117,7 +98,7 @@ describe("calculator boundary matrix (Phase 15 QA)", () => {
   }
 
   it("covers every shipped calculator engine", () => {
-    // 8 microfluidics + 8 semiconductor engines.
-    expect(CALCS.length).toBe(16);
+    // 8 semiconductor engines (the 8 microfluidics engines were removed on 2026-12-13).
+    expect(CALCS.length).toBe(8);
   });
 });

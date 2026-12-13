@@ -2,7 +2,7 @@
  * Semiconductor tools registry — the single source of truth for every tool
  * under `/semiconductors/tools`.
  *
- * Kept separate from the microfluidics `TOOLS` registry (src/lib/data/tools.ts)
+ * Formerly kept separate from the (removed) microfluidics tools registry
  * because the two domains have different categories and routes. Tool cards,
  * category discovery, difficulty, status, and relationships are all expressed
  * here as DATA — never hard-coded in page components — so new tools can be added

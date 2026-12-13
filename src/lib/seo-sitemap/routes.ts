@@ -15,9 +15,6 @@
  * the page's lastmod (src/lib/seo-sitemap/lastmod.ts). Folders are fine.
  */
 import { isHiddenHref, LAB_ENABLED } from "@/lib/features";
-import { TOOLS } from "@/lib/data/tools";
-import { LESSONS } from "@/lib/data/lessons";
-import { GLOSSARY } from "@/lib/data/glossary";
 import { SEMI_LESSONS } from "@/lib/knowledge/semi-lessons";
 import { CATEGORIES as LEARN_CATEGORIES, ALL_QUIZZES, STRUCTURED_LESSONS } from "@/lib/learn/curriculum";
 import { SEMI_TOOLS } from "@/lib/data/semi-tools";
@@ -104,14 +101,9 @@ export function sitemapRoutes(): SitemapRoute[] {
     // Research and resources.
     page("/research", 0.7, ["src/lib/research/registry.ts"]),
     page("/research/topics", 0.7, ["src/lib/research/registry.ts"]),
-    page("/resources", 0.6),
-    // Microfluidics domain.
-    page("/tools", 0.9, ["src/lib/data/tools.ts"]),
-    page("/learn", 0.9, ["src/lib/data/lessons.ts"]),
-    page("/learn/microfluidics", 0.8),
-    page("/concepts", 0.8, ["src/lib/data/glossary.ts"]),
-    page("/directory", 0.6, ["src/lib/data/directory.ts"]),
-    page("/hub", 0.4),
+    // Microfluidics (/tools, /concepts, /resources, /directory, /hub and its lessons) was
+    // removed on 2026-12-13 and is intentionally absent; see SEO_EXCLUDED_ROUTES.
+    page("/learn", 0.9, [`${LEARN}/categories.json`]),
     // Feature-flagged sections: dropped by isHiddenHref below while hidden.
     page("/insights", 0.7),
     ...CMS_TYPES.map((t) => ({ path: `/insights/${t.key}`, priority: 0.5, sources: [app("/insights/[type]")] })),
@@ -119,9 +111,6 @@ export function sitemapRoutes(): SitemapRoute[] {
     ...labRoutes(),
 
     // Generated from the content registries.
-    ...TOOLS.map((t) => ({ path: `/tools/${t.slug}`, priority: 0.8, sources: [app(`/tools/${t.slug}`), "src/lib/data/tools.ts"] })),
-    ...LESSONS.map((l) => ({ path: `/learn/${l.slug}`, priority: 0.7, sources: [app("/learn/[slug]"), "src/lib/data/lessons.ts"] })),
-    ...GLOSSARY.map((c) => ({ path: `/concepts/${c.slug}`, priority: 0.6, sources: [app("/concepts/[slug]"), "src/lib/data/glossary.ts"] })),
     ...SEMI_LESSONS.map((l) => ({
       path: `/semiconductors/learn/${l.slug}`,
       priority: 0.7,
@@ -189,7 +178,9 @@ export const SEO_EXCLUDED_ROUTES: Record<string, string> = {
   "/dashboard/quizzes": "private: quiz results (noindex)",
   "/profile": "user profiles (noindex)",
   "/unsubscribe": "newsletter opt-out utility (noindex)",
-  "/tools/preview": "design preview duplicating a real tool (noindex)",
+  "/tools": "removed Microfluidics hub; forwards to /semiconductors/tools/ (noindex)",
+  "/tools/unit-converter": "removed Microfluidics tool; forwards to the semiconductor unit converter (noindex)",
+  "/concepts": "removed Microfluidics glossary; forwards to /semiconductors/glossary/ (noindex)",
   "/lab/engine": "internal 3D engine sandbox (noindex)",
   "/labs": "forwards to /lab/ (noindex, canonical /lab/)",
   "/lab/chip": "alias of /labs/inside-a-chip/ (noindex, canonical there)",
