@@ -33,6 +33,24 @@ const LAB_PREFIXES = ["/lab"];
 export const ACCOUNTS_ENABLED =
   process.env.NEXT_PUBLIC_ACCOUNTS_ENABLED === "true" && !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
+/**
+ * Chip Lab (/chip-lab, Phase 1 of the Chip Lab brief, 2026-12-13): the RTL design workspace (editor, compiler,
+ * simulator, synthesis, saved designs). It always needs a signed-in account; the rest of the site stays public.
+ * Off by default: /chip-lab renders 404 until NEXT_PUBLIC_CHIP_LAB_ENABLED=true and accounts are on.
+ * Access is enforced by the database (migration 14, Row Level Security), not by these flags.
+ */
+export const CHIP_LAB_ENABLED = process.env.NEXT_PUBLIC_CHIP_LAB_ENABLED === "true" && ACCOUNTS_ENABLED;
+
+/**
+ * Sign-in methods offered on the Chip Lab sign-in page (see src/lib/auth/provider.ts).
+ * Email codes are on unless NEXT_PUBLIC_EMAIL_CODE_SIGNIN=false. Phone codes stay off until an SMS provider is
+ * configured in Supabase and NEXT_PUBLIC_PHONE_OTP_ENABLED=true is set.
+ */
+export const EMAIL_CODE_SIGNIN_ENABLED = process.env.NEXT_PUBLIC_EMAIL_CODE_SIGNIN !== "false";
+export const PHONE_OTP_ENABLED = process.env.NEXT_PUBLIC_PHONE_OTP_ENABLED === "true";
+
+const CHIP_LAB_PREFIXES = ["/chip-lab"];
+
 const INSIGHTS_PREFIXES = ["/insights", "/articles", "/blog", "/cms"];
 // /unsubscribe stays live so anyone already subscribed can still opt out.
 const NEWSLETTER_PREFIXES = ["/newsletter"];
@@ -116,6 +134,7 @@ export function isHiddenHref(href: string | undefined | null): boolean {
   if (!INSIGHTS_ENABLED && matches(href, INSIGHTS_PREFIXES)) return true;
   if (!NEWSLETTER_ENABLED && matches(href, NEWSLETTER_PREFIXES)) return true;
   if (!LAB_ENABLED && matches(href, LAB_PREFIXES)) return true;
+  if (!CHIP_LAB_ENABLED && matches(href, CHIP_LAB_PREFIXES)) return true;
   return false;
 }
 

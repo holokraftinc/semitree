@@ -66,7 +66,16 @@ export async function removeAvatar(db: SemitreeSupabase, userId: string, url: st
   if (path) await db.storage.from(AVATAR_BUCKET).remove([path]);
 }
 
-/** Every file the user owns in storage, for account deletion. */
+/**
+ * Every file the user owns in storage, for account deletion.
+ * Kept for existing callers; it now uses src/lib/privacy/account-deletion.ts, which also covers the
+ * project-attachments and student-submissions buckets and sub-folders (the old list missed them).
+ */
+export async function removeAllUserFiles(db: SemitreeSupabase, userId: string): Promise<void> {
+  const { removeAllUserFiles: removeAll } = await import("@/lib/privacy/account-deletion");
+  await removeAll(db, userId);
+}
+/* Previous version, switched off 2026-12-13:
 export async function removeAllUserFiles(db: SemitreeSupabase, userId: string): Promise<void> {
   for (const bucket of [AVATAR_BUCKET, "exploration-thumbnails", "user-attachments"]) {
     const { data } = await db.storage.from(bucket).list(userId, { limit: 1000 });
@@ -74,3 +83,4 @@ export async function removeAllUserFiles(db: SemitreeSupabase, userId: string): 
     if (paths.length) await db.storage.from(bucket).remove(paths);
   }
 }
+*/

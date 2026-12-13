@@ -6,8 +6,8 @@ import { Alert } from "@/components/ui/Alert";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { Input } from "@/components/ui/Input";
-import { removeAllUserFiles } from "@/lib/auth/avatar";
-import { clearPending } from "@/lib/auth/pending";
+import { deleteMyAccount } from "@/lib/privacy/account-deletion";
+import { buildAccountExport, downloadJson, exportFileName } from "@/lib/privacy/data-export";
 import { formFromProfile, validateProfile, type FormErrors, type ProfileForm } from "@/lib/auth/profile";
 import { ROUTES } from "@/lib/auth/routes";
 import { useAuth } from "../context";
@@ -46,6 +46,19 @@ function Settings() {
   const [confirmDelete, setConfirmDelete] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportMsg, setExportMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const exportData = async () => {
+    if (!db || !user) return;
+    setExporting(true);
+    setExportMsg(null);
+    const r = await buildAccountExport(db, user);
+    setExporting(false);
+    if (!r.data) return setExportMsg({ ok: false, text: r.error ?? "Your data couldn't be gathered. Please try again." });
+    downloadJson(exportFileName(), r.data);
+    setExportMsg({ ok: true, text: "Your data is downloading as a JSON file." });
+  };
 
   const set: SetField = (k, v) => {
     setForm((f) => ({ ...f, [k]: v }));
@@ -83,14 +96,13 @@ function Settings() {
     if (!db || !user || confirmDelete.trim().toLowerCase() !== deleteWord.toLowerCase()) return;
     setDeleting(true);
     setDeleteError(null);
-    await removeAllUserFiles(db, user.id);
-    const { error } = await db.rpc("delete_my_account");
+    // Files in every bucket, then the account and every row it owns (src/lib/privacy/account-deletion.ts).
+    const error = await deleteMyAccount(db, user.id);
     if (error) {
       setDeleting(false);
-      setDeleteError("Your account couldn't be deleted. Please try again, or contact us.");
+      setDeleteError(error);
       return;
     }
-    clearPending();
     // The account is gone, so the session is no longer valid: clear it from this browser.
     leaveAccountPage();
     await signOut("local");
@@ -112,6 +124,7 @@ function Settings() {
           ["privacy", "Privacy"],
           ["password", "Password"],
           ["sign-out", "Sign out"],
+          ["your-data", "Your data"],
           ["delete", "Delete account"],
         ].map(([id, label]) => (
           <a key={id} href={`#${id}`} className="text-brand hover:underline">
@@ -189,7 +202,23 @@ function Settings() {
         </div>
       </Panel>
 
-      <Panel id="delete" title="Delete account" intro="This permanently deletes your account, profile, saved explorations, share links, notes, bookmarks, progress, quiz results and uploaded pictures. It can't be undone.">
+      <Panel id="your-data" title="Your data" intro="Download a copy of everything your account holds, or bring in work you saved in this browser before signing in.">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="outline" disabled={exporting} onClick={() => void exportData()} data-testid="export-data">
+            {exporting ? "Preparing…" : "Download my data"}
+          </Button>
+          <ButtonLink href={ROUTES.importWork} variant="outline" data-testid="import-work-link">
+            Import work from this browser
+          </ButtonLink>
+        </div>
+        {exportMsg && (
+          <p role="status" className={exportMsg.ok ? "mt-3 text-sm text-success" : "mt-3 text-sm text-danger"} data-testid="export-status">
+            {exportMsg.text}
+          </p>
+        )}
+      </Panel>
+
+      <Panel id="delete" title="Delete account" intro="This permanently deletes your account, profile, saved explorations, share links, notes, bookmarks, progress, quiz results, Chip Lab designs and uploaded files. It can't be undone.">
         <div className="max-w-sm space-y-3">
           <Input label={`Type ${deleteWord} to confirm`} value={confirmDelete} onChange={(e) => setConfirmDelete(e.target.value)} autoComplete="off" data-testid="delete-confirm" />
           {deleteError && <Alert variant="danger">{deleteError}</Alert>}

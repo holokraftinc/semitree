@@ -26,7 +26,8 @@ export interface ProjectsApi {
 /**
  * The learner's project copies. Local first: every change is written to this
  * browser straight away. For a signed-in learner the account's copies are
- * merged in (newer copy wins) and each changed copy is sent to the account.
+ * merged in (newer copy wins) and each copy changed while signed in is sent to
+ * the account. Earlier browser-only copies wait for the import prompt.
  */
 export function useProjects(): ProjectsApi {
   const { db, status } = useAuth();
@@ -74,10 +75,16 @@ export function useProjects(): ProjectsApi {
       const local = ref.current ?? readLocal();
       const merged = mergeStores(local, { version: 1, copies: remote.copies });
       commit(merged);
+      // Copies made (or changed) in this browser before signing in are not sent automatically (decision of
+      // 2026-12-13): the import prompt offers them and sends only what the user confirms. Edits made while
+      // signed in are still saved to the account as they happen (see change()).
+      // Switched off:
+      // let ok = true;
+      // for (const c of merged.copies) if ((byId.get(c.copyId) ?? "") < c.updatedAt) ok = (await pushProject(db, c)) && ok;
       const byId = new Map(remote.copies.map((c) => [c.copyId, c.updatedAt]));
-      let ok = true;
-      for (const c of merged.copies) if ((byId.get(c.copyId) ?? "") < c.updatedAt) ok = (await pushProject(db, c)) && ok;
-      if (live) setSync(ok ? "synced" : "error");
+      const waiting = merged.copies.some((c) => (byId.get(c.copyId) ?? "") < c.updatedAt);
+      // "local" while some copy is only in this browser, so the page doesn't claim it is saved to the account.
+      if (live) setSync(waiting ? "local" : "synced");
     })();
     return () => {
       live = false;

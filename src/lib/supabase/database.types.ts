@@ -6,6 +6,39 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      anonymous_imports: {
+        Row: {
+          id: string;
+          user_id: string;
+          source: string;
+          item_key: string;
+          outcome: string;
+          target_table: string | null;
+          target_id: string | null;
+          imported_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          source: string;
+          item_key: string;
+          outcome: string;
+          target_table?: string | null;
+          target_id?: string | null;
+          imported_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          source?: string;
+          item_key?: string;
+          outcome?: string;
+          target_table?: string | null;
+          target_id?: string | null;
+          imported_at?: string;
+        };
+        Relationships: [];
+      };
       bookmarks: {
         Row: {
           id: string;
@@ -27,6 +60,125 @@ export type Database = {
           resource_type?: Database["public"]["Enums"]["resource_type"];
           resource_id?: string;
           created_at?: string;
+        };
+        Relationships: [];
+      };
+      chip_lab_designs: {
+        Row: {
+          id: string;
+          user_id: string;
+          client_id: string;
+          name: string;
+          kind: string;
+          language: string;
+          files: Json;
+          top_module: string | null;
+          origin: string;
+          client_updated_at: string;
+          revision: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          client_id: string;
+          name: string;
+          kind?: string;
+          language?: string;
+          files?: Json;
+          top_module?: string | null;
+          origin?: string;
+          client_updated_at?: string;
+          revision?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          client_id?: string;
+          name?: string;
+          kind?: string;
+          language?: string;
+          files?: Json;
+          top_module?: string | null;
+          origin?: string;
+          client_updated_at?: string;
+          revision?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      chip_lab_jobs: {
+        Row: {
+          id: string;
+          user_id: string;
+          design_id: string;
+          kind: string;
+          status: string;
+          design_revision: number;
+          result: Json | null;
+          created_at: string;
+          started_at: string | null;
+          finished_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          design_id: string;
+          kind: string;
+          status?: string;
+          design_revision: number;
+          result?: Json | null;
+          created_at?: string;
+          started_at?: string | null;
+          finished_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          design_id?: string;
+          kind?: string;
+          status?: string;
+          design_revision?: number;
+          result?: Json | null;
+          created_at?: string;
+          started_at?: string | null;
+          finished_at?: string | null;
+        };
+        Relationships: [
+          { foreignKeyName: "chip_lab_jobs_design_id_fkey"; columns: ["design_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },
+        ];
+      };
+      chip_lab_profiles: {
+        Row: {
+          user_id: string;
+          preferred_hdl: string;
+          editor_settings: Json;
+          first_seen_at: string;
+          last_seen_at: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id?: string;
+          preferred_hdl?: string;
+          editor_settings?: Json;
+          first_seen_at?: string;
+          last_seen_at?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          preferred_hdl?: string;
+          editor_settings?: Json;
+          first_seen_at?: string;
+          last_seen_at?: string;
+          created_at?: string;
+          updated_at?: string;
         };
         Relationships: [];
       };
@@ -692,8 +844,12 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      chip_lab_cancel_job: { Args: { p_job_id: string }; Returns: undefined };
+      chip_lab_request_job: { Args: { p_design_id: string; p_kind: string }; Returns: Database["public"]["Tables"]["chip_lab_jobs"]["Row"] };
       create_exploration_share: { Args: { p_exploration_id: string; p_visibility?: Database["public"]["Enums"]["share_visibility"]; p_title?: string; p_description?: string }; Returns: Database["public"]["Tables"]["exploration_shares"]["Row"] };
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
+      ensure_chip_lab_profile: { Args: Record<PropertyKey, never>; Returns: Database["public"]["Tables"]["chip_lab_profiles"]["Row"] };
+      export_my_data: { Args: Record<PropertyKey, never>; Returns: Json };
       get_public_profile: { Args: { p_username: string }; Returns: { username: string | null; first_name: string | null; last_name: string | null; avatar_url: string | null; bio: string | null; user_type: Database["public"]["Enums"]["user_type"] | null; institution: string | null; company: string | null; job_title: string | null; experience_level: Database["public"]["Enums"]["experience_level"] | null; areas_of_interest: Json | null }[] };
       get_shared_exploration: { Args: { p_slug: string }; Returns: { share_slug: string | null; visibility: Database["public"]["Enums"]["share_visibility"] | null; title: string | null; description: string | null; shared_at: string | null; model_id: string | null; model_version: number | null; exploration_level: string | null; selected_component_id: string | null; snapshot: Json | null; thumbnail_url: string | null; author_username: string | null; author_name: string | null }[] };
       is_shared_thumbnail: { Args: { p_path: string }; Returns: boolean };
