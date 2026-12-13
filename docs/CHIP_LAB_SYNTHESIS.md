@@ -68,12 +68,12 @@ out step by step, and maps to generic gates with ABC rather than to a cell libra
 2. `hierarchy -check -top <top>`: elaborate from the top module; every instantiated module must exist
 3. `proc`: lower always blocks to multiplexers, flip-flops, latches
 4. `flatten`: one module, so statistics cover the whole design
-5. `opt_expr; opt_clean; check -assert`: **reject** conflicting drivers, undriven signals, logic loops
+5. `opt_expr; opt_clean; check -assert; write_json pre_opt.json`: **reject** conflicting drivers, undriven signals, logic loops; keep a pre-optimisation snapshot for the gate diagram's source links (Phase 6)
 6. `opt -nodffe -nosdff`: coarse optimisation
 7. `fsm; opt`: state machines
 8. `wreduce; peepopt; opt_clean; alumacc; share; opt`: arithmetic
 9. `memory -nomap; opt_clean; opt -fast -full; memory_map; opt -full`: arrays to flip-flops and muxes
-10. `techmap; opt -fast`: single-bit generic cells
+10. `techmap; opt -fast; write_json pre_abc.json`: single-bit generic cells; keep a pre-ABC snapshot for the gate diagram's source links (Phase 6)
 11. `abc -g AND,NAND,OR,NOR,XOR,XNOR,ANDNOT,ORNOT,MUX; opt -fast`: ABC re-synthesises the logic into those gates
 12. `opt_clean -purge`
 13. `check; stat; tee -q -o stat.json stat -json; write_json netlist.json`

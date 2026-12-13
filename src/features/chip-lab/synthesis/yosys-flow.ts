@@ -17,6 +17,17 @@ export const SAFE_TOP = /^[A-Za-z_][A-Za-z0-9_$]{0,127}$/;
 export const STEP_MARKER = "SEMITREE-STEP:";
 export const NETLIST_FILE = "netlist.json";
 export const STAT_FILE = "stat.json";
+/**
+ * A copy of the netlist just before ABC. ABC rebuilds the combinational logic and its gates carry no source
+ * location, so the gate diagram (Phase 6) compares this copy with the final netlist to trace each gate back to the
+ * source lines it came from, approximately. See src/features/chip-lab/diagram/source-map.ts.
+ */
+export const PRE_ABC_FILE = "pre_abc.json";
+/**
+ * A copy of the netlist after elaboration and the design check, before any optimisation merges logic from
+ * different lines. Its word-level cells have precise source locations; the diagram tries it first when tracing.
+ */
+export const PRE_OPT_FILE = "pre_opt.json";
 /** Generic gate set ABC maps to (Yosys internal cells $_AND_, $_OR_, …). Not a real cell library. */
 export const GATE_SET = "AND,NAND,OR,NOR,XOR,XNOR,ANDNOT,ORNOT,MUX";
 
@@ -59,8 +70,8 @@ export function flowSteps(req: Pick<SynthesisRequest, "files" | "top" | "systemV
     {
       step: "checking",
       title: "Check the design",
-      explain: "Reject designs with problems that can't become real logic: conflicting drivers, undriven signals, combinational loops.",
-      commands: ["opt_expr", "opt_clean", "check -assert"],
+      explain: "Reject designs with problems that can't become real logic: conflicting drivers, undriven signals, combinational loops. Keep a copy of the netlist as it is now, before optimisation merges logic, for the gate diagram's source links.",
+      commands: ["opt_expr", "opt_clean", "check -assert", `write_json ${PRE_OPT_FILE}`],
     },
     {
       step: "optimizing",
@@ -89,8 +100,8 @@ export function flowSteps(req: Pick<SynthesisRequest, "files" | "top" | "systemV
     {
       step: "techmap",
       title: "Map to generic cells",
-      explain: "Replace word-level cells with single-bit generic gates and flip-flops.",
-      commands: ["techmap", "opt -fast"],
+      explain: "Replace word-level cells with single-bit generic gates and flip-flops. Keep a copy of this netlist, which still records which source line each gate came from, so the gate diagram can trace gates back to your code.",
+      commands: ["techmap", "opt -fast", `write_json ${PRE_ABC_FILE}`],
     },
     {
       step: "gates",
@@ -122,7 +133,7 @@ export function validateSynthesisRequest(req: SynthesisRequest): string | null {
   let total = 0;
   for (const f of req.files) {
     if (typeof f.name !== "string" || !SAFE_FILE_NAME.test(f.name) || f.name.includes("..")) return `"${String(f.name)}" is not a file name synthesis accepts (letters, digits, _ . - only).`;
-    if (f.name === NETLIST_FILE || f.name === STAT_FILE) return `${f.name} is a reserved file name; rename the file.`;
+    if (f.name === NETLIST_FILE || f.name === STAT_FILE || f.name === PRE_ABC_FILE || f.name === PRE_OPT_FILE) return `${f.name} is a reserved file name; rename the file.`;
     if (names.has(f.name)) return `Two files are both called ${f.name}.`;
     names.add(f.name);
     if (typeof f.text !== "string") return `${f.name} has no text.`;

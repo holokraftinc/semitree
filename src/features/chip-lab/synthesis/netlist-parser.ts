@@ -14,9 +14,9 @@ export interface YosysJsonCell {
 
 export interface YosysJsonModule {
   attributes?: Record<string, string>;
-  ports?: Record<string, { direction: string; bits: Array<number | string> }>;
+  ports?: Record<string, { direction: string; bits: Array<number | string>; offset?: number; upto?: 0 | 1 }>;
   cells?: Record<string, YosysJsonCell>;
-  netnames?: Record<string, { hide_name?: 0 | 1; bits: Array<number | string> }>;
+  netnames?: Record<string, { hide_name?: 0 | 1; bits: Array<number | string>; offset?: number; upto?: 0 | 1; attributes?: Record<string, string> }>;
 }
 
 export interface YosysJsonNetlist {

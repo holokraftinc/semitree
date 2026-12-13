@@ -7,6 +7,8 @@ const config: Config = {
   content: [
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
+    // Chip Lab panels (compiler, synthesis, gate diagram) live here; without this line their classes weren't generated.
+    "./src/features/**/*.{js,ts,jsx,tsx}",
     "./src/content/**/*.{md,mdx}",
   ],
   theme: {
