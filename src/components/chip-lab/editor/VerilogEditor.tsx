@@ -57,6 +57,8 @@ import { SynthesisPanel } from "@/features/chip-lab/synthesis/SynthesisPanel";
 import type { TabFile, TabKind } from "@/features/chip-lab/compiler/compile-files";
 import { compilerDiagnostics, revealLine, setFocusLine, setLineMarks, type LineMark } from "@/features/chip-lab/compiler/editor-diagnostics";
 import { crossProbe, scrollToLine, setMappedLines, setProbeLines, type EditorProbe } from "@/features/chip-lab/diagram/editor-crossprobe";
+import { SimulatePanel } from "@/features/chip-lab/simulation/SimulatePanel";
+import type { SimExample } from "@/features/chip-lab/simulation/examples";
 
 export interface VerilogEditorProps {
   /** IndexedDB key for this user's draft of this design (draftKey(userId, designId)). */
@@ -464,6 +466,22 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
     [coarse],
   );
 
+  /** Simulate panel: put an example in both tabs, as undoable edits (Undo in each tab brings the old code back). */
+  const loadExample = useCallback((ex: SimExample) => {
+    const view = viewRef.current;
+    const states = statesRef.current;
+    if (!view || !states) return;
+    const text: Record<EditorFileKind, string> = { design: ex.design, testbench: ex.testbench };
+    for (const k of EDITOR_FILE_KINDS) {
+      const st = k === activeRef.current ? view.state : states[k];
+      const tr = st.update({ changes: { from: 0, to: st.doc.length, insert: text[k] }, userEvent: "input.example", annotations: isolateHistory.of("full") });
+      if (k === activeRef.current) view.dispatch(tr);
+      else states[k] = tr.state;
+    }
+    afterEditRef.current();
+    setNotice({ variant: "info", text: `Loaded the example "${ex.title}" into both tabs. Undo in each tab brings your code back; nothing is saved until you press Save.` });
+  }, []);
+
   /** Compile panel: replace the error/warning marks in both tabs. */
   const showMarks = useCallback((marks: Record<TabKind, LineMark[]>) => {
     const view = viewRef.current;
@@ -615,6 +633,7 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
       {/* Kept mounted in keyboard mode (hidden) so a running compile and its result survive typing on a phone. */}
       <div className={keyboardMode ? "hidden" : undefined}>
         <CompilePanel getFiles={compileFiles} top={top} language={language} onJump={jumpTo} onMarks={showMarks} />
+        <SimulatePanel getFiles={compileFiles} top={top} language={language} onJump={jumpTo} onLoadExample={loadExample} />
         {/* Synthesis (Yosys) is separate from compiling and from simulation: it reads the Design tab only. */}
         <SynthesisPanel getFiles={compileFiles} top={top} language={language} onJump={jumpTo} probe={probe} />
       </div>

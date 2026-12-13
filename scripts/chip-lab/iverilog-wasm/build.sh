@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reproducible build of the Icarus Verilog WebAssembly compiler used by the
-# Chip Lab: ivlpp (preprocessor) and ivl (compiler). vvp (the simulator) is
-# built too but not shipped until the simulation phase needs it.
+# Chip Lab: ivlpp (preprocessor), ivl (compiler) and vvp (the simulator,
+# with its system.vpi / v2005_math.vpi / v2009.vpi modules linked in).
 #
 # Source: Icarus Verilog (GPL-2.0-or-later) with the WebAssembly port by
 # AlexMercer12138, pinned below and built unmodified. The only difference from
@@ -48,7 +48,7 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
 
 B=$WORK/src/build/wasm-release
 rm -rf "$OUT" && mkdir -p "$OUT"
-install -m 0644 "$B/ivlpp/ivlpp.mjs" "$B/ivlpp/ivlpp.wasm" "$B/ivl.mjs" "$B/ivl.wasm" "$OUT/"
+install -m 0644 "$B/ivlpp/ivlpp.mjs" "$B/ivlpp/ivlpp.wasm" "$B/ivl.mjs" "$B/ivl.wasm" "$B/vvp/vvp.mjs" "$B/vvp/vvp.wasm" "$OUT/"
 install -m 0644 "$WORK/src/COPYING" "$OUT/COPYING.txt"
 # Complete corresponding source (GPL-2.0 section 3), served next to the
 # binaries. The regression suite (ivtest) is not used by the build.

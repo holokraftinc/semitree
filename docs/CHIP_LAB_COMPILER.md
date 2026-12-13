@@ -14,7 +14,7 @@ ever run on a Semitree server (there is none to run it on).
 | Regex or hand-written checks | Ruled out by the brief. Not done: every message shown comes from the real compiler. |
 | Server-side compile | Impossible on static hosting, and ruled out by the brief. |
 
-Size (built 2026-12-13): ivl.wasm 1.87 MB (625 KB gzipped), ivlpp.wasm 101 KB (41 KB gzipped), plus two ~60 KB
+Size (built 2026-12-13): vvp.wasm (the simulator, Phase 4, see `CHIP_LAB_SIMULATOR.md`) 1.19 MB (402 KB gzipped), ivl.wasm 1.87 MB (625 KB gzipped), ivlpp.wasm 101 KB (41 KB gzipped), plus two ~60 KB
 loaders. Downloaded on the first Compile only, cached by the browser after that. A small design compiles in tens of
 milliseconds once loaded.
 
