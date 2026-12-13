@@ -12,6 +12,7 @@ import { simulateWith, type SimToolchain, type VvpFactory } from "./simulate-cor
 import { BIT_X, BIT_Z } from "./simulation-types";
 import { formatBits, valueAt } from "./vcd-parser";
 import { EXAMPLES } from "./examples";
+import { explain } from "../compiler/error-explainer";
 
 const dir = process.env.IVL_WASM_DIR || resolve(__dirname, `../../../../public/chip-lab/iverilog/${COMPILER_VERSION}`);
 const built = ["ivl", "ivlpp", "vvp"].every((n) => existsSync(resolve(dir, `${n}.wasm`)));
@@ -161,6 +162,13 @@ describe.skipIf(!built)("real Icarus Verilog simulation (WebAssembly)", () => {
     expect(result.limit).toBe("memory");
     expect(result.verdict.verdict).not.toBe("PASS");
   }, 120_000);
+
+  it("an always block with no delay is refused at compile time, with an explanation", async () => {
+    const { result } = await run("module d; endmodule\n", "module t; reg y = 0; always y = ~y; endmodule\n", "t");
+    expect(result.outcome).toBe("compile-failed");
+    const d = result.compile!.diagnostics.find((x) => x.severity === "error")!;
+    expect(explain(d, undefined, result.compile!.diagnostics)?.kind).toBe("no-delay-loop");
+  }, 60_000);
 
   it("a compile error is reported and not simulated", async () => {
     const { result } = await run("module d(input a, output y); assign y = a\nendmodule\n", "module t; endmodule\n", "t");

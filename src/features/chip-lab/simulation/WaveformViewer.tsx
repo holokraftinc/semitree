@@ -18,7 +18,7 @@ import type { WaveData, WaveSignal, WaveTrack } from "./simulation-types";
 import { BIT_0, BIT_1, BIT_X, BIT_Z } from "./simulation-types";
 import { changeIndexAt, formatBits, type Radix } from "./vcd-parser";
 import { WaveformControls } from "./WaveformControls";
-import { centerOn, clampView, fitView, formatTicks, niceStep, panView, zoomView, type View } from "./waveform-math";
+import { clampView, fitView, formatTicks, niceStep, panView, zoomView, type View } from "./waveform-math";
 
 export interface WaveformViewerProps {
   wave: WaveData;
@@ -68,19 +68,13 @@ function readColors(el: HTMLElement): Colors {
   };
 }
 
-/** Signals shown first: the testbench's own (top scope), then whatever comes next. */
+/** Signals shown at first: the testbench's own (top scope). Signals inside the design are a search away. */
 function defaultShown(signals: WaveSignal[]): number[] {
-  const topDepth = Math.min(...signals.map((s) => (s.scope ? s.scope.split(".").length : 0)));
-  const top = signals.filter((s) => (s.scope ? s.scope.split(".").length : 0) === topDepth);
-  const seen = new Set<number>();
-  const out: number[] = [];
-  for (const s of [...top, ...signals]) {
-    if (out.length >= DEFAULT_SHOWN) break;
-    if (seen.has(s.index)) continue;
-    seen.add(s.index);
-    out.push(s.index);
-  }
-  return out;
+  if (signals.length === 0) return [];
+  const depth = (s: WaveSignal) => (s.scope ? s.scope.split(".").length : 0);
+  const topDepth = Math.min(...signals.map(depth));
+  const top = signals.filter((s) => depth(s) === topDepth);
+  return (top.length ? top : signals).slice(0, DEFAULT_SHOWN).map((s) => s.index);
 }
 
 function setupCanvas(canvas: HTMLCanvasElement, w: number, h: number): CanvasRenderingContext2D | null {
@@ -515,9 +509,9 @@ export default function WaveformViewer({ wave, runId, className }: WaveformViewe
       />
       <div className="flex">
         <div className="w-28 shrink-0 border-r border-border sm:w-44" style={{ height: RULER_H }}>
-          <div className="flex h-full items-end justify-between px-2 pb-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+          <div className="flex h-full items-end justify-between gap-1 whitespace-nowrap px-2 pb-1 text-[10px] uppercase tracking-wide text-muted-foreground">
             <span>Signal</span>
-            <span>{cursor === null ? "" : "at cursor"}</span>
+            <span>{cursor === null ? "" : "Value"}</span>
           </div>
         </div>
         <div className="min-w-0 flex-1 touch-none" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
@@ -569,7 +563,6 @@ export default function WaveformViewer({ wave, runId, className }: WaveformViewe
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
             onKeyDown={onKeyDown}
-            onDoubleClick={() => cursor !== null && setView((v) => centerOn(v, cursor, end))}
             data-testid="wave-plot"
             data-view-start={view.start}
             data-view-end={view.end}
