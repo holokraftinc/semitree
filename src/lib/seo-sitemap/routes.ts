@@ -171,6 +171,7 @@ export const SEO_EXCLUDED_ROUTES: Record<string, string> = {
   "/account/import": "private: import work saved in this browser (noindex)",
   "/chip-lab": "private: Chip Lab workspace, sign-in required (noindex)",
   "/chip-lab/design": "private: a saved Chip Lab design (noindex)",
+  "/chip-lab/shared": "unlisted: a Chip Lab design shared by link, token in the URL fragment (noindex, no referrer)",
   "/chip-lab/sign-in": "Chip Lab sign-in (noindex)",
   "/dashboard": "private: student workspace (noindex)",
   "/dashboard/bookmarks": "private (noindex)",

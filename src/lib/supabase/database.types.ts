@@ -63,6 +63,59 @@ export type Database = {
         };
         Relationships: [];
       };
+      chip_lab_design_versions: {
+        Row: {
+          id: string;
+          design_id: string;
+          user_id: string;
+          version_number: number;
+          reason: string;
+          label: string | null;
+          name: string;
+          description: string;
+          files: Json;
+          top_module: string | null;
+          template_id: string | null;
+          simulation_summary: Json | null;
+          design_revision: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          design_id: string;
+          user_id: string;
+          version_number: number;
+          reason: string;
+          label?: string | null;
+          name: string;
+          description?: string;
+          files: Json;
+          top_module?: string | null;
+          template_id?: string | null;
+          simulation_summary?: Json | null;
+          design_revision: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          design_id?: string;
+          user_id?: string;
+          version_number?: number;
+          reason?: string;
+          label?: string | null;
+          name?: string;
+          description?: string;
+          files?: Json;
+          top_module?: string | null;
+          template_id?: string | null;
+          simulation_summary?: Json | null;
+          design_revision?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "chip_lab_design_versions_design_id_fkey"; columns: ["design_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },
+        ];
+      };
       chip_lab_designs: {
         Row: {
           id: string;
@@ -78,6 +131,10 @@ export type Database = {
           revision: number;
           created_at: string;
           updated_at: string;
+          description: string;
+          template_id: string | null;
+          version_number: number;
+          simulation_summary: Json | null;
         };
         Insert: {
           id?: string;
@@ -93,6 +150,10 @@ export type Database = {
           revision?: number;
           created_at?: string;
           updated_at?: string;
+          description?: string;
+          template_id?: string | null;
+          version_number?: number;
+          simulation_summary?: Json | null;
         };
         Update: {
           id?: string;
@@ -108,6 +169,10 @@ export type Database = {
           revision?: number;
           created_at?: string;
           updated_at?: string;
+          description?: string;
+          template_id?: string | null;
+          version_number?: number;
+          simulation_summary?: Json | null;
         };
         Relationships: [];
       };
@@ -181,6 +246,59 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [];
+      };
+      chip_lab_shares: {
+        Row: {
+          id: string;
+          design_id: string;
+          user_id: string;
+          token_hash: unknown;
+          token_hint: string;
+          include_testbench: boolean;
+          include_description: boolean;
+          include_simulation: boolean;
+          author_label: string | null;
+          content: Json;
+          source_version_number: number;
+          expires_at: string | null;
+          revoked_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          design_id: string;
+          user_id: string;
+          token_hash: unknown;
+          token_hint: string;
+          include_testbench: boolean;
+          include_description: boolean;
+          include_simulation: boolean;
+          author_label?: string | null;
+          content: Json;
+          source_version_number: number;
+          expires_at?: string | null;
+          revoked_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          design_id?: string;
+          user_id?: string;
+          token_hash?: unknown;
+          token_hint?: string;
+          include_testbench?: boolean;
+          include_description?: boolean;
+          include_simulation?: boolean;
+          author_label?: string | null;
+          content?: Json;
+          source_version_number?: number;
+          expires_at?: string | null;
+          revoked_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "chip_lab_shares_design_id_fkey"; columns: ["design_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },
+        ];
       };
       exploration_notes: {
         Row: {
@@ -845,16 +963,28 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       chip_lab_cancel_job: { Args: { p_job_id: string }; Returns: undefined };
+      chip_lab_copy_shared_design: { Args: { p_token: string; p_name?: string }; Returns: string };
+      chip_lab_duplicate_design: { Args: { p_design_id: string; p_name?: string }; Returns: string };
+      chip_lab_files_ok: { Args: { p_files: Json }; Returns: boolean };
+      chip_lab_is_testbench: { Args: { p_path: string }; Returns: boolean };
+      chip_lab_rename_design: { Args: { p_design_id: string; p_name: string; p_description?: string }; Returns: Json };
       chip_lab_request_job: { Args: { p_design_id: string; p_kind: string }; Returns: Database["public"]["Tables"]["chip_lab_jobs"]["Row"] };
+      chip_lab_restore_version: { Args: { p_version_id: string; p_expected_revision: number }; Returns: Json };
+      chip_lab_save_design: { Args: { p_design_id: string; p_expected_revision: number; p_mode?: string; p_name?: string; p_description?: string; p_files?: Json; p_top_module?: string; p_simulation_summary?: Json; p_clear_simulation?: boolean; p_label?: string }; Returns: Json };
+      chip_lab_summary_ok: { Args: { p: Json }; Returns: boolean };
+      chip_lab_version_limit: { Args: Record<PropertyKey, never>; Returns: number };
+      create_chip_lab_share: { Args: { p_design_id: string; p_include_testbench?: boolean; p_include_description?: boolean; p_include_simulation?: boolean; p_author_label?: string; p_expires_in_days?: number }; Returns: Json };
       create_exploration_share: { Args: { p_exploration_id: string; p_visibility?: Database["public"]["Enums"]["share_visibility"]; p_title?: string; p_description?: string }; Returns: Database["public"]["Tables"]["exploration_shares"]["Row"] };
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
       ensure_chip_lab_profile: { Args: Record<PropertyKey, never>; Returns: Database["public"]["Tables"]["chip_lab_profiles"]["Row"] };
       export_my_data: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_chip_lab_share: { Args: { p_token: string }; Returns: Json };
       get_public_profile: { Args: { p_username: string }; Returns: { username: string | null; first_name: string | null; last_name: string | null; avatar_url: string | null; bio: string | null; user_type: Database["public"]["Enums"]["user_type"] | null; institution: string | null; company: string | null; job_title: string | null; experience_level: Database["public"]["Enums"]["experience_level"] | null; areas_of_interest: Json | null }[] };
       get_shared_exploration: { Args: { p_slug: string }; Returns: { share_slug: string | null; visibility: Database["public"]["Enums"]["share_visibility"] | null; title: string | null; description: string | null; shared_at: string | null; model_id: string | null; model_version: number | null; exploration_level: string | null; selected_component_id: string | null; snapshot: Json | null; thumbnail_url: string | null; author_username: string | null; author_name: string | null }[] };
       is_shared_thumbnail: { Args: { p_path: string }; Returns: boolean };
       list_public_explorations: { Args: { p_limit?: number; p_before?: string }; Returns: { share_slug: string | null; title: string | null; description: string | null; shared_at: string | null; model_id: string | null; thumbnail_url: string | null; author_username: string | null }[] };
       record_progress: { Args: { p_module_id: string; p_lesson_id: string; p_percentage: number }; Returns: Database["public"]["Tables"]["learning_progress"]["Row"] };
+      revoke_chip_lab_share: { Args: { p_share_id: string }; Returns: boolean };
       revoke_exploration_share: { Args: { p_share_id: string }; Returns: undefined };
       submit_quiz_attempt: { Args: { p_quiz_id: string; p_answers: Json; p_seconds?: number }; Returns: Json };
       username_available: { Args: { p_username: string }; Returns: boolean };

@@ -11,7 +11,11 @@ import { Container } from "@/components/ui/Container";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { ROUTES } from "@/lib/auth/routes";
-import { createDesign, deleteDesign, HDL_LABEL, listDesigns, nameError, type DesignRow, type Hdl } from "@/lib/chip-lab/designs";
+import { nameError, type Hdl } from "@/lib/chip-lab/designs";
+import { EXAMPLE_LIST } from "@/features/chip-lab/simulation/examples";
+import { createDesign, listDesigns, type DesignListRow } from "@/features/chip-lab/projects/DesignRepository";
+import { DesignList } from "@/features/chip-lab/projects/DesignList";
+import { MAX_DESCRIPTION, TextArea } from "@/features/chip-lab/projects/DesignDialogs";
 import { leaveChipLab, useChipLabProfile } from "./auth/ChipLabAuthGuard";
 
 /** The Chip Lab bar: who is signed in, account links and sign-out. */
@@ -69,17 +73,29 @@ const HDL_OPTIONS = [
   { value: "vhdl", label: "VHDL" },
 ];
 
-type ListRow = Pick<DesignRow, "id" | "client_id" | "name" | "kind" | "language" | "origin" | "top_module" | "revision" | "updated_at">;
+const TEMPLATE_OPTIONS = [{ value: "", label: "Empty module" }, ...EXAMPLE_LIST.map((e) => ({ value: e.id, label: `Example: ${e.title}` }))];
+
+/** Files for a new design from a template (the simulator's examples), or null for the empty starter module. */
+function templateFiles(templateId: string, hdl: Hdl): { files: Record<string, string>; top: string } | null {
+  const ex = EXAMPLE_LIST.find((e) => e.id === templateId);
+  if (!ex || hdl === "vhdl") return null;
+  const ext = hdl === "systemverilog" ? "sv" : "v";
+  // An example's `top` is its testbench; the design's top module is the first module in the design file.
+  const top = /\bmodule\s+([A-Za-z_][A-Za-z0-9_$]*)/.exec(ex.design)?.[1] ?? ex.top.replace(/_tb$/, "");
+  return { files: { [`${top}.${ext}`]: ex.design, [`${top}_tb.${ext}`]: ex.testbench }, top };
+}
 
 /** Chip Lab home: the tools (arriving in later phases) and the user's saved designs. */
 export function ChipLabHome() {
   const { db } = useAuth();
   const chipProfile = useChipLabProfile();
   const router = useRouter();
-  const [rows, setRows] = useState<ListRow[] | null>(null);
+  const [rows, setRows] = useState<DesignListRow[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const [hdl, setHdl] = useState<Hdl>((chipProfile?.preferred_hdl as Hdl) ?? "verilog");
+  const [template, setTemplate] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -87,7 +103,7 @@ export function ChipLabHome() {
     if (!db) return;
     const { data, error } = await listDesigns(db);
     setLoadError(!!error);
-    setRows((data as ListRow[] | null) ?? []);
+    setRows((data as DesignListRow[] | null) ?? []);
   }, [db]);
   useEffect(() => void load(), [load]);
 
@@ -97,16 +113,11 @@ export function ChipLabHome() {
     if (bad || !db) return setFormError(bad);
     setBusy(true);
     setFormError(null);
-    const { data, error } = await createDesign(db, name, hdl);
+    const t = template ? templateFiles(template, hdl) : null;
+    const { data, error } = await createDesign(db, { name, language: hdl, description, files: t?.files, top: t?.top, templateId: t ? template : null });
     setBusy(false);
     if (error || !data) return setFormError(error?.message?.includes("200 designs") ? "You can keep up to 200 designs. Delete one first." : "The design couldn't be created. Please try again.");
     router.push(`${ROUTES.chipLabDesign}?id=${data.id}`);
-  };
-
-  const remove = async (row: ListRow) => {
-    if (!db || !window.confirm(`Delete "${row.name}"? This can't be undone.`)) return;
-    await deleteDesign(db, row.id);
-    void load();
   };
 
   return (
@@ -118,7 +129,7 @@ export function ChipLabHome() {
             Your chip design workspace
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Chip Lab is being built in phases. This first phase sets up your private workspace and saved designs. The tools below arrive in the next phases; none of them runs yet.
+            Chip Lab is being built in phases. Your designs are saved privately to your account, with a version history; you choose what to share, if anything.
           </p>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {TOOLS.map((t) => (
@@ -135,7 +146,7 @@ export function ChipLabHome() {
 
         <section aria-labelledby="designs-title" className="grid gap-6 lg:grid-cols-[2fr_1fr]">
           <div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 id="designs-title" className="text-lg font-semibold">
                 Saved designs
               </h2>
@@ -144,51 +155,31 @@ export function ChipLabHome() {
               </Link>
             </div>
             {loadError && (
-              <Alert variant="warning" className="mt-3">
+              <Alert variant="warning" className="mb-3">
                 Your designs couldn&apos;t be loaded. Check your connection and reload the page.
               </Alert>
             )}
             {rows === null ? (
-              <p className="mt-3 text-sm text-muted-foreground">Loading your designs…</p>
+              <p className="text-sm text-muted-foreground">Loading your designs…</p>
             ) : rows.length === 0 ? (
-              <p className="mt-3 rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground" data-testid="designs-empty">
+              <p className="rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground" data-testid="designs-empty">
                 No designs yet. Start one on the right.
               </p>
             ) : (
-              <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-card" data-testid="designs-list">
-                {rows.map((r) => (
-                  <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 p-4" data-testid="design-row">
-                    <div>
-                      <Link href={`${ROUTES.chipLabDesign}?id=${r.id}`} className="font-medium hover:underline">
-                        {r.name}
-                      </Link>
-                      <p className="text-xs text-muted-foreground">
-                        {HDL_LABEL[r.language] ?? r.language}
-                        {r.origin === "browser-import" ? " · imported from this browser" : ""} · changed {new Date(r.updated_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <ButtonLink href={`${ROUTES.chipLabDesign}?id=${r.id}`} variant="outline" size="sm">
-                        Open
-                      </ButtonLink>
-                      <Button variant="ghost" size="sm" onClick={() => void remove(r)} data-testid="design-delete">
-                        Delete
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              <DesignList rows={rows} onChanged={() => void load()} />
             )}
           </div>
           <form onSubmit={create} noValidate className="h-fit space-y-3 rounded-xl border border-border bg-card p-4" data-testid="new-design-form">
             <h2 className="font-semibold">New design</h2>
             <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} data-testid="new-design-name" />
             <Select label="Language" value={hdl} onChange={(e) => setHdl(e.target.value as Hdl)} options={HDL_OPTIONS} />
+            {hdl !== "vhdl" && <Select label="Start from" value={template} onChange={(e) => setTemplate(e.target.value)} options={TEMPLATE_OPTIONS} data-testid="new-design-template" />}
+            <TextArea label="Description (optional)" value={description} onChange={setDescription} maxLength={MAX_DESCRIPTION} testId="new-design-description" />
             {formError && <Alert variant="danger">{formError}</Alert>}
             <Button type="submit" className="w-full" disabled={busy} data-testid="new-design-create">
               {busy ? "Creating…" : "Create design"}
             </Button>
-            <p className="text-xs text-muted-foreground">Designs are private to your account.</p>
+            <p className="text-xs text-muted-foreground">Designs are private to your account until you make a share link.</p>
           </form>
         </section>
       </Container>

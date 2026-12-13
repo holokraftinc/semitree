@@ -34,6 +34,8 @@ export interface SimulatePanelProps {
   onLoadExample?: (example: SimExample) => void;
   /** For tests: a service to use instead of the lazily created one. */
   service?: SimulationService;
+  /** Called with each finished run's result (Chip Lab Phase 7 keeps a short summary with the design). */
+  onResult?: (result: SimulationResult) => void;
 }
 
 const PHASE_TEXT: Record<Exclude<RunPhase, "idle">, string> = {
@@ -63,7 +65,7 @@ const VERDICT_STYLE: Record<Verdict, string> = {
   INCOMPLETE: "border-warning/40 bg-warning/10 text-warning",
 };
 
-export function SimulatePanel({ getFiles, top, language, onJump, onLoadExample, service }: SimulatePanelProps) {
+export function SimulatePanel({ getFiles, top, language, onJump, onLoadExample, service, onResult }: SimulatePanelProps) {
   const [phase, setPhase] = useState<RunPhase>("idle");
   const [shown, setShown] = useState<Shown | null>(null);
   const [showOutput, setShowOutput] = useState(true);
@@ -96,7 +98,8 @@ export function SimulatePanel({ getFiles, top, language, onJump, onLoadExample, 
     setPhase("idle");
     setShown({ result, runId, tabs: built.tabs, sources: Object.fromEntries(built.request.files.map((f) => [f.name, f.text])) });
     setShowWave(true);
-  }, [getFiles, running, top, language]);
+    onResult?.(result);
+  }, [getFiles, running, top, language, onResult]);
 
   const stop = () => svcRef.current?.cancel();
 
