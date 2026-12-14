@@ -45,6 +45,11 @@ jobs:
           NEXT_PUBLIC_CHIP_LAB_ENABLED: "true"
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      # Security (docs/SECURITY_REPORT.md): `npm run build` has already added the Content Security Policy to every page
+      # and scanned out/ for secrets, source maps and local paths (postbuild). Check the policy once more, so a page
+      # can never ship with an inline script the policy doesn't cover.
+      - name: Content Security Policy check
+        run: node scripts/security/apply-csp.mjs out --check
       # Chip Lab branding: no third-party program names (Yosys, Icarus Verilog, ...) or "open source" wording in
       # student-facing Chip Lab pages; the licence pages are allowlisted. Other pages only warn (CMS articles).
       # See docs/CHIP_LAB_BRANDING.md.

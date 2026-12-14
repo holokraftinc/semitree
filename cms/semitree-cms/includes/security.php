@@ -82,3 +82,40 @@ function semitree_send_cors_headers( $value ) {
 	}
 	return $value;
 }
+
+/**
+ * Security review 2026-12-14: response headers on the CMS. cms.semitree.in is a separate host from the static
+ * site, so it can (and should) send real headers. Only the safe, non-breaking ones are set here; HSTS belongs on
+ * the hosting panel or CDN once HTTPS is confirmed everywhere (docs/SECURITY_REPORT.md, manual steps).
+ */
+add_action( 'send_headers', 'semitree_security_headers' );
+add_filter( 'rest_post_dispatch', 'semitree_rest_security_headers', 10, 1 );
+function semitree_security_headers() {
+	if ( headers_sent() ) { return; }
+	header( 'X-Content-Type-Options: nosniff' );
+	header( 'Referrer-Policy: strict-origin-when-cross-origin' );
+	header( 'Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()' );
+	// The admin and front end are never meant to be framed by another site.
+	header( 'X-Frame-Options: SAMEORIGIN' );
+}
+function semitree_rest_security_headers( $response ) {
+	if ( $response instanceof WP_REST_Response ) {
+		$response->header( 'X-Content-Type-Options', 'nosniff' );
+		$response->header( 'Referrer-Policy', 'strict-origin-when-cross-origin' );
+	}
+	return $response;
+}
+
+/**
+ * Security review 2026-12-14: hide the user list from visitors entirely. The headless site never reads
+ * /wp/v2/users (author details come from the post's own fields), and the list helps password-guessing bots.
+ * Logged-in editors keep it.
+ */
+add_filter( 'rest_endpoints', 'semitree_hide_user_endpoints' );
+function semitree_hide_user_endpoints( $endpoints ) {
+	if ( is_user_logged_in() ) { return $endpoints; }
+	foreach ( array( '/wp/v2/users', '/wp/v2/users/(?P<id>[\\d]+)' ) as $route ) {
+		if ( isset( $endpoints[ $route ] ) ) { unset( $endpoints[ $route ] ); }
+	}
+	return $endpoints;
+}

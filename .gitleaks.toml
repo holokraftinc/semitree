@@ -1,0 +1,16 @@
+# Secret scanning config (gitleaks). Uses the default rules plus Semitree's allowlist of known false positives.
+# Run: gitleaks git . --log-opts="--all" --redact     (see docs/SECURITY_REPORT.md)
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known false positives (checked 2026-12-14)"
+# docs/PRODUCT.md: the words "capillary, Weber/Bond/capillary" matched the generic-api-key rule.
+regexes = ['''^Weber/Bond/capillary$''']
+paths = [
+  '''^\.next/''',
+  '''^out/''',
+  '''^node_modules/''',
+  '''package-lock\.json''',
+  '''public/chip-lab/iverilog/.*\.tar\.gz''',
+]

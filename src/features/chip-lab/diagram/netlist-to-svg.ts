@@ -242,10 +242,16 @@ export function drawDiagram(d: PlacedDiagram, chunkNodes: number = DIAGRAM_LIMIT
   return { width: Math.max(1, d.width), height: Math.max(1, d.height), head: `<style>${DIAGRAM_CSS}</style>`, chunks };
 }
 
-/** A standalone SVG document (for download). */
+/** Attribution line under a downloaded diagram (security review 2026-12-14: branding on original diagrams). */
+export const DIAGRAM_CREDIT = "Drawn in Semitree Chip Lab · semitree.in";
+const CREDIT_BAND = 18;
+
+/** A standalone SVG document (for download), with a one-line Semitree credit in a band under the drawing. */
 export function svgDocument(svg: DrawnSvg, title: string): string {
+  const h = svg.height + CREDIT_BAND;
   return (
-    `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" class="gd-root" width="${svg.width}" height="${svg.height}" viewBox="0 0 ${svg.width} ${svg.height}">` +
-    `<title>${esc(title)}</title>${svg.head}<rect width="100%" height="100%" fill="#ffffff"/>${svg.chunks.join("")}</svg>\n`
+    `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" class="gd-root" width="${svg.width}" height="${h}" viewBox="0 0 ${svg.width} ${h}">` +
+    `<title>${esc(title)}</title><desc>${esc(DIAGRAM_CREDIT)}</desc>${svg.head}<rect width="100%" height="100%" fill="#ffffff"/>${svg.chunks.join("")}` +
+    `<text x="${svg.width - 6}" y="${h - 5}" text-anchor="end" font-size="9" font-family="system-ui, sans-serif" fill="#94a3b8">${esc(DIAGRAM_CREDIT)}</text></svg>\n`
   );
 }

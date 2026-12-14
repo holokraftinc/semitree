@@ -2,6 +2,7 @@
  * WordPress REST → CmsArticle mapping + small HTML helpers.
  * Keeping this separate means UI components never see raw WP shapes.
  */
+import DOMPurify from "dompurify";
 import type { CmsType } from "./config";
 import type { CmsArticle, CmsTermGroups, WpRawPost } from "./types";
 
@@ -27,19 +28,64 @@ export function stripHtml(input: string): string {
 }
 
 /**
- * Defensive sanitizer for `content.rendered`. Content is first-party (authored
- * by trusted CMS users, and WordPress runs kses on save), but we still strip
- * scripts, styles, inline event handlers, and javascript: URLs before injecting.
+ * Sanitizer for `content.rendered` before it is injected with dangerouslySetInnerHTML.
+ *
+ * Security review 2026-12-14 (docs/SECURITY_REPORT.md, finding M-2): the earlier regex-only sanitizer (kept below,
+ * commented out) let through unquoted handlers (`<img src=x onerror=alert(1)>`), `<svg onload>`, `<iframe srcdoc>`
+ * and entity-encoded `javascript:` URLs. A compromised CMS editor account could have run script on semitree.in with
+ * the visitor's session. In the browser this now uses DOMPurify (allowlist, parses like the browser does). The
+ * regex fallback is only for non-browser callers (tests, build scripts) and is stricter than before.
  */
+const FORBID_TAGS = ["style", "form", "input", "button", "textarea", "select", "option", "iframe", "frame", "frameset", "object", "embed", "base", "link", "meta"];
+
 export function sanitizeHtml(html: string): string {
   if (!html) return "";
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/<style[\s\S]*?<\/style>/gi, "")
-    .replace(/ on\w+="[^"]*"/gi, "")
-    .replace(/ on\w+='[^']*'/gi, "")
-    .replace(/javascript:/gi, "");
+  if (typeof window !== "undefined" && DOMPurify.isSupported) {
+    return DOMPurify.sanitize(html, { FORBID_TAGS, FORBID_ATTR: ["style", "srcdoc", "formaction"], ALLOW_DATA_ATTR: false });
+  }
+  return sanitizeHtmlFallback(html);
 }
+
+/** No DOM available: drop dangerous elements, every on* attribute (any quoting) and script-capable URLs. */
+export function sanitizeHtmlFallback(html: string): string {
+  let out = html;
+  // Elements removed with their content, then any stray opening/closing tags of the same kinds.
+  out = out.replace(/<(script|style|iframe|object|embed|svg|math|template|noscript|frame|frameset|form|textarea|select|button)\b[\s\S]*?<\/\1\s*>/gi, "");
+  out = out.replace(/<\/?(script|style|iframe|object|embed|svg|math|template|noscript|frame|frameset|form|textarea|select|button|input|base|link|meta)\b[^>]*>/gi, "");
+  // Event handlers and other risky attributes, quoted or not.
+  out = out.replace(/[\s/]+(on[a-z]+|style|srcdoc|formaction)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+  // URLs that can run script, also when written with entities or whitespace inside the scheme.
+  out = out.replace(/(href|src|xlink:href|action)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, (m, attr: string, value: string) => {
+    const raw = value.replace(/^["']|["']$/g, "");
+    const decoded = decodeHtml(
+      raw
+        .replace(/&#x([0-9a-f]+);?/gi, (_e, h: string) => String.fromCodePoint(parseInt(h, 16) % 0x110000))
+        .replace(/&#(\d+);?/g, (_e, d: string) => String.fromCodePoint(parseInt(d, 10) % 0x110000))
+        .replace(/&colon;/gi, ":")
+        .replace(/&tab;|&newline;/gi, ""),
+    )
+      .replace(/[\s\u0000-\u001f]+/g, "")
+      .toLowerCase();
+    return /^(javascript|vbscript|data):/.test(decoded) ? `${attr}="#"` : m;
+  });
+  return out.replace(/javascript:/gi, "");
+}
+
+// Previous sanitizer (replaced 2026-12-14, see above):
+// /**
+//  * Defensive sanitizer for `content.rendered`. Content is first-party (authored
+//  * by trusted CMS users, and WordPress runs kses on save), but we still strip
+//  * scripts, styles, inline event handlers, and javascript: URLs before injecting.
+//  */
+// export function sanitizeHtml(html: string): string {
+//   if (!html) return "";
+//   return html
+//     .replace(/<script[\s\S]*?<\/script>/gi, "")
+//     .replace(/<style[\s\S]*?<\/style>/gi, "")
+//     .replace(/ on\w+="[^"]*"/gi, "")
+//     .replace(/ on\w+='[^']*'/gi, "")
+//     .replace(/javascript:/gi, "");
+// }
 
 const TAXONOMY_TO_GROUP: Record<string, keyof CmsTermGroups> = {
   st_domain: "domains",

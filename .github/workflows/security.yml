@@ -1,0 +1,46 @@
+# Security checks that need no secrets and never deploy anything (docs/SECURITY_REPORT.md):
+#   - secret scanning of the whole git history (gitleaks CLI, redacted output),
+#   - production dependency audit (fails on high or critical),
+#   - lockfile integrity (npm ci refuses a lockfile that doesn't match package.json).
+# The built site is scanned for secrets and source maps in deploy.yml (npm run build runs it).
+name: Security checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "30 3 * * 1" # Mondays 09:00 IST: picks up newly published advisories
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks 8.30.0 (checksum verified)
+        run: |
+          curl -sSfL -o gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_linux_x64.tar.gz
+          curl -sSfL -o checksums.txt https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_checksums.txt
+          grep " gitleaks_8.30.0_linux_x64.tar.gz$" checksums.txt | sed 's/gitleaks_8.30.0_linux_x64.tar.gz/gitleaks.tgz/' | sha256sum -c -
+          tar xzf gitleaks.tgz gitleaks
+      - name: Scan every commit (values are redacted in the log)
+        run: ./gitleaks git . --log-opts="--all" --redact --no-banner -c .gitleaks.toml
+
+  dependencies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - name: Lockfile matches package.json
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Production dependencies have no high or critical advisories
+        run: npm audit --omit=dev --audit-level=high
