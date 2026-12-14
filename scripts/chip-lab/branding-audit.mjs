@@ -52,7 +52,10 @@ const visible = (html) =>
   html
     .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
     .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
-    .replace(/<link\b[^>]*>/gi, " ");
+    .replace(/<link\b[^>]*>/gi, " ")
+    // The Content Security Policy tag (scripts/security/apply-csp.mjs) is never shown; its 'wasm-unsafe-eval'
+    // keyword is browser syntax, not a tool name.
+    .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/gi, " ");
 
 let checked = 0;
 let allowed = 0;
