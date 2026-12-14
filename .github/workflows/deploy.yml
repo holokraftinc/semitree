@@ -40,8 +40,9 @@ jobs:
           # (the database rules protect the data); if either secret is missing, accounts stay off.
           # Set NEXT_PUBLIC_ACCOUNTS_ENABLED to "false" to hide accounts again. See docs/ACCOUNTS.md.
           NEXT_PUBLIC_ACCOUNTS_ENABLED: "true"
-          # Chip Lab (/chip-lab, sign-in required) stays off until the SQL in docs/CHIP_LAB_AUTH.md is applied.
-          # Switched off:  NEXT_PUBLIC_CHIP_LAB_ENABLED: "true"
+          # Chip Lab (/chip-lab, sign-in required). Switched on 2026-12-14 after the SQL in docs/CHIP_LAB_AUTH.md
+          # and docs/CHIP_LAB_PROJECTS.md (22-25) was applied. Set to "false" to hide it again.
+          NEXT_PUBLIC_CHIP_LAB_ENABLED: "true"
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
       # Prevent GitHub from running Jekyll (which would drop the _next folder).
