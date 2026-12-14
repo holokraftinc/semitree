@@ -1,0 +1,16 @@
+{
+  "comment": "Pinned YoWASP Yosys build. scripts/chip-lab/copy-yosys-assets.mjs refuses to copy files that don't match, and the synthesis worker refuses to run them. Change only together with package.json (exact version) and docs/CHIP_LAB_SYNTHESIS.md.",
+  "package": "@yowasp/yosys",
+  "version": "0.70.1258",
+  "yosys": "Yosys 0.70 (git sha1 28ba3cb92)",
+  "npmIntegrity": "sha512-ZHxPd0d901OSUIDAg6Ta4kfYoVO2vGQl5f7pv/cvCCSSDA62awwC7aJusEww1sth3eOwsQXDPpMCI3Jp5t5p6Q==",
+  "tarballSha256": "e66e9f18a68a618196e83b4e6413a523b35945f0db9e0fe8cb621b072256b529",
+  "files": {
+    "bundle.js": { "bytes": 479434, "sha256": "2IduRQeNvqwC9dabw1Rv7NCtKfmrP6psi8EvFuAnh+g=" },
+    "yosys.core.wasm": { "bytes": 68860682, "sha256": "o1wl4Eas3Mu+vjFdk//2X9ZHRxQaVA7MfmAlSdFU608=" },
+    "yosys.core2.wasm": { "bytes": 34681, "sha256": "rOHLQlUAShm5gVBO0JuJo0NKxnk7LrY8G5uU+DJ4dmM=" },
+    "yosys.core3.wasm": { "bytes": 1382, "sha256": "ehULFGRqQ5nGgIVQvG0AIVm4ZqW97sU9H7hiA3UTxJc=" },
+    "yosys.core4.wasm": { "bytes": 630, "sha256": "YZwdGRz0qppV5mUPNfbD5tl2oiaM9wL6aXNwxK0xeZA=" },
+    "yosys-resources.0.tar": { "bytes": 10567680, "sha256": "mRc1J8g7hk9MeRgISygilNNgtKVDvqLA9ZIkaTNg3rU=" }
+  }
+}

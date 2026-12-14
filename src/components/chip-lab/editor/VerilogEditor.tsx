@@ -53,6 +53,7 @@ import { blankFile, starterFile } from "./starter-templates";
 import { keyboardLikelyOpen, useCoarsePointer, useVisualViewport } from "./useVisualViewport";
 import { chipLabLanguage } from "./verilog-language";
 import { CompilePanel } from "@/features/chip-lab/compiler/CompilePanel";
+import { SynthesisPanel } from "@/features/chip-lab/synthesis/SynthesisPanel";
 import type { TabFile, TabKind } from "@/features/chip-lab/compiler/compile-files";
 import { compilerDiagnostics, revealLine, setFocusLine, setLineMarks, type LineMark } from "@/features/chip-lab/compiler/editor-diagnostics";
 
@@ -564,6 +565,8 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
       {/* Kept mounted in keyboard mode (hidden) so a running compile and its result survive typing on a phone. */}
       <div className={keyboardMode ? "hidden" : undefined}>
         <CompilePanel getFiles={compileFiles} top={top} language={language} onJump={jumpTo} onMarks={showMarks} />
+        {/* Synthesis (Yosys) is separate from compiling and from simulation: it reads the Design tab only. */}
+        <SynthesisPanel getFiles={compileFiles} top={top} language={language} onJump={jumpTo} />
       </div>
 
       {!keyboardMode && (
