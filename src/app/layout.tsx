@@ -60,6 +60,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head>
+        {/* Clickjacking guard (GitHub Pages can't send frame headers); runs before the page renders. See docs/SECURITY_REPORT.md. */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts -- must run before first paint; tiny same-origin file */}
+        <script src="/security/frame-guard.js" />
+      </head>
       <body className="flex min-h-screen flex-col">
         <GoogleAnalytics />
         <a

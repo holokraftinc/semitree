@@ -122,6 +122,7 @@ describe("SVG output", () => {
     expect(doc).toMatch(/^<\?xml/);
     expect(doc).toContain("<title>t &lt;diagram&gt;</title>");
     expect(doc).toContain("rgb(var(--foreground, 15 23 42))"); // standalone fallback colours
+    expect(doc).toContain("Drawn in Semitree Chip Lab · semitree.in"); // credit on the downloaded diagram
   });
 
   it("splits large drawings into chunks", async () => {

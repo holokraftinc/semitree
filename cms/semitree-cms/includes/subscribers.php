@@ -138,21 +138,25 @@ function semitree_rest_subscribe( WP_REST_Request $req ) {
 	}
 	set_transient( $key, $hits + 1, HOUR_IN_SECONDS );
 
-	$name   = sanitize_text_field( (string) $req->get_param( 'name' ) );
-	$source = sanitize_text_field( (string) ( $req->get_param( 'source' ) ?: 'website' ) );
+	// Security review 2026-12-14: cap free-text fields so the endpoint can't be used to store large blobs.
+	$name   = mb_substr( sanitize_text_field( (string) $req->get_param( 'name' ) ), 0, 120 );
+	$source = mb_substr( sanitize_text_field( (string) ( $req->get_param( 'source' ) ?: 'website' ) ), 0, 40 );
 	$now    = current_time( 'mysql' );
 
 	$existing = semitree_find_subscriber( $email );
 	if ( $existing ) {
 		$status = get_post_meta( $existing, 'st_status', true );
 		if ( 'active' === $status ) {
-			return new WP_REST_Response( array( 'status' => 'already' ), 409 );
+			// Security review 2026-12-14: answer exactly as for a new address, so the form can't be used to find
+			// out who is on the list (account enumeration). Was:
+			// return new WP_REST_Response( array( 'status' => 'already' ), 409 );
+			return new WP_REST_Response( array( 'status' => 'subscribed' ), 201 );
 		}
 		// Reactivate a previously unsubscribed/bounced address.
 		update_post_meta( $existing, 'st_status', 'active' );
 		update_post_meta( $existing, 'st_consent_timestamp', $now );
 		delete_post_meta( $existing, 'st_unsubscribe_timestamp' );
-		return new WP_REST_Response( array( 'status' => 'subscribed' ), 200 );
+		return new WP_REST_Response( array( 'status' => 'subscribed' ), 201 );
 	}
 
 	$id = wp_insert_post( array(
@@ -175,8 +179,17 @@ function semitree_rest_subscribe( WP_REST_Request $req ) {
 }
 
 function semitree_rest_unsubscribe( WP_REST_Request $req ) {
+	// Security review 2026-12-14: same light per-IP limit as subscribe, so tokens can't be guessed in bulk.
+	$ip   = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
+	$key  = 'st_unsub_rl_' . md5( $ip );
+	$hits = (int) get_transient( $key );
+	if ( $hits > 20 ) {
+		return new WP_REST_Response( array( 'status' => 'rate_limited', 'message' => 'Too many attempts. Please try again later.' ), 429 );
+	}
+	set_transient( $key, $hits + 1, HOUR_IN_SECONDS );
+
 	$token = sanitize_text_field( (string) $req->get_param( 'token' ) );
-	if ( '' === $token ) {
+	if ( '' === $token || strlen( $token ) > 64 ) {
 		return new WP_REST_Response( array( 'status' => 'invalid' ), 400 );
 	}
 	$q = get_posts( array(

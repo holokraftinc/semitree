@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchList, fetchBySlug, WpError } from "./client";
-import { mapPost, stripHtml, sanitizeHtml } from "./map";
+import { mapPost, stripHtml, sanitizeHtml, sanitizeHtmlFallback } from "./map";
 import { WORDPRESS_API_URL, WP_V2, isCmsType } from "./config";
 import type { WpRawPost } from "./types";
 
@@ -69,6 +69,31 @@ describe("mapPost", () => {
   it("strips and sanitizes helpers behave", () => {
     expect(stripHtml("<p>a &amp; b</p>")).toBe("a & b");
     expect(sanitizeHtml('<a href="javascript:x" onclick="y">t</a>')).not.toMatch(/javascript:|onclick/);
+  });
+
+  // Security review 2026-12-14: payloads the old regex sanitizer let through. (In the browser DOMPurify is used;
+  // this is the no-DOM fallback, which must be safe on its own.)
+  it.each([
+    ["unquoted handler", "<img src=x onerror=alert(1)>"],
+    ["handler after slash", "<img/src=x/onerror=alert(1)>"],
+    ["tab before handler", "<img src=x\tonerror='alert(1)'>"],
+    ["svg onload", "<svg onload=alert(1)><circle/></svg>"],
+    ["iframe srcdoc", '<iframe srcdoc="<script>alert(1)</script>"></iframe>'],
+    ["entity-encoded scheme", '<a href="jav&#x61;script:alert(1)">x</a>'],
+    ["decimal entities", '<a href="&#106;&#97;&#118;&#97;&#115;&#99;&#114;&#105;&#112;&#116;&#58;alert(1)">x</a>'],
+    ["whitespace in scheme", '<a href=" java\nscript:alert(1)">x</a>'],
+    ["data URL", '<a href="data:text/html,<script>alert(1)</script>">x</a>'],
+    ["uppercase script", "<SCRIPT>alert(1)</SCRIPT>"],
+    ["details ontoggle", "<details open ontoggle=alert(1)>"],
+    ["base tag", '<base href="https://evil.example/">'],
+  ])("fallback sanitizer removes %s", (_name, payload) => {
+    const out = sanitizeHtmlFallback(payload);
+    expect(out).not.toMatch(/\bon[a-z]+\s*=|<script|<iframe|<svg|<base|srcdoc|javascript:|data:text/i);
+  });
+
+  it("fallback keeps ordinary article markup", () => {
+    const html = '<h2 id="x">Title</h2><p>Text <a href="https://semitree.in/learn/">link</a> <img src="https://cms.example/a.png" alt="a"></p>';
+    expect(sanitizeHtmlFallback(html)).toBe(html);
   });
 });
 

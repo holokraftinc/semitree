@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Semitree CMS
  * Description:       Turns WordPress into the Semitree headless CMS: content types (Articles, Industry News, Explainers, Research Insights, Industry Analysis), an expandable semiconductor + microfluidics taxonomy, author profiles, custom fields, statuses, a grouped admin, REST exposure, and security hardening. WordPress manages content only; the Semitree frontend (semitree.in) controls all presentation.
- * Version:           1.0.1
+ * Version:           1.0.2
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Author:            Semitree (Holokraft)
@@ -15,7 +15,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'SEMITREE_CMS_VERSION', '1.0.1' );
+define( 'SEMITREE_CMS_VERSION', '1.0.2' );
 define( 'SEMITREE_CMS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SEMITREE_CMS_URL', plugin_dir_url( __FILE__ ) );
 

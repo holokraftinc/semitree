@@ -52,25 +52,32 @@ export function LayoutPanel({ layout, title }: { layout: TemplateLayout | null; 
         </div>
       )}
 
-      <figure className="overflow-hidden rounded-lg border border-border bg-[#f8f9fa]">
+      {/* st-protect: no text selection or image dragging on the picture (a light deterrent only; see docs/SECURITY_REPORT.md). */}
+      <figure className="st-protect overflow-hidden rounded-lg border border-border bg-[#f8f9fa]">
         {broken ? (
           <div className="flex aspect-square max-h-[420px] w-full items-center justify-center p-6 text-center text-sm text-muted-foreground" data-testid="layout-image-error">
             The layout picture couldn&apos;t be loaded. Check your connection and reopen this template; the rest of the template works without it.
           </div>
         ) : (
-          // eslint-disable-next-line @next/next/no-img-element -- static export, no image server
-          <img
-            key={src}
-            src={src}
-            alt={`Precomputed 130 nm layout of the ${title} template${view === "simple" ? ": standard cells, power grid, wires and pins" : ", all layers"}`}
-            width={view === "simple" ? layout.width : 1000}
-            height={view === "simple" ? layout.height : 1000}
-            loading="lazy"
-            decoding="async"
-            className="mx-auto h-auto max-h-[70vh] w-full object-contain"
-            onError={() => setFailed((f) => ({ ...f, [src]: true }))}
-            data-testid="layout-image"
-          />
+          <div className="relative">
+            {/* eslint-disable-next-line @next/next/no-img-element -- static export, no image server */}
+            <img
+              key={src}
+              draggable={false}
+              src={src}
+              alt={`Precomputed 130 nm layout of the ${title} template${view === "simple" ? ": standard cells, power grid, wires and pins" : ", all layers"}`}
+              width={view === "simple" ? layout.width : 1000}
+              height={view === "simple" ? layout.height : 1000}
+              loading="lazy"
+              decoding="async"
+              className="mx-auto h-auto max-h-[70vh] w-full object-contain"
+              onError={() => setFailed((f) => ({ ...f, [src]: true }))}
+              data-testid="layout-image"
+            />
+            <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500/70" data-testid="layout-watermark">
+              © Semitree · semitree.in
+            </span>
+          </div>
         )}
         <figcaption className="border-t border-border bg-card px-3 py-2 text-xs text-muted-foreground">
           Precomputed offline · 130 nm standard-cell library · die {layout.dieWidthUm} × {layout.dieHeightUm} µm · generated {layout.generatedAt}

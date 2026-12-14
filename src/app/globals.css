@@ -149,3 +149,14 @@ html {
 [data-level="advanced"] [data-only-level]:not([data-only-level="advanced"]) {
   display: none;
 }
+
+/* Light copy deterrents for selected Semitree pictures (security review 2026-12-14, docs/SECURITY_REPORT.md).
+   They only stop casual drag-and-drop or select-all copying; they do not stop anyone saving the page or reading the
+   source. Never use them on the code editor, form fields or lesson text. */
+.st-protect {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.st-protect img {
+  -webkit-user-drag: none;
+}

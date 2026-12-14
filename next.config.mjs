@@ -9,6 +9,9 @@ const nextConfig = {
   trailingSlash: true,
   // No next/image is used; keep this so export never needs an image server.
   images: { unoptimized: true },
+  // Security review 2026-12-14: never publish browser source maps (this is Next's default; stated so it can't be
+  // switched on by accident). scripts/security/scan-build.mjs fails the deploy if a .map file appears in out/.
+  productionBrowserSourceMaps: false,
 };
 
 export default nextConfig;

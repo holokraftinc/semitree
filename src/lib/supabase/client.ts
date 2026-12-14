@@ -19,6 +19,10 @@ let client: SemitreeSupabase | null = null;
  */
 export function getSupabase(): SemitreeSupabase | null {
   if (!ACCOUNTS_ENABLED || typeof window === "undefined") return null;
-  client ??= createBrowserClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+  client ??= createBrowserClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    // Security review 2026-12-14: session cookies are only sent over HTTPS on the live site and never on
+    // cross-site requests. (They can't be HttpOnly: without a server, the browser code itself must read them.)
+    cookieOptions: { path: "/", sameSite: "lax", secure: window.location.protocol === "https:" },
+  });
   return client;
 }
