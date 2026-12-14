@@ -398,7 +398,7 @@ export function ChipLabDesign() {
         )}
 
         {isCircuit ? (
-          <Alert variant="info">This is a logic circuit from the circuit builder. It is kept safely in your account; opening it in Chip Lab arrives with the editor in a later phase.</Alert>
+          <Alert variant="info">This is a logic circuit from the circuit builder. It is kept safely in your account, but Chip Lab&apos;s Verilog editor can&apos;t open circuit-builder designs.</Alert>
         ) : (
           savedFiles &&
           user && (
