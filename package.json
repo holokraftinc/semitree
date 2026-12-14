@@ -27,9 +27,17 @@
     "e2e:retired": "node scripts/e2e/retired-sections.e2e.cjs",
     "e2e:library": "node scripts/e2e/library-notes.e2e.cjs",
     "e2e:chip-lab": "node scripts/e2e/chip-lab-auth.e2e.cjs",
+    "e2e:chip-lab-editor": "node scripts/e2e/chip-lab-editor.e2e.cjs",
     "build:accounts-e2e": "node scripts/copy-three-decoders.mjs && NEXT_PUBLIC_CHIP_LAB_ENABLED=true NEXT_PUBLIC_ACCOUNTS_ENABLED=true NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54398 NEXT_PUBLIC_SUPABASE_ANON_KEY=e2e-anon-key NEXT_PUBLIC_LAB_ENABLED=true next build"
   },
   "dependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/legacy-modes": "6.5.5",
+    "@codemirror/search": "6.7.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.3",
+    "@lezer/highlight": "1.2.5",
     "@react-three/drei": "10.7.9",
     "@react-three/fiber": "9.8.2",
     "@supabase/ssr": "0.12.7",

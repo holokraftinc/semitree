@@ -265,15 +265,18 @@ const COPY2 = { ...COPY, copyId: "transistor-switch", projectId: "transistor-swi
     await page.click("[data-testid=new-design-create]");
     await page.waitForURL(/\/chip-lab\/design\/\?id=/, { timeout: 15000 });
     designId = new URL(page.url()).searchParams.get("id");
-    await page.waitForSelector("[data-testid=design-source]");
-    const src = await page.inputValue("[data-testid=design-source]");
+    // Phase 2: the source is edited in the Verilog editor (CodeMirror), saved from its toolbar.
+    await page.waitForSelector("[data-testid=verilog-editor][data-ready=true]", { timeout: 20000 });
+    const src = await page.locator(".cm-content").innerText();
     assert(src.includes("module up_counter"), src);
-    await page.fill("[data-testid=design-source]", "module up_counter (input clk);\nendmodule\n");
-    await page.click("[data-testid=design-save]");
+    await page.click(".cm-content");
+    await page.keyboard.press("Control+a");
+    await page.keyboard.insertText("module up_counter (input clk);\nendmodule\n");
+    await page.click("[data-testid=editor-save]");
     await page.waitForSelector("text=Saved to your account.");
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForSelector("[data-testid=design-source]", { timeout: 20000 });
-    assert((await page.inputValue("[data-testid=design-source]")).includes("input clk"), "edit not saved");
+    await page.waitForSelector("[data-testid=verilog-editor][data-ready=true]", { timeout: 20000 });
+    assert((await page.locator(".cm-content").innerText()).includes("input clk"), "edit not saved");
     await shot(page, "03-design");
   });
   await step("data export downloads the account's data", async () => {
@@ -287,7 +290,7 @@ const COPY2 = { ...COPY, copyId: "transistor-switch", projectId: "transistor-swi
   });
   await step("session ended elsewhere: Chip Lab notices and asks to sign in again, keeping the page", async () => {
     await go(page, `/chip-lab/design/?id=${designId}`);
-    await page.waitForSelector("[data-testid=design-source]", { timeout: 20000 });
+    await page.waitForSelector("[data-testid=verilog-editor][data-ready=true]", { timeout: 20000 });
     await page.request.post(`${mock.url}/__test/expire-sessions`);
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForURL(/\/chip-lab\/sign-in\/\?next=.*reason=expired/, { timeout: 20000 });
@@ -297,7 +300,7 @@ const COPY2 = { ...COPY, copyId: "transistor-switch", projectId: "transistor-swi
   await step("signing in again returns to the same design", async () => {
     await emailCodeSignIn(page, asha);
     await page.waitForURL((u) => u.pathname === "/chip-lab/design/" && u.searchParams.get("id") === designId, { timeout: 20000 });
-    await page.waitForSelector("[data-testid=design-source]", { timeout: 20000 });
+    await page.waitForSelector("[data-testid=verilog-editor][data-ready=true]", { timeout: 20000 });
   });
   await step("sign out from Chip Lab goes home; Chip Lab then needs sign-in again", async () => {
     await page.click("[data-testid=chip-lab-sign-out]");
@@ -335,7 +338,7 @@ const COPY2 = { ...COPY, copyId: "transistor-switch", projectId: "transistor-swi
     await shot(ppage, "04-phone-sign-in");
     await emailCodeSignIn(ppage, asha);
     await ppage.waitForURL((u) => u.pathname === "/chip-lab/design/" && u.searchParams.get("id") === designId, { timeout: 20000 });
-    await ppage.waitForSelector("[data-testid=design-source]", { timeout: 20000 });
+    await ppage.waitForSelector("[data-testid=verilog-editor][data-ready=true]", { timeout: 20000 });
     const fits = await ppage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
     assert(fits, "page scrolls sideways on a phone");
   });
