@@ -4,6 +4,9 @@ import { useState } from "react";
 import { cn } from "@/lib/utils/cn";
 import type { TemplateLayout } from "./template-schema";
 
+/** A library cell's name without the library prefix ("sky130_fd_sc_hd__and2_1" -> "and2_1"), as the pictures label them. */
+export const cellLabel = (name: string) => name.split("__").pop() ?? name;
+
 /**
  * The precomputed layout picture for a starter template, with a beginner's explanation of floorplan, cells and
  * routing. Always labelled as a precomputed educational example: it is never the layout of the learner's design.
@@ -59,7 +62,7 @@ export function LayoutPanel({ layout, title }: { layout: TemplateLayout | null; 
           <img
             key={src}
             src={src}
-            alt={`Precomputed Sky130 layout of the ${title} template${view === "simple" ? ": standard cells, power grid, wires and pins" : ", all layers"}`}
+            alt={`Precomputed 130 nm layout of the ${title} template${view === "simple" ? ": standard cells, power grid, wires and pins" : ", all layers"}`}
             width={view === "simple" ? layout.width : 1000}
             height={view === "simple" ? layout.height : 1000}
             loading="lazy"
@@ -70,7 +73,7 @@ export function LayoutPanel({ layout, title }: { layout: TemplateLayout | null; 
           />
         )}
         <figcaption className="border-t border-border bg-card px-3 py-2 text-xs text-muted-foreground">
-          {layout.flow} · {layout.pdk} · die {layout.dieWidthUm} × {layout.dieHeightUm} µm · generated {layout.generatedAt}
+          Precomputed offline · 130 nm standard-cell library · die {layout.dieWidthUm} × {layout.dieHeightUm} µm · generated {layout.generatedAt}
         </figcaption>
       </figure>
 
@@ -113,11 +116,11 @@ export function LayoutPanel({ layout, title }: { layout: TemplateLayout | null; 
             standard cells; the space around the core leaves room for the pins and the power ring.
           </p>
           <p>
-            <strong className="text-foreground">Cells.</strong> Synthesis turned the Verilog into gates; the flow then picked real Sky130 standard cells for them (such as{" "}
+            <strong className="text-foreground">Cells.</strong> Synthesis turned the Verilog into gates; the layout flow then picked real 130 nm standard cells for them (such as{" "}
             {layout.cells.slice(0, 3).map((c, i) => (
               <span key={c.name}>
                 {i > 0 && ", "}
-                <code className="text-xs">{c.name}</code>
+                <code className="text-xs">{cellLabel(c.name)}</code>
               </span>
             ))}
             ) and placed them in the rows. All cells in a row share the same height so their power rails line up. Tap cells tie the silicon to power; filler and decap cells fill the gaps so every row is continuous. That is
@@ -132,7 +135,7 @@ export function LayoutPanel({ layout, title }: { layout: TemplateLayout | null; 
             errors for this example, but a real tapeout needs much more (sign-off timing, power, packaging and the foundry&apos;s own checks).
           </p>
           <p>
-            The flow also adds cells the Verilog never mentions: buffers to drive the pins and the clock, and delay cells so that flip-flops capture their inputs safely (hold fixing). So the cell counts here differ from the Synthesize panel, which counts generic gates rather than Sky130 cells.
+            The flow also adds cells the Verilog never mentions: buffers to drive the pins and the clock, and delay cells so that flip-flops capture their inputs safely (hold fixing). So the cell counts here differ from the Synthesize panel, which counts generic gates rather than library cells.
           </p>
         </div>
       </details>

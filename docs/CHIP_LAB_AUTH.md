@@ -1,6 +1,19 @@
 # Chip Lab: sign-in and access control (Phase 1)
 
-Chip Lab (`/chip-lab/`) always needs an account. The rest of Semitree stays public. There is one account
+Chip Lab's workspace needs an account. The rest of Semitree stays public. Visitors who open `/chip-lab/` see a
+public introduction with a **Start Chip Lab** button (sign-in, then back to `/chip-lab/`); every other Chip Lab page
+sends them to sign-in and back to the page they asked for. Which page is which: `src/lib/chip-lab/routes.ts`
+(`CHIP_LAB_ROUTES`), checked by `src/lib/chip-lab/routes.test.ts`.
+
+| Route | Access |
+|---|---|
+| `/chip-lab/` | Visitors: introduction. Signed in: the workspace (designs, templates, tools). |
+| `/chip-lab/design/?id=…` | Signed in only (redirect to sign-in with `next`). |
+| `/chip-lab/shared/#t=…` | Anyone with a working share link, read-only (noindex, no referrer). |
+| `/chip-lab/sign-in/`, `/chip-lab/licences/` | Public. |
+
+All Chip Lab pages are noindex and out of the sitemap while Chip Lab is in development. Branding and licences:
+[CHIP_LAB_BRANDING.md](CHIP_LAB_BRANDING.md). There is one account
 system: the Supabase Auth set up in Phase 7 (see [ACCOUNTS.md](ACCOUNTS.md)). Chip Lab adds sign-in methods,
 a guard, a profile row, saved designs and an import prompt. It does not add a second user system.
 

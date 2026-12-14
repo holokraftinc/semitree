@@ -96,7 +96,7 @@ export function createVerifiedLoader(opts: VerifiedLoaderOptions) {
   }
 
   async function get(name: string): Promise<ArrayBuffer> {
-    if (!YOSYS_ASSETS[name]) throw new Error(`${name} is not a pinned Yosys file.`);
+    if (!YOSYS_ASSETS[name]) throw new Error(`${name} is not a pinned synthesis engine file.`);
     const url = `${opts.baseUrl}/${name}`;
     const cache = await openCache();
     if (cache) {
@@ -134,7 +134,7 @@ export function createVerifiedLoader(opts: VerifiedLoaderOptions) {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const prefix = `${opts.baseUrl}/`;
     const name = url.startsWith(prefix) ? url.slice(prefix.length) : null;
-    if (!name || !YOSYS_ASSETS[name]) throw new Error(`Synthesis worker refused to fetch ${url}: not a pinned Yosys file.`);
+    if (!name || !YOSYS_ASSETS[name]) throw new Error(`Synthesis worker refused to fetch ${url}: not a pinned synthesis engine file.`);
     const data = await get(name);
     return new Response(data, { headers: { "content-type": CONTENT_TYPE(name) } });
   };

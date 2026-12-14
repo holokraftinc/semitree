@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
 import type { TabFile, TabKind } from "../compiler/compile-files";
 import { buildRequest } from "../compiler/compile-files";
-import { COMPILER_NAME } from "../compiler/compiler-types";
+import { LICENCES_PATH, PRODUCT } from "../branding";
 import { explain } from "../compiler/error-explainer";
 import type { RunPhase, SimulationService } from "./simulation-service";
 import { SIM_LIMITS } from "./simulation-limits";
@@ -128,7 +128,7 @@ export function SimulatePanel({ getFiles, top, language, onJump, onLoadExample, 
   const statusText = running
     ? PHASE_TEXT[phase as Exclude<RunPhase, "idle">]
     : !r
-      ? `Compiles both tabs and runs the testbench with ${COMPILER_NAME}, in your browser.`
+      ? `Compiles both tabs and runs the testbench on the ${PRODUCT.simulator}, in your browser.`
       : r.outcome === "cancelled"
         ? "Simulation stopped"
         : r.outcome === "compile-failed"
@@ -256,10 +256,10 @@ export function SimulatePanel({ getFiles, top, language, onJump, onLoadExample, 
           )}
 
           <p className="text-xs text-muted-foreground">
-            {COMPILER_NAME} (vvp), in your browser · {Math.max(1, Math.round(r.durationMs))} ms · limits: {SIM_LIMITS.runTimeoutMs / 1000} s,{" "}
+            {PRODUCT.simulator}, in your browser · {Math.max(1, Math.round(r.durationMs))} ms · limits: {SIM_LIMITS.runTimeoutMs / 1000} s,{" "}
             {SIM_LIMITS.maxValueChanges.toLocaleString("en")} signal changes, {SIM_LIMITS.maxMemoryBytes / 1024 / 1024} MB ·{" "}
-            <a className="underline underline-offset-2" href="/chip-lab/iverilog/" target="_blank" rel="noopener">
-              licence and source
+            <a className="underline underline-offset-2" href={LICENCES_PATH} target="_blank" rel="noopener">
+              licences
             </a>
           </p>
         </div>

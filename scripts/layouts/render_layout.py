@@ -141,8 +141,10 @@ def main():
     out = []
     add = out.append
     add(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {vw:.3f} {vh:.3f}" width="{px}" height="{round(vh * scale)}" role="img" aria-labelledby="t d">')
-    add(f'<title id="t">{html.escape(a.top)}: precomputed educational layout (Sky130)</title>')
-    add(f'<desc id="d">Simplified layout of the {html.escape(a.top)} starter template after placement and routing with {html.escape(a.flow)} and the {html.escape(a.pdk)}. Not the layout of your current design.</desc>')
+    # Student-facing text names no third-party tool or PDK (Semitree branding); the real flow and PDK versions are in
+    # manifest.json and NOTICE.md, which keep the attributions.
+    add(f'<title id="t">{html.escape(a.top)}: precomputed educational layout (130 nm)</title>')
+    add(f'<desc id="d">Simplified layout of the {html.escape(a.top)} starter template after placement and routing in a 130 nm standard-cell library. Not the layout of your current design.</desc>')
     add(f'<rect x="0" y="0" width="{vw:.3f}" height="{vh:.3f}" fill="#f8f9fa"/>')
     add(f'<rect x="{X(0):.3f}" y="{Y(0, H):.3f}" width="{W:.3f}" height="{H:.3f}" fill="#ffffff" stroke="#212529" stroke-width="{W / 250:.3f}"/>')
     sw = W / 1200
@@ -217,7 +219,7 @@ def main():
     add("</g>")
     cap = f'<text x="{vw / 2:.3f}" y="{{y:.3f}}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="{fs * 0.85:.3f}" fill="#495057">{{t}}</text>'
     add(cap.format(y=vh - cap_h * 0.75, t="Precomputed educational example, not your current design"))
-    add(cap.format(y=vh - cap_h * 0.2, t=f"{html.escape(a.top)} · Sky130 · die {W:g} × {H:g} µm"))
+    add(cap.format(y=vh - cap_h * 0.2, t=f"{html.escape(a.top)} · 130 nm · die {W:g} × {H:g} µm"))
     add("</svg>")
     os.makedirs(a.out, exist_ok=True)
     svg_path = os.path.join(a.out, f"{a.id}.svg")

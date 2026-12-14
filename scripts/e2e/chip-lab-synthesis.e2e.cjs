@@ -104,6 +104,9 @@ const MUL64 = (top) => `module ${top}(input wire [63:0] a, input wire [63:0] b, 
   async function signInAndCreate(page, email, username, designName, tap = false) {
     const click = (sel) => (tap ? page.tap(sel) : page.click(sel));
     await go(page, "/chip-lab/");
+    // Visitors see the Chip Lab introduction; Start Chip Lab goes to sign-in and back.
+    await page.waitForSelector("[data-testid=chip-lab-start]", { timeout: 20000 });
+    await (tap ? page.tap("[data-testid=chip-lab-start]") : page.click("[data-testid=chip-lab-start]"));
     await page.waitForSelector("[data-testid=email-code-form]", { timeout: 20000 });
     await page.fill("[data-testid=code-email]", email);
     await click("[data-testid=email-send-code]");
@@ -181,7 +184,7 @@ const MUL64 = (top) => `module ${top}(input wire [63:0] a, input wire [63:0] b, 
     const ports = await page.locator("[data-testid=synth-port]").evaluateAll((els) => els.map((e) => `${e.dataset.direction} ${e.dataset.name} ${e.dataset.width}`));
     assert(ports.join(",") === "input a 1,input b 1,output y 1", ports.join(","));
     const disc = await page.locator("[data-testid=synth-disclaimer]").innerText();
-    assert(/Technology-independent/.test(disc) && /not cells of a real library such as Sky130/.test(disc) && /not a count of cells on a fabricated chip/.test(disc), "disclaimer missing");
+    assert(/Technology-independent/.test(disc) && /not cells of a real foundry standard-cell library/.test(disc) && /not a count of cells on a fabricated chip/.test(disc), "disclaimer missing");
     assert(yosysRequests.some((u) => u.endsWith("/yosys.core.wasm")), "core wasm not fetched");
     assert((await footer(page).getAttribute("data-asset-source")) === "network", "first run not from network");
     timings.firstLoadMs = Number(await footer(page).getAttribute("data-load-ms"));
@@ -214,12 +217,12 @@ const MUL64 = (top) => `module ${top}(input wire [63:0] a, input wire [63:0] b, 
     const rowText = await page.locator("[data-testid=synth-cell-row][data-class=sequential]").first().innerText();
     assert(/flip-flop/.test(rowText) && /sync reset to 0/.test(rowText), rowText);
     const totals = await page.locator("[data-testid=synth-class-totals]").innerText();
-    assert(!/Yosys counted/.test(totals), `our count differs from Yosys's: ${totals}`);
+    assert(!/the engine counted/.test(totals), `our count differs from Yosys's: ${totals}`);
     await page.click("[data-testid=synth-script-toggle]");
     const flow = await page.locator("[data-testid=synth-script]").innerText();
     assert(/hierarchy -check -top/.test(flow) && /abc -g/.test(flow) && !/_tb/.test(flow), "flow view wrong");
     await page.click("[data-testid=synth-log-toggle]");
-    assert(/Executing ABC pass/.test(await page.locator("[data-testid=synth-log]").innerText()), "log missing");
+    assert(/Executing gate-mapping pass/.test(await page.locator("[data-testid=synth-log]").innerText()), "log missing");
     const href = await page.locator("[data-testid=synth-netlist-download]").getAttribute("href");
     const netlist = await page.evaluate(async (u) => (await fetch(u)).text(), href);
     assert(JSON.parse(netlist).modules[top], "netlist JSON has no top module");

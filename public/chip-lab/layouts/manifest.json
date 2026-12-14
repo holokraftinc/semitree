@@ -42,8 +42,8 @@
       "lvsErrors": 0,
       "files": {
         "/chip-lab/layouts/and-gate.svg": {
-          "bytes": 33407,
-          "sha256": "db7b1d8105e8ba1dc6e4a037e5f7b695bde4bfc89388abd9067a266954f5b030"
+          "bytes": 33340,
+          "sha256": "5eb96931c5365e60d6da575fa011a8b19b3dcfc1ad4d2e56fc4edf178bebd7f9"
         },
         "/chip-lab/layouts/and-gate-detail.png": {
           "bytes": 95074,
@@ -77,8 +77,8 @@
       "lvsErrors": 0,
       "files": {
         "/chip-lab/layouts/comparator.svg": {
-          "bytes": 63413,
-          "sha256": "18ae8af1639fc8f6c5ed74e338e89a3b02e82f8003dc5fb5223bcba35e7d3251"
+          "bytes": 63346,
+          "sha256": "362ca95bedbca5a84274c40168c926572ee11dcb4da47b819166c488dd195d3f"
         },
         "/chip-lab/layouts/comparator-detail.png": {
           "bytes": 126526,
@@ -112,8 +112,8 @@
       "lvsErrors": 0,
       "files": {
         "/chip-lab/layouts/four-bit-counter.svg": {
-          "bytes": 58973,
-          "sha256": "157268021f30ca0db094b758f34711e646c66021c51cc926fc83b47eb67a2a72"
+          "bytes": 58906,
+          "sha256": "6941030270f10fe7c4a1b9898d9c6ba643252de9af7ccf113a650e5f97b7ef8a"
         },
         "/chip-lab/layouts/four-bit-counter-detail.png": {
           "bytes": 132632,
@@ -147,8 +147,8 @@
       "lvsErrors": 0,
       "files": {
         "/chip-lab/layouts/full-adder.svg": {
-          "bytes": 35661,
-          "sha256": "eac806626e3112a930de5e99f7d9a65e6bf990e0d848fda21c34d9530a2f01d1"
+          "bytes": 35594,
+          "sha256": "2082a5bb0d767c45cdaa52a5fd1c361e93406f0e440d5a7d745a60c04e5ef08b"
         },
         "/chip-lab/layouts/full-adder-detail.png": {
           "bytes": 105577,
@@ -182,8 +182,8 @@
       "lvsErrors": 0,
       "files": {
         "/chip-lab/layouts/half-adder.svg": {
-          "bytes": 34035,
-          "sha256": "9dbe76ff16840ebe3919147951c8a7e4704b7bafef0069685e8e08bac5c3b7fc"
+          "bytes": 33968,
+          "sha256": "3875c852d25d0e19d9e079238aee81a8f44d5ce807900ae2983e51e4ada13aa9"
         },
         "/chip-lab/layouts/half-adder-detail.png": {
           "bytes": 99499,
@@ -217,8 +217,8 @@
       "lvsErrors": 0,
       "files": {
         "/chip-lab/layouts/multiplexer.svg": {
-          "bytes": 66070,
-          "sha256": "04d1fe6b0027989b5cf2ace0dbf438348c84fe7a67796ee7c5d31f3d39e497c1"
+          "bytes": 66003,
+          "sha256": "fa6008c03e89f4c6ab5b9c22ae6c95f12ebce05b5c048fc1514302a084747e23"
         },
         "/chip-lab/layouts/multiplexer-detail.png": {
           "bytes": 130999,
@@ -252,8 +252,8 @@
       "lvsErrors": 0,
       "files": {
         "/chip-lab/layouts/or-not-gates.svg": {
-          "bytes": 34147,
-          "sha256": "7168ba1c4d9497ad25f255087a1c57e32cce1924e182dccebe1cf03222ebf0aa"
+          "bytes": 34080,
+          "sha256": "fbcec88d49ad0046d131f47bd0afba1061b0a58fb4de4135f4b4f96f797c355b"
         },
         "/chip-lab/layouts/or-not-gates-detail.png": {
           "bytes": 95799,
@@ -287,8 +287,8 @@
       "lvsErrors": 0,
       "files": {
         "/chip-lab/layouts/register-bank.svg": {
-          "bytes": 262297,
-          "sha256": "2ad3bfc636c5b7efd4a48837df1941da571bc3c18d0951ef01f7dc1bd404e660"
+          "bytes": 262230,
+          "sha256": "aed8636fce41b0cc25c2ef01f07ea43e147226cfa0270f804fcd683d5b5c9512"
         },
         "/chip-lab/layouts/register-bank-detail.png": {
           "bytes": 204864,
@@ -322,8 +322,8 @@
       "lvsErrors": 0,
       "files": {
         "/chip-lab/layouts/sequence-detector-fsm.svg": {
-          "bytes": 57024,
-          "sha256": "d2ef59fdc758403a1e422bedab5b3d07d51f9ca5d31adeea2ca1cafa96b746ac"
+          "bytes": 56957,
+          "sha256": "22715e2e55c11e4556f4ecf797cfa03c495bc7d925b750c7f4b5c3f7d92380c3"
         },
         "/chip-lab/layouts/sequence-detector-fsm-detail.png": {
           "bytes": 128838,
@@ -357,8 +357,8 @@
       "lvsErrors": 0,
       "files": {
         "/chip-lab/layouts/shift-register.svg": {
-          "bytes": 59845,
-          "sha256": "a016fb46dcb7c8b4f4d54bb22d1213857a795494d55dadb642603d819edb90d4"
+          "bytes": 59778,
+          "sha256": "fa448f380b8b508971c26fa376672aab0e22820a9fedd3257864fcd803841b3f"
         },
         "/chip-lab/layouts/shift-register-detail.png": {
           "bytes": 137044,

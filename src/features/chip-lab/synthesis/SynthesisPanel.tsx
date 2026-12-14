@@ -23,7 +23,8 @@ import { explainSynth } from "./synthesis-explainer";
 import { buildSynthesisRequest } from "./synthesis-files";
 import { flowSteps } from "./yosys-flow";
 import type { EditorProbe } from "../diagram/editor-crossprobe";
-import { YOSYS_LABEL, YOSYS_NAME, type CellClass, type SynthDiagnostic, type SynthesisResult, type SynthStep } from "./synthesis-types";
+import { LICENCES_PATH, PRODUCT } from "../branding";
+import { type CellClass, type SynthDiagnostic, type SynthesisResult, type SynthStep } from "./synthesis-types";
 
 export interface SynthesisPanelProps {
   getFiles: () => TabFile[] | null;
@@ -47,7 +48,7 @@ const GateDiagram = dynamic(() => import("../diagram/GateDiagram"), {
 });
 
 const STEP_TEXT: Record<SynthStep, string> = {
-  loading: "Loading Yosys…",
+  loading: `Loading the ${PRODUCT.synthesis}…`,
   reading: "Reading the Verilog…",
   elaborating: "Elaborating from the top module…",
   processes: "Lowering always blocks…",
@@ -125,7 +126,7 @@ export function SynthesisPanel({ getFiles, top, language, onJump, service, probe
         sharedService = null;
         setPhase({ step: "idle" });
         setShown({
-          result: { outcome: "crashed", stage: "load", exitCode: null, log: "", logTruncated: false, diagnostics: [], netlistJson: null, statistics: null, script: "", message: "Couldn't load synthesis. Check your connection and try again.", durationMs: 0, loadMs: 0, assetSource: null, tool: YOSYS_LABEL },
+          result: { outcome: "crashed", stage: "load", exitCode: null, log: "", logTruncated: false, diagnostics: [], netlistJson: null, statistics: null, script: "", message: "Couldn't load synthesis. Check your connection and try again.", durationMs: 0, loadMs: 0, assetSource: null, tool: PRODUCT.synthesis },
           tabs: built.tabs,
           top: built.request.top,
           designText,
@@ -202,7 +203,7 @@ export function SynthesisPanel({ getFiles, top, language, onJump, service, probe
           </label>
         )}
         <span className="text-xs text-muted-foreground" role="status" aria-live="polite" data-testid="synth-status" data-step={phase.step} data-outcome={r?.outcome ?? ""}>
-          {running ? status : headline ? <span className={cn("font-medium", tone)}>{headline}</span> : `Builds a generic gate-level netlist of the Design tab with ${YOSYS_NAME}, in your browser.`}
+          {running ? status : headline ? <span className={cn("font-medium", tone)}>{headline}</span> : `Builds a generic gate-level netlist of the Design tab with the ${PRODUCT.synthesis}, in your browser.`}
         </span>
         {running && load && load.totalBytes > 0 && (
           <span className="h-1.5 w-24 overflow-hidden rounded bg-muted" aria-hidden>
@@ -233,7 +234,7 @@ export function SynthesisPanel({ getFiles, top, language, onJump, service, probe
                 <Stat label="Ports (in / out bits)" value={`${s.inputBits} / ${s.outputBits}`} testid="synth-portbits" />
               </div>
               <p className="mt-2 rounded-md bg-muted/50 px-2 py-1.5 text-xs text-muted-foreground" data-testid="synth-disclaimer">
-                Technology-independent netlist: these are {YOSYS_NAME}&apos;s generic gates and flip-flops, not cells of a real library such as Sky130, and not a count of cells on a fabricated chip. A real flow maps to a library&apos;s own cells, sizes them and adds buffers and clock trees.
+                Technology-independent netlist: these are generic gates and flip-flops, not cells of a real foundry standard-cell library, and not a count of cells on a fabricated chip. A real flow maps to a library&apos;s own cells, sizes them and adds buffers and clock trees.
               </p>
 
               <div className="mt-3 grid gap-3 md:grid-cols-2">
@@ -261,7 +262,7 @@ export function SynthesisPanel({ getFiles, top, language, onJump, service, probe
                   </table>
                   <p className="mt-1 text-[11px] text-muted-foreground" data-testid="synth-class-totals">
                     {s.combinational} combinational · {s.sequential} sequential · {s.other} other · {s.wires} wires ({s.wireBits} bits)
-                    {s.yosysCellCount !== null && s.yosysCellCount !== s.totalCells ? ` · Yosys counted ${s.yosysCellCount}` : ""}
+                    {s.yosysCellCount !== null && s.yosysCellCount !== s.totalCells ? ` · the engine counted ${s.yosysCellCount}` : ""}
                   </p>
                 </div>
                 <div>
@@ -336,10 +337,10 @@ export function SynthesisPanel({ getFiles, top, language, onJump, service, probe
           )}
 
           <p className="mt-2 text-xs text-muted-foreground" data-testid="synth-footer" data-asset-source={r.assetSource ?? ""} data-load-ms={r.loadMs} data-duration-ms={r.durationMs}>
-            {r.tool}, in your browser · {Math.max(1, Math.round(r.durationMs))} ms
+            {PRODUCT.synthesis}, in your browser · {Math.max(1, Math.round(r.durationMs))} ms
             {r.loadMs > 0 ? ` (+ ${(r.loadMs / 1000).toFixed(1)} s loading${r.assetSource === "cache" ? " from this browser's cache" : r.assetSource === "network" ? ", downloaded" : ""})` : ""} · limit {SYNTHESIS_LIMITS.synthTimeoutMs / 1000} s ·{" "}
-            <a className="underline underline-offset-2" href="/chip-lab/yosys/" target="_blank" rel="noopener">
-              licence and source
+            <a className="underline underline-offset-2" href={LICENCES_PATH} target="_blank" rel="noopener">
+              licences
             </a>
           </p>
         </div>
@@ -434,7 +435,7 @@ function SynthDiagnosticItem({ d, tabs, onJump }: { d: SynthDiagnostic; tabs: Re
             <span className="font-medium text-foreground">Try: </span>
             {ex.fix}
           </p>
-          <p className="mt-1 text-[11px] text-muted-foreground/80">Explanation by Semitree; the message above is {YOSYS_NAME}&apos;s own.</p>
+          <p className="mt-1 text-[11px] text-muted-foreground/80">Explanation by Semitree; the message above is the {PRODUCT.synthesis}&apos;s own.</p>
         </div>
       )}
     </li>

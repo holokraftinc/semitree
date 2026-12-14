@@ -21,6 +21,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { chromium, devices } = require("playwright");
 const { startMockSupabase } = require("./mock-supabase.cjs");
+const { assertBranded } = require("./branding-check.cjs");
 
 const OUT = path.resolve(__dirname, "../../out");
 const MOCK_PORT = 54398;
@@ -145,12 +146,35 @@ const COPY2 = { ...COPY, copyId: "transistor-switch", projectId: "transistor-swi
     }
     return `${PUBLIC_PAGES.length} pages`;
   });
-  await step("signed out: /chip-lab sends you to sign in and shows none of the workspace", async () => {
+  await step("signed out: /chip-lab shows the public introduction and none of the workspace", async () => {
+    const workspaceRequests = [];
+    const onReq = (r) => /ChipLabWorkspace|ChipLabDesign|\/rest\/v1\/chip_lab/.test(r.url()) && workspaceRequests.push(r.url());
+    guest.on("request", onReq);
     await go(guest, "/chip-lab/");
+    await guest.waitForSelector("[data-testid=chip-lab-intro]", { timeout: 15000 });
+    await guest.waitForTimeout(500);
+    guest.off("request", onReq);
+    assert(new URL(guest.url()).pathname === "/chip-lab/", `moved to ${guest.url()}`);
+    assert(!(await guest.locator("[data-testid=new-design-form], [data-testid=tool-editor], [data-testid=template-browser]").count()), "workspace rendered");
+    assert(!workspaceRequests.length, `workspace data requested: ${workspaceRequests[0]}`);
+    await assertBranded(guest, "Chip Lab introduction");
+    await shot(guest, "01-chip-lab-intro");
+  });
+  await step("signed out: Start Chip Lab goes to sign-in, keeping /chip-lab/ as the destination", async () => {
+    await guest.click("[data-testid=chip-lab-start]");
     await guest.waitForURL(/\/chip-lab\/sign-in\/\?next=%2Fchip-lab%2F/, { timeout: 15000 });
     await guest.waitForSelector("[data-testid=chip-lab-login]");
-    assert(!(await guest.locator("[data-testid=new-design-form], [data-testid=tool-editor]").count()), "workspace rendered");
-    await shot(guest, "01-chip-lab-sign-in");
+    await assertBranded(guest, "Chip Lab sign-in");
+  });
+  await step("signed out: the licences page is open and the only Chip Lab page naming the third-party software", async () => {
+    await go(guest, "/chip-lab/licences/");
+    await guest.waitForSelector("[data-testid=chip-lab-licences]");
+    const t = await guest.textContent("[data-testid=chip-lab-licences]");
+    assert(/GNU General Public License/.test(t) && /Eclipse Public License/.test(t) && /MIT/.test(t) && /Apache License/.test(t), "licences missing");
+    for (const href of ["/chip-lab/iverilog/", "/chip-lab/yosys/", "/chip-lab/diagram/", "/chip-lab/layouts/NOTICE.md"]) {
+      const r = await guest.request.get(BASE + href);
+      assert(r.status() === 200, `${href}: HTTP ${r.status()}`);
+    }
   });
   await step("signed out: a deep link is kept for after sign-in", async () => {
     await go(guest, "/chip-lab/design/?id=abc");
@@ -198,6 +222,7 @@ const COPY2 = { ...COPY, copyId: "transistor-switch", projectId: "transistor-swi
   });
   await step("email code sign-in: a wrong code is refused, the right one signs in", async () => {
     await go(page, "/chip-lab/");
+    await page.click("[data-testid=chip-lab-start]");
     await page.waitForURL(/\/chip-lab\/sign-in\//);
     await emailCodeSignIn(page, asha, { wrongFirst: true });
     await page.waitForURL(/\/account\/onboarding\/\?next=%2Fchip-lab%2F/, { timeout: 20000 });
@@ -306,6 +331,9 @@ const COPY2 = { ...COPY, copyId: "transistor-switch", projectId: "transistor-swi
     await page.click("[data-testid=chip-lab-sign-out]");
     await page.waitForURL((u) => u.pathname === "/", { timeout: 15000 });
     await go(page, "/chip-lab/");
+    await page.waitForSelector("[data-testid=chip-lab-intro]", { timeout: 15000 });
+    assert(!(await page.locator("[data-testid=new-design-form]").count()), "workspace still shown after sign-out");
+    await go(page, `/chip-lab/design/?id=${designId}`);
     await page.waitForURL(/\/chip-lab\/sign-in\//, { timeout: 15000 });
   });
 
@@ -314,6 +342,7 @@ const COPY2 = { ...COPY, copyId: "transistor-switch", projectId: "transistor-swi
   const gpage = await gctx.newPage();
   await step("Google sign-in returns to the intended Chip Lab page", async () => {
     await go(gpage, "/chip-lab/");
+    await gpage.click("[data-testid=chip-lab-start]");
     await gpage.waitForSelector("[data-testid=google-sign-in]");
     await gpage.click("[data-testid=google-sign-in]");
     await gpage.waitForURL(/\/account\/onboarding\/\?next=%2Fchip-lab%2F/, { timeout: 20000 });
@@ -346,6 +375,7 @@ const COPY2 = { ...COPY, copyId: "transistor-switch", projectId: "transistor-swi
   const p2 = await phone2.newPage();
   await step("phone: Google sign-in lands in Chip Lab", async () => {
     await go(p2, "/chip-lab/");
+    await p2.tap("[data-testid=chip-lab-start]");
     await p2.waitForSelector("[data-testid=google-sign-in]");
     await p2.click("[data-testid=google-sign-in]");
     await p2.waitForURL((u) => u.pathname === "/chip-lab/", { timeout: 20000 });

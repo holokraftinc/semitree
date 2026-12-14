@@ -15,7 +15,7 @@
   "expectedResult": "Simulation verdict PASS: 4 PASS lines, one for each row of the truth table (00, 01, 10, 11), and no FAIL lines. On the waveform, y is 1 only between 30 ns and 40 ns, when a and b are both 1.",
   "explanation": [
     "A module is one block of hardware. Its ports (a, b and y) are the wires going in and out.",
-    "`assign y = a & b;` connects y to the AND of a and b all the time: there is no clock and no memory. Synthesis turns it into a single AND gate (on the Sky130 chip, one standard cell from its library).",
+    "`assign y = a & b;` connects y to the AND of a and b all the time: there is no clock and no memory. Synthesis turns it into a single AND gate (on the precomputed 130 nm layout, one standard cell from its library).",
     "The testbench is not hardware. It drives a and b through all four combinations, waits 10 ns each time, and prints PASS or FAIL for every row."
   ],
   "tryThis": [

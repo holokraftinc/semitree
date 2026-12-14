@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 81.979 86.716" width="800" height="846" role="img" aria-labelledby="t d">
-<title id="t">shift_register: precomputed educational layout (Sky130)</title>
-<desc id="d">Simplified layout of the shift_register starter template after placement and routing with LibreLane 3.0.17 (Classic flow) and the SkyWater Sky130 PDK, open_pdks 8afc834, sky130_fd_sc_hd. Not the layout of your current design.</desc>
+<title id="t">shift_register: precomputed educational layout (130 nm)</title>
+<desc id="d">Simplified layout of the shift_register starter template after placement and routing in a 130 nm standard-cell library. Not the layout of your current design.</desc>
 <rect x="0" y="0" width="81.979" height="86.716" fill="#f8f9fa"/>
 <rect x="10.989" y="10.989" width="60.000" height="60.000" fill="#ffffff" stroke="#212529" stroke-width="0.240"/>
 <g data-kind="filler" fill="#dee2e6" fill-opacity="0.55" stroke="#ffffff" stroke-width="0.0500">
@@ -782,5 +782,5 @@
 <text x="40.659" y="72.758" text-anchor="start" dominant-baseline="central" transform="rotate(90 40.659 72.758)">serial_in</text>
 </g>
 <text x="40.989" y="83.163" text-anchor="middle" font-family="system-ui, sans-serif" font-size="1.342" fill="#495057">Precomputed educational example, not your current design</text>
-<text x="40.989" y="85.768" text-anchor="middle" font-family="system-ui, sans-serif" font-size="1.342" fill="#495057">shift_register · Sky130 · die 60 × 60 µm</text>
+<text x="40.989" y="85.768" text-anchor="middle" font-family="system-ui, sans-serif" font-size="1.342" fill="#495057">shift_register · 130 nm · die 60 × 60 µm</text>
 </svg>

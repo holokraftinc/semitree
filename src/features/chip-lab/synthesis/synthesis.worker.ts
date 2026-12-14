@@ -72,8 +72,8 @@ self.onmessage = async (event: MessageEvent<SynthWorkerRequest>) => {
       statistics: null,
       script: "",
       message: integrity
-        ? "A Yosys file didn't match its pinned checksum, so synthesis was not run. Reload the page and try again; if it keeps happening, the site's Yosys files need rebuilding."
-        : "Yosys couldn't be loaded (the download failed, or this browser can't run it). The design was not synthesized.",
+        ? "A synthesis engine file didn't match its pinned checksum, so synthesis was not run. Reload the page and try again; if it keeps happening, the site's engine files need rebuilding."
+        : "The synthesis engine couldn't be loaded (the download failed, or this browser can't run it). The design was not synthesized.",
       durationMs: 0,
       loadMs: Date.now() - loadStarted,
       assetSource: null,

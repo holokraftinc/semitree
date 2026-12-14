@@ -29,12 +29,14 @@ export const ROUTES = {
   notes: "/dashboard/notes/",
   /** Review and import work saved in this browser before signing in. */
   importWork: "/account/import/",
-  /** Chip Lab: always needs an account. */
+  /** Chip Lab: a public introduction for visitors; the workspace needs an account. */
   chipLab: "/chip-lab/",
   chipLabSignIn: "/chip-lab/sign-in/",
   chipLabDesign: "/chip-lab/design/",
   /** A design shared by link (#t=<token>). The one Chip Lab page that works without signing in. */
   chipLabShared: "/chip-lab/shared/",
+  /** Third-party licences and source offers for the Chip Lab engines. Public. */
+  chipLabLicences: "/chip-lab/licences/",
 } as const;
 
 /** Pages a signed-in user should never be sent back to after signing in. */

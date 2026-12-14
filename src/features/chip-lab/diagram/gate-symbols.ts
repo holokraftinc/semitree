@@ -100,7 +100,7 @@ function mux(ways: number, inverted: boolean): SymbolSpec {
   const label = ways === 2 ? (inverted ? "2:1 multiplexer, inverted" : "2:1 multiplexer") : `${ways}:1 multiplexer`;
   const description =
     ways === 2
-      ? `A multiplexer is a switch controlled by S: when S is 0, Y copies A; when S is 1, Y copies B.${inverted ? " This one inverts the result." : ""} Yosys makes multiplexers from if/else, the ?: operator and case statements.`
+      ? `A multiplexer is a switch controlled by S: when S is 0, Y copies A; when S is 1, Y copies B.${inverted ? " This one inverts the result." : ""} Synthesis makes multiplexers from if/else, the ?: operator and case statements.`
       : `Picks one of ${ways} inputs. The select inputs (${SELECTS.slice(0, nSel).join(", ")}) form a binary number, S being the least significant bit; the input with that number goes to Y.`;
   return { kind: "mux", w: 56, h, pins, label, description, outBubble: inverted, ways };
 }
@@ -192,7 +192,7 @@ function storage(type: string, p: FfParts): SymbolSpec {
       : `A D flip-flop stores one bit. On each ${edgeWord(p.clk!)} edge of the clock C, Q takes the value D had just before the edge, and holds it until the next edge.` +
         (p.en ? " The enable input lets it keep its value instead." : "") +
         (p.rst ? (p.sync ? ` The reset R is synchronous: it only acts at a clock edge, setting Q to ${p.rstVal}.` : ` The reset R is asynchronous: it sets Q to ${p.rstVal ?? 0} at once, without waiting for the clock.`) : "") +
-        " Yosys makes flip-flops from always @(posedge …) blocks; each register bit becomes one flip-flop.";
+        " Synthesis makes flip-flops from always @(posedge …) blocks; each register bit becomes one flip-flop.";
   } else if (p.kind === "latch") {
     label = "D latch";
     if (p.rst) subtitle = `async reset → ${p.rstVal}`;
@@ -286,7 +286,7 @@ export function constantSymbol(value: string): SymbolSpec {
     w: 26,
     h: 18,
     label: value === "0" ? "Constant 0" : value === "1" ? "Constant 1" : `Constant ${value}`,
-    description: value === "x" ? "An undefined value (x): Yosys may pick 0 or 1." : `A pin tied to logic ${value}.`,
+    description: value === "x" ? "An undefined value (x): synthesis may pick 0 or 1." : `A pin tied to logic ${value}.`,
     pins: [{ name: "K", dir: "out", side: "EAST", x: 26, y: 9, role: "data", inverted: false, meaning: `constant ${value}` }],
   };
 }

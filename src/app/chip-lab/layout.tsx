@@ -9,7 +9,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * Chip Lab. Every page here needs a signed-in account (ChipLabAuthGuard), except the sign-in page itself.
+ * Chip Lab. Who may open which page: src/lib/chip-lab/routes.ts. The workspace pages need a signed-in account
+ * (ChipLabAuthGuard); the introduction at /chip-lab/, sign-in, licences and shared-link pages are open.
  * With the Chip Lab switch off (or accounts off) the whole section is 404.
  */
 export default function ChipLabLayout({ children }: { children: React.ReactNode }) {

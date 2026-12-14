@@ -226,7 +226,7 @@ export function explain(d: Diagnostic, source: string | undefined, all: Diagnost
     return {
       kind: "unsupported",
       title: "Not supported by this compiler",
-      text: "Icarus Verilog understood this code but doesn't support this feature yet. It is not necessarily a mistake in your code.",
+      text: "The Semitree RTL Compiler understood this code but doesn't support this feature yet. It is not necessarily a mistake in your code.",
       fix: "Try writing it a simpler way.",
     };
   }

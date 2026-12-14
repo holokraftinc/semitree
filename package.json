@@ -39,7 +39,9 @@
     "build:accounts-e2e": "node scripts/copy-three-decoders.mjs && node scripts/chip-lab/copy-yosys-assets.mjs && NEXT_PUBLIC_CHIP_LAB_ENABLED=true NEXT_PUBLIC_ACCOUNTS_ENABLED=true NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54398 NEXT_PUBLIC_SUPABASE_ANON_KEY=e2e-anon-key NEXT_PUBLIC_LAB_ENABLED=true next build",
     "chip-lab:templates": "node scripts/chip-lab/build-templates.mjs",
     "chip-lab:verify-templates": "tsx scripts/chip-lab/verify-templates.mts",
-    "layouts:generate": "bash scripts/layouts/generate-layouts.sh"
+    "layouts:generate": "bash scripts/layouts/generate-layouts.sh",
+    "chip-lab:branding-audit": "node scripts/chip-lab/branding-audit.mjs",
+    "e2e:chip-lab-branding": "node scripts/e2e/chip-lab-branding.e2e.cjs"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",

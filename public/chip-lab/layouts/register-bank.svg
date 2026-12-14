@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 147.074 154.968" width="800" height="843" role="img" aria-labelledby="t d">
-<title id="t">register_bank: precomputed educational layout (Sky130)</title>
-<desc id="d">Simplified layout of the register_bank starter template after placement and routing with LibreLane 3.0.17 (Classic flow) and the SkyWater Sky130 PDK, open_pdks 8afc834, sky130_fd_sc_hd. Not the layout of your current design.</desc>
+<title id="t">register_bank: precomputed educational layout (130 nm)</title>
+<desc id="d">Simplified layout of the register_bank starter template after placement and routing in a 130 nm standard-cell library. Not the layout of your current design.</desc>
 <rect x="0" y="0" width="147.074" height="154.968" fill="#f8f9fa"/>
 <rect x="23.537" y="23.537" width="100.000" height="100.000" fill="#ffffff" stroke="#212529" stroke-width="0.400"/>
 <g data-kind="filler" fill="#dee2e6" fill-opacity="0.55" stroke="#ffffff" stroke-width="0.0833">
@@ -3680,5 +3680,5 @@
 <text x="77.708" y="20.589" text-anchor="end" dominant-baseline="central" transform="rotate(90 77.708 20.589)">read_data_a[3]</text>
 </g>
 <text x="73.537" y="149.047" text-anchor="middle" font-family="system-ui, sans-serif" font-size="2.237" fill="#495057">Precomputed educational example, not your current design</text>
-<text x="73.537" y="153.389" text-anchor="middle" font-family="system-ui, sans-serif" font-size="2.237" fill="#495057">register_bank · Sky130 · die 100 × 100 µm</text>
+<text x="73.537" y="153.389" text-anchor="middle" font-family="system-ui, sans-serif" font-size="2.237" fill="#495057">register_bank · 130 nm · die 100 × 100 µm</text>
 </svg>
