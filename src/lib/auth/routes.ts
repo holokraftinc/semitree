@@ -27,10 +27,16 @@ export const ROUTES = {
   learning: "/dashboard/learning/",
   bookmarks: "/dashboard/bookmarks/",
   notes: "/dashboard/notes/",
+  /** Review and import work saved in this browser before signing in. */
+  importWork: "/account/import/",
+  /** Chip Lab: always needs an account. */
+  chipLab: "/chip-lab/",
+  chipLabSignIn: "/chip-lab/sign-in/",
+  chipLabDesign: "/chip-lab/design/",
 } as const;
 
 /** Pages a signed-in user should never be sent back to after signing in. */
-const NOT_A_DESTINATION = [ROUTES.signIn, ROUTES.signUp, ROUTES.callback, ROUTES.checkEmail, ROUTES.forgot];
+const NOT_A_DESTINATION: string[] = [ROUTES.signIn, ROUTES.signUp, ROUTES.callback, ROUTES.checkEmail, ROUTES.forgot, ROUTES.chipLabSignIn];
 
 /**
  * A same-site path to go to after signing in, or the fallback.

@@ -99,7 +99,9 @@ const sessions = new Map(); // session_id -> user id
 const refreshTokens = new Map(); // refresh token -> session_id
 const reused = new Map(); // spent refresh token -> { at, sid of the session it became }
 const codes = new Map(); // auth code -> { userId, challenge, type }
-const emails = []; // { to, kind, link }
+const emails = []; // { to, kind, link, code? }
+const otps = new Map(); // email or phone -> { code, at, tries }
+const texts = []; // { to, code } SMS stand-in (phone sign-in is off on the site unless switched on)
 const unconfirmed = new Set(); // user ids
 const authLog = [];
 
@@ -178,7 +180,7 @@ function createServer(pool, { confirmEmail = true } = {}) {
   async function auth(req, res, url, body) {
     const p = url.pathname.replace(/^\/auth\/v1/, "");
     authLog.push(`${req.method} ${p}${url.searchParams.get("grant_type") ? `?${url.searchParams.get("grant_type")}` : ""}${url.searchParams.get("scope") ? ` scope=${url.searchParams.get("scope")}` : ""}`);
-    if (p === "/settings") return send(res, 200, { external: { google: true, email: true }, disable_signup: false, mailer_autoconfirm: !confirmEmail });
+    if (p === "/settings") return send(res, 200, { external: { google: true, email: true, phone: process.env.MOCK_SMS === "on" }, disable_signup: false, mailer_autoconfirm: !confirmEmail });
     if (p === "/signup" && req.method === "POST") {
       const { email, password, code_challenge } = body;
       if (!password || password.length < 6) return send(res, 422, { code: "weak_password", msg: "Password should be at least 6 characters." });
@@ -202,6 +204,35 @@ function createServer(pool, { confirmEmail = true } = {}) {
       const id = await findUser(body.email);
       if (id) emails.push({ to: body.email, kind: "recovery", link: withQuery(url.searchParams.get("redirect_to"), { code: issueCode(id, body.code_challenge, "recovery") }) });
       return send(res, 200, {});
+    }
+    if (p === "/otp" && req.method === "POST") {
+      // Email (or phone) one-time code. Like Supabase, the email also carries a sign-in link (PKCE code).
+      const target = body.email || body.phone;
+      if (!target) return send(res, 400, { code: "validation_failed", msg: "email or phone required" });
+      if (body.phone && process.env.MOCK_SMS !== "on") return send(res, 400, { code: "phone_provider_disabled", msg: "Unsupported phone provider" });
+      let id = body.email ? await findUser(body.email) : (await pool.query("select id from auth.users where phone = $1", [body.phone]).catch(() => ({ rows: [] }))).rows[0]?.id;
+      if (!id) {
+        if (body.create_user === false) return send(res, 422, { code: "otp_disabled", msg: "Signups not allowed for otp" });
+        id = body.email ? await createUser(body.email, null, body.data || {}, ["email"]) : await createUser(`${body.phone.replace(/\D/g, "")}@phone.test`, null, {}, ["phone"]);
+      }
+      const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+      otps.set(String(target).toLowerCase(), { code, at: Date.now(), tries: 0, id });
+      if (body.email) {
+        const redirect = url.searchParams.get("redirect_to") || body.email_redirect_to || "http://localhost/";
+        emails.push({ to: body.email, kind: "otp", code, link: withQuery(redirect, { code: issueCode(id, body.code_challenge, "magiclink") }) });
+      } else texts.push({ to: body.phone, code });
+      return send(res, 200, {});
+    }
+    if (p === "/verify" && req.method === "POST") {
+      const target = String(body.email || body.phone || "").toLowerCase();
+      const o = otps.get(target);
+      if (!o || Date.now() - o.at > 10 * 60 * 1000 || o.code !== body.token) {
+        if (o && ++o.tries >= 5) otps.delete(target);
+        return send(res, 403, { code: "otp_expired", msg: "Token has expired or is invalid" });
+      }
+      otps.delete(target);
+      unconfirmed.delete(o.id);
+      return send(res, 200, await sessionFor(o.id));
     }
     if (p === "/authorize" && req.method === "GET") {
       // Fake Google consent: always signs in as the Google test user.
@@ -510,6 +541,14 @@ function createServer(pool, { confirmEmail = true } = {}) {
     const raw = await readBody(req);
     try {
       if (url.pathname === "/__test/emails") return send(res, 200, emails);
+      if (url.pathname === "/__test/texts") return send(res, 200, texts);
+      if (url.pathname === "/__test/expire-sessions" && req.method === "POST") {
+        // Ends every session (as "sign out everywhere" or an admin revoke would), so the site must notice.
+        sessions.clear();
+        refreshTokens.clear();
+        reused.clear();
+        return send(res, 200, {});
+      }
       if (url.pathname === "/__test/sql" && req.method === "POST") {
         const r = await pool.query(json(raw).sql);
         return send(res, 200, r.rows);
@@ -541,7 +580,7 @@ async function startMockSupabase(port, opts) {
   };
 }
 
-module.exports = { startMockSupabase, startDatabase };
+module.exports = { startMockSupabase, startDatabase, emails, texts };
 
 if (require.main === module) {
   startMockSupabase(Number(process.env.PORT || 54398)).then((m) => console.log(`mock Supabase at ${m.url}`));

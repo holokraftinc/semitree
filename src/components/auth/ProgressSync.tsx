@@ -2,15 +2,17 @@
 
 import { useEffect } from "react";
 import type { SemitreeSupabase } from "@/lib/supabase/client";
-import { PROGRESS_EVENT, allTopicProgress, mergeTopicProgress, type ProgressChange } from "@/lib/learning-progress";
-import { percentOf, splitTopicKey, toLocal, toUpload } from "@/lib/auth/progress";
+import { PROGRESS_EVENT, mergeTopicProgress, type ProgressChange } from "@/lib/learning-progress";
+import { percentOf, splitTopicKey, toLocal } from "@/lib/auth/progress";
 
 /**
  * Keeps reading progress in step between this browser and the account.
- * On sign-in: the account's progress is merged into the browser, and anything
- * the browser has that the account doesn't is sent up. Afterwards each change
- * is sent as it happens (only when it moves by 10 points or completes, to keep
- * requests few). The database applies the same "never goes down" rule.
+ * On sign-in: the account's progress is merged into the browser. Progress the
+ * browser had from before signing in is NOT sent automatically (decision of
+ * 2026-12-13): it is offered in the import prompt (ImportWork.tsx) and sent
+ * only if the user confirms. While signed in, each change is sent as it
+ * happens (only when it moves by 10 points or completes, to keep requests
+ * few). The database applies the same "never goes down" rule.
  */
 export function ProgressSync({ db }: { db: SemitreeSupabase }) {
   useEffect(() => {
@@ -26,10 +28,11 @@ export function ProgressSync({ db }: { db: SemitreeSupabase }) {
       if (!live || !data) return;
       for (const r of data) sent.set(`${r.module_id}:${r.lesson_id}`, r.status === "completed" ? 100 : r.completion_percentage);
       mergeTopicProgress(toLocal(data));
-      for (const u of toUpload(allTopicProgress(), data)) {
-        if (!live) return;
-        await send(u.module, u.lesson, u.pct);
-      }
+      // Switched off 2026-12-13: uploading the browser's earlier progress without asking.
+      // for (const u of toUpload(allTopicProgress(), data)) {
+      //   if (!live) return;
+      //   await send(u.module, u.lesson, u.pct);
+      // }
     })();
 
     const onChange = (e: Event) => {
