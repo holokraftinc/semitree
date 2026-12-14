@@ -22,7 +22,15 @@ select 'no TRUNCATE, TRIGGER or REFERENCES for the API roles', case when not exi
 union all
 select 'every public table has RLS on', case when not exists (select 1 from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity) then 'OK' else 'FAIL' end
 union all
-select 'every definer function pins search_path', case when not exists (select 1 from pg_proc where pronamespace in ('public'::regnamespace, 'private'::regnamespace) and prosecdef and not coalesce(proconfig @> array['search_path=""'], false)) then 'OK' else 'FAIL' end
+-- Functions installed by an extension are left out (they belong to the extension, not to Semitree). A FAIL names the
+-- functions, with their owner and setting, so you can see whether one is ours.
+select 'every definer function pins search_path', coalesce((
+  select 'FAIL: ' || string_agg(n.nspname || '.' || p.proname || ' (owner ' || pg_get_userbyid(p.proowner) || ', ' || coalesce(array_to_string(p.proconfig, ' '), 'no search_path') || ')', '; ' order by n.nspname, p.proname)
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname in ('public', 'private') and p.prosecdef
+    and not coalesce(p.proconfig @> array['search_path=""'], false)
+    and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
+), 'OK')
 union all
 select 'insert limits and row caps are in place', case when (select count(*) from pg_trigger where tgname in ('zz_rate_limit', 'zz_row_cap') and not tgisinternal) = 15 then 'OK' else 'FAIL' end
 union all
