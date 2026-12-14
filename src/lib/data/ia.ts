@@ -258,6 +258,15 @@ const ALL_IA_SECTIONS: IaSection[] = [
     ],
   },
   {
+    // Chip Lab (sign-in required). Shown only when NEXT_PUBLIC_CHIP_LAB_ENABLED is on: isHiddenHref drops /chip-lab otherwise.
+    key: "chip-lab",
+    href: "/chip-lab",
+    label: "Chip Lab",
+    tagline: "Write, simulate and synthesise Verilog in your browser.",
+    landing: "existing",
+    items: [],
+  },
+  {
     key: "projects",
     href: "/projects",
     label: "Projects",
