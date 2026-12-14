@@ -14,12 +14,13 @@
 </head>
 <body>
 <h1>Icarus Verilog in the Chip Lab</h1>
-<p>The Chip Lab compiles Verilog with <a href="https://github.com/steveicarus/iverilog">Icarus Verilog</a>, built as
-WebAssembly and run entirely inside your browser. Your code is not sent to a server to be compiled.</p>
+<p>The Chip Lab compiles and simulates Verilog with <a href="https://github.com/steveicarus/iverilog">Icarus Verilog</a>
+(its preprocessor <code>ivlpp</code>, compiler <code>ivl</code> and simulator <code>vvp</code>), built as WebAssembly and
+run entirely inside your browser. Your code is not sent to a server to be compiled or simulated.</p>
 <p>Icarus Verilog is free software, copyright Stephen Williams and its contributors, distributed under the
 <strong>GNU General Public License, version 2 or (at your option) any later version</strong>, without any warranty.
 The WebAssembly port is by <a href="https://github.com/AlexMercer12138/iverilog">AlexMercer12138</a>, under the same licence.</p>
-<p>The compiler files and their complete corresponding source are served from this folder:</p>
+<p>The compiler and simulator files and their complete corresponding source are served from this folder:</p>
 <ul>
   <li><a href="s20260301-wasm1/COPYING.txt">COPYING.txt</a>: the licence text</li>
   <li><a href="s20260301-wasm1/SOURCE.txt">SOURCE.txt</a>: what was built, from which revision, and how</li>
@@ -27,7 +28,7 @@ The WebAssembly port is by <a href="https://github.com/AlexMercer12138/iverilog"
   <li><a href="s20260301-wasm1/build.sh.txt">build.sh.txt</a>: the build script</li>
   <li><a href="s20260301-wasm1/SHA256SUMS.txt">SHA256SUMS.txt</a>: checksums of the files</li>
 </ul>
-<p>The rest of the Semitree website is a separate program that starts the compiler and reads its messages; it is not
+<p>The rest of the Semitree website is a separate program that starts the compiler and simulator and reads their output; it is not
 part of Icarus Verilog.</p>
 </body>
 </html>

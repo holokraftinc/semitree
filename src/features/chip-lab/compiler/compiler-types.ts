@@ -88,6 +88,8 @@ export interface CompileResult {
   message?: string;
   durationMs: number;
   compiler: string;
+  /** The compiled vvp program, only on success and only when asked for (CompileHooks.keepProgram). */
+  program?: Uint8Array;
 }
 
 /** Messages between the page and compile.worker.ts. */

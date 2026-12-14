@@ -8,8 +8,9 @@
  * - Two tabs, Design and Testbench. Each keeps its own CodeMirror state, so switching keeps the text, the cursor
  *   and the undo history of both.
  * - Every edit is kept as a browser draft (IndexedDB, debounced, see editor-storage.ts) and restored after a
- *   refresh or an accidental close. Drafts never leave the browser. Save writes to the account, and only when the
- *   user asks.
+ *   refresh or an accidental close. Drafts never leave the browser. Save writes to the account and adds a version
+ *   to the design's history. Autosave (Chip Lab Phase 7, optional, on by default) also writes to the account a few
+ *   seconds after typing stops; if the design was saved elsewhere in the meantime it stops and reports a conflict.
  * - New, Open, Reset and Format are ordinary edits, so Undo takes each of them back. Format only re-indents, and
  *   shows what it will change before it changes anything.
  * - On phones: a symbol bar, 16px text, and a keyboard mode that pins the editor and the symbol bar to the visible
@@ -40,8 +41,10 @@ import {
   EDITOR_FILE_KINDS,
   EDITOR_FILE_LABELS,
   MAX_OPEN_FILE_CHARS,
+  type EditorController,
   type EditorDraft,
   type EditorFileKind,
+  type EditorSaveOutcome,
   type EditorFiles,
   type EditorLanguage,
   type SaveStatus,
@@ -57,6 +60,10 @@ import { SynthesisPanel } from "@/features/chip-lab/synthesis/SynthesisPanel";
 import type { TabFile, TabKind } from "@/features/chip-lab/compiler/compile-files";
 import { compilerDiagnostics, revealLine, setFocusLine, setLineMarks, type LineMark } from "@/features/chip-lab/compiler/editor-diagnostics";
 import { crossProbe, scrollToLine, setMappedLines, setProbeLines, type EditorProbe } from "@/features/chip-lab/diagram/editor-crossprobe";
+import { SimulatePanel } from "@/features/chip-lab/simulation/SimulatePanel";
+import type { SimExample } from "@/features/chip-lab/simulation/examples";
+import type { SimulationResult } from "@/features/chip-lab/simulation/simulation-types";
+import { createAutosaver, type Autosaver, type SaveOutcome } from "@/features/chip-lab/projects/DesignStorage";
 
 export interface VerilogEditorProps {
   /** IndexedDB key for this user's draft of this design (draftKey(userId, designId)). */
@@ -70,8 +77,20 @@ export interface VerilogEditorProps {
   top: string;
   /** Other unsaved changes on the page (such as the design name), so Save stays available. */
   externalDirty?: boolean;
-  /** Saves both files to the account. Resolves true on success; the page shows its own message either way. */
-  onSave: (files: EditorFiles) => Promise<boolean>;
+  /**
+   * Saves both files to the account. "manual" is the Save button or Ctrl+S; "auto" is autosave. Resolves "saved",
+   * "conflict" (changed elsewhere; nothing written) or "error" (true/false also accepted). The page shows its own
+   * messages.
+   */
+  onSave: (files: EditorFiles, mode: "manual" | "auto") => Promise<EditorSaveOutcome>;
+  /** Autosave to the account a few seconds after typing stops (Chip Lab Phase 7). Off when omitted. */
+  autosave?: boolean;
+  /** Filled with a controller for the page (load another copy, read files, drop the draft). */
+  controllerRef?: React.MutableRefObject<EditorController | null>;
+  /** A simulation finished, with the files it ran on (for the design's optional simulation summary). */
+  onSimulationResult?: (result: SimulationResult, files: EditorFiles) => void;
+  /** Words for the "saved" status, e.g. "Saved · version 4". */
+  savedText?: string;
 }
 
 type Notice = { variant: "info" | "success" | "warning" | "danger"; text: string; discard?: boolean } | null;
@@ -105,18 +124,20 @@ function baseExtensions(lang: EditorLanguage, narrow: boolean, extra: Extension)
   ];
 }
 
-const statusText = (s: SaveStatus, dirtyName: boolean): string => {
+const statusText = (s: SaveStatus, dirtyName: boolean, savedText?: string): string => {
   switch (s.kind) {
     case "loading":
       return "Loading…";
     case "saved":
-      return dirtyName ? "Unsaved changes" : "Saved to your account";
+      return dirtyName ? "Unsaved changes" : (savedText ?? (s.auto ? "Autosaved to your account" : "Saved to your account"));
     case "unsaved":
       return "Unsaved changes";
     case "draft":
       return "Unsaved · draft kept in this browser";
     case "saving":
-      return "Saving to your account…";
+      return s.auto ? "Autosaving…" : "Saving to your account…";
+    case "conflict":
+      return "Not saved · changed on another device or tab";
     case "error":
       return "Unsaved · couldn't keep a browser draft";
   }
@@ -124,7 +145,7 @@ const statusText = (s: SaveStatus, dirtyName: boolean): string => {
 
 const timeText = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export default function VerilogEditor({ storageKey, saved, savedAt, language, top, externalDirty = false, onSave }: VerilogEditorProps) {
+export default function VerilogEditor({ storageKey, saved, savedAt, language, top, externalDirty = false, onSave, autosave = false, controllerRef, onSimulationResult, savedText }: VerilogEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const statesRef = useRef<Record<EditorFileKind, EditorState> | null>(null);
@@ -144,6 +165,19 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
   const [formatPlan, setFormatPlan] = useState<FormatPlan | null>(null);
   const [focused, setFocused] = useState(false);
   const [ready, setReady] = useState(false);
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
+  const autosaveOnRef = useRef(autosave);
+  autosaveOnRef.current = autosave;
+  const autosaverRef = useRef<Autosaver | null>(null);
+  const savingRef = useRef(false);
+  const manualQueuedRef = useRef(false);
+  const persistRef = useRef<(mode: "manual" | "auto") => Promise<SaveOutcome | "skipped">>(async () => "skipped");
+  const simFilesRef = useRef<EditorFiles | null>(null);
+  const onSimRef = useRef(onSimulationResult);
+  onSimRef.current = onSimulationResult;
 
   const coarse = useCoarsePointer();
   const vp = useVisualViewport();
@@ -170,12 +204,15 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
     if (!files || !saver) return;
     if (sameFiles(files, savedRef.current)) {
       saver.cancel();
+      autosaverRef.current?.cancel();
       void deleteDraft(storageKey).catch(() => {});
-      setStatus({ kind: "saved" });
+      setStatus((s) => (s.kind === "saving" ? s : { kind: "saved", auto: s.kind === "saved" ? s.auto : false }));
       return;
     }
-    setStatus((s) => (s.kind === "saving" ? s : { kind: "unsaved" }));
+    // A conflict stays on screen until the learner chooses what to keep.
+    setStatus((s) => (s.kind === "saving" || s.kind === "conflict" ? s : { kind: "unsaved" }));
     saver.schedule({ version: 1, key: storageKey, files, active: activeRef.current, updatedAt: Date.now(), baseUpdatedAt: savedAt });
+    if (autosaveOnRef.current && statusRef.current.kind !== "conflict") autosaverRef.current?.touch();
   }, [currentFiles, storageKey, savedAt]);
 
   const afterEditRef = useRef(afterEdit);
@@ -190,6 +227,8 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
       onError: () => setStatus({ kind: "error", message: "Browser storage refused the draft." }),
     });
     saverRef.current = saver;
+    const autosaver = createAutosaver({ run: () => persistRef.current("auto") });
+    autosaverRef.current = autosaver;
 
     const extra: Extension = [
       EditorView.updateListener.of((u: ViewUpdate) => {
@@ -269,12 +308,19 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", onHide);
       void saver.flush();
+      autosaver.dispose();
       viewRef.current?.destroy();
       viewRef.current = null;
     };
     // The editor is created once per design; props that change later are read through refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey]);
+
+  // Autosave switched off: drop a pending one. Switched on with unsaved work: schedule one.
+  useEffect(() => {
+    if (!autosave) autosaverRef.current?.cancel();
+    else if (ready && (statusRef.current.kind === "unsaved" || statusRef.current.kind === "draft")) autosaverRef.current?.touch();
+  }, [autosave, ready]);
 
   // Keep the active line clear of the keyboard and the symbol bar whenever the visible area changes.
   useEffect(() => {
@@ -306,28 +352,57 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
     if (!coarse) view.focus();
   };
 
-  const save = useCallback(async () => {
-    const files = currentFiles();
-    if (!files || status.kind === "saving") return;
-    await saverRef.current?.flush();
-    setStatus({ kind: "saving" });
-    const ok = await onSave(files).catch(() => false);
-    if (ok) {
-      savedRef.current = files;
-      saverRef.current?.cancel();
-      await deleteDraft(storageKey).catch(() => {});
-      // Edits made while the save was in flight are still unsaved.
-      const now = currentFiles();
-      if (now && !sameFiles(now, files)) {
+  /** Writes both files to the account (manual Save or autosave), one save at a time. */
+  const persist = useCallback(
+    async (mode: "manual" | "auto"): Promise<SaveOutcome | "skipped"> => {
+      const files = currentFiles();
+      if (!files) return "skipped";
+      if (savingRef.current) {
+        // Save pressed while an autosave is on its way: run it right after.
+        if (mode === "manual") manualQueuedRef.current = true;
+        return "skipped";
+      }
+      if (mode === "auto" && (sameFiles(files, savedRef.current) || statusRef.current.kind === "conflict")) return "skipped";
+      savingRef.current = true;
+      await saverRef.current?.flush();
+      setStatus({ kind: "saving", auto: mode === "auto" });
+      const res = await onSaveRef.current(files, mode).catch((): EditorSaveOutcome => "error");
+      const outcome: SaveOutcome = res === true ? "saved" : res === false ? "error" : res;
+      savingRef.current = false;
+      if (outcome === "saved") {
+        savedRef.current = files;
+        saverRef.current?.cancel();
+        if (mode === "manual") autosaverRef.current?.cancel();
+        await deleteDraft(storageKey).catch(() => {});
+        // Edits made while the save was in flight are still unsaved.
+        const now = currentFiles();
+        if (now && !sameFiles(now, files)) {
+          setStatus({ kind: "unsaved" });
+          afterEditRef.current();
+        } else setStatus({ kind: "saved", auto: mode === "auto" });
+        if (mode === "manual") setNotice(null);
+      } else if (outcome === "conflict") {
+        autosaverRef.current?.cancel();
+        setStatus({ kind: "conflict" });
+        // Keep the work as a browser draft while the learner decides.
+        const now = currentFiles();
+        if (now) saverRef.current?.schedule({ version: 1, key: storageKey, files: now, active: activeRef.current, updatedAt: Date.now(), baseUpdatedAt: savedAt });
+      } else {
         setStatus({ kind: "unsaved" });
         afterEditRef.current();
-      } else setStatus({ kind: "saved" });
-      setNotice(null);
-    } else {
-      setStatus({ kind: "unsaved" });
-      afterEditRef.current();
-    }
-  }, [currentFiles, onSave, status.kind, storageKey]);
+      }
+      if (manualQueuedRef.current) {
+        manualQueuedRef.current = false;
+        void persistRef.current("manual");
+      }
+      return outcome;
+    },
+    [currentFiles, storageKey, savedAt],
+  );
+  persistRef.current = persist;
+  const save = useCallback(async () => {
+    await persist("manual");
+  }, [persist]);
   saveRef.current = () => void save();
 
   const download = () => {
@@ -464,6 +539,22 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
     [coarse],
   );
 
+  /** Simulate panel: put an example in both tabs, as undoable edits (Undo in each tab brings the old code back). */
+  const loadExample = useCallback((ex: SimExample) => {
+    const view = viewRef.current;
+    const states = statesRef.current;
+    if (!view || !states) return;
+    const text: Record<EditorFileKind, string> = { design: ex.design, testbench: ex.testbench };
+    for (const k of EDITOR_FILE_KINDS) {
+      const st = k === activeRef.current ? view.state : states[k];
+      const tr = st.update({ changes: { from: 0, to: st.doc.length, insert: text[k] }, userEvent: "input.example", annotations: isolateHistory.of("full") });
+      if (k === activeRef.current) view.dispatch(tr);
+      else states[k] = tr.state;
+    }
+    afterEditRef.current();
+    setNotice({ variant: "info", text: `Loaded the example "${ex.title}" into both tabs. Undo in each tab brings your code back; nothing is saved until you press Save.` });
+  }, []);
+
   /** Compile panel: replace the error/warning marks in both tabs. */
   const showMarks = useCallback((marks: Record<TabKind, LineMark[]>) => {
     const view = viewRef.current;
@@ -508,9 +599,72 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
     [],
   );
 
-  const dirty = status.kind === "unsaved" || status.kind === "draft" || status.kind === "error";
-  const shownStatus = statusText(status, externalDirty);
-  const statusTone = status.kind === "saved" && !externalDirty ? "text-success" : status.kind === "error" ? "text-danger" : "text-muted-foreground";
+  /** Replace both tabs with these files as undoable edits (the inactive tab first, then the visible one). */
+  const replaceBoth = useCallback((files: EditorFiles, userEvent: string) => {
+    const view = viewRef.current;
+    const states = statesRef.current;
+    if (!view || !states) return;
+    pathsRef.current = { design: files.design.path, testbench: files.testbench.path };
+    const order = EDITOR_FILE_KINDS.filter((k) => k !== activeRef.current).concat(activeRef.current);
+    for (const k of order) {
+      const st = k === activeRef.current ? view.state : states[k];
+      const tr = st.update({ changes: { from: 0, to: st.doc.length, insert: files[k].text }, userEvent, annotations: isolateHistory.of("full") });
+      if (k === activeRef.current) view.dispatch(tr);
+      else states[k] = tr.state;
+    }
+    afterEditRef.current();
+  }, []);
+
+  useEffect(() => {
+    if (!controllerRef) return;
+    controllerRef.current = {
+      getFiles: () => currentFiles(),
+      loadSaved: (files, message) => {
+        savedRef.current = files;
+        replaceBoth(files, "input.load");
+        setStatus({ kind: "saved" });
+        if (message) setNotice({ variant: "info", text: message });
+      },
+      markSaved: (files) => {
+        savedRef.current = files;
+        const now = currentFiles();
+        if (now && sameFiles(now, files)) {
+          saverRef.current?.cancel();
+          autosaverRef.current?.cancel();
+          void deleteDraft(storageKey).catch(() => {});
+          setStatus({ kind: "saved" });
+        } else {
+          setStatus({ kind: "unsaved" });
+          afterEditRef.current();
+        }
+      },
+      dropDraft: async () => {
+        autosaverRef.current?.cancel();
+        saverRef.current?.cancel();
+        await deleteDraft(storageKey).catch(() => {});
+      },
+      get dirty() {
+        const f = currentFiles();
+        return !!f && !sameFiles(f, savedRef.current);
+      },
+    };
+    return () => {
+      controllerRef.current = null;
+    };
+  }, [controllerRef, currentFiles, replaceBoth, storageKey]);
+
+  /** Simulate panel: remember the files a run starts from, so its result can be matched to the code. */
+  const simulateFiles = useCallback((): TabFile[] | null => {
+    simFilesRef.current = currentFiles();
+    return compileFiles();
+  }, [currentFiles, compileFiles]);
+  const simulationDone = useCallback((r: SimulationResult) => {
+    if (simFilesRef.current) onSimRef.current?.(r, simFilesRef.current);
+  }, []);
+
+  const dirty = status.kind === "unsaved" || status.kind === "draft" || status.kind === "error" || status.kind === "conflict";
+  const shownStatus = statusText(status, externalDirty, savedText);
+  const statusTone = status.kind === "saved" && !externalDirty ? "text-success" : status.kind === "error" || status.kind === "conflict" ? "text-danger" : "text-muted-foreground";
 
   // Keyboard mode: pin the whole editor to the visible area above the keyboard.
   const pinned = useMemo<React.CSSProperties | undefined>(
@@ -615,13 +769,14 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
       {/* Kept mounted in keyboard mode (hidden) so a running compile and its result survive typing on a phone. */}
       <div className={keyboardMode ? "hidden" : undefined}>
         <CompilePanel getFiles={compileFiles} top={top} language={language} onJump={jumpTo} onMarks={showMarks} />
+        <SimulatePanel getFiles={simulateFiles} top={top} language={language} onJump={jumpTo} onLoadExample={loadExample} onResult={simulationDone} />
         {/* Synthesis (Yosys) is separate from compiling and from simulation: it reads the Design tab only. */}
         <SynthesisPanel getFiles={compileFiles} top={top} language={language} onJump={jumpTo} probe={probe} />
       </div>
 
       {!keyboardMode && (
         <p className="hidden border-t border-border px-3 py-1.5 text-xs text-muted-foreground md:block">
-          Ctrl/⌘+F find and replace · Ctrl/⌘+Z undo · Ctrl/⌘+Shift+Z redo · Ctrl/⌘+S save · drafts are kept in this browser only
+          Ctrl/⌘+F find and replace · Ctrl/⌘+Z undo · Ctrl/⌘+Shift+Z redo · Ctrl/⌘+S save a version · {autosave ? "autosave is on" : "drafts are kept in this browser until you save"}
         </p>
       )}
 

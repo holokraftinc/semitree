@@ -33,6 +33,8 @@ export const ROUTES = {
   chipLab: "/chip-lab/",
   chipLabSignIn: "/chip-lab/sign-in/",
   chipLabDesign: "/chip-lab/design/",
+  /** A design shared by link (#t=<token>). The one Chip Lab page that works without signing in. */
+  chipLabShared: "/chip-lab/shared/",
 } as const;
 
 /** Pages a signed-in user should never be sent back to after signing in. */

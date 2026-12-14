@@ -60,12 +60,24 @@ module ${top}_tb;
     // A clock that toggles every 5 ns (a 100 MHz clock).
     always #5 clk = ~clk;
 
+    // Expected values can also be written as comment lines, checked on the
+    // waveform after Simulate. Remove the first "//" to use this one:
+    // // @expect 45ns y == 4'd5
+
     initial begin
+        // Record every signal of the testbench for the waveform viewer.
+        $dumpfile("wave.vcd");
+        $dumpvars(0, ${top}_tb);
+
         // Hold reset for two clock cycles, then release it.
         #20 rst_n = 1'b1;
 
         // Apply inputs here, for example:
         // a = 4'd5; #10;
+
+        // Check outputs: a line starting with PASS or FAIL is a check.
+        // Simulate shows PASS only if every check passes.
+        // if (y !== 4'd5) $display("FAIL: y=%d", y); else $display("PASS: y is 5");
 
         $display("Testbench finished");
         $finish;

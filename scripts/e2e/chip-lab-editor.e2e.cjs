@@ -87,6 +87,13 @@ function hundredLines() {
   const newContext = async (opts = {}) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, acceptDownloads: true, ...opts });
     ctx.on("page", watch);
+    // These checks are about browser drafts (Phase 2). Phase 7's autosave to the account is tested in
+    // chip-lab-projects.e2e.cjs, so it is switched off here to keep "no server writes while typing" exact.
+    await ctx.addInitScript(() => {
+      try {
+        localStorage.setItem("semitree.chip-lab.autosave", "off");
+      } catch {}
+    });
     return ctx;
   };
   const sql = async (q, args) => (await mock.pool.query(q, args)).rows;

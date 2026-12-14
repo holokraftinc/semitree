@@ -42,15 +42,35 @@ export interface EditorDraft {
 /** Where the work stands, shown next to the toolbar. */
 export type SaveStatus =
   | { kind: "loading" }
-  /** Matches the copy saved in the account. */
-  | { kind: "saved" }
+  /** Matches the copy saved in the account. `auto`: it got there by autosave. */
+  | { kind: "saved"; auto?: boolean }
   /** Changed, and the browser draft is about to be written. */
   | { kind: "unsaved" }
   /** Changed, and the change is kept in this browser's draft (not yet in the account). */
   | { kind: "draft"; at: number }
-  | { kind: "saving" }
+  | { kind: "saving"; auto?: boolean }
+  /** The account copy changed elsewhere since this editor loaded it; nothing was saved (Chip Lab Phase 7). */
+  | { kind: "conflict" }
   /** Browser storage refused the write (private mode, full disk, blocked). */
   | { kind: "error"; message: string };
 
 /** Largest file the Open button accepts. Matches the account's per-file limit. */
 export const MAX_OPEN_FILE_CHARS = 200_000;
+
+/** How a save to the account went (Chip Lab Phase 7). `true`/`false` are kept for older callers. */
+export type EditorSaveOutcome = "saved" | "conflict" | "error" | boolean;
+
+/**
+ * Lets the design page work with the editor's content (Chip Lab Phase 7): read both files for Save As and export,
+ * load another copy (restore a version, take the copy saved elsewhere), and forget this browser's draft.
+ */
+export interface EditorController {
+  getFiles(): EditorFiles | null;
+  /** Replaces both tabs (as undoable edits) and treats these files as the copy saved in the account. */
+  loadSaved(files: EditorFiles, message?: string): void;
+  /** Marks these files as saved (the page saved them itself, e.g. "keep my version"). */
+  markSaved(files: EditorFiles): void;
+  /** Drops this design's browser draft and any pending autosave (e.g. after Save As moved the edits elsewhere). */
+  dropDraft(): Promise<void>;
+  readonly dirty: boolean;
+}

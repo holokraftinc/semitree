@@ -20,7 +20,8 @@ export type ExplanationKind =
   | "no-top"
   | "include-not-found"
   | "unsupported"
-  | "invalid-syntax";
+  | "invalid-syntax"
+  | "no-delay-loop";
 
 export interface Explanation {
   kind: ExplanationKind;
@@ -187,6 +188,14 @@ export function explain(d: Diagnostic, source: string | undefined, all: Diagnost
         ? `${r[1]} is a wire. Inside an always or initial block you can only assign to a reg (or logic in SystemVerilog).`
         : `${r[1]} can't be assigned in this place.`,
       fix: wire ? `Declare it as reg (for an output: "output reg ${r[1].split(".").pop()}"), or drive it with "assign" outside the block.` : "Assign to a reg inside always/initial blocks, and use assign for wires.",
+    };
+  }
+  if (/always process does not have any delay/.test(m)) {
+    return {
+      kind: "no-delay-loop",
+      title: "This always block would loop forever",
+      text: "An always block starts again as soon as it ends. With no #delay or @(...) inside, simulated time could never move on, so the simulator would hang.",
+      fix: "Add what it should wait for: always #5 clk = ~clk; for a clock, always @(posedge clk) for registers, or always @(*) for combinational logic.",
     };
   }
   if ((r = /Unable to find the root module "([\w$]+)"/.exec(m))) {
