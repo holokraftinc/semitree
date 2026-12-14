@@ -68,6 +68,11 @@ export interface EditorController {
   getFiles(): EditorFiles | null;
   /** Replaces both tabs (as undoable edits) and treats these files as the copy saved in the account. */
   loadSaved(files: EditorFiles, message?: string): void;
+  /**
+   * Replaces the text of both tabs (as undoable edits) without treating it as saved: the work becomes unsaved
+   * changes, like typing. Used by "Reset to template" (Chip Lab Phase 8). File names stay as they are.
+   */
+  loadFiles(text: Record<EditorFileKind, string>, message?: string): void;
   /** Marks these files as saved (the page saved them itself, e.g. "keep my version"). */
   markSaved(files: EditorFiles): void;
   /** Drops this design's browser draft and any pending autosave (e.g. after Save As moved the edits elsewhere). */

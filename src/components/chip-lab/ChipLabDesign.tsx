@@ -40,6 +40,8 @@ import { DesignList, designHref } from "@/features/chip-lab/projects/DesignList"
 import { Dialog } from "@/features/chip-lab/projects/Dialog";
 import { VersionHistory } from "@/features/chip-lab/projects/VersionHistory";
 import { ShareDialog } from "@/features/chip-lab/sharing/ShareDialog";
+import { getTemplate } from "@/features/chip-lab/templates/template-registry";
+import { TemplateDetail } from "@/features/chip-lab/templates/TemplateDetail";
 import type { SimulationResult } from "@/features/chip-lab/simulation/simulation-types";
 import { ChipLabEditor } from "./editor/ChipLabEditor";
 import { editorLanguage, mergeDesignFiles, splitDesignFiles } from "./editor/design-files";
@@ -79,7 +81,7 @@ export function ChipLabDesign() {
   const [pendingSim, setPendingSim] = useState<SimulationSummary | null>(null);
   const pendingSimRef = useRef<SimulationSummary | null>(null);
   pendingSimRef.current = pendingSim;
-  const [dialog, setDialog] = useState<null | "open" | "save-as" | "rename" | "history" | "share" | "delete" | "export">(null);
+  const [dialog, setDialog] = useState<null | "open" | "save-as" | "rename" | "history" | "share" | "delete" | "export" | "template" | "reset-template">(null);
   const [openRows, setOpenRows] = useState<DesignListRow[] | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -191,6 +193,8 @@ export function ChipLabDesign() {
     );
 
   const isCircuit = row.kind === "logic-circuit";
+  /** The starter template this design was made from (Chip Lab Phase 8), for its guide and "Reset to template". */
+  const template = isCircuit ? null : getTemplate(row.template_id);
   const simUnsaved = !!pendingSim && pendingSim.files_sha256 !== storedSim?.files_sha256;
   const savedText = lastSave?.auto && !lastSave.versionCreated ? `Autosaved · after version ${row.version_number}` : `Saved · version ${row.version_number}`;
 
@@ -346,6 +350,16 @@ export function ChipLabDesign() {
               </Button>
             </>
           )}
+          {template && (
+            <>
+              <Button size="sm" variant="outline" className="shrink-0" onClick={() => setDialog("template")} data-testid="design-template-guide">
+                Template guide
+              </Button>
+              <Button size="sm" variant="outline" className="shrink-0" onClick={() => setDialog("reset-template")} data-testid="design-reset-template" title="Put the template's original design and testbench back in both tabs (Undo brings your code back)">
+                Reset to template
+              </Button>
+            </>
+          )}
           <Button size="sm" variant="ghost" className="shrink-0" onClick={() => setDialog("delete")} data-testid="design-delete">
             Delete
           </Button>
@@ -467,6 +481,33 @@ export function ChipLabDesign() {
           hasDescription={!!row.description.trim()}
           hasSimulation={!!storedSim}
           versionNumber={row.version_number}
+        />
+      )}
+      {template && (
+        <Dialog open={dialog === "template"} onClose={() => setDialog(null)} title={`Template: ${template.title}`} wide testId="template-guide-dialog">
+          <TemplateDetail template={template} />
+        </Dialog>
+      )}
+      {template && (
+        <ConfirmDialog
+          open={dialog === "reset-template"}
+          title="Reset to the template?"
+          body={
+            <>
+              Both tabs go back to the original &ldquo;{template.title}&rdquo; design and testbench. Your current code isn&apos;t lost: Undo in each tab brings it back, and saved versions stay in the history. Nothing is saved
+              until you save.
+            </>
+          }
+          confirmLabel="Reset both tabs"
+          testId="reset-template-dialog"
+          onClose={() => setDialog(null)}
+          onConfirm={async () => {
+            controllerRef.current?.loadFiles(
+              { design: template.design, testbench: template.testbench },
+              `Both tabs are back to the "${template.title}" template. Undo in each tab brings your code back.`,
+            );
+            setDialog(null);
+          }}
         />
       )}
       <ConfirmDialog

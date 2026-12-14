@@ -35,7 +35,11 @@
     "e2e:chip-lab-synthesis": "node scripts/e2e/chip-lab-synthesis.e2e.cjs",
     "e2e:chip-lab-diagram": "node scripts/e2e/chip-lab-diagram.e2e.cjs",
     "e2e:chip-lab-projects": "node scripts/e2e/chip-lab-projects.e2e.cjs",
-    "build:accounts-e2e": "node scripts/copy-three-decoders.mjs && node scripts/chip-lab/copy-yosys-assets.mjs && NEXT_PUBLIC_CHIP_LAB_ENABLED=true NEXT_PUBLIC_ACCOUNTS_ENABLED=true NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54398 NEXT_PUBLIC_SUPABASE_ANON_KEY=e2e-anon-key NEXT_PUBLIC_LAB_ENABLED=true next build"
+    "e2e:chip-lab-templates": "node scripts/e2e/chip-lab-templates.e2e.cjs",
+    "build:accounts-e2e": "node scripts/copy-three-decoders.mjs && node scripts/chip-lab/copy-yosys-assets.mjs && NEXT_PUBLIC_CHIP_LAB_ENABLED=true NEXT_PUBLIC_ACCOUNTS_ENABLED=true NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54398 NEXT_PUBLIC_SUPABASE_ANON_KEY=e2e-anon-key NEXT_PUBLIC_LAB_ENABLED=true next build",
+    "chip-lab:templates": "node scripts/chip-lab/build-templates.mjs",
+    "chip-lab:verify-templates": "tsx scripts/chip-lab/verify-templates.mts",
+    "layouts:generate": "bash scripts/layouts/generate-layouts.sh"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",

@@ -1,0 +1,124 @@
+{
+  "image": "/chip-lab/layouts/register-bank.svg",
+  "detailImage": "/chip-lab/layouts/register-bank-detail.png",
+  "width": 800,
+  "height": 843,
+  "dieWidthUm": 100.0,
+  "dieHeightUm": 100.0,
+  "coreAreaUm2": 6761.48,
+  "logicCells": 224,
+  "fillCells": 1133,
+  "tapCells": 90,
+  "flipFlops": 32,
+  "wirelengthUm": 5274,
+  "utilization": 0.416,
+  "drcErrors": 0,
+  "lvsErrors": 0,
+  "setupSlackNs": 0.572,
+  "clockPeriodNs": 10.0,
+  "cells": [
+    {
+      "name": "clkdlybuf4s25_1",
+      "count": 37
+    },
+    {
+      "name": "mux2_1",
+      "count": 33
+    },
+    {
+      "name": "dfrtp_2",
+      "count": 32
+    },
+    {
+      "name": "dlygate4sd3_1",
+      "count": 32
+    },
+    {
+      "name": "a21oi_2",
+      "count": 12
+    },
+    {
+      "name": "inv_2",
+      "count": 12
+    },
+    {
+      "name": "o22a_2",
+      "count": 8
+    },
+    {
+      "name": "and2b_2",
+      "count": 6
+    },
+    {
+      "name": "buf_1",
+      "count": 6
+    },
+    {
+      "name": "a22o_2",
+      "count": 5
+    },
+    {
+      "name": "a31o_2",
+      "count": 5
+    },
+    {
+      "name": "and3_2",
+      "count": 5
+    },
+    {
+      "name": "and3b_2",
+      "count": 5
+    },
+    {
+      "name": "buf_2",
+      "count": 5
+    },
+    {
+      "name": "clkbuf_16",
+      "count": 5
+    },
+    {
+      "name": "o32a_2",
+      "count": 4
+    },
+    {
+      "name": "a221o_2",
+      "count": 2
+    },
+    {
+      "name": "nor2_2",
+      "count": 2
+    },
+    {
+      "name": "or2_2",
+      "count": 2
+    },
+    {
+      "name": "a211o_2",
+      "count": 1
+    },
+    {
+      "name": "and2_2",
+      "count": 1
+    },
+    {
+      "name": "clkbuf_2",
+      "count": 1
+    },
+    {
+      "name": "mux4_2",
+      "count": 1
+    },
+    {
+      "name": "nor3b_2",
+      "count": 1
+    },
+    {
+      "name": "or3b_2",
+      "count": 1
+    }
+  ],
+  "flow": "LibreLane 3.0.17 (Classic flow)",
+  "pdk": "SkyWater Sky130 PDK, open_pdks 8afc834, sky130_fd_sc_hd",
+  "generatedAt": "2026-12-14"
+}

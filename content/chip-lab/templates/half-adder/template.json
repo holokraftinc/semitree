@@ -1,0 +1,25 @@
+{
+  "id": "half-adder",
+  "order": 3,
+  "title": "Half adder",
+  "difficulty": "beginner",
+  "top": "half_adder",
+  "summary": "Add two bits: a sum bit and a carry bit, from one XOR and one AND gate.",
+  "objective": "See how binary addition is built from logic gates, and compare a pair of outputs with an arithmetic result.",
+  "concepts": [
+    "binary addition",
+    "XOR",
+    "carry",
+    "concatenation { }"
+  ],
+  "expectedResult": "Simulation verdict PASS: 4 PASS lines (0+0=00, 0+1=01, 1+0=01, 1+1=10) and no FAIL lines.",
+  "explanation": [
+    "In binary, 1 + 1 = 10: the right digit (sum) is 0 and a 1 carries to the next place. sum is 1 when exactly one input is 1, which is XOR; carry is 1 only when both are 1, which is AND.",
+    "The testbench joins the outputs with `{carry, sum}` into a 2-bit number and compares it with `a + b`, so it checks the meaning of the circuit instead of a copied truth table.",
+    "It is called a half adder because it cannot accept a carry coming in from a previous digit. The full adder template fixes that."
+  ],
+  "tryThis": [
+    "Swap sum and carry in the design: how many checks fail?",
+    "Write sum without XOR, using only AND, OR and NOT. Does synthesis give the same gates?"
+  ]
+}

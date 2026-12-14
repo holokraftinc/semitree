@@ -1,0 +1,36 @@
+{
+  "image": "/chip-lab/layouts/or-not-gates.svg",
+  "detailImage": "/chip-lab/layouts/or-not-gates-detail.png",
+  "width": 800,
+  "height": 849,
+  "dieWidthUm": 50.0,
+  "dieHeightUm": 50.0,
+  "coreAreaUm2": 1051.01,
+  "logicCells": 6,
+  "fillCells": 273,
+  "tapCells": 12,
+  "flipFlops": 0,
+  "wirelengthUm": 91,
+  "utilization": 0.062,
+  "drcErrors": 0,
+  "lvsErrors": 0,
+  "setupSlackNs": null,
+  "clockPeriodNs": null,
+  "cells": [
+    {
+      "name": "clkdlybuf4s25_1",
+      "count": 4
+    },
+    {
+      "name": "inv_2",
+      "count": 1
+    },
+    {
+      "name": "or2_2",
+      "count": 1
+    }
+  ],
+  "flow": "LibreLane 3.0.17 (Classic flow)",
+  "pdk": "SkyWater Sky130 PDK, open_pdks 8afc834, sky130_fd_sc_hd",
+  "generatedAt": "2026-12-14"
+}

@@ -1,0 +1,46 @@
+{
+  "tool": "Yosys 0.70 (git sha1 28ba3cb92), YoWASP 0.70.1258",
+  "simulator": "Icarus Verilog s20260301-wasm1",
+  "simulation": {
+    "verdict": "PASS",
+    "passed": 7,
+    "failed": 0
+  },
+  "totalCells": 151,
+  "gates": 119,
+  "flipFlops": 32,
+  "latches": 0,
+  "inputBits": 17,
+  "outputBits": 16,
+  "wires": 116,
+  "byType": [
+    {
+      "label": "AND",
+      "count": 50
+    },
+    {
+      "label": "OR",
+      "count": 36
+    },
+    {
+      "label": "D flip-flop with enable (rising edge, async reset to 0)",
+      "count": 32
+    },
+    {
+      "label": "2:1 multiplexer",
+      "count": 16
+    },
+    {
+      "label": "AND-NOT (A & ~B)",
+      "count": 9
+    },
+    {
+      "label": "NOT (inverter)",
+      "count": 6
+    },
+    {
+      "label": "NOR",
+      "count": 2
+    }
+  ]
+}

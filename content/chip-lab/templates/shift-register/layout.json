@@ -1,0 +1,48 @@
+{
+  "image": "/chip-lab/layouts/shift-register.svg",
+  "detailImage": "/chip-lab/layouts/shift-register-detail.png",
+  "width": 800,
+  "height": 846,
+  "dieWidthUm": 60.0,
+  "dieHeightUm": 60.0,
+  "coreAreaUm2": 1856.78,
+  "logicCells": 26,
+  "fillCells": 406,
+  "tapCells": 24,
+  "flipFlops": 4,
+  "wirelengthUm": 466,
+  "utilization": 0.216,
+  "drcErrors": 0,
+  "lvsErrors": 0,
+  "setupSlackNs": 5.165,
+  "clockPeriodNs": 10.0,
+  "cells": [
+    {
+      "name": "clkdlybuf4s25_1",
+      "count": 8
+    },
+    {
+      "name": "dlygate4sd3_1",
+      "count": 6
+    },
+    {
+      "name": "dfrtp_2",
+      "count": 4
+    },
+    {
+      "name": "mux2_1",
+      "count": 4
+    },
+    {
+      "name": "clkbuf_16",
+      "count": 3
+    },
+    {
+      "name": "buf_2",
+      "count": 1
+    }
+  ],
+  "flow": "LibreLane 3.0.17 (Classic flow)",
+  "pdk": "SkyWater Sky130 PDK, open_pdks 8afc834, sky130_fd_sc_hd",
+  "generatedAt": "2026-12-14"
+}

@@ -1,0 +1,60 @@
+{
+  "image": "/chip-lab/layouts/sequence-detector-fsm.svg",
+  "detailImage": "/chip-lab/layouts/sequence-detector-fsm-detail.png",
+  "width": 800,
+  "height": 849,
+  "dieWidthUm": 60.0,
+  "dieHeightUm": 60.0,
+  "coreAreaUm2": 1856.78,
+  "logicCells": 20,
+  "fillCells": 423,
+  "tapCells": 24,
+  "flipFlops": 4,
+  "wirelengthUm": 321,
+  "utilization": 0.181,
+  "drcErrors": 0,
+  "lvsErrors": 0,
+  "setupSlackNs": 5.502,
+  "clockPeriodNs": 10.0,
+  "cells": [
+    {
+      "name": "dlygate4sd3_1",
+      "count": 5
+    },
+    {
+      "name": "clkbuf_16",
+      "count": 3
+    },
+    {
+      "name": "clkdlybuf4s25_1",
+      "count": 3
+    },
+    {
+      "name": "dfrtp_2",
+      "count": 3
+    },
+    {
+      "name": "o21ba_2",
+      "count": 2
+    },
+    {
+      "name": "and2_2",
+      "count": 1
+    },
+    {
+      "name": "clkbuf_4",
+      "count": 1
+    },
+    {
+      "name": "dfstp_2",
+      "count": 1
+    },
+    {
+      "name": "o31a_2",
+      "count": 1
+    }
+  ],
+  "flow": "LibreLane 3.0.17 (Classic flow)",
+  "pdk": "SkyWater Sky130 PDK, open_pdks 8afc834, sky130_fd_sc_hd",
+  "generatedAt": "2026-12-14"
+}

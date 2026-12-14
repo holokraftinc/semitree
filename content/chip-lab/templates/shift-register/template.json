@@ -1,0 +1,25 @@
+{
+  "id": "shift-register",
+  "order": 6,
+  "title": "Shift register",
+  "difficulty": "intermediate",
+  "top": "shift_register",
+  "summary": "Bits enter one at a time and march along a row of flip-flops.",
+  "objective": "Move data through a chain of flip-flops, and use concatenation to describe a shift.",
+  "concepts": [
+    "serial in, parallel out",
+    "concatenation",
+    "chain of flip-flops",
+    "enable"
+  ],
+  "expectedResult": "Simulation verdict PASS: 6 PASS lines (cleared in reset, one per shifted bit 1, 0, 1, 1, and holding 1011 while shift_en is 0) and no FAIL lines.",
+  "explanation": [
+    "On each clock edge `q <= {q[2:0], serial_in}` drops the oldest bit and appends the new one, so the pattern moves left one place per clock.",
+    "Shift registers turn a stream of bits on one wire into a parallel word (and back). Serial links such as SPI and UART work this way.",
+    "Synthesis shows just 4 flip-flops and no separate gates: each flip-flop takes its neighbour's value, and the enable is built into the flip-flop cell (a flip-flop with enable) instead of a separate multiplexer."
+  ],
+  "tryThis": [
+    "Make it shift right instead: q <= {serial_in, q[3:1]}.",
+    "Widen it to 8 bits and send the pattern 1011_0010."
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "tool": "Yosys 0.70 (git sha1 28ba3cb92), YoWASP 0.70.1258",
+  "simulator": "Icarus Verilog s20260301-wasm1",
+  "simulation": {
+    "verdict": "PASS",
+    "passed": 6,
+    "failed": 0
+  },
+  "totalCells": 4,
+  "gates": 0,
+  "flipFlops": 4,
+  "latches": 0,
+  "inputBits": 4,
+  "outputBits": 5,
+  "wires": 6,
+  "byType": [
+    {
+      "label": "D flip-flop with enable (rising edge, async reset to 0)",
+      "count": 4
+    }
+  ]
+}

@@ -16,6 +16,9 @@ import { EXAMPLE_LIST } from "@/features/chip-lab/simulation/examples";
 import { createDesign, listDesigns, type DesignListRow } from "@/features/chip-lab/projects/DesignRepository";
 import { DesignList } from "@/features/chip-lab/projects/DesignList";
 import { MAX_DESCRIPTION, TextArea } from "@/features/chip-lab/projects/DesignDialogs";
+import { TemplateBrowser } from "@/features/chip-lab/templates/TemplateBrowser";
+import { getTemplate, TEMPLATES, templateFiles as starterTemplateFiles } from "@/features/chip-lab/templates/template-registry";
+import { DIFFICULTY_LABEL, type ChipLabTemplate } from "@/features/chip-lab/templates/template-schema";
 import { leaveChipLab, useChipLabProfile } from "./auth/ChipLabAuthGuard";
 
 /** The Chip Lab bar: who is signed in, account links and sign-out. */
@@ -77,10 +80,17 @@ const HDL_OPTIONS = [
   { value: "vhdl", label: "VHDL (edit and save only)" },
 ];
 
-const TEMPLATE_OPTIONS = [{ value: "", label: "Empty module" }, ...EXAMPLE_LIST.map((e) => ({ value: e.id, label: `Example: ${e.title}` }))];
+const TEMPLATE_OPTIONS = [
+  { value: "", label: "Empty module" },
+  // Chip Lab Phase 8 starter templates, then the simulator's examples (kept: older designs refer to their ids).
+  ...TEMPLATES.map((t) => ({ value: t.id, label: `Template ${t.order}: ${t.title} (${DIFFICULTY_LABEL[t.difficulty]})` })),
+  ...EXAMPLE_LIST.map((e) => ({ value: e.id, label: `Example: ${e.title}` })),
+];
 
-/** Files for a new design from a template (the simulator's examples), or null for the empty starter module. */
+/** Files for a new design from a starter template or a simulator example, or null for the empty starter module. */
 function templateFiles(templateId: string, hdl: Hdl): { files: Record<string, string>; top: string } | null {
+  const starter = getTemplate(templateId);
+  if (starter) return hdl === "vhdl" ? null : starterTemplateFiles(starter, hdl);
   const ex = EXAMPLE_LIST.find((e) => e.id === templateId);
   if (!ex || hdl === "vhdl") return null;
   const ext = hdl === "systemverilog" ? "sv" : "v";
@@ -124,6 +134,16 @@ export function ChipLabHome() {
     router.push(`${ROUTES.chipLabDesign}?id=${data.id}`);
   };
 
+  /** "Open in editor" in the template browser: a new design holding the template's files, linked by template_id. */
+  const openTemplate = async (t: ChipLabTemplate): Promise<string | null> => {
+    if (!db) return "Not signed in.";
+    const { files, top } = starterTemplateFiles(t);
+    const { data, error } = await createDesign(db, { name: t.title, language: "verilog", description: t.summary, files, top, templateId: t.id });
+    if (error || !data) return error?.message?.includes("200 designs") ? "You can keep up to 200 designs. Delete one first." : "The template couldn't be opened. Please try again.";
+    router.push(`${ROUTES.chipLabDesign}?id=${data.id}`);
+    return null;
+  };
+
   return (
     <>
       <ChipLabHeader />
@@ -151,6 +171,8 @@ export function ChipLabHome() {
             ))}
           </ul>
         </section>
+
+        <TemplateBrowser onOpen={openTemplate} />
 
         <section aria-labelledby="designs-title" className="grid gap-6 lg:grid-cols-[2fr_1fr]">
           <div>

@@ -1,0 +1,370 @@
+{
+  "about": "Precomputed educational layout pictures for the Chip Lab starter templates. Made offline by scripts/layouts/generate-layouts.sh; not live layouts of any learner's design, and not sign-off or fabrication-ready layouts.",
+  "tools": {
+    "librelane": "LibreLane v3.0.17",
+    "openroad": "26Q4",
+    "yosys": "Yosys 0.71+post (git sha1 v0.71, Release, GNU /nix/store/ifybrwbk9v444cbc1nw2w40l7dfkxpjd-gcc-wrapper-16.2.0/bin/g++ 16.2.0)",
+    "magic": "8.3.711",
+    "klayout": "KLayout 0.30.14",
+    "netgen": "Netgen 1.5.336 compiled on Fri Dec 11 13:50:21 UTC 2026",
+    "pdk": "sky130A open_pdks 8afc8346a57fe1ab7934ba5a6056ea8b43078e71",
+    "mode": "native"
+  },
+  "licences": {
+    "pictures": "Rendered from layouts that contain SkyWater Sky130 standard-cell geometry (Apache-2.0). See NOTICE.md in this folder.",
+    "pdk": "SkyWater Sky130 PDK and sky130_fd_sc_hd: Apache-2.0. open_pdks: Apache-2.0.",
+    "flow": "LibreLane: Apache-2.0. OpenROAD: BSD-3-Clause. Yosys: ISC. Magic: permissive Regents of the University of California licence. KLayout: GPL-2.0-or-later. Netgen: GPL. The tools are not redistributed; only their output pictures are."
+  },
+  "templates": {
+    "and-gate": {
+      "config": {
+        "DESIGN_NAME": "and_gate",
+        "VERILOG_FILES": "dir::design.v",
+        "CLOCK_PORT": null,
+        "CLOCK_PERIOD": 10,
+        "FP_SIZING": "absolute",
+        "DIE_AREA": [
+          0,
+          0,
+          50,
+          50
+        ],
+        "PL_TARGET_DENSITY_PCT": 50,
+        "FP_PDN_VPITCH": 25,
+        "FP_PDN_HPITCH": 25,
+        "FP_PDN_VOFFSET": 5,
+        "FP_PDN_HOFFSET": 5
+      },
+      "rtl": "content/chip-lab/templates/and-gate/design.v",
+      "rtlSha256": "f1b16d4acbc5073073e01057ba9739140c11a3361647d14d315326beecdd0ed2",
+      "generatedAt": "2026-12-14",
+      "drcErrors": 0,
+      "lvsErrors": 0,
+      "files": {
+        "/chip-lab/layouts/and-gate.svg": {
+          "bytes": 33407,
+          "sha256": "db7b1d8105e8ba1dc6e4a037e5f7b695bde4bfc89388abd9067a266954f5b030"
+        },
+        "/chip-lab/layouts/and-gate-detail.png": {
+          "bytes": 95074,
+          "sha256": "74b16c13b3baa7ef14b01a079b9cf99c58b829b176d586db11c210bbfca63d37"
+        }
+      }
+    },
+    "comparator": {
+      "config": {
+        "DESIGN_NAME": "comparator4",
+        "VERILOG_FILES": "dir::design.v",
+        "CLOCK_PORT": null,
+        "CLOCK_PERIOD": 10,
+        "FP_SIZING": "absolute",
+        "DIE_AREA": [
+          0,
+          0,
+          60,
+          60
+        ],
+        "PL_TARGET_DENSITY_PCT": 50,
+        "FP_PDN_VPITCH": 25,
+        "FP_PDN_HPITCH": 25,
+        "FP_PDN_VOFFSET": 5,
+        "FP_PDN_HOFFSET": 5
+      },
+      "rtl": "content/chip-lab/templates/comparator/design.v",
+      "rtlSha256": "f338e2fcf1c3b3f7b08efd94facf064ac3016145953bde176776b13cd1770fb7",
+      "generatedAt": "2026-12-14",
+      "drcErrors": 0,
+      "lvsErrors": 0,
+      "files": {
+        "/chip-lab/layouts/comparator.svg": {
+          "bytes": 63413,
+          "sha256": "18ae8af1639fc8f6c5ed74e338e89a3b02e82f8003dc5fb5223bcba35e7d3251"
+        },
+        "/chip-lab/layouts/comparator-detail.png": {
+          "bytes": 126526,
+          "sha256": "0fb2e9ab7c4d4adba15d97bffe2fbc45d49c60330afd415fc973cb386e22ffe9"
+        }
+      }
+    },
+    "four-bit-counter": {
+      "config": {
+        "DESIGN_NAME": "counter4",
+        "VERILOG_FILES": "dir::design.v",
+        "CLOCK_PORT": "clk",
+        "CLOCK_PERIOD": 10,
+        "FP_SIZING": "absolute",
+        "DIE_AREA": [
+          0,
+          0,
+          60,
+          60
+        ],
+        "PL_TARGET_DENSITY_PCT": 50,
+        "FP_PDN_VPITCH": 25,
+        "FP_PDN_HPITCH": 25,
+        "FP_PDN_VOFFSET": 5,
+        "FP_PDN_HOFFSET": 5
+      },
+      "rtl": "content/chip-lab/templates/four-bit-counter/design.v",
+      "rtlSha256": "2727c70ffee9f7a553417410b11d6ec7f7a7997ce52d0c40a1f1870c451aaf7b",
+      "generatedAt": "2026-12-14",
+      "drcErrors": 0,
+      "lvsErrors": 0,
+      "files": {
+        "/chip-lab/layouts/four-bit-counter.svg": {
+          "bytes": 58973,
+          "sha256": "157268021f30ca0db094b758f34711e646c66021c51cc926fc83b47eb67a2a72"
+        },
+        "/chip-lab/layouts/four-bit-counter-detail.png": {
+          "bytes": 132632,
+          "sha256": "5c483d8cbfc037d7ec26d8102ba238e497b124e8d6b61b7fd6a9f6e9af008a93"
+        }
+      }
+    },
+    "full-adder": {
+      "config": {
+        "DESIGN_NAME": "full_adder",
+        "VERILOG_FILES": "dir::design.v",
+        "CLOCK_PORT": null,
+        "CLOCK_PERIOD": 10,
+        "FP_SIZING": "absolute",
+        "DIE_AREA": [
+          0,
+          0,
+          50,
+          50
+        ],
+        "PL_TARGET_DENSITY_PCT": 50,
+        "FP_PDN_VPITCH": 25,
+        "FP_PDN_HPITCH": 25,
+        "FP_PDN_VOFFSET": 5,
+        "FP_PDN_HOFFSET": 5
+      },
+      "rtl": "content/chip-lab/templates/full-adder/design.v",
+      "rtlSha256": "02f29e0bf74be047575823d708bd2b5a0e50f2be4270301706469bab633f460d",
+      "generatedAt": "2026-12-14",
+      "drcErrors": 0,
+      "lvsErrors": 0,
+      "files": {
+        "/chip-lab/layouts/full-adder.svg": {
+          "bytes": 35661,
+          "sha256": "eac806626e3112a930de5e99f7d9a65e6bf990e0d848fda21c34d9530a2f01d1"
+        },
+        "/chip-lab/layouts/full-adder-detail.png": {
+          "bytes": 105577,
+          "sha256": "5a3d0d30fe107fa3a283049244c9dff5ea30cef49ca7ed18cd9301fc208cfbea"
+        }
+      }
+    },
+    "half-adder": {
+      "config": {
+        "DESIGN_NAME": "half_adder",
+        "VERILOG_FILES": "dir::design.v",
+        "CLOCK_PORT": null,
+        "CLOCK_PERIOD": 10,
+        "FP_SIZING": "absolute",
+        "DIE_AREA": [
+          0,
+          0,
+          50,
+          50
+        ],
+        "PL_TARGET_DENSITY_PCT": 50,
+        "FP_PDN_VPITCH": 25,
+        "FP_PDN_HPITCH": 25,
+        "FP_PDN_VOFFSET": 5,
+        "FP_PDN_HOFFSET": 5
+      },
+      "rtl": "content/chip-lab/templates/half-adder/design.v",
+      "rtlSha256": "1c62765e1bece593535ed14b2a745544783aff04e9512ed53489d4342266f2d0",
+      "generatedAt": "2026-12-14",
+      "drcErrors": 0,
+      "lvsErrors": 0,
+      "files": {
+        "/chip-lab/layouts/half-adder.svg": {
+          "bytes": 34035,
+          "sha256": "9dbe76ff16840ebe3919147951c8a7e4704b7bafef0069685e8e08bac5c3b7fc"
+        },
+        "/chip-lab/layouts/half-adder-detail.png": {
+          "bytes": 99499,
+          "sha256": "c526307783a0f38f4e90a7906c67cef60e59c4eb99d5602e1848b289a9fc4848"
+        }
+      }
+    },
+    "multiplexer": {
+      "config": {
+        "DESIGN_NAME": "mux4",
+        "VERILOG_FILES": "dir::design.v",
+        "CLOCK_PORT": null,
+        "CLOCK_PERIOD": 10,
+        "FP_SIZING": "absolute",
+        "DIE_AREA": [
+          0,
+          0,
+          60,
+          60
+        ],
+        "PL_TARGET_DENSITY_PCT": 50,
+        "FP_PDN_VPITCH": 25,
+        "FP_PDN_HPITCH": 25,
+        "FP_PDN_VOFFSET": 5,
+        "FP_PDN_HOFFSET": 5
+      },
+      "rtl": "content/chip-lab/templates/multiplexer/design.v",
+      "rtlSha256": "f18d3bab052abb1a75a42de71f530579098558a458b7b177e8a3d3b8b72b1b44",
+      "generatedAt": "2026-12-14",
+      "drcErrors": 0,
+      "lvsErrors": 0,
+      "files": {
+        "/chip-lab/layouts/multiplexer.svg": {
+          "bytes": 66070,
+          "sha256": "04d1fe6b0027989b5cf2ace0dbf438348c84fe7a67796ee7c5d31f3d39e497c1"
+        },
+        "/chip-lab/layouts/multiplexer-detail.png": {
+          "bytes": 130999,
+          "sha256": "b4148c6fabda445843b5595b1470edc75bcd6992d95206ca8e4dcda784795a6e"
+        }
+      }
+    },
+    "or-not-gates": {
+      "config": {
+        "DESIGN_NAME": "or_not_gates",
+        "VERILOG_FILES": "dir::design.v",
+        "CLOCK_PORT": null,
+        "CLOCK_PERIOD": 10,
+        "FP_SIZING": "absolute",
+        "DIE_AREA": [
+          0,
+          0,
+          50,
+          50
+        ],
+        "PL_TARGET_DENSITY_PCT": 50,
+        "FP_PDN_VPITCH": 25,
+        "FP_PDN_HPITCH": 25,
+        "FP_PDN_VOFFSET": 5,
+        "FP_PDN_HOFFSET": 5
+      },
+      "rtl": "content/chip-lab/templates/or-not-gates/design.v",
+      "rtlSha256": "f70386f926d97adb4a22c920a24a81d4e966254da9ce52184789bd60dab63531",
+      "generatedAt": "2026-12-14",
+      "drcErrors": 0,
+      "lvsErrors": 0,
+      "files": {
+        "/chip-lab/layouts/or-not-gates.svg": {
+          "bytes": 34147,
+          "sha256": "7168ba1c4d9497ad25f255087a1c57e32cce1924e182dccebe1cf03222ebf0aa"
+        },
+        "/chip-lab/layouts/or-not-gates-detail.png": {
+          "bytes": 95799,
+          "sha256": "d584b6d14f2a711039e55888b811ac7e859d9f674e630e96392ff2dab07e65ac"
+        }
+      }
+    },
+    "register-bank": {
+      "config": {
+        "DESIGN_NAME": "register_bank",
+        "VERILOG_FILES": "dir::design.v",
+        "CLOCK_PORT": "clk",
+        "CLOCK_PERIOD": 10,
+        "FP_SIZING": "absolute",
+        "DIE_AREA": [
+          0,
+          0,
+          100,
+          100
+        ],
+        "PL_TARGET_DENSITY_PCT": 50,
+        "FP_PDN_VPITCH": 25,
+        "FP_PDN_HPITCH": 25,
+        "FP_PDN_VOFFSET": 5,
+        "FP_PDN_HOFFSET": 5
+      },
+      "rtl": "content/chip-lab/templates/register-bank/design.v",
+      "rtlSha256": "3fb17a6b766fe7f8a4e313779467e5d22d2ef4043870f3f53fcf76f4fbaf87fa",
+      "generatedAt": "2026-12-14",
+      "drcErrors": 0,
+      "lvsErrors": 0,
+      "files": {
+        "/chip-lab/layouts/register-bank.svg": {
+          "bytes": 262297,
+          "sha256": "2ad3bfc636c5b7efd4a48837df1941da571bc3c18d0951ef01f7dc1bd404e660"
+        },
+        "/chip-lab/layouts/register-bank-detail.png": {
+          "bytes": 204864,
+          "sha256": "0ddea5673118989d0ad67e8a1351abeddbda0df4187b574d97ddca9db80a249e"
+        }
+      }
+    },
+    "sequence-detector-fsm": {
+      "config": {
+        "DESIGN_NAME": "seq_detector_101",
+        "VERILOG_FILES": "dir::design.v",
+        "CLOCK_PORT": "clk",
+        "CLOCK_PERIOD": 10,
+        "FP_SIZING": "absolute",
+        "DIE_AREA": [
+          0,
+          0,
+          60,
+          60
+        ],
+        "PL_TARGET_DENSITY_PCT": 50,
+        "FP_PDN_VPITCH": 25,
+        "FP_PDN_HPITCH": 25,
+        "FP_PDN_VOFFSET": 5,
+        "FP_PDN_HOFFSET": 5
+      },
+      "rtl": "content/chip-lab/templates/sequence-detector-fsm/design.v",
+      "rtlSha256": "cbd1ebea5fc3c052814a39a6c4d21c59ba22718fc0a8cdf9304f553edd571e68",
+      "generatedAt": "2026-12-14",
+      "drcErrors": 0,
+      "lvsErrors": 0,
+      "files": {
+        "/chip-lab/layouts/sequence-detector-fsm.svg": {
+          "bytes": 57024,
+          "sha256": "d2ef59fdc758403a1e422bedab5b3d07d51f9ca5d31adeea2ca1cafa96b746ac"
+        },
+        "/chip-lab/layouts/sequence-detector-fsm-detail.png": {
+          "bytes": 128838,
+          "sha256": "c1284fdb7193ef2d28e201a35be719338885092bc2b117e423e4638036efeafd"
+        }
+      }
+    },
+    "shift-register": {
+      "config": {
+        "DESIGN_NAME": "shift_register",
+        "VERILOG_FILES": "dir::design.v",
+        "CLOCK_PORT": "clk",
+        "CLOCK_PERIOD": 10,
+        "FP_SIZING": "absolute",
+        "DIE_AREA": [
+          0,
+          0,
+          60,
+          60
+        ],
+        "PL_TARGET_DENSITY_PCT": 50,
+        "FP_PDN_VPITCH": 25,
+        "FP_PDN_HPITCH": 25,
+        "FP_PDN_VOFFSET": 5,
+        "FP_PDN_HOFFSET": 5
+      },
+      "rtl": "content/chip-lab/templates/shift-register/design.v",
+      "rtlSha256": "60bc4be98cfd6ea9a1d2c027eb0643e78fd3ea9583ba4f3cac4767c3ea7d30a9",
+      "generatedAt": "2026-12-14",
+      "drcErrors": 0,
+      "lvsErrors": 0,
+      "files": {
+        "/chip-lab/layouts/shift-register.svg": {
+          "bytes": 59845,
+          "sha256": "a016fb46dcb7c8b4f4d54bb22d1213857a795494d55dadb642603d819edb90d4"
+        },
+        "/chip-lab/layouts/shift-register-detail.png": {
+          "bytes": 137044,
+          "sha256": "82f4f60f8026e68980104e013b69747bb45d5645f1f2132ff3c1240bc738d6e2"
+        }
+      }
+    }
+  }
+}

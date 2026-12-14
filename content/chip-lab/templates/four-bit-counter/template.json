@@ -1,0 +1,26 @@
+{
+  "id": "four-bit-counter",
+  "order": 5,
+  "title": "Four-bit counter",
+  "difficulty": "intermediate",
+  "top": "counter4",
+  "summary": "A clocked counter from 0 to 15 that wraps around, with reset and enable.",
+  "objective": "Write sequential logic: flip-flops that update on a clock edge, with a reset and an enable.",
+  "concepts": [
+    "clock",
+    "flip-flops",
+    "always @(posedge clk)",
+    "non-blocking <=",
+    "reset"
+  ],
+  "expectedResult": "Simulation verdict PASS: 5 PASS lines (0 during reset, 5 after five clocks, 5 again after wrapping past 15, holding at 5 while enable is 0, and 0 after a second reset) and no FAIL lines.",
+  "explanation": [
+    "This is sequential logic: count is stored in four flip-flops, one per bit, and changes only on the rising edge of clk. Synthesis reports 4 flip-flops plus the adder logic that computes count + 1.",
+    "rst_n is active-low and asynchronous: as soon as it goes to 0 the count clears, without waiting for the clock. Registers use the non-blocking `<=` assignment.",
+    "A 4-bit number cannot hold 16, so 15 + 1 wraps to 0. The testbench counts 16 extra clocks and expects to land on the same value again."
+  ],
+  "tryThis": [
+    "Make it count down instead of up. What must change in the testbench?",
+    "Add an output `done` that is 1 when count is 15."
+  ]
+}

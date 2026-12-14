@@ -1,0 +1,463 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 67.011 70.958" width="800" height="847" role="img" aria-labelledby="t d">
+<title id="t">full_adder: precomputed educational layout (Sky130)</title>
+<desc id="d">Simplified layout of the full_adder starter template after placement and routing with LibreLane 3.0.17 (Classic flow) and the SkyWater Sky130 PDK, open_pdks 8afc834, sky130_fd_sc_hd. Not the layout of your current design.</desc>
+<rect x="0" y="0" width="67.011" height="70.958" fill="#f8f9fa"/>
+<rect x="8.505" y="8.505" width="50.000" height="50.000" fill="#ffffff" stroke="#212529" stroke-width="0.200"/>
+<g data-kind="filler" fill="#dee2e6" fill-opacity="0.55" stroke="#ffffff" stroke-width="0.0417">
+<rect x="31.775" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="33.155" y="41.945" width="0.840" height="3.200"><title>fill_1</title></rect>
+<rect x="32.695" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="31.775" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="33.155" y="36.505" width="1.300" height="3.200"><title>fill_2</title></rect>
+<rect x="19.355" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="15.215" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="16.595" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="17.975" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="13.835" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="20.735" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="22.115" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="23.495" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="24.875" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="26.255" y="33.785" width="0.840" height="3.200"><title>fill_1</title></rect>
+<rect x="27.175" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="28.555" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="29.935" y="33.785" width="1.300" height="3.200"><title>fill_2</title></rect>
+<rect x="40.515" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="41.895" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="43.275" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="44.655" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="46.035" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="47.415" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="48.795" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="50.175" y="33.785" width="1.300" height="3.200"><title>fill_2</title></rect>
+<rect x="51.095" y="33.785" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="18.895" y="31.065" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="13.835" y="31.065" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="20.275" y="31.065" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="21.655" y="31.065" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="23.035" y="31.065" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="24.415" y="31.065" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="25.795" y="31.065" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="27.175" y="31.065" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="28.555" y="31.065" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="29.935" y="31.065" width="0.840" height="3.200"><title>fill_1</title></rect>
+<rect x="36.375" y="31.065" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="37.755" y="31.065" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="39.135" y="31.065" width="0.840" height="3.200"><title>fill_1</title></rect>
+<rect x="40.055" y="31.065" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="41.435" y="31.065" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="42.815" y="31.065" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="44.195" y="31.065" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="45.575" y="31.065" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="46.955" y="31.065" width="0.840" height="3.200"><title>fill_1</title></rect>
+<rect x="51.095" y="31.065" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="31.775" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="32.695" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="33.155" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="32.695" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="32.695" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="38.215" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="34.075" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="34.535" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="35.915" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="37.295" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="38.675" y="25.625" width="1.300" height="3.200"><title>fill_2</title></rect>
+<rect x="40.055" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="40.975" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="39.595" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="42.815" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="41.435" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="42.355" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="44.195" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="43.735" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="45.575" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="45.115" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="46.495" y="28.345" width="1.300" height="3.200"><title>fill_2</title></rect>
+<rect x="46.955" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="48.335" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="49.715" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="51.095" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="51.095" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="35.455" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="34.075" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="35.455" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="36.835" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="38.215" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="39.595" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="40.975" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="42.355" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="43.735" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="45.115" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="46.495" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="47.875" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="49.255" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="50.635" y="22.905" width="0.840" height="3.200"><title>fill_1</title></rect>
+<rect x="51.095" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="36.835" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="34.075" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="35.455" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="36.835" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="38.215" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="40.055" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="41.435" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="42.815" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="44.195" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="45.575" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="46.955" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="48.335" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="49.715" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="51.095" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="16.595" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="17.975" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="13.835" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="20.735" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="22.115" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="23.495" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="24.875" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="26.255" y="22.905" width="0.840" height="3.200"><title>fill_1</title></rect>
+<rect x="27.175" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="28.555" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="29.935" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="31.315" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="13.835" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="15.215" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="15.215" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="16.595" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="16.595" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="17.975" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="17.975" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="19.355" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="19.355" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="20.735" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="20.735" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="23.495" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="22.115" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="23.495" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="22.115" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="19.355" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="15.215" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="16.595" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="17.975" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="13.835" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="20.735" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="22.115" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="23.495" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="24.875" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="26.255" y="20.185" width="0.840" height="3.200"><title>fill_1</title></rect>
+<rect x="27.175" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="28.555" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="29.935" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="31.315" y="20.185" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="24.875" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="24.875" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="26.255" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="26.255" y="28.345" width="0.840" height="3.200"><title>fill_1</title></rect>
+<rect x="27.635" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="27.175" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="29.015" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="29.935" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="28.555" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="13.835" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="30.395" y="25.625" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="31.315" y="28.345" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="19.355" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="15.215" y="22.905" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="16.595" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="17.975" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="17.975" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="19.355" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="19.355" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="20.735" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="20.735" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="23.495" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="22.115" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="23.495" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="22.115" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="24.875" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="24.875" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="26.255" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="26.255" y="44.665" width="0.840" height="3.200"><title>fill_1</title></rect>
+<rect x="29.015" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="27.635" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="28.555" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="27.175" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="13.835" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="30.395" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="31.315" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="29.935" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="13.835" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="15.215" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="19.355" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="15.215" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="16.595" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="17.975" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="13.835" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="20.735" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="22.115" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="23.495" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="24.875" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="26.255" y="39.225" width="0.840" height="3.200"><title>fill_1</title></rect>
+<rect x="27.175" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="28.555" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="29.935" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="31.315" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="15.215" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="19.355" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="15.215" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="16.595" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="17.975" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="13.835" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="20.735" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="22.115" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="23.495" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="24.875" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="26.255" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="27.635" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="29.015" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="30.395" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="16.595" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="41.435" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="44.195" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="44.195" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="34.075" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="35.455" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="36.835" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="38.215" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="39.595" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="40.975" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="42.355" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="43.735" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="45.115" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="46.495" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="47.875" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="49.255" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="50.635" y="39.225" width="0.840" height="3.200"><title>fill_1</title></rect>
+<rect x="51.095" y="39.225" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="45.575" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="45.575" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="46.955" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="48.335" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="49.715" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="46.955" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="48.335" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="49.715" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="51.095" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="51.095" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="37.755" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="39.135" y="44.665" width="0.840" height="3.200"><title>fill_1</title></rect>
+<rect x="36.375" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="37.295" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="38.675" y="41.945" width="1.300" height="3.200"><title>fill_2</title></rect>
+<rect x="37.295" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="38.675" y="36.505" width="1.300" height="3.200"><title>fill_2</title></rect>
+<rect x="40.055" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="41.435" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="42.815" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="44.195" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="45.575" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="46.955" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="48.335" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="49.715" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="51.095" y="36.505" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="40.055" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="40.055" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="42.815" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="41.435" y="41.945" width="1.760" height="3.200"><title>decap_3</title></rect>
+<rect x="42.815" y="44.665" width="1.760" height="3.200"><title>decap_3</title></rect>
+</g>
+<g data-kind="tap" fill="#868e96" fill-opacity="0.55" stroke="#ffffff" stroke-width="0.0417">
+<rect x="26.715" y="33.785" width="0.840" height="3.200"><title>tapvpwrvgnd_1</title></rect>
+<rect x="39.595" y="31.065" width="0.840" height="3.200"><title>tapvpwrvgnd_1</title></rect>
+<rect x="39.595" y="25.625" width="0.840" height="3.200"><title>tapvpwrvgnd_1</title></rect>
+<rect x="39.595" y="20.185" width="0.840" height="3.200"><title>tapvpwrvgnd_1</title></rect>
+<rect x="26.715" y="22.905" width="0.840" height="3.200"><title>tapvpwrvgnd_1</title></rect>
+<rect x="26.715" y="20.185" width="0.840" height="3.200"><title>tapvpwrvgnd_1</title></rect>
+<rect x="26.715" y="28.345" width="0.840" height="3.200"><title>tapvpwrvgnd_1</title></rect>
+<rect x="26.715" y="44.665" width="0.840" height="3.200"><title>tapvpwrvgnd_1</title></rect>
+<rect x="26.715" y="39.225" width="0.840" height="3.200"><title>tapvpwrvgnd_1</title></rect>
+<rect x="39.595" y="36.505" width="0.840" height="3.200"><title>tapvpwrvgnd_1</title></rect>
+<rect x="39.595" y="41.945" width="0.840" height="3.200"><title>tapvpwrvgnd_1</title></rect>
+<rect x="39.595" y="44.665" width="0.840" height="3.200"><title>tapvpwrvgnd_1</title></rect>
+</g>
+<g data-kind="diode" fill="#e64980" fill-opacity="0.85" stroke="#ffffff" stroke-width="0.0417">
+</g>
+<g data-kind="buffer" fill="#9c36b5" fill-opacity="0.85" stroke="#ffffff" stroke-width="0.0417">
+<rect x="32.695" y="44.665" width="4.060" height="3.200"><title>clkdlybuf4s25_1</title></rect>
+<rect x="15.215" y="31.065" width="4.060" height="3.200"><title>clkdlybuf4s25_1</title></rect>
+<rect x="47.415" y="31.065" width="4.060" height="3.200"><title>clkdlybuf4s25_1</title></rect>
+<rect x="47.415" y="28.345" width="4.060" height="3.200"><title>clkdlybuf4s25_1</title></rect>
+<rect x="33.615" y="41.945" width="4.060" height="3.200"><title>clkdlybuf4s25_1</title></rect>
+</g>
+<g data-kind="logic" fill="#4263eb" fill-opacity="0.85" stroke="#ffffff" stroke-width="0.0417">
+<rect x="30.855" y="33.785" width="2.680" height="3.200"><title>nand2_2</title></rect>
+<rect x="33.155" y="33.785" width="1.760" height="3.200"><title>inv_2</title></rect>
+<rect x="34.535" y="33.785" width="6.360" height="3.200"><title>xnor2_2</title></rect>
+<rect x="30.395" y="31.065" width="6.360" height="3.200"><title>xnor2_2</title></rect>
+<rect x="34.075" y="36.505" width="3.600" height="3.200"><title>o21ai_2</title></rect>
+</g>
+<g data-kind="flipflop" fill="#f08c00" fill-opacity="0.85" stroke="#ffffff" stroke-width="0.0417">
+</g>
+<g data-layer="power" fill="#495057" fill-opacity="0.18">
+<rect x="14.025" y="47.385" width="38.640" height="0.480"/>
+<rect x="14.025" y="44.665" width="38.640" height="0.480"/>
+<rect x="14.025" y="41.945" width="38.640" height="0.480"/>
+<rect x="14.025" y="39.225" width="38.640" height="0.480"/>
+<rect x="14.025" y="36.505" width="38.640" height="0.480"/>
+<rect x="14.025" y="33.785" width="38.640" height="0.480"/>
+<rect x="14.025" y="31.065" width="38.640" height="0.480"/>
+<rect x="14.025" y="28.345" width="38.640" height="0.480"/>
+<rect x="14.025" y="25.625" width="38.640" height="0.480"/>
+<rect x="14.025" y="22.905" width="38.640" height="0.480"/>
+<rect x="14.025" y="20.185" width="38.640" height="0.480"/>
+<rect x="18.225" y="20.185" width="1.600" height="27.680"/>
+<rect x="21.525" y="20.185" width="1.600" height="27.680"/>
+<rect x="43.225" y="20.185" width="1.600" height="27.680"/>
+<rect x="46.525" y="20.185" width="1.600" height="27.680"/>
+<rect x="14.025" y="41.825" width="38.640" height="1.600"/>
+<rect x="14.025" y="38.525" width="38.640" height="1.600"/>
+<rect x="37.170" y="42.610" width="0.170" height="0.170"/>
+<rect x="35.790" y="38.530" width="0.170" height="0.170"/>
+<rect x="18.770" y="32.410" width="0.170" height="0.170"/>
+<rect x="47.750" y="32.410" width="0.170" height="0.170"/>
+<rect x="47.750" y="30.030" width="0.170" height="0.170"/>
+<rect x="37.095" y="42.565" width="0.320" height="0.260"/>
+<rect x="21.555" y="47.440" width="1.540" height="0.370"/>
+<rect x="46.555" y="47.440" width="1.540" height="0.370"/>
+<rect x="18.255" y="44.720" width="1.540" height="0.370"/>
+<rect x="43.255" y="44.720" width="1.540" height="0.370"/>
+<rect x="21.555" y="42.000" width="1.540" height="0.370"/>
+<rect x="46.555" y="42.000" width="1.540" height="0.370"/>
+<rect x="18.255" y="39.280" width="1.540" height="0.370"/>
+<rect x="43.255" y="39.280" width="1.540" height="0.370"/>
+<rect x="21.555" y="36.560" width="1.540" height="0.370"/>
+<rect x="46.555" y="36.560" width="1.540" height="0.370"/>
+<rect x="18.255" y="33.840" width="1.540" height="0.370"/>
+<rect x="43.255" y="33.840" width="1.540" height="0.370"/>
+<rect x="21.555" y="31.120" width="1.540" height="0.370"/>
+<rect x="46.555" y="31.120" width="1.540" height="0.370"/>
+<rect x="18.255" y="28.400" width="1.540" height="0.370"/>
+<rect x="43.255" y="28.400" width="1.540" height="0.370"/>
+<rect x="21.555" y="25.680" width="1.540" height="0.370"/>
+<rect x="46.555" y="25.680" width="1.540" height="0.370"/>
+<rect x="18.255" y="22.960" width="1.540" height="0.370"/>
+<rect x="43.255" y="22.960" width="1.540" height="0.370"/>
+<rect x="21.555" y="20.240" width="1.540" height="0.370"/>
+<rect x="46.555" y="20.240" width="1.540" height="0.370"/>
+<rect x="21.535" y="47.460" width="1.580" height="0.330"/>
+<rect x="46.535" y="47.460" width="1.580" height="0.330"/>
+<rect x="18.235" y="44.740" width="1.580" height="0.330"/>
+<rect x="43.235" y="44.740" width="1.580" height="0.330"/>
+<rect x="21.535" y="42.020" width="1.580" height="0.330"/>
+<rect x="46.535" y="42.020" width="1.580" height="0.330"/>
+<rect x="18.235" y="39.300" width="1.580" height="0.330"/>
+<rect x="43.235" y="39.300" width="1.580" height="0.330"/>
+<rect x="21.535" y="36.580" width="1.580" height="0.330"/>
+<rect x="46.535" y="36.580" width="1.580" height="0.330"/>
+<rect x="18.235" y="33.860" width="1.580" height="0.330"/>
+<rect x="43.235" y="33.860" width="1.580" height="0.330"/>
+<rect x="21.535" y="31.140" width="1.580" height="0.330"/>
+<rect x="46.535" y="31.140" width="1.580" height="0.330"/>
+<rect x="18.235" y="28.420" width="1.580" height="0.330"/>
+<rect x="43.235" y="28.420" width="1.580" height="0.330"/>
+<rect x="21.535" y="25.700" width="1.580" height="0.330"/>
+<rect x="46.535" y="25.700" width="1.580" height="0.330"/>
+<rect x="18.235" y="22.980" width="1.580" height="0.330"/>
+<rect x="43.235" y="22.980" width="1.580" height="0.330"/>
+<rect x="21.535" y="20.260" width="1.580" height="0.330"/>
+<rect x="46.535" y="20.260" width="1.580" height="0.330"/>
+</g>
+<g data-layer="li1" fill="#7c8b99" fill-opacity="0.9">
+<rect x="33.030" y="46.350" width="0.170" height="0.170"/>
+<rect x="36.250" y="45.330" width="0.170" height="0.170"/>
+<rect x="33.950" y="43.290" width="0.170" height="0.170"/>
+<rect x="36.710" y="38.190" width="0.170" height="0.170"/>
+<rect x="36.250" y="37.850" width="0.170" height="0.170"/>
+<rect x="34.410" y="37.510" width="0.170" height="0.170"/>
+<rect x="33.950" y="36.150" width="0.170" height="0.170"/>
+<rect x="33.030" y="35.810" width="0.170" height="0.170"/>
+<rect x="31.190" y="35.470" width="0.170" height="0.170"/>
+<rect x="32.570" y="35.470" width="0.170" height="0.170"/>
+<rect x="34.410" y="35.470" width="0.170" height="0.170"/>
+<rect x="36.250" y="35.470" width="0.170" height="0.170"/>
+<rect x="36.710" y="35.130" width="0.170" height="0.170"/>
+<rect x="40.390" y="35.130" width="0.170" height="0.170"/>
+<rect x="36.250" y="32.750" width="0.170" height="0.170"/>
+<rect x="15.550" y="32.410" width="0.170" height="0.170"/>
+<rect x="31.190" y="32.410" width="0.170" height="0.170"/>
+<rect x="33.030" y="32.410" width="0.170" height="0.170"/>
+<rect x="50.970" y="32.070" width="0.170" height="0.170"/>
+<rect x="50.970" y="30.710" width="0.170" height="0.170"/>
+</g>
+<g data-layer="met1" fill="#2f9e44" fill-opacity="0.9">
+<rect x="32.495" y="46.305" width="0.765" height="0.260"/>
+<rect x="36.190" y="45.285" width="1.685" height="0.260"/>
+<rect x="33.415" y="43.245" width="0.765" height="0.260"/>
+<rect x="35.730" y="38.485" width="9.505" height="0.260"/>
+<rect x="36.635" y="38.145" width="0.320" height="0.260"/>
+<rect x="36.175" y="37.805" width="0.320" height="0.260"/>
+<rect x="32.955" y="37.465" width="1.685" height="0.260"/>
+<rect x="33.890" y="36.105" width="3.065" height="0.260"/>
+<rect x="32.955" y="35.765" width="0.320" height="0.260"/>
+<rect x="32.510" y="35.440" width="4.905" height="0.585"/>
+<rect x="31.115" y="35.425" width="0.320" height="0.260"/>
+<rect x="34.350" y="35.425" width="3.525" height="0.260"/>
+<rect x="36.635" y="35.085" width="0.320" height="0.260"/>
+<rect x="40.315" y="35.085" width="0.320" height="0.260"/>
+<rect x="36.190" y="32.705" width="0.765" height="0.260"/>
+<rect x="9.035" y="32.365" width="6.745" height="0.260"/>
+<rect x="18.710" y="32.365" width="12.725" height="0.260"/>
+<rect x="32.970" y="32.365" width="4.445" height="0.260"/>
+<rect x="40.315" y="32.365" width="7.665" height="0.260"/>
+<rect x="50.910" y="32.025" width="6.745" height="0.260"/>
+<rect x="50.895" y="30.665" width="0.320" height="0.260"/>
+<rect x="44.915" y="29.985" width="3.065" height="0.260"/>
+</g>
+<g data-layer="met2" fill="#d9480f" fill-opacity="0.9">
+<rect x="32.515" y="46.275" width="0.280" height="12.230"/>
+<rect x="33.435" y="43.215" width="0.280" height="15.290"/>
+<rect x="36.665" y="36.075" width="0.260" height="2.360"/>
+<rect x="32.985" y="35.735" width="0.260" height="2.020"/>
+<rect x="37.585" y="35.395" width="0.260" height="10.180"/>
+<rect x="36.205" y="32.675" width="0.720" height="5.420"/>
+<rect x="9.055" y="32.335" width="0.280" height="1.535"/>
+<rect x="31.145" y="32.335" width="0.260" height="3.380"/>
+<rect x="37.125" y="32.335" width="0.260" height="10.520"/>
+<rect x="40.345" y="32.335" width="0.260" height="3.040"/>
+<rect x="57.355" y="31.995" width="0.280" height="0.515"/>
+<rect x="50.915" y="30.635" width="0.280" height="3.235"/>
+<rect x="44.945" y="29.955" width="0.260" height="8.820"/>
+</g>
+<g data-layer="met3" fill="#1c7ed6" fill-opacity="0.9">
+<rect x="57.535" y="34.745" width="0.970" height="0.600"/>
+<rect x="8.505" y="33.385" width="0.855" height="0.600"/>
+<rect x="50.890" y="33.385" width="7.615" height="0.600"/>
+<rect x="57.330" y="32.160" width="0.785" height="0.330"/>
+</g>
+<g data-layer="met4" fill="#ae3ec9" fill-opacity="0.9">
+<rect x="57.560" y="32.160" width="0.330" height="3.050"/>
+</g>
+<g font-family="ui-monospace, monospace" font-size="0.724" fill="#ffffff" text-anchor="middle">
+<text x="37.715" y="35.648">xnor2_2</text>
+<text x="33.575" y="32.928">xnor2_2</text>
+<text x="35.875" y="38.368">o21ai_2</text>
+</g>
+<g font-family="system-ui, sans-serif" font-size="1.053" fill="#212529">
+<circle cx="8.805" cy="33.685" r="0.263" fill="#e03131"/>
+<path d="M8.805 33.685 L7.916 33.685" stroke="#adb5bd" stroke-width="0.063" fill="none"/>
+<text x="7.032" y="33.685" text-anchor="end" dominant-baseline="central">b</text>
+<circle cx="58.205" cy="33.685" r="0.263" fill="#e03131"/>
+<path d="M58.205 33.685 L59.095 33.685" stroke="#adb5bd" stroke-width="0.063" fill="none"/>
+<text x="59.979" y="33.685" text-anchor="start" dominant-baseline="central">carry_out</text>
+<circle cx="58.205" cy="35.045" r="0.263" fill="#e03131"/>
+<path d="M58.205 35.045 L59.095 35.045" stroke="#adb5bd" stroke-width="0.063" fill="none"/>
+<text x="59.979" y="35.045" text-anchor="start" dominant-baseline="central">sum</text>
+<circle cx="32.655" cy="58.365" r="0.263" fill="#e03131"/>
+<path d="M32.655 58.365 L32.655 59.095" stroke="#adb5bd" stroke-width="0.063" fill="none"/>
+<text x="32.655" y="59.979" text-anchor="start" dominant-baseline="central" transform="rotate(90 32.655 59.979)">carry_in</text>
+<circle cx="33.575" cy="58.365" r="0.263" fill="#e03131"/>
+<path d="M33.575 58.365 L33.866 59.095" stroke="#adb5bd" stroke-width="0.063" fill="none"/>
+<text x="33.866" y="59.979" text-anchor="start" dominant-baseline="central" transform="rotate(90 33.866 59.979)">a</text>
+</g>
+<text x="33.505" y="67.997" text-anchor="middle" font-family="system-ui, sans-serif" font-size="1.118" fill="#495057">Precomputed educational example, not your current design</text>
+<text x="33.505" y="70.168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="1.118" fill="#495057">full_adder · Sky130 · die 50 × 50 µm</text>
+</svg>
