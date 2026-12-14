@@ -16,7 +16,7 @@
   "explanation": [
     "One module can have several outputs, each with its own logic. Here y_or and y_not are separate little circuits that happen to share the input a.",
     "`|` is OR and `~` is NOT. They are bitwise: on a 4-bit bus, `~` flips all four bits.",
-    "Look at the synthesis result: NOT is so simple that Yosys may merge it into neighbouring logic, and on a real chip an inverter is the smallest cell there is."
+    "Look at the synthesis result: NOT is so simple that synthesis may merge it into neighbouring logic, and on a real chip an inverter is the smallest cell there is."
   ],
   "tryThis": [
     "Make a NOR gate: y_or = ~(a | b). Which testbench check fails, and how would you fix the testbench?",

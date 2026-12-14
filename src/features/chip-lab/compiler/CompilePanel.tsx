@@ -13,7 +13,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
 import type { CompilePhase, CompilerService } from "./compiler-service";
-import { COMPILER_NAME, COMPILE_LIMITS, type CompileResult, type Diagnostic } from "./compiler-types";
+import { LICENCES_PATH, PRODUCT } from "../branding";
+import { COMPILE_LIMITS, type CompileResult, type Diagnostic } from "./compiler-types";
 import { buildRequest, type CompileTarget, type TabFile, type TabKind } from "./compile-files";
 import { countBySeverity } from "./diagnostic-parser";
 import { explain } from "./error-explainer";
@@ -81,7 +82,7 @@ export function CompilePanel({ getFiles, top, language, onJump, onMarks, service
         sharedService = null;
         setPhase("idle");
         setShown({
-          result: { outcome: "crashed", stage: "load", exitCode: null, stdout: "", stderr: "", diagnostics: [], message: "Couldn't load the compiler. Check your connection and try again.", durationMs: 0, compiler: COMPILER_NAME },
+          result: { outcome: "crashed", stage: "load", exitCode: null, stdout: "", stderr: "", diagnostics: [], message: "Couldn't load the compiler. Check your connection and try again.", durationMs: 0, compiler: PRODUCT.compiler },
           tabs: built.tabs,
           sources: {},
           target,
@@ -165,7 +166,7 @@ export function CompilePanel({ getFiles, top, language, onJump, onMarks, service
           </select>
         </label>
         <span className="text-xs text-muted-foreground" role="status" aria-live="polite" data-testid="compile-status" data-phase={phase} data-outcome={r?.outcome ?? ""}>
-          {running ? PHASE_TEXT[phase as Exclude<CompilePhase, "idle">] : headline ? <span className={cn("font-medium", tone)}>{headline}</span> : `Runs ${COMPILER_NAME} in your browser. Nothing is sent to a server.`}
+          {running ? PHASE_TEXT[phase as Exclude<CompilePhase, "idle">] : headline ? <span className={cn("font-medium", tone)}>{headline}</span> : `Runs the ${PRODUCT.compiler} in your browser. Nothing is sent to a server.`}
         </span>
         {r && !running && (
           <Button size="sm" variant="ghost" className="ml-auto" onClick={clear} data-testid="compile-clear">
@@ -183,7 +184,7 @@ export function CompilePanel({ getFiles, top, language, onJump, onMarks, service
           )}
           {r.outcome === "success" && r.diagnostics.length === 0 && (
             <p className="text-muted-foreground">
-              {COMPILER_NAME} found no errors{shown?.top ? ` starting from module ${shown.top}` : ""}. Compiling checks the code; it doesn&apos;t run the testbench.
+              The {PRODUCT.compiler} found no errors{shown?.top ? ` starting from module ${shown.top}` : ""}. Compiling checks the code; it doesn&apos;t run the testbench.
             </p>
           )}
           {r.diagnostics.length > 0 && (
@@ -207,9 +208,9 @@ export function CompilePanel({ getFiles, top, language, onJump, onMarks, service
             </div>
           )}
           <p className="mt-2 text-xs text-muted-foreground">
-            {COMPILER_NAME}, in your browser · {Math.max(1, Math.round(r.durationMs))} ms · limit {COMPILE_LIMITS.compileTimeoutMs / 1000} s and {COMPILE_LIMITS.maxFileChars.toLocaleString("en")} characters per file ·{" "}
-            <a className="underline underline-offset-2" href="/chip-lab/iverilog/" target="_blank" rel="noopener">
-              licence and source
+            {PRODUCT.compiler}, in your browser · {Math.max(1, Math.round(r.durationMs))} ms · limit {COMPILE_LIMITS.compileTimeoutMs / 1000} s and {COMPILE_LIMITS.maxFileChars.toLocaleString("en")} characters per file ·{" "}
+            <a className="underline underline-offset-2" href={LICENCES_PATH} target="_blank" rel="noopener">
+              licences
             </a>
           </p>
         </div>

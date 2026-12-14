@@ -112,7 +112,7 @@ export async function runFlow(runYosys: RunYosys, req: SynthesisRequest, opts: R
       ...common,
       outcome: "crashed",
       stage,
-      message: "Yosys stopped unexpectedly (it may have run out of memory). The design was not synthesized. Try again, or try a smaller design.",
+      message: "Synthesis stopped unexpectedly (it may have run out of memory). The design was not synthesized. Try again, or try a smaller design.",
       log: log + (log.endsWith("\n") || !log ? "" : "\n") + `[Semitree: ${crash}]\n`,
     };
   }
@@ -123,7 +123,7 @@ export async function runFlow(runYosys: RunYosys, req: SynthesisRequest, opts: R
       ...common,
       outcome: "failed",
       stage,
-      message: hasError ? undefined : exitCode !== 0 ? `Yosys stopped with exit code ${exitCode}. See the log for details.` : "Yosys finished but didn't write a netlist. See the log for details.",
+      message: hasError ? undefined : exitCode !== 0 ? `Synthesis stopped with exit code ${exitCode}. See the log for details.` : "Synthesis finished but didn't write a netlist. See the log for details.",
     };
   }
   if (netlistJson.length > SYNTHESIS_LIMITS.maxNetlistChars) {

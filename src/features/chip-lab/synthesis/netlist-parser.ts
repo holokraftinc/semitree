@@ -51,7 +51,7 @@ export function parseNetlist(json: string, top?: string): ParsedNetlist {
   try {
     data = JSON.parse(json) as YosysJsonNetlist;
   } catch {
-    throw new NetlistError("The netlist Yosys wrote isn't valid JSON.");
+    throw new NetlistError("The netlist synthesis wrote isn't valid JSON.");
   }
   if (!data || typeof data !== "object" || !data.modules || typeof data.modules !== "object") throw new NetlistError("The netlist has no modules.");
   const names = Object.keys(data.modules);

@@ -129,16 +129,16 @@ export function GateInspector({ node, nodes, mapping, onSelectNode, onShowLines,
                 </button>
               </p>
               {mapping.confidence === "exact" ? (
-                <p className="text-muted-foreground">Yosys recorded this location on the cell itself.</p>
+                <p className="text-muted-foreground">Synthesis recorded this location on the cell itself.</p>
               ) : (
                 <p className="text-muted-foreground" data-testid="gd-approx-note">
-                  Approximate. ABC rebuilt this logic and dropped the source location, so Semitree traced it back by comparing the netlist before and after optimisation. Optimisation can merge logic from several lines into one gate and spread one line over many gates, so this is where the gate&apos;s logic comes from, not a one-to-one match.
+                  Approximate. Gate mapping rebuilt this logic and dropped the source location, so Semitree traced it back by comparing the netlist before and after optimisation. Optimisation can merge logic from several lines into one gate and spread one line over many gates, so this is where the gate&apos;s logic comes from, not a one-to-one match.
                 </p>
               )}
             </>
           ) : (
             <p className="text-muted-foreground" data-testid="gd-no-source">
-              No source line. Yosys didn&apos;t keep a location for this logic (common after state-machine re-encoding or arithmetic mapping), and it couldn&apos;t be traced reliably, so none is shown.
+              No source line. Synthesis didn&apos;t keep a location for this logic (common after state-machine re-encoding or arithmetic mapping), and it couldn&apos;t be traced reliably, so none is shown.
             </p>
           )}
         </div>

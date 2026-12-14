@@ -10,6 +10,7 @@
  */
 import { SYNTHESIS_LIMITS } from "./synthesis-limits";
 import { validateSynthesisRequest, displayScript } from "./yosys-flow";
+import { brandSynthesisResult } from "../branding";
 import { YOSYS_BASE_PATH, YOSYS_LABEL, type LoadProgress, type SynthesisRequest, type SynthesisResult, type SynthStep, type SynthWorkerRequest, type SynthWorkerResponse } from "./synthesis-types";
 
 export interface SynthWorkerLike {
@@ -81,7 +82,7 @@ export class YosysService {
         this.running = null;
         clearTimeout(timer);
         options.onPhase?.({ step: "idle" });
-        resolve(r);
+        resolve(brandSynthesisResult(r));
       };
       this.running = { id, finish, req: request };
       const arm = (ms: number, what: "load" | "synth") => {
@@ -93,7 +94,7 @@ export class YosysService {
               "timeout",
               what === "load" ? "load" : "synthesize",
               what === "load"
-                ? `Yosys didn't finish downloading within ${Math.round(ms / 1000)} seconds. Check the connection and try again; once downloaded it is kept in this browser.`
+                ? `The synthesis engine didn't finish downloading within ${Math.round(ms / 1000)} seconds. Check the connection and try again; once downloaded it is kept in this browser.`
                 : `Synthesis took longer than ${Math.round(ms / 1000)} seconds, so it was stopped. Large designs, wide multipliers or big memories can do this.`,
               elapsed(),
               request,
@@ -106,7 +107,7 @@ export class YosysService {
       try {
         worker = this.ensureWorker();
       } catch (e) {
-        finish(blank("crashed", "load", "This browser couldn't start synthesis (Web Workers or WebAssembly unavailable).", elapsed(), request, String(e)));
+        finish(blank("crashed", "load", "This browser couldn't start synthesis (Web Workers or the browser-based processing engine unavailable).", elapsed(), request, String(e)));
         return;
       }
       worker.onmessage = (e: MessageEvent<SynthWorkerResponse>) => {
@@ -127,13 +128,13 @@ export class YosysService {
       };
       const died = (detail: string) => {
         this.killWorker();
-        finish(blank("crashed", synthClock ? "synthesize" : "load", "Yosys stopped unexpectedly (it may have run out of memory). The design was not synthesized. Try again, or try a smaller design.", elapsed(), request, detail));
+        finish(blank("crashed", synthClock ? "synthesize" : "load", "Synthesis stopped unexpectedly (it may have run out of memory). The design was not synthesized. Try again, or try a smaller design.", elapsed(), request, detail));
       };
       worker.onerror = (e: ErrorEvent) => {
         e.preventDefault?.();
         died(e.message || "Worker error");
       };
-      worker.onmessageerror = () => died("Yosys's reply couldn't be read.");
+      worker.onmessageerror = () => died("The synthesis engine's reply couldn't be read.");
 
       options.onPhase?.({ step: "loading" });
       arm(this.opts.loadTimeoutMs, "load");

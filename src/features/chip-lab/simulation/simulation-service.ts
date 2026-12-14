@@ -14,6 +14,7 @@ import { validateRequest } from "../compiler/compile-core";
 import { SIM_LIMITS } from "./simulation-limits";
 import { limitNote } from "./runtime-notes";
 import type { SimPhase, SimulationRequest, SimulationResult, SimWorkerRequest, SimWorkerResponse, WaveData } from "./simulation-types";
+import { brandSimulationResult } from "../branding";
 import { noRunVerdict } from "./test-result";
 
 export interface SimWorkerLike {
@@ -108,7 +109,7 @@ export class SimulationService {
         this.wave = wave;
         this.runId = id;
         onPhase?.("idle");
-        resolve({ runId: id, result: r });
+        resolve({ runId: id, result: brandSimulationResult(r) });
       };
       this.running = { id, finish };
       const arm = (ms: number, what: "load" | "run") => {
@@ -128,7 +129,7 @@ export class SimulationService {
       try {
         worker = this.ensureWorker();
       } catch (e) {
-        finish(emptyResult("crashed", "This browser couldn't start the simulator (Web Workers or WebAssembly unavailable).", elapsed(), { stdout: String(e) }), null);
+        finish(emptyResult("crashed", "This browser couldn't start the simulator (Web Workers or the browser-based processing engine unavailable).", elapsed(), { stdout: String(e) }), null);
         return;
       }
       worker.onmessage = (e: MessageEvent<SimWorkerResponse>) => {

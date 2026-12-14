@@ -20,7 +20,7 @@ export const TEMPLATE_CONTENT: ChipLabTemplate[] = [
     "expectedResult": "Simulation verdict PASS: 4 PASS lines, one for each row of the truth table (00, 01, 10, 11), and no FAIL lines. On the waveform, y is 1 only between 30 ns and 40 ns, when a and b are both 1.",
     "explanation": [
       "A module is one block of hardware. Its ports (a, b and y) are the wires going in and out.",
-      "`assign y = a & b;` connects y to the AND of a and b all the time: there is no clock and no memory. Synthesis turns it into a single AND gate (on the Sky130 chip, one standard cell from its library).",
+      "`assign y = a & b;` connects y to the AND of a and b all the time: there is no clock and no memory. Synthesis turns it into a single AND gate (on the precomputed 130 nm layout, one standard cell from its library).",
       "The testbench is not hardware. It drives a and b through all four combinations, waits 10 ns each time, and prints PASS or FAIL for every row."
     ],
     "tryThis": [
@@ -102,7 +102,7 @@ export const TEMPLATE_CONTENT: ChipLabTemplate[] = [
     "explanation": [
       "One module can have several outputs, each with its own logic. Here y_or and y_not are separate little circuits that happen to share the input a.",
       "`|` is OR and `~` is NOT. They are bitwise: on a 4-bit bus, `~` flips all four bits.",
-      "Look at the synthesis result: NOT is so simple that Yosys may merge it into neighbouring logic, and on a real chip an inverter is the smallest cell there is."
+      "Look at the synthesis result: NOT is so simple that synthesis may merge it into neighbouring logic, and on a real chip an inverter is the smallest cell there is."
     ],
     "tryThis": [
       "Make a NOR gate: y_or = ~(a | b). Which testbench check fails, and how would you fix the testbench?",
@@ -838,7 +838,7 @@ export const TEMPLATE_CONTENT: ChipLabTemplate[] = [
     "expectedResult": "Simulation verdict PASS: 5 PASS lines (one each time the pattern 101 completes, and a final check that it was found exactly 4 times) and no FAIL lines.",
     "explanation": [
       "A finite-state machine remembers where it is in a task. Here the four states record how much of 1, 0, 1 has arrived. localparam gives each state a readable name.",
-      "The design has three parts: the state register (clocked), the next-state logic (a case statement, combinational) and the output logic (found is 1 in state FOUND). Because found depends only on the state, this is a Moore machine. The source stores the state in 2 bits, but Yosys recognises the FSM and re-encodes it one-hot (one flip-flop per state), so the synthesis statistics show 4 flip-flops.",
+      "The design has three parts: the state register (clocked), the next-state logic (a case statement, combinational) and the output logic (found is 1 in state FOUND). Because found depends only on the state, this is a Moore machine. The source stores the state in 2 bits, but synthesis recognises the FSM and re-encodes it one-hot (one flip-flop per state), so the synthesis statistics show 4 flip-flops.",
       "The testbench keeps its own record of the last three bits and checks found after every bit, so it would catch a missed or an extra detection."
     ],
     "tryThis": [

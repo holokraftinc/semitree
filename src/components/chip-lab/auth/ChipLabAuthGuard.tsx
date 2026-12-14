@@ -34,16 +34,20 @@ export function chipLabSignInUrl(next: string, reason: SignInReason = "required"
  * opened their Chip Lab profile. A signed-out visitor is sent to the Chip Lab sign-in page and comes back to the
  * page they asked for.
  *
+ * With `signedOut` (the Chip Lab home page), a visitor who wasn't signed in sees that instead (the public
+ * introduction) and is not redirected. A session that ends while the page is open still goes to sign-in.
+ *
  * This only shapes what the browser shows. The data is protected by the database: every Chip Lab table and
  * function refuses visitors and limits each user to their own rows (migration 14), whatever runs in the browser.
  */
-export function ChipLabAuthGuard({ children }: { children: ReactNode }) {
+export function ChipLabAuthGuard({ children, signedOut }: { children: ReactNode; signedOut?: ReactNode }) {
   const { status, profile, db, signOut, refreshProfile } = useAuth();
   const router = useRouter();
   const { expired, verified } = useChipLabSession();
   const [chipProfile, setChipProfile] = useState<ChipLabProfile | null>(null);
   const [profileError, setProfileError] = useState(false);
   const wasSignedIn = useRef(false);
+  const hasIntro = signedOut !== undefined;
   // Only a profile that loaded and isn't finished means onboarding. A missing profile may just be a session that
   // ended (the read was refused), so wait for the session check below instead of guessing.
   const needsOnboarding = status === "signed-in" && !!profile && !profile.onboarding_completed;
@@ -58,11 +62,13 @@ export function ChipLabAuthGuard({ children }: { children: ReactNode }) {
       router.replace("/");
       return;
     }
+    // A visitor on a page with a public introduction stays on it (it has its own Start Chip Lab button).
+    if (hasIntro && !wasSignedIn.current) return;
     // Signed in a moment ago and now not, without the user pressing Sign out here (leaving is handled above):
     // the session ended. The auth client reports a failed refresh as a sign-out, which can arrive before our own
     // expiry check, so both paths must say "expired".
     router.replace(chipLabSignInUrl(currentPath(), wasSignedIn.current ? "expired" : "required"));
-  }, [status, router]);
+  }, [status, router, hasIntro]);
 
   // The session can't be refreshed or was ended elsewhere: clear it here and ask for a fresh sign-in.
   useEffect(() => {
@@ -82,7 +88,7 @@ export function ChipLabAuthGuard({ children }: { children: ReactNode }) {
 
   // The Chip Lab profile, linked to the signed-in identity, is created on the first visit.
   useEffect(() => {
-    if (status !== "signed-in" || needsOnboarding || profilePending || !verified || !db || chipProfile) return;
+  if (status !== "signed-in" || needsOnboarding || profilePending || !verified || !db || chipProfile) return;
     let live = true;
     void ensureChipLabProfile(db).then(({ data, error }) => {
       if (!live) return;
@@ -112,6 +118,7 @@ export function ChipLabAuthGuard({ children }: { children: ReactNode }) {
         </div>
       </Container>
     );
+  if (status === "signed-out" && signedOut && !wasSignedIn.current && !leaving) return <>{signedOut}</>;
   if (status !== "signed-in" || needsOnboarding || profilePending || expired || !chipProfile) return <PageSpinner label={status === "signed-in" ? "Opening Chip Lab" : "Checking your sign-in"} />;
   return <ChipLabProfileContext.Provider value={chipProfile}>{children}</ChipLabProfileContext.Provider>;
 }

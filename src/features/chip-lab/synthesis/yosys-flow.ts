@@ -105,8 +105,8 @@ export function flowSteps(req: Pick<SynthesisRequest, "files" | "top" | "systemV
     },
     {
       step: "gates",
-      title: "Optimise the gate logic (ABC)",
-      explain: `Re-synthesise the combinational logic with ABC into a small set of generic gates (${GATE_SET.replace(/,/g, ", ")}).`,
+      title: "Optimise the gate logic",
+      explain: `Re-synthesise the combinational logic with the gate mapper into a small set of generic gates (${GATE_SET.replace(/,/g, ", ")}).`,
       commands: [`abc -g ${GATE_SET}`, "opt -fast"],
     },
     {

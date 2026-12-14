@@ -45,6 +45,11 @@ jobs:
           NEXT_PUBLIC_CHIP_LAB_ENABLED: "true"
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      # Chip Lab branding: no third-party program names (Yosys, Icarus Verilog, ...) or "open source" wording in
+      # student-facing Chip Lab pages; the licence pages are allowlisted. Other pages only warn (CMS articles).
+      # See docs/CHIP_LAB_BRANDING.md.
+      - name: Chip Lab branding audit
+        run: node scripts/chip-lab/branding-audit.mjs out --chip-lab-only
       # Prevent GitHub from running Jekyll (which would drop the _next folder).
       - run: touch out/.nojekyll
       - uses: actions/upload-pages-artifact@v3

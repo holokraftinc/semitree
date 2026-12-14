@@ -8,6 +8,7 @@
  * - If the worker dies (crash, out of memory), the compile resolves as "crashed" and the page carries on.
  * - Every path resolves with a CompileResult; nothing reports success unless the worker said so.
  */
+import { brandCompileResult } from "../branding";
 import { COMPILE_LIMITS, COMPILER_BASE_PATH, COMPILER_NAME, type CompileRequest, type CompileResult, type WorkerProgress, type WorkerRequest, type WorkerResponse } from "./compiler-types";
 import { validateRequest } from "./compile-core";
 
@@ -83,7 +84,7 @@ export class CompilerService {
         this.running = null;
         clearTimeout(timer);
         options.onPhase?.("idle");
-        resolve(r);
+        resolve(brandCompileResult(r));
       };
       this.running = { id, finish };
       const arm = (ms: number, what: "load" | "compile") => {
@@ -107,7 +108,7 @@ export class CompilerService {
       try {
         worker = this.ensureWorker();
       } catch (e) {
-        finish(blank("crashed", "load", "This browser couldn't start the compiler (Web Workers or WebAssembly unavailable).", elapsed(), String(e)));
+        finish(blank("crashed", "load", "This browser couldn't start the compiler (Web Workers or the browser-based processing engine unavailable).", elapsed(), String(e)));
         return;
       }
       worker.onmessage = (e: MessageEvent<WorkerResponse>) => {

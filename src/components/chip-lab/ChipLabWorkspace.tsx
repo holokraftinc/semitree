@@ -68,10 +68,10 @@ export function ChipLabHeader() {
 // Verilog and Yosys read it); VHDL designs can be written and saved but not compiled. Synthesis counts generic
 // Yosys gates; it gives no area or timing figures.
 const TOOLS = [
-  { id: "editor", name: "Editor", text: "Write Verilog with highlighting and formatting. Errors show on their line, and saves keep a version history." },
-  { id: "compiler", name: "Compiler", text: "Check a design with Icarus Verilog and read each error explained in plain words." },
-  { id: "simulator", name: "Simulator", text: "Run your testbench, see whether it passes, and read the waveforms." },
-  { id: "synthesis", name: "Synthesis", text: "Turn a design into logic gates with Yosys, count them, and see the gate diagram linked to your code." },
+  { id: "editor", name: "Editor", text: "Write Verilog in the Semitree Code Editor, with highlighting and formatting. Errors show on their line, and saves keep a version history." },
+  { id: "compiler", name: "Compiler", text: "Check a design with the Semitree RTL Compiler and read each error explained in plain words." },
+  { id: "simulator", name: "Simulator", text: "Run your testbench on the Semitree Simulation Engine, see whether it passes, and read the waveforms." },
+  { id: "synthesis", name: "Synthesis", text: "Turn a design into logic gates with the Semitree Synthesis Engine, count them, and see them in the Semitree Circuit Visualizer, linked to your code." },
 ];
 
 const HDL_OPTIONS = [

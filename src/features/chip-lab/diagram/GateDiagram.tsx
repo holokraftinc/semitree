@@ -24,6 +24,7 @@ import { GateInspector, rangesText } from "./GateInspector";
 import { svgDocument } from "./netlist-to-svg";
 import { cellsForLine, linesForCell, mappedLines } from "./source-map";
 import { usePanZoom, type Box } from "./usePanZoom";
+import { LICENCES_PATH, PRODUCT } from "../branding";
 
 export interface GateDiagramProps {
   netlistJson: string;
@@ -234,7 +235,7 @@ export default function GateDiagram(props: GateDiagramProps) {
         const box = nodeBox([...exactNodes, ...approxNodes]);
         if (box) pz.ensureVisible(box);
         const parts = [];
-        if (hits.exact.length) parts.push(`${hits.exact.length} cell${hits.exact.length === 1 ? "" : "s"} recorded by Yosys`);
+        if (hits.exact.length) parts.push(`${hits.exact.length} cell${hits.exact.length === 1 ? "" : "s"} recorded by synthesis`);
         if (hits.traced.length) parts.push(`${hits.traced.length} traced through optimisation (dashed, approximate)`);
         setMessage({
           tone: hits.traced.length ? "approx" : changed ? "warn" : "info",
@@ -430,8 +431,8 @@ export default function GateDiagram(props: GateDiagramProps) {
         </aside>
       </div>
       <p className="border-t border-border px-3 py-1.5 text-[11px] text-muted-foreground" data-testid="gd-footer" data-layout-ms={result?.stats.layoutMs ?? ""}>
-        Drawn from {top}&apos;s netlist: Yosys&apos;s generic gates, not a real cell library. Solid highlight: location recorded by Yosys. Dashed: traced through optimisation (approximate). Layout by ELK ·{" "}
-        <a className="underline underline-offset-2" href="/chip-lab/diagram/" target="_blank" rel="noopener">
+        Drawn by the {PRODUCT.visualizer} from {top}&apos;s netlist: generic gates, not a real cell library. Solid highlight: location recorded by synthesis. Dashed: traced through optimisation (approximate) ·{" "}
+        <a className="underline underline-offset-2" href={LICENCES_PATH} target="_blank" rel="noopener">
           licences
         </a>
       </p>
@@ -471,7 +472,7 @@ function GateCounts({ statistics, result, selectedType, onType }: { statistics: 
       </ul>
       {sm && (
         <p className="text-[11px] text-muted-foreground" data-testid="gd-map-counts" data-exact={sm.counts.exact} data-traced={sm.counts.traced} data-none={sm.counts.none}>
-          Source links: {sm.counts.exact} recorded by Yosys, {sm.counts.traced} traced (approximate), {sm.counts.none} none. Tap a gate, or click a line in the code.
+          Source links: {sm.counts.exact} recorded by synthesis, {sm.counts.traced} traced (approximate), {sm.counts.none} none. Tap a gate, or click a line in the code.
         </p>
       )}
       {statistics.cellsTruncated && <p className="text-[11px] text-muted-foreground">The cell table in the synthesis results lists cells individually.</p>}

@@ -26,8 +26,8 @@ const RULES: Array<{ re: RegExp; ex: SynthExplanation }> = [
     ex: {
       kind: "syntax",
       title: "Syntax error",
-      text: "Yosys couldn't parse this line. Often the real mistake is just before it, such as a missing semicolon at the end of the previous statement.",
-      fix: "Check this line and the one above for a missing ; or an unmatched begin/end or parenthesis. The Compile button gives Icarus Verilog's view of the same error.",
+      text: "Synthesis couldn't parse this line. Often the real mistake is just before it, such as a missing semicolon at the end of the previous statement.",
+      fix: "Check this line and the one above for a missing ; or an unmatched begin/end or parenthesis. The Compile button gives the RTL compiler's view of the same error.",
     },
   },
   {
@@ -98,7 +98,7 @@ const RULES: Array<{ re: RegExp; ex: SynthExplanation }> = [
     ex: {
       kind: "check",
       title: "The design check failed",
-      text: "Yosys's design check found problems that can't become real logic. They are listed above.",
+      text: "The synthesis design check found problems that can't become real logic. They are listed above.",
       fix: "Fix the warnings above, then synthesize again.",
     },
   },
@@ -107,7 +107,7 @@ const RULES: Array<{ re: RegExp; ex: SynthExplanation }> = [
     ex: {
       kind: "unsupported",
       title: "Not synthesizable",
-      text: "This construct can't be turned into hardware by Yosys (or isn't supported by its Verilog reader).",
+      text: "This construct can't be turned into hardware by synthesis (or isn't supported by its Verilog reader).",
       fix: "Use synthesizable Verilog: continuous assigns, always @* for logic and always @(posedge clk) for registers. Keep delays and loops with variable bounds in the testbench.",
     },
   },

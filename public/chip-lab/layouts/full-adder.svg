@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 67.011 70.958" width="800" height="847" role="img" aria-labelledby="t d">
-<title id="t">full_adder: precomputed educational layout (Sky130)</title>
-<desc id="d">Simplified layout of the full_adder starter template after placement and routing with LibreLane 3.0.17 (Classic flow) and the SkyWater Sky130 PDK, open_pdks 8afc834, sky130_fd_sc_hd. Not the layout of your current design.</desc>
+<title id="t">full_adder: precomputed educational layout (130 nm)</title>
+<desc id="d">Simplified layout of the full_adder starter template after placement and routing in a 130 nm standard-cell library. Not the layout of your current design.</desc>
 <rect x="0" y="0" width="67.011" height="70.958" fill="#f8f9fa"/>
 <rect x="8.505" y="8.505" width="50.000" height="50.000" fill="#ffffff" stroke="#212529" stroke-width="0.200"/>
 <g data-kind="filler" fill="#dee2e6" fill-opacity="0.55" stroke="#ffffff" stroke-width="0.0417">
@@ -459,5 +459,5 @@
 <text x="33.866" y="59.979" text-anchor="start" dominant-baseline="central" transform="rotate(90 33.866 59.979)">a</text>
 </g>
 <text x="33.505" y="67.997" text-anchor="middle" font-family="system-ui, sans-serif" font-size="1.118" fill="#495057">Precomputed educational example, not your current design</text>
-<text x="33.505" y="70.168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="1.118" fill="#495057">full_adder · Sky130 · die 50 × 50 µm</text>
+<text x="33.505" y="70.168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="1.118" fill="#495057">full_adder · 130 nm · die 50 × 50 µm</text>
 </svg>

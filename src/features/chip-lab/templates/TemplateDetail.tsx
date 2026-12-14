@@ -4,6 +4,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { cn } from "@/lib/utils/cn";
 import { ReadOnlyCode } from "../sharing/ReadOnlyCode";
+import { PRODUCT } from "../branding";
 import { LayoutPanel } from "./LayoutPanel";
 import { DIFFICULTY_LABEL, type ChipLabTemplate, type TemplateDifficulty } from "./template-schema";
 
@@ -162,7 +163,7 @@ export function TemplateDetail({ template: t, actions }: { template: ChipLabTemp
                 </tbody>
               </table>
               <p className="text-xs text-muted-foreground">
-                Recorded from a real run of {s.tool} with the same script as the Synthesize button, on the template&apos;s original code. These are generic gates, not Sky130 cells. Synthesize after editing to see your own numbers.
+                Recorded from a real run of the {PRODUCT.synthesis} with the same script as the Synthesize button, on the template&apos;s original code. These are generic gates, not foundry standard cells. Synthesize after editing to see your own numbers.
               </p>
             </>
           ) : (

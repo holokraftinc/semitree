@@ -9,7 +9,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { ROUTES } from "@/lib/auth/routes";
 import { HDL_LABEL, MAX_SOURCE_CHARS, moduleName, type Hdl } from "@/lib/chip-lab/designs";
-import { COMPILER_NAME } from "@/features/chip-lab/compiler/compiler-types";
+import { PRODUCT } from "@/features/chip-lab/branding";
 import {
   createDesign,
   deleteDesign,
@@ -153,7 +153,7 @@ export function ChipLabDesign() {
 
   const onSimulationResult = useCallback(async (r: SimulationResult, files: EditorFiles) => {
     const fp = await filesFingerprint(files);
-    setPendingSim(summarizeSimulation(r, fp, `${COMPILER_NAME} (vvp)`));
+    setPendingSim(summarizeSimulation(r, fp, PRODUCT.simulator));
   }, []);
 
   /** Re-reads the design and puts its saved files in the editor (undoable). */

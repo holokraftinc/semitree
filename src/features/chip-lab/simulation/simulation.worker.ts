@@ -8,7 +8,6 @@
  * (transferred, not copied); the raw VCD stays here until the page asks for it (Download) or the next run.
  */
 import { createToolLoader } from "../compiler/wasm-loader";
-import { COMPILER_NAME } from "../compiler/compiler-types";
 import { simulateWith, type SimToolchain } from "./simulate-core";
 import type { SimWorkerRequest, SimWorkerResponse, WaveData } from "./simulation-types";
 import { noRunVerdict } from "./test-result";
@@ -71,7 +70,7 @@ self.onmessage = async (event: MessageEvent<SimWorkerRequest>) => {
         precisionSeconds: null,
         verdict: noRunVerdict("The simulator didn't start, so nothing was tested."),
         notes: [],
-        message: `${COMPILER_NAME} stopped unexpectedly or failed to download. Check your connection and try again.`,
+        message: `The simulation engine stopped unexpectedly or failed to download. Check your connection and try again.`,
         durationMs: Date.now() - started,
         vcdBytes: 0,
         vcdName: null,

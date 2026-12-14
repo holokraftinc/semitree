@@ -70,7 +70,7 @@ export function classify(type: string): { cls: CellClass; label: string; gate: b
   let label = type;
   if (type === "$_TBUF_") label = "Tri-state buffer";
   else if (/^\$mem/.test(type)) label = "Memory (not mapped to gates)";
-  else if (type === "$print" || type === "$check") label = "Simulation-only statement kept by Yosys";
+  else if (type === "$print" || type === "$check") label = "Simulation-only statement kept by synthesis";
   else if (type === "$scopeinfo") label = "Hierarchy information (no logic)";
   else if (!type.startsWith("$")) label = `Instance of module ${type} (black box)`;
   else label = `Unmapped cell ${type}`;

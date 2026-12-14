@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76.800 81.537" width="800" height="849" role="img" aria-labelledby="t d">
-<title id="t">mux4: precomputed educational layout (Sky130)</title>
-<desc id="d">Simplified layout of the mux4 starter template after placement and routing with LibreLane 3.0.17 (Classic flow) and the SkyWater Sky130 PDK, open_pdks 8afc834, sky130_fd_sc_hd. Not the layout of your current design.</desc>
+<title id="t">mux4: precomputed educational layout (130 nm)</title>
+<desc id="d">Simplified layout of the mux4 starter template after placement and routing in a 130 nm standard-cell library. Not the layout of your current design.</desc>
 <rect x="0" y="0" width="76.800" height="81.537" fill="#f8f9fa"/>
 <rect x="8.400" y="8.400" width="60.000" height="60.000" fill="#ffffff" stroke="#212529" stroke-width="0.240"/>
 <g data-kind="filler" fill="#dee2e6" fill-opacity="0.55" stroke="#ffffff" stroke-width="0.0500">
@@ -866,5 +866,5 @@
 <text x="70.168" y="47.319" text-anchor="start" dominant-baseline="central">d0[0]</text>
 </g>
 <text x="38.400" y="77.984" text-anchor="middle" font-family="system-ui, sans-serif" font-size="1.342" fill="#495057">Precomputed educational example, not your current design</text>
-<text x="38.400" y="80.589" text-anchor="middle" font-family="system-ui, sans-serif" font-size="1.342" fill="#495057">mux4 · Sky130 · die 60 × 60 µm</text>
+<text x="38.400" y="80.589" text-anchor="middle" font-family="system-ui, sans-serif" font-size="1.342" fill="#495057">mux4 · 130 nm · die 60 × 60 µm</text>
 </svg>

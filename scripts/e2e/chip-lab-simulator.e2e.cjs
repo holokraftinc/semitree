@@ -99,6 +99,9 @@ async function shot(page, name) {
   async function signInAndCreate(page, email, username, designName, tap = false) {
     const click = (sel) => (tap ? page.tap(sel) : page.click(sel));
     await go(page, "/chip-lab/");
+    // Visitors see the Chip Lab introduction; Start Chip Lab goes to sign-in and back.
+    await page.waitForSelector("[data-testid=chip-lab-start]", { timeout: 20000 });
+    await (tap ? page.tap("[data-testid=chip-lab-start]") : page.click("[data-testid=chip-lab-start]"));
     await page.waitForSelector("[data-testid=email-code-form]", { timeout: 20000 });
     await page.fill("[data-testid=code-email]", email);
     await click("[data-testid=email-send-code]");
