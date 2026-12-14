@@ -1,0 +1,206 @@
+/**
+ * The compile pipeline, without any worker plumbing, so it can be tested in Node with the same WebAssembly modules.
+ *
+ *   1. Check the request against COMPILE_LIMITS and file-name rules.
+ *   2. ivlpp (preprocessor): reads the files from an in-memory filesystem (/work), writes one preprocessed file with
+ *      `line markers (-L), so later messages name the learner's own files and lines.
+ *   3. ivl (compiler): parses and elaborates the selected top-level module, writes a vvp program.
+ *
+ * Success needs both stages to exit 0, no error message, and the program file to exist. Anything else is a failure,
+ * and the compiler's output is passed on unchanged.
+ *
+ * Each stage gets a fresh module instance (Emscripten programs keep global state after main returns). The compiled
+ * WebAssembly code is reused between compiles through `instantiateWasm`, so only the first compile pays for it.
+ */
+import { COMPILE_LIMITS, COMPILER_NAME, type CompileRequest, type CompileResult, type CompileStage, type WorkerProgress } from "./compiler-types";
+import { parseDiagnostics } from "./diagnostic-parser";
+
+/** The part of an Emscripten module (MODULARIZE + EXPORT_ES6, callMain + FS exported) that the pipeline uses. */
+export interface EmscriptenModule {
+  callMain(args: string[]): number | undefined;
+  FS: {
+    mkdirTree(path: string): void;
+    writeFile(path: string, data: string | Uint8Array): void;
+    readFile(path: string): Uint8Array;
+    analyzePath(path: string): { exists: boolean };
+    chdir(path: string): void;
+  };
+}
+
+export interface ModuleOptions {
+  print(text: string): void;
+  printErr(text: string): void;
+  /** Lets the loader reuse an already compiled WebAssembly.Module. */
+  instantiateWasm?: (imports: WebAssembly.Imports, receive: (instance: WebAssembly.Instance, module: WebAssembly.Module) => void) => object;
+  locateFile?: (file: string) => string;
+}
+
+export type ModuleFactory = (options: ModuleOptions) => Promise<EmscriptenModule>;
+
+export interface Toolchain {
+  ivlpp: ModuleFactory;
+  ivl: ModuleFactory;
+}
+
+const WORK = "/work";
+const INTERNAL = "/.semitree";
+const PREPROCESSED = `${INTERNAL}/preprocessed.v`;
+const FLAGS = `${INTERNAL}/ivlpp.flags`;
+const CONFIG = `${INTERNAL}/ivl.conf`;
+const PROGRAM = `${INTERNAL}/program.vvp`;
+
+/** Plain file names only: no folders, no "..", nothing the in-memory filesystem could treat specially. */
+export const SAFE_FILE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/;
+const SAFE_TOP = /^[A-Za-z_][A-Za-z0-9_$]{0,127}$/;
+
+/** Checks a request; returns why it is refused, or null. */
+export function validateRequest(req: CompileRequest): string | null {
+  if (!Array.isArray(req.files) || req.files.length === 0) return "There is no code to compile.";
+  if (req.files.length > COMPILE_LIMITS.maxFiles) return `A compile can include at most ${COMPILE_LIMITS.maxFiles} files.`;
+  const names = new Set<string>();
+  let total = 0;
+  for (const f of req.files) {
+    if (typeof f.name !== "string" || !SAFE_FILE_NAME.test(f.name) || f.name.includes("..")) return `"${String(f.name)}" is not a file name the compiler accepts (letters, digits, _ . - only).`;
+    if (names.has(f.name)) return `Two files are both called ${f.name}.`;
+    names.add(f.name);
+    if (typeof f.text !== "string") return `${f.name} has no text.`;
+    if (f.text.length > COMPILE_LIMITS.maxFileChars) return `${f.name} is too long to compile (${COMPILE_LIMITS.maxFileChars.toLocaleString("en")} characters at most).`;
+    if (f.text.includes("\u0000")) return `${f.name} contains a NUL character, so it isn't a text file.`;
+    total += f.text.length;
+  }
+  if (total > COMPILE_LIMITS.maxTotalChars) return `The files are too long to compile together (${COMPILE_LIMITS.maxTotalChars.toLocaleString("en")} characters at most).`;
+  if (req.top !== undefined && !SAFE_TOP.test(req.top)) return `"${req.top}" is not a valid module name.`;
+  if (req.generation !== "2005" && req.generation !== "2012") return "Unknown Verilog generation.";
+  return null;
+}
+
+class Capture {
+  private parts: string[] = [];
+  private size = 0;
+  private cut = false;
+  push = (text: string) => {
+    if (this.cut) return;
+    const line = `${text}\n`;
+    if (this.size + line.length > COMPILE_LIMITS.maxOutputChars) {
+      this.cut = true;
+      this.parts.push(`[Semitree: output cut at ${COMPILE_LIMITS.maxOutputChars.toLocaleString("en")} characters]\n`);
+      return;
+    }
+    this.parts.push(line);
+    this.size += line.length;
+  };
+  text = () => this.parts.join("");
+}
+
+function runMain(mod: EmscriptenModule, args: string[]): number {
+  try {
+    return mod.callMain(args) ?? 0;
+  } catch (e) {
+    // exit(n) inside the program throws ExitStatus { status: n }.
+    const status = (e as { status?: unknown })?.status;
+    if (typeof status === "number" && Number.isInteger(status)) return status;
+    throw e;
+  }
+}
+
+function ivlConfig(req: CompileRequest): string {
+  const modules = ["system.vpi", "v2005_math.vpi", ...(req.generation === "2012" ? ["v2009.vpi"] : [])];
+  return [
+    `basedir:${WORK}`,
+    ...modules.map((m) => `module:${m}`),
+    "-t:dll",
+    "flag:DLL=vvp.tgt",
+    `generation:${req.generation}`,
+    "generation:no-specify",
+    // Same warnings as -Wall, without the timescale one: the starter design has no `timescale and its testbench does.
+    "warnings:nuidpsa",
+    "ignore_missing_modules:false",
+    `out:${PROGRAM}`,
+    "iwidth:32",
+    "widthcap:65536",
+    "functor:cprop",
+    "functor:nodangle",
+    ...(req.top ? [`root:${req.top}`] : []),
+    "",
+  ].join("\n");
+}
+
+export interface CompileHooks {
+  onProgress?(phase: WorkerProgress): void;
+  now?(): number;
+}
+
+/** Runs the pipeline. Never throws for bad Verilog; throws only if the WebAssembly runtime itself fails. */
+export async function compileWith(tools: Toolchain, req: CompileRequest, hooks: CompileHooks = {}): Promise<CompileResult> {
+  const now = hooks.now ?? (() => Date.now());
+  const started = now();
+  const result = (outcome: CompileResult["outcome"], stage: CompileStage, rest: Partial<CompileResult>): CompileResult => ({
+    outcome,
+    stage,
+    exitCode: null,
+    stdout: "",
+    stderr: "",
+    diagnostics: [],
+    durationMs: now() - started,
+    compiler: COMPILER_NAME,
+    ...rest,
+  });
+
+  const refused = validateRequest(req);
+  if (refused) return result("rejected", "validate", { message: refused });
+
+  // Stage 1: preprocess.
+  hooks.onProgress?.("preprocessing");
+  const ppOut = new Capture();
+  const ppErr = new Capture();
+  const pp = await tools.ivlpp({ print: ppOut.push, printErr: ppErr.push });
+  pp.FS.mkdirTree(WORK);
+  pp.FS.mkdirTree(INTERNAL);
+  for (const f of req.files) pp.FS.writeFile(`${WORK}/${f.name}`, f.text);
+  pp.FS.writeFile(FLAGS, ["D:__ICARUS__=1", ""].join("\n"));
+  pp.FS.chdir(WORK);
+  const ppCode = runMain(pp, ["-F", FLAGS, "-L", "-o", PREPROCESSED, ...req.files.map((f) => f.name)]);
+  const ppHasOutput = pp.FS.analyzePath(PREPROCESSED).exists;
+  if (ppCode !== 0 || !ppHasOutput) {
+    const stderr = ppErr.text();
+    const stdout = ppOut.text();
+    return result("failed", "preprocess", {
+      exitCode: ppCode,
+      stdout,
+      stderr,
+      diagnostics: parseDiagnostics(`${stderr}${stdout}`, true),
+      message: ppCode === 0 ? "The preprocessor produced no output." : undefined,
+    });
+  }
+  const preprocessed = pp.FS.readFile(PREPROCESSED);
+  const ppWarnings = ppErr.text();
+
+  // Stage 2: compile.
+  hooks.onProgress?.("compiling");
+  const out = new Capture();
+  const err = new Capture();
+  if (ppWarnings) for (const l of ppWarnings.replace(/\n$/, "").split("\n")) err.push(l);
+  const ivl = await tools.ivl({ print: out.push, printErr: err.push });
+  ivl.FS.mkdirTree(WORK);
+  ivl.FS.mkdirTree(INTERNAL);
+  ivl.FS.writeFile(PREPROCESSED, preprocessed);
+  ivl.FS.writeFile(CONFIG, ivlConfig(req));
+  ivl.FS.chdir(WORK);
+  const code = runMain(ivl, [`-C${CONFIG}`, "--", PREPROCESSED]);
+  const stdout = out.text();
+  const stderr = err.text();
+  const failedExit = code !== 0;
+  const diagnostics = parseDiagnostics(`${stderr}${stdout}`, failedExit);
+  const reportedError = diagnostics.some((d) => d.severity === "error" || d.severity === "sorry");
+  const wrote = ivl.FS.analyzePath(PROGRAM).exists;
+  if (failedExit || reportedError || !wrote) {
+    return result("failed", "compile", {
+      exitCode: code,
+      stdout,
+      stderr,
+      diagnostics,
+      message: !failedExit && !reportedError ? "The compiler exited without writing a compiled program, so this is not a success." : undefined,
+    });
+  }
+  return result("success", "compile", { exitCode: code, stdout, stderr, diagnostics });
+}

@@ -40,3 +40,4 @@ supabase/.branches/
 
 # three.js decoders, copied from node_modules before dev/build
 /public/three/decoders/
+.cache/

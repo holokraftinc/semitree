@@ -1,0 +1,100 @@
+/**
+ * Types for the Chip Lab Verilog compiler.
+ *
+ * The compiler is Icarus Verilog (ivlpp + ivl) compiled to WebAssembly. It runs only in the learner's browser, in a
+ * dedicated Web Worker, on an in-memory filesystem. Nothing is sent to, or run on, any server: Semitree is a static
+ * site and has no server runtime at all.
+ */
+
+/** The Icarus Verilog build shipped in public/chip-lab/iverilog/<version>/ (see scripts/chip-lab/iverilog-wasm). */
+export const COMPILER_VERSION = "s20260301-wasm1";
+export const COMPILER_BASE_PATH = `/chip-lab/iverilog/${COMPILER_VERSION}`;
+export const COMPILER_NAME = "Icarus Verilog";
+
+/** Limits. A request over a limit is refused before the compiler starts. */
+export const COMPILE_LIMITS = {
+  /** Characters in one file. Matches the editor's Open limit and the account's per-file limit. */
+  maxFileChars: 200_000,
+  /** Characters across all files of one compile. */
+  maxTotalChars: 400_000,
+  maxFiles: 8,
+  /** Wall-clock time for preprocessing + compiling, after the compiler has loaded. */
+  compileTimeoutMs: 20_000,
+  /** Time to download and start the compiler (first compile on a slow phone connection). */
+  loadTimeoutMs: 90_000,
+  /** Captured output kept per stream; anything beyond is cut, and the cut is said. */
+  maxOutputChars: 100_000,
+} as const;
+
+/** Verilog language generation passed to the compiler (-g). */
+export type VerilogGeneration = "2005" | "2012";
+
+export interface SourceFile {
+  /** File name as shown to the learner and as the compiler reports it, such as "and_gate.v". */
+  name: string;
+  text: string;
+}
+
+export interface CompileRequest {
+  files: SourceFile[];
+  /** Root (top-level) module to elaborate. Without one, Icarus picks every module nothing instantiates. */
+  top?: string;
+  generation: VerilogGeneration;
+}
+
+export type Severity = "error" | "warning" | "sorry" | "info";
+
+/** One message from the compiler, parsed. `raw` is always the compiler's own line, unchanged. */
+export interface Diagnostic {
+  severity: Severity;
+  /** File as the compiler named it, or null for messages not tied to a file. */
+  file: string | null;
+  /** 1-based line, when the compiler gave one. */
+  line: number | null;
+  /** 1-based column, when the compiler gave one (Icarus usually does not). */
+  column: number | null;
+  /** The message without the "file:line: error:" prefix. */
+  message: string;
+  /** The compiler's original line(s): the main line, then any continuation lines that belong to it. */
+  raw: string;
+  /** Continuation lines ("file:line:      : …") that add detail to this message, without their prefix. */
+  notes: string[];
+}
+
+export type CompileStage = "validate" | "load" | "preprocess" | "compile";
+
+export type CompileOutcome =
+  /** Both stages exited 0, no error was reported and the compiled program was written. */
+  | "success"
+  /** The compiler ran and reported the design invalid (or exited non-zero). */
+  | "failed"
+  /** The request broke a limit and was not compiled. */
+  | "rejected"
+  | "timeout"
+  | "cancelled"
+  /** The worker or the WebAssembly module failed (out of memory, load error, crash). */
+  | "crashed";
+
+export interface CompileResult {
+  outcome: CompileOutcome;
+  /** The stage that produced the outcome. */
+  stage: CompileStage;
+  /** Exit code of the last stage that ran, when one ran. */
+  exitCode: number | null;
+  stdout: string;
+  stderr: string;
+  diagnostics: Diagnostic[];
+  /** Our own explanation for outcomes that are not compiler messages (timeout, crash, limits). */
+  message?: string;
+  durationMs: number;
+  compiler: string;
+}
+
+/** Messages between the page and compile.worker.ts. */
+export type WorkerRequest = { type: "compile"; id: number; request: CompileRequest; baseUrl: string };
+
+export type WorkerProgress = "loading" | "preprocessing" | "compiling";
+
+export type WorkerResponse =
+  | { type: "progress"; id: number; phase: WorkerProgress }
+  | { type: "result"; id: number; result: CompileResult };

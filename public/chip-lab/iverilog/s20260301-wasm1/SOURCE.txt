@@ -1,0 +1,13 @@
+Icarus Verilog (snapshot s20260301-wasm1), compiled to WebAssembly for the Semitree Chip Lab.
+
+Licence: GNU General Public License, version 2 or (at your option) any later
+version. See COPYING.txt. No warranty.
+
+Complete corresponding source: iverilog-s20260301-wasm1-source.tar.gz in this folder
+(the tree below without its test suite; it includes the wasm/ build files).
+  Upstream:          https://github.com/steveicarus/iverilog
+  WebAssembly port:  https://github.com/AlexMercer12138/iverilog
+  Revision:          5b75ec9c4d4dfa9ad38017ec5f1a6643ff91ae9a (built unmodified)
+  Toolchain:         emscripten/emsdk:6.0.6@sha256:be96eff5810e42c632f3f8b795388a6b596e4fb21ec28b9e1fb1bc49bb3b1eef
+  Extra make flag:   WASM_FLAGS=-O3 -sENVIRONMENT=web,worker,node -sMODULARIZE=1 -sEXPORT_ES6=1 -sINVOKE_RUN=0 -sEXIT_RUNTIME=0 -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=2147483648 -sEXPORTED_RUNTIME_METHODS=["callMain","FS"]
+Build script: build.sh.txt in this folder.

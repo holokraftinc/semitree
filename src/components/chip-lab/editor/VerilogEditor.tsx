@@ -52,6 +52,9 @@ import { MobileSymbolBar } from "./MobileSymbolBar";
 import { blankFile, starterFile } from "./starter-templates";
 import { keyboardLikelyOpen, useCoarsePointer, useVisualViewport } from "./useVisualViewport";
 import { chipLabLanguage } from "./verilog-language";
+import { CompilePanel } from "@/features/chip-lab/compiler/CompilePanel";
+import type { TabFile, TabKind } from "@/features/chip-lab/compiler/compile-files";
+import { compilerDiagnostics, revealLine, setFocusLine, setLineMarks, type LineMark } from "@/features/chip-lab/compiler/editor-diagnostics";
 
 export interface VerilogEditorProps {
   /** IndexedDB key for this user's draft of this design (draftKey(userId, designId)). */
@@ -91,6 +94,7 @@ function baseExtensions(lang: EditorLanguage, narrow: boolean, extra: Extension)
     search({ top: true }),
     chipLabLanguage(lang),
     chipLabEditorTheme,
+    compilerDiagnostics,
     narrow ? EditorView.lineWrapping : [],
     EditorView.contentAttributes.of({ autocapitalize: "off", autocorrect: "off", spellcheck: "false", "aria-label": "Verilog source" }),
     extra,
@@ -420,6 +424,39 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
     view.focus();
   };
 
+  /** Compile panel: the current text of both tabs. */
+  const compileFiles = useCallback((): TabFile[] | null => {
+    const files = currentFiles();
+    if (!files) return null;
+    return EDITOR_FILE_KINDS.map((k) => ({ kind: k, path: files[k].path, text: files[k].text }));
+  }, [currentFiles]);
+
+  /** Compile panel: show a message's line, switching tab if needed. */
+  const jumpTo = useCallback(
+    (kind: TabKind, line: number) => {
+      if (kind !== activeRef.current) switchTab(kind);
+      const view = viewRef.current;
+      if (!view) return;
+      // Phones: don't pop the keyboard just to show a line.
+      revealLine(view, line, !coarse);
+    },
+    // switchTab reads refs only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [coarse],
+  );
+
+  /** Compile panel: replace the error/warning marks in both tabs. */
+  const showMarks = useCallback((marks: Record<TabKind, LineMark[]>) => {
+    const view = viewRef.current;
+    const states = statesRef.current;
+    if (!view || !states) return;
+    for (const k of EDITOR_FILE_KINDS) {
+      const effects = [setLineMarks.of(marks[k]), setFocusLine.of(null)];
+      if (k === activeRef.current) view.dispatch({ effects });
+      else states[k] = states[k].update({ effects }).state;
+    }
+  }, []);
+
   const dirty = status.kind === "unsaved" || status.kind === "draft" || status.kind === "error";
   const shownStatus = statusText(status, externalDirty);
   const statusTone = status.kind === "saved" && !externalDirty ? "text-success" : status.kind === "error" ? "text-danger" : "text-muted-foreground";
@@ -523,6 +560,11 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
       />
 
       {coarse && <MobileSymbolBar onInsert={insert} onTab={tab} />}
+
+      {/* Kept mounted in keyboard mode (hidden) so a running compile and its result survive typing on a phone. */}
+      <div className={keyboardMode ? "hidden" : undefined}>
+        <CompilePanel getFiles={compileFiles} top={top} language={language} onJump={jumpTo} onMarks={showMarks} />
+      </div>
 
       {!keyboardMode && (
         <p className="hidden border-t border-border px-3 py-1.5 text-xs text-muted-foreground md:block">
