@@ -60,17 +60,21 @@ export function ChipLabHeader() {
   );
 }
 
+// What each tool does today. Every one runs in the browser, inside a design (Open a saved design or create one).
+// Keep these honest: the compiler, simulator and synthesis take Verilog (SystemVerilog only as far as Icarus
+// Verilog and Yosys read it); VHDL designs can be written and saved but not compiled. Synthesis counts generic
+// Yosys gates; it gives no area or timing figures.
 const TOOLS = [
-  { id: "editor", name: "Editor", text: "Write Verilog, SystemVerilog or VHDL with syntax help and checks." },
-  { id: "compiler", name: "Compiler", text: "Check and elaborate a design, with readable error messages." },
-  { id: "simulator", name: "Simulator", text: "Run testbenches and look at waveforms." },
-  { id: "synthesis", name: "Synthesis", text: "Turn a design into gates and see area and timing estimates." },
+  { id: "editor", name: "Editor", text: "Write Verilog with highlighting and formatting. Errors show on their line, and saves keep a version history." },
+  { id: "compiler", name: "Compiler", text: "Check a design with Icarus Verilog and read each error explained in plain words." },
+  { id: "simulator", name: "Simulator", text: "Run your testbench, see whether it passes, and read the waveforms." },
+  { id: "synthesis", name: "Synthesis", text: "Turn a design into logic gates with Yosys, count them, and see the gate diagram linked to your code." },
 ];
 
 const HDL_OPTIONS = [
   { value: "verilog", label: "Verilog" },
   { value: "systemverilog", label: "SystemVerilog" },
-  { value: "vhdl", label: "VHDL" },
+  { value: "vhdl", label: "VHDL (edit and save only)" },
 ];
 
 const TEMPLATE_OPTIONS = [{ value: "", label: "Empty module" }, ...EXAMPLE_LIST.map((e) => ({ value: e.id, label: `Example: ${e.title}` }))];
@@ -85,7 +89,7 @@ function templateFiles(templateId: string, hdl: Hdl): { files: Record<string, st
   return { files: { [`${top}.${ext}`]: ex.design, [`${top}_tb.${ext}`]: ex.testbench }, top };
 }
 
-/** Chip Lab home: the tools (arriving in later phases) and the user's saved designs. */
+/** Chip Lab home: what the tools do, the user's saved designs and the new-design form. */
 export function ChipLabHome() {
   const { db } = useAuth();
   const chipProfile = useChipLabProfile();
@@ -129,14 +133,18 @@ export function ChipLabHome() {
             Your chip design workspace
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Chip Lab is being built in phases. Your designs are saved privately to your account, with a version history; you choose what to share, if anything.
+            Open a saved design, or{" "}
+            <a href="#new-design" className="text-brand hover:underline" data-testid="tools-new-design">
+              start a new one
+            </a>
+            , and these tools run right in your browser. Your designs are saved privately to your account, with a version history; you choose what to share, if anything.
           </p>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {TOOLS.map((t) => (
               <li key={t.id} className="rounded-xl border border-border bg-card p-4" data-testid={`tool-${t.id}`}>
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="font-semibold">{t.name}</h2>
-                  <Badge>Coming next</Badge>
+                  <Badge variant="success">Ready</Badge>
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">{t.text}</p>
               </li>
@@ -163,13 +171,13 @@ export function ChipLabHome() {
               <p className="text-sm text-muted-foreground">Loading your designs…</p>
             ) : rows.length === 0 ? (
               <p className="rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground" data-testid="designs-empty">
-                No designs yet. Start one on the right.
+                No designs yet. Create your first one with New design.
               </p>
             ) : (
               <DesignList rows={rows} onChanged={() => void load()} />
             )}
           </div>
-          <form onSubmit={create} noValidate className="h-fit space-y-3 rounded-xl border border-border bg-card p-4" data-testid="new-design-form">
+          <form onSubmit={create} noValidate id="new-design" className="h-fit scroll-mt-20 space-y-3 rounded-xl border border-border bg-card p-4" data-testid="new-design-form">
             <h2 className="font-semibold">New design</h2>
             <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} data-testid="new-design-name" />
             <Select label="Language" value={hdl} onChange={(e) => setHdl(e.target.value as Hdl)} options={HDL_OPTIONS} />
