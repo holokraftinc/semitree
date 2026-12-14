@@ -1,0 +1,64 @@
+{
+  "image": "/chip-lab/layouts/four-bit-counter.svg",
+  "detailImage": "/chip-lab/layouts/four-bit-counter-detail.png",
+  "width": 800,
+  "height": 848,
+  "dieWidthUm": 60.0,
+  "dieHeightUm": 60.0,
+  "coreAreaUm2": 1856.78,
+  "logicCells": 25,
+  "fillCells": 405,
+  "tapCells": 24,
+  "flipFlops": 4,
+  "wirelengthUm": 428,
+  "utilization": 0.213,
+  "drcErrors": 0,
+  "lvsErrors": 0,
+  "setupSlackNs": 5.435,
+  "clockPeriodNs": 10.0,
+  "cells": [
+    {
+      "name": "clkdlybuf4s25_1",
+      "count": 6
+    },
+    {
+      "name": "dlygate4sd3_1",
+      "count": 5
+    },
+    {
+      "name": "dfrtp_2",
+      "count": 4
+    },
+    {
+      "name": "clkbuf_16",
+      "count": 3
+    },
+    {
+      "name": "xor2_2",
+      "count": 2
+    },
+    {
+      "name": "a21oi_2",
+      "count": 1
+    },
+    {
+      "name": "and3_2",
+      "count": 1
+    },
+    {
+      "name": "and4_2",
+      "count": 1
+    },
+    {
+      "name": "nor2_2",
+      "count": 1
+    },
+    {
+      "name": "o21ba_2",
+      "count": 1
+    }
+  ],
+  "flow": "LibreLane 3.0.17 (Classic flow)",
+  "pdk": "SkyWater Sky130 PDK, open_pdks 8afc834, sky130_fd_sc_hd",
+  "generatedAt": "2026-12-14"
+}

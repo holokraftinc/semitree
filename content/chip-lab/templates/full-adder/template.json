@@ -1,0 +1,25 @@
+{
+  "id": "full-adder",
+  "order": 4,
+  "title": "Full adder",
+  "difficulty": "beginner",
+  "top": "full_adder",
+  "summary": "Add three bits by joining two half adders: your first design made of other modules.",
+  "objective": "Use hierarchy (one module inside another) and understand the carry chain behind multi-bit adders.",
+  "concepts": [
+    "hierarchy",
+    "module instances",
+    "internal wires",
+    "carry chain"
+  ],
+  "expectedResult": "Simulation verdict PASS: 8 PASS lines covering every combination of a, b and carry_in, and no FAIL lines.",
+  "explanation": [
+    "A full adder adds a, b and a carry_in from the previous column. It is built from two copies (instances) of half_adder named ha1 and ha2, connected by internal wires s1, c1 and c2.",
+    "Instances are how big chips are built: a processor is modules inside modules, many levels deep. Synthesis flattens the hierarchy into one sheet of gates, which you can see on the gate diagram.",
+    "Put four full adders in a row, each carry_out feeding the next carry_in, and you have a 4-bit ripple-carry adder."
+  ],
+  "tryThis": [
+    "Build a 2-bit adder module that uses two full_adder instances.",
+    "Replace the two half adders with direct logic: sum = a ^ b ^ carry_in. Compare the synthesis statistics."
+  ]
+}

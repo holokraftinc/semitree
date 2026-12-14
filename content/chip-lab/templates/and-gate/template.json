@@ -1,0 +1,25 @@
+{
+  "id": "and-gate",
+  "order": 1,
+  "title": "AND gate",
+  "difficulty": "beginner",
+  "top": "and_gate",
+  "summary": "The simplest logic gate: the output is 1 only when both inputs are 1.",
+  "objective": "Describe a logic gate with a continuous assignment, and check a truth table with a testbench.",
+  "concepts": [
+    "module and ports",
+    "assign",
+    "truth table",
+    "testbench"
+  ],
+  "expectedResult": "Simulation verdict PASS: 4 PASS lines, one for each row of the truth table (00, 01, 10, 11), and no FAIL lines. On the waveform, y is 1 only between 30 ns and 40 ns, when a and b are both 1.",
+  "explanation": [
+    "A module is one block of hardware. Its ports (a, b and y) are the wires going in and out.",
+    "`assign y = a & b;` connects y to the AND of a and b all the time: there is no clock and no memory. Synthesis turns it into a single AND gate (on the Sky130 chip, one standard cell from its library).",
+    "The testbench is not hardware. It drives a and b through all four combinations, waits 10 ns each time, and prints PASS or FAIL for every row."
+  ],
+  "tryThis": [
+    "Change `&` to `|` and simulate: which rows now FAIL?",
+    "Add a third input c and make y = a & b & c. Update the testbench to try all eight combinations."
+  ]
+}

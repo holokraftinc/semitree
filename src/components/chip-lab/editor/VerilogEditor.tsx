@@ -625,6 +625,12 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
         setStatus({ kind: "saved" });
         if (message) setNotice({ variant: "info", text: message });
       },
+      loadFiles: (text, message) => {
+        const now = currentFiles();
+        if (!now) return;
+        replaceBoth({ design: { ...now.design, text: text.design }, testbench: { ...now.testbench, text: text.testbench } }, "input.template");
+        if (message) setNotice({ variant: "info", text: message });
+      },
       markSaved: (files) => {
         savedRef.current = files;
         const now = currentFiles();

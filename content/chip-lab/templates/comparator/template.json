@@ -1,0 +1,25 @@
+{
+  "id": "comparator",
+  "order": 8,
+  "title": "Comparator",
+  "difficulty": "intermediate",
+  "top": "comparator4",
+  "summary": "Compare two 4-bit numbers: greater than, equal or less than.",
+  "objective": "Use relational operators on buses, and test every possible input with nested loops.",
+  "concepts": [
+    "relational operators",
+    "unsigned numbers",
+    "exhaustive testing",
+    "nested loops"
+  ],
+  "expectedResult": "Simulation verdict PASS: 4 PASS lines (9 > 3, 7 == 7, 2 < 14, and all 256 input pairs) and no FAIL lines.",
+  "explanation": [
+    "`a > b`, `a == b` and `a < b` each give a single bit. Exactly one of the three is 1 for any pair of inputs.",
+    "With only 16 x 16 = 256 possible input pairs, the testbench can try every one. This is exhaustive testing; for a 32-bit comparator it would take billions of runs, so real teams combine random tests and formal checks.",
+    "Synthesis turns the comparison into a small tree of gates; look at how many it needs compared with the multiplexer."
+  ],
+  "tryThis": [
+    "Make the inputs 8 bits wide and update the loops. How do the synthesis statistics grow?",
+    "Remove a_lt_b and compute it outside the design as ~(a_gt_b | a_eq_b)."
+  ]
+}

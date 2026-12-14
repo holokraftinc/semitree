@@ -1,0 +1,26 @@
+{
+  "id": "register-bank",
+  "order": 10,
+  "title": "Simple register bank",
+  "difficulty": "advanced",
+  "top": "register_bank",
+  "summary": "Four 8-bit registers with one write port and two read ports, like a tiny processor register file.",
+  "objective": "Combine memory (registers), addressing and multiplexers into a small register file.",
+  "concepts": [
+    "register file",
+    "arrays",
+    "write enable",
+    "read ports",
+    "addresses"
+  ],
+  "expectedResult": "Simulation verdict PASS: 7 PASS lines (reads 00 in reset, reads back 11, A5, 3C and FF, two reads at once, and write_en = 0 keeps the value) and no FAIL lines.",
+  "explanation": [
+    "`reg [7:0] regs [0:3]` declares four 8-bit registers. A write stores write_data in the register picked by write_addr, on a clock edge, only when write_en is 1.",
+    "Reading needs no clock: each read port is a 4-to-1 multiplexer choosing one register by its address. Two read ports let a processor fetch both operands of an addition at once.",
+    "Synthesis shows 32 flip-flops (4 registers x 8 bits), the largest design in this set, plus the multiplexers for both read ports and the write-enable logic."
+  ],
+  "tryThis": [
+    "Make register 0 always read as zero, as in RISC-V.",
+    "Add a third read port, and see how the gate count changes."
+  ]
+}

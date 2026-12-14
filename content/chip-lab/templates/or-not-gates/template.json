@@ -1,0 +1,25 @@
+{
+  "id": "or-not-gates",
+  "order": 2,
+  "title": "OR and NOT gates",
+  "difficulty": "beginner",
+  "top": "or_not_gates",
+  "summary": "Two more basic gates side by side: OR (either input) and NOT (the opposite).",
+  "objective": "Write two independent outputs in one module and learn the OR (|) and NOT (~) operators.",
+  "concepts": [
+    "OR",
+    "NOT",
+    "multiple outputs",
+    "bitwise operators"
+  ],
+  "expectedResult": "Simulation verdict PASS: 4 PASS lines, each checking y_or and y_not together, and no FAIL lines. y_not is always the opposite of a; y_or is 0 only when a and b are both 0.",
+  "explanation": [
+    "One module can have several outputs, each with its own logic. Here y_or and y_not are separate little circuits that happen to share the input a.",
+    "`|` is OR and `~` is NOT. They are bitwise: on a 4-bit bus, `~` flips all four bits.",
+    "Look at the synthesis result: NOT is so simple that Yosys may merge it into neighbouring logic, and on a real chip an inverter is the smallest cell there is."
+  ],
+  "tryThis": [
+    "Make a NOR gate: y_or = ~(a | b). Which testbench check fails, and how would you fix the testbench?",
+    "Add an output y_xor = a ^ b and a check for it."
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "multiplexer",
+  "order": 7,
+  "title": "Multiplexer",
+  "difficulty": "beginner",
+  "top": "mux4",
+  "summary": "A 4-to-1 selector switch: a 2-bit select picks which 4-bit input reaches the output.",
+  "objective": "Describe combinational logic with always @(*) and a case statement, without creating memory by accident.",
+  "concepts": [
+    "case",
+    "always @(*)",
+    "buses",
+    "select lines"
+  ],
+  "expectedResult": "Simulation verdict PASS: 8 PASS lines (each select value 0 to 3, tried with two different sets of inputs) and no FAIL lines.",
+  "explanation": [
+    "`always @(*)` re-evaluates whenever any input changes, so it describes combinational logic. Every path through the case gives y a value; if one did not, synthesis would add a latch to remember the old value, a common beginner mistake.",
+    "Multiplexers are everywhere in chips: choosing which register to read, which result an ALU outputs, which data goes on a bus.",
+    "The register bank template reuses this idea: each of its read ports is a multiplexer."
+  ],
+  "tryThis": [
+    "Delete the default line and the 2'd2 line. Synthesize: do you get a latch warning?",
+    "Rewrite it with the ?: operator: assign y = sel[1] ? (sel[0] ? d3 : d2) : (sel[0] ? d1 : d0);"
+  ]
+}

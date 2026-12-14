@@ -1,0 +1,34 @@
+{
+  "tool": "Yosys 0.70 (git sha1 28ba3cb92), YoWASP 0.70.1258",
+  "simulator": "Icarus Verilog s20260301-wasm1",
+  "simulation": {
+    "verdict": "PASS",
+    "passed": 8,
+    "failed": 0
+  },
+  "totalCells": 32,
+  "gates": 32,
+  "flipFlops": 0,
+  "latches": 0,
+  "inputBits": 18,
+  "outputBits": 4,
+  "wires": 34,
+  "byType": [
+    {
+      "label": "NAND",
+      "count": 20
+    },
+    {
+      "label": "AND",
+      "count": 9
+    },
+    {
+      "label": "AND-NOT (A & ~B)",
+      "count": 2
+    },
+    {
+      "label": "NOR",
+      "count": 1
+    }
+  ]
+}
