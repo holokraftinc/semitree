@@ -8,7 +8,7 @@ import { computeStatistics, yosysCellCount } from "./statistics";
 import { NetlistError, parseNetlist } from "./netlist-parser";
 import { parseDiagnostics, stripAnsi } from "./synthesis-diagnostics";
 import { SYNTHESIS_LIMITS } from "./synthesis-limits";
-import { buildScript, displayScript, NETLIST_FILE, STAT_FILE, STEP_MARKER, validateSynthesisRequest } from "./yosys-flow";
+import { buildScript, displayScript, NETLIST_FILE, PRE_ABC_FILE, PRE_OPT_FILE, STAT_FILE, STEP_MARKER, validateSynthesisRequest } from "./yosys-flow";
 import { YOSYS_LABEL, type SynthesisRequest, type SynthesisResult, type SynthStage, type SynthStep } from "./synthesis-types";
 
 export type Tree = { [name: string]: Tree | string | Uint8Array };
@@ -63,7 +63,7 @@ export interface RunFlowOptions {
 export async function runFlow(runYosys: RunYosys, req: SynthesisRequest, opts: RunFlowOptions = {}): Promise<SynthesisResult> {
   const started = Date.now();
   const script = displayScript(req);
-  const base: Omit<SynthesisResult, "outcome" | "stage"> = { exitCode: null, log: "", logTruncated: false, diagnostics: [], netlistJson: null, statistics: null, script, durationMs: 0, loadMs: 0, assetSource: null, tool: YOSYS_LABEL };
+  const base: Omit<SynthesisResult, "outcome" | "stage"> = { exitCode: null, log: "", logTruncated: false, diagnostics: [], netlistJson: null, preAbcNetlistJson: null, preOptNetlistJson: null, statistics: null, script, durationMs: 0, loadMs: 0, assetSource: null, tool: YOSYS_LABEL };
   const refused = validateSynthesisRequest(req);
   if (refused) return { ...base, outcome: "rejected", stage: "validate", message: refused };
 
@@ -137,7 +137,12 @@ export async function runFlow(runYosys: RunYosys, req: SynthesisRequest, opts: R
   try {
     const parsed = parseNetlist(netlistJson, req.top);
     const statistics = computeStatistics(parsed, yosysCellCount(outFiles ? textOf(outFiles[STAT_FILE]) : null, parsed.top));
-    return { ...common, outcome: "success", stage: "report", netlistJson, statistics };
+    // Only for tracing gates back to source lines in the diagram; left out (tracing off) when too large.
+    const snapshot = (name: string) => {
+      const t = outFiles ? textOf(outFiles[name]) : null;
+      return t && t.length <= SYNTHESIS_LIMITS.maxNetlistChars ? t : null;
+    };
+    return { ...common, outcome: "success", stage: "report", netlistJson, preAbcNetlistJson: snapshot(PRE_ABC_FILE), preOptNetlistJson: snapshot(PRE_OPT_FILE), statistics };
   } catch (e) {
     return { ...common, outcome: "failed", stage: "report", message: e instanceof NetlistError ? e.message : "The netlist couldn't be read." };
   }

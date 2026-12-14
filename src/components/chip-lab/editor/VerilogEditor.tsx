@@ -56,6 +56,7 @@ import { CompilePanel } from "@/features/chip-lab/compiler/CompilePanel";
 import { SynthesisPanel } from "@/features/chip-lab/synthesis/SynthesisPanel";
 import type { TabFile, TabKind } from "@/features/chip-lab/compiler/compile-files";
 import { compilerDiagnostics, revealLine, setFocusLine, setLineMarks, type LineMark } from "@/features/chip-lab/compiler/editor-diagnostics";
+import { crossProbe, scrollToLine, setMappedLines, setProbeLines, type EditorProbe } from "@/features/chip-lab/diagram/editor-crossprobe";
 
 export interface VerilogEditorProps {
   /** IndexedDB key for this user's draft of this design (draftKey(userId, designId)). */
@@ -96,6 +97,7 @@ function baseExtensions(lang: EditorLanguage, narrow: boolean, extra: Extension)
     chipLabLanguage(lang),
     chipLabEditorTheme,
     compilerDiagnostics,
+    crossProbe,
     narrow ? EditorView.lineWrapping : [],
     EditorView.contentAttributes.of({ autocapitalize: "off", autocorrect: "off", spellcheck: "false", "aria-label": "Verilog source" }),
     extra,
@@ -132,6 +134,8 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
   const saverRef = useRef<DraftSaver | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const saveRef = useRef<() => void>(() => {});
+  /** Gate diagram: called with a Design-tab line when the learner clicks a line or moves to another line. */
+  const probeListenerRef = useRef<((line: number) => void) | null>(null);
 
   const [active, setActive] = useState<EditorFileKind>("design");
   const [status, setStatus] = useState<SaveStatus>({ kind: "loading" });
@@ -192,6 +196,20 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
         if (u.docChanged) afterEditRef.current();
         if (u.docChanged || u.transactions.length) setHistory({ undo: undoDepth(u.state), redo: redoDepth(u.state) });
         if (u.focusChanged) setFocused(u.view.hasFocus);
+        // Keyboard moves to another line (pointer clicks are handled below, so a click on the same line counts too).
+        if (u.selectionSet && activeRef.current === "design" && probeListenerRef.current && u.transactions.some((t) => t.isUserEvent("select") && !t.isUserEvent("select.pointer"))) {
+          const before = u.startState.doc.lineAt(u.startState.selection.main.head).number;
+          const after = u.state.doc.lineAt(u.state.selection.main.head).number;
+          if (before !== after) probeListenerRef.current(after);
+        }
+      }),
+      EditorView.domEventHandlers({
+        click: (e, view) => {
+          if (activeRef.current !== "design" || !probeListenerRef.current) return false;
+          const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
+          if (pos !== null) probeListenerRef.current(view.state.doc.lineAt(pos).number);
+          return false;
+        },
       }),
       keymap.of([
         {
@@ -458,6 +476,38 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
     }
   }, []);
 
+  /** Gate diagram: highlight lines of the Design tab, mark lines that have gates, report clicked lines. */
+  const probe = useMemo<EditorProbe>(
+    () => ({
+      show: (p, reveal) => {
+        const view = viewRef.current;
+        const states = statesRef.current;
+        if (!view || !states) return;
+        if (reveal && activeRef.current !== "design") switchTab("design");
+        const effects = [setProbeLines.of(p)];
+        if (activeRef.current === "design") {
+          view.dispatch({ effects });
+          if (reveal && p?.lines.length) scrollToLine(view, p.lines[0]);
+        } else states.design = states.design.update({ effects }).state;
+      },
+      mark: (lines) => {
+        const view = viewRef.current;
+        const states = statesRef.current;
+        if (!view || !states) return;
+        const effects = [setMappedLines.of(lines)];
+        if (activeRef.current === "design") view.dispatch({ effects });
+        else states.design = states.design.update({ effects }).state;
+      },
+      listen: (cb) => {
+        probeListenerRef.current = cb;
+      },
+      designText: () => currentFiles()?.design.text ?? null,
+    }),
+    // switchTab and currentFiles read refs only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
   const dirty = status.kind === "unsaved" || status.kind === "draft" || status.kind === "error";
   const shownStatus = statusText(status, externalDirty);
   const statusTone = status.kind === "saved" && !externalDirty ? "text-success" : status.kind === "error" ? "text-danger" : "text-muted-foreground";
@@ -566,7 +616,7 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
       <div className={keyboardMode ? "hidden" : undefined}>
         <CompilePanel getFiles={compileFiles} top={top} language={language} onJump={jumpTo} onMarks={showMarks} />
         {/* Synthesis (Yosys) is separate from compiling and from simulation: it reads the Design tab only. */}
-        <SynthesisPanel getFiles={compileFiles} top={top} language={language} onJump={jumpTo} />
+        <SynthesisPanel getFiles={compileFiles} top={top} language={language} onJump={jumpTo} probe={probe} />
       </div>
 
       {!keyboardMode && (

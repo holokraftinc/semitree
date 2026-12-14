@@ -11,6 +11,7 @@
  * library) cells, and not fabricated-silicon counts.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
 import type { TabFile, TabKind } from "../compiler/compile-files";
@@ -21,6 +22,7 @@ import { countDiagnostics } from "./synthesis-diagnostics";
 import { explainSynth } from "./synthesis-explainer";
 import { buildSynthesisRequest } from "./synthesis-files";
 import { flowSteps } from "./yosys-flow";
+import type { EditorProbe } from "../diagram/editor-crossprobe";
 import { YOSYS_LABEL, YOSYS_NAME, type CellClass, type SynthDiagnostic, type SynthesisResult, type SynthStep } from "./synthesis-types";
 
 export interface SynthesisPanelProps {
@@ -30,7 +32,19 @@ export interface SynthesisPanelProps {
   onJump: (kind: TabKind, line: number) => void;
   /** For tests: a service to use instead of the lazily created one. */
   service?: YosysService;
+  /** Editor hooks for source <-> gate cross-probing in the gate diagram. */
+  probe?: EditorProbe;
 }
+
+/** The gate diagram (and the worker with ELK it creates) loads only when the learner opens it. */
+const GateDiagram = dynamic(() => import("../diagram/GateDiagram"), {
+  ssr: false,
+  loading: () => (
+    <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground" data-testid="gd-loading-module">
+      Loading the diagram…
+    </p>
+  ),
+});
 
 const STEP_TEXT: Record<SynthStep, string> = {
   loading: "Loading Yosys…",
@@ -68,9 +82,13 @@ interface Shown {
   result: SynthesisResult;
   tabs: Record<string, TabKind>;
   top: string;
+  /** The Design tab's text as synthesized, and the file name Yosys saw it as (for the diagram's source links). */
+  designText: string;
+  designFile: string;
 }
 
-export function SynthesisPanel({ getFiles, top, language, onJump, service }: SynthesisPanelProps) {
+export function SynthesisPanel({ getFiles, top, language, onJump, service, probe }: SynthesisPanelProps) {
+  const [diagramOpen, setDiagramOpen] = useState(false);
   const [phase, setPhase] = useState<SynthPhase>({ step: "idle" });
   const [shown, setShown] = useState<Shown | null>(null);
   const [chosenTop, setChosenTop] = useState<string>("");
@@ -94,6 +112,8 @@ export function SynthesisPanel({ getFiles, top, language, onJump, service }: Syn
     const files = getFiles();
     if (!files || running) return;
     const built = buildSynthesisRequest(files, topModule, language === "systemverilog");
+    const designText = files.filter((f) => f.kind === "design").map((f) => f.text).join("\n");
+    const designFile = built.request.files[0]?.name ?? "";
     setModules(built.modules);
     setView("none");
     setPhase({ step: "loading" });
@@ -108,6 +128,8 @@ export function SynthesisPanel({ getFiles, top, language, onJump, service }: Syn
           result: { outcome: "crashed", stage: "load", exitCode: null, log: "", logTruncated: false, diagnostics: [], netlistJson: null, statistics: null, script: "", message: "Couldn't load synthesis. Check your connection and try again.", durationMs: 0, loadMs: 0, assetSource: null, tool: YOSYS_LABEL },
           tabs: built.tabs,
           top: built.request.top,
+          designText,
+          designFile,
         });
         return;
       }
@@ -115,7 +137,7 @@ export function SynthesisPanel({ getFiles, top, language, onJump, service }: Syn
     }
     const result = await svc.synthesize(built.request, { onPhase: setPhase });
     setPhase({ step: "idle" });
-    setShown({ result, tabs: built.tabs, top: built.request.top });
+    setShown({ result, tabs: built.tabs, top: built.request.top, designText, designFile });
     if (result.outcome === "failed" && result.diagnostics.length === 0) setView("log");
   }, [getFiles, running, topModule, language]);
 
@@ -320,6 +342,38 @@ export function SynthesisPanel({ getFiles, top, language, onJump, service }: Syn
               licence and source
             </a>
           </p>
+        </div>
+      )}
+
+      {/* Phase 6: the gate diagram, drawn from this netlist. Another view of the result, never the only one. */}
+      {r && !running && r.outcome === "success" && r.netlistJson && s && (
+        <div data-testid="gd-toggle-bar">
+          {!diagramOpen ? (
+            <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2">
+              <Button size="sm" variant="outline" onClick={() => setDiagramOpen(true)} data-testid="gd-open">
+                Show gate diagram
+              </Button>
+              <span className="text-xs text-muted-foreground">See the netlist as gates and flip-flops, and link them to your code.</span>
+            </div>
+          ) : (
+            <>
+              <GateDiagram
+                netlistJson={r.netlistJson}
+                preAbcNetlistJson={r.preAbcNetlistJson ?? null}
+                preOptNetlistJson={r.preOptNetlistJson ?? null}
+                top={shown!.top}
+                designFile={shown!.designFile}
+                synthesizedText={shown!.designText}
+                statistics={s}
+                probe={probe}
+              />
+              <div className="border-t border-border px-3 py-1.5">
+                <button type="button" className="text-xs text-muted-foreground underline underline-offset-2" onClick={() => setDiagramOpen(false)} data-testid="gd-close">
+                  Hide gate diagram
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
     </section>

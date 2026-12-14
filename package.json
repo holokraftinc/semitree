@@ -32,6 +32,7 @@
     "chip-lab:build-compiler": "bash scripts/chip-lab/iverilog-wasm/build.sh",
     "chip-lab:copy-yosys": "node scripts/chip-lab/copy-yosys-assets.mjs",
     "e2e:chip-lab-synthesis": "node scripts/e2e/chip-lab-synthesis.e2e.cjs",
+    "e2e:chip-lab-diagram": "node scripts/e2e/chip-lab-diagram.e2e.cjs",
     "build:accounts-e2e": "node scripts/copy-three-decoders.mjs && node scripts/chip-lab/copy-yosys-assets.mjs && NEXT_PUBLIC_CHIP_LAB_ENABLED=true NEXT_PUBLIC_ACCOUNTS_ENABLED=true NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54398 NEXT_PUBLIC_SUPABASE_ANON_KEY=e2e-anon-key NEXT_PUBLIC_LAB_ENABLED=true next build"
   },
   "dependencies": {
@@ -47,6 +48,7 @@
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.0",
     "@yowasp/yosys": "0.70.1258",
+    "elkjs": "0.12.2",
     "next": "15.5.24",
     "react": "19.0.0",
     "react-dom": "19.0.0",

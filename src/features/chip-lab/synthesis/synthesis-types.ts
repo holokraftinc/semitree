@@ -135,6 +135,13 @@ export interface SynthesisResult {
   diagnostics: SynthDiagnostic[];
   /** The netlist JSON exactly as Yosys wrote it (write_json), when synthesis succeeded and it fits the limit. */
   netlistJson: string | null;
+  /**
+   * The netlist just before ABC (yosys-flow.ts PRE_ABC_FILE), when synthesis succeeded and it fits the limit. Used
+   * only by the gate diagram to trace gates back to source lines; never shown as the result.
+   */
+  preAbcNetlistJson?: string | null;
+  /** The netlist after the design check, before optimisation (yosys-flow.ts PRE_OPT_FILE). Diagram only, like preAbcNetlistJson. */
+  preOptNetlistJson?: string | null;
   statistics: SynthesisStatistics | null;
   /** The Yosys script that was run, for the "show script" view. */
   script: string;
