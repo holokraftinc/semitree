@@ -459,7 +459,8 @@ Test runs on 2026-12-14:
 - `npm run db:test`: 384/384 checks passed.
 - `npm test`: 929 passed.
 - `npm run typecheck`: passed.
-- Browser suites against the policy build:
+- Browser suites against the policy build (a build with accounts and Chip Lab on, using the mock Supabase): all
+  passed.
 
   | Suite | Result |
   |---|---|
@@ -468,8 +469,21 @@ Test runs on 2026-12-14:
   | `e2e:chip-lab-editor` | 24/24 |
   | `e2e:chip-lab-compiler` | 14/14 |
   | `e2e:chip-lab-simulator` | 19/19 |
-  | `e2e:chip-lab-synthesis` | see the PR description |
-  | other suites (diagram, projects, templates, branding, accounts, library, 3D chip lab) | see the PR description |
+  | `e2e:chip-lab-synthesis` | 16/16 |
+  | `e2e:chip-lab-diagram` | 15/15 |
+  | `e2e:chip-lab-projects` | 26/26 |
+  | `e2e:chip-lab-templates` | 22/22 (all 10 templates) |
+  | `e2e:chip-lab-branding` | 7/7 |
+  | `e2e:accounts` | 38/38 |
+  | `e2e:library` | 17/17 |
+
+  The first run found two places where the policy was too tight. Both were fixed, and the suites re-run green:
+  - the synthesis test reads a download back through a `blob:` URL;
+  - avatars come from the Supabase origin, which is plain `http` in the test.
+
+  The 3D Inside-a-Chip suite (`e2e:chip`, 23/23) passed on a production-style build (`npm run build` with the 3D lab
+  on), which also showed that `postbuild` applies the policy and the scan, and that `/.well-known/security.txt` is
+  published.
 
 ## 14. Remaining risks
 
