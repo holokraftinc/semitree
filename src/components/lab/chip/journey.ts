@@ -132,21 +132,3 @@ export function journeyFor(modelId: string, levelId?: string | null): { level: J
   return { level, architecture: arch ?? "finfet" };
 }
 
-/** A link that opens the explorer on a model, optionally focused on one of its parts. */
-/**
- * Home of the explorer: the Inside a Chip lab. The original /lab/chip/ route
- * still opens the same explorer, so old links, saves and shares keep working.
- */
-export const INSIDE_A_CHIP_PATH = "/labs/inside-a-chip/";
-
-export function chipHref(t: { modelId: string; levelId?: string | null; componentId?: string | null }): string {
-  const j = journeyFor(t.modelId, t.levelId);
-  const q = new URLSearchParams();
-  if (j) {
-    q.set("level", j.level.id);
-    if (j.level.modelId === "architecture") q.set("model", j.architecture);
-  }
-  if (t.componentId) q.set("component", t.componentId);
-  const s = q.toString();
-  return s ? `${INSIDE_A_CHIP_PATH}?${s}` : INSIDE_A_CHIP_PATH;
-}

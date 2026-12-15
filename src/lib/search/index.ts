@@ -25,7 +25,6 @@ import { COMPANY_TYPE_LABELS, SITE_KIND_LABELS } from "@/lib/industry/types";
 import { SUPPLY_STAGES, SEGMENTS } from "@/lib/knowledge/supply-chain";
 import {
   INDIA_STATES,
-  INDIA_PROJECTS,
   INDIA_INVESTMENTS,
   indiaFacilities,
   getState,
@@ -34,7 +33,6 @@ import { publishedArticles } from "@/lib/content/articles";
 import { CONTENT_TYPE_LABELS } from "@/lib/content/types";
 import { PROBLEMS, OPPORTUNITY_CATEGORY_BY_KEY } from "@/lib/opportunities/opportunities";
 import { SUPPLIER_CATEGORIES } from "@/lib/industry/relationships";
-import { PROJECTS } from "@/lib/projects/projects";
 
 export { TYPE_META, typeLabel, categoryFor, whyRelevant, search };
 export type { SearchDoc, SearchResult, SearchType, MatchReason } from "./types";
@@ -123,27 +121,8 @@ const SEARCH_SOURCES: SearchSource[] = [
         keywords: `India state ${s.overview}`,
       })),
   },
-  // ---- Projects (research projects + announced India facility projects) ----
-  {
-    load: () => [
-      ...PROJECTS.map((p) => ({
-        id: `project:${p.slug}`,
-        type: "project" as const,
-        title: p.title,
-        description: p.tagline,
-        href: `/projects/${p.slug}`,
-        keywords: `${p.objective} research project`,
-      })),
-      ...INDIA_PROJECTS.map((p) => ({
-        id: `india-project:${p.slug}`,
-        type: "project" as const,
-        title: p.name,
-        description: p.summary,
-        href: `/india/states/${p.stateSlug}`,
-        keywords: `${getState(p.stateSlug)?.name ?? ""} ${p.city} ${p.kind} project facility`,
-      })),
-    ],
-  },
+  // ---- Projects: Semitree's research projects were removed on 2026-12-15 with the Projects section, and the
+  // announced India facility projects linked to the retired /india pages, so nothing is indexed as a project. ----
   // ---- Investments ----
   {
     load: () =>

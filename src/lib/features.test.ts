@@ -32,14 +32,18 @@ describe("feature flags", () => {
     expect(f.isHiddenHref("/newsletter")).toBe(true);
   });
 
-  it("hides the 3D lab unless its flag is on", async () => {
-    const off = await load({ NEXT_PUBLIC_LAB_ENABLED: "" });
-    expect(off.LAB_ENABLED).toBe(false);
-    expect(off.isHiddenHref("/lab")).toBe(true);
-    expect(off.isHiddenHref("/lab/engine")).toBe(true);
-    expect(off.isHiddenHref("/laboratory")).toBe(false);
-    const on = await load({ NEXT_PUBLIC_LAB_ENABLED: "true" });
-    expect(on.isHiddenHref("/lab/engine")).toBe(false);
+  it("always hides the removed 3D Labs and Projects sections, whatever the old lab flag says", async () => {
+    const f = await load({ NEXT_PUBLIC_LAB_ENABLED: "true", NEXT_PUBLIC_CHIP_LAB_ENABLED: "true", NEXT_PUBLIC_ACCOUNTS_ENABLED: "true", NEXT_PUBLIC_SUPABASE_URL: "http://x", NEXT_PUBLIC_SUPABASE_ANON_KEY: "k" });
+    expect("LAB_ENABLED" in f).toBe(false);
+    for (const href of ["/lab", "/lab/", "/lab/engine", "/lab/packaging/?model=x", "/labs", "/labs/inside-a-chip/", "/labs/manufacturing/photolithography/", "/projects", "/projects/", "/projects#beginner", "/projects/build/half-adder/", "/projects/industry", "/projects/india-semiconductor-map", "/dashboard/projects/", "/dashboard/explorations/", "/dashboard/library/"]) {
+      expect(f.isLabsOrProjectsHref(href), href).toBe(true);
+      expect(f.isHiddenHref(href), href).toBe(true);
+    }
+    // Chip Lab, its saved designs and the rest of the dashboard are not affected.
+    for (const href of ["/chip-lab", "/chip-lab/design/", "/chip-lab/shared/", "/laboratory", "/projectsx", "/dashboard/", "/dashboard/notes/", "/dashboard/quizzes/", "/manufacturing", "/semiconductors/packaging", "/quizzes/fab-photolithography/"]) {
+      expect(f.isLabsOrProjectsHref(href), href).toBe(false);
+      expect(f.isHiddenHref(href), href).toBe(false);
+    }
   });
 
   it("always hides the retired Explore India and Industry sections", async () => {
@@ -48,7 +52,7 @@ describe("feature flags", () => {
       expect(f.isRetiredHref(href)).toBe(true);
       expect(f.isHiddenHref(href)).toBe(true);
     }
-    for (const href of ["/opportunities", "/opportunities/careers", "/projects/industry", "/projects/india-semiconductor-map", "/semiconductors/ecosystem", "/semiconductors/testing", "/supply-chain", "/indiana", "/semiconductors/learn/india-semiconductor-mission"]) {
+    for (const href of ["/opportunities", "/opportunities/careers", "/semiconductors/ecosystem", "/semiconductors/testing", "/supply-chain", "/indiana", "/semiconductors/learn/india-semiconductor-mission"]) {
       expect(f.isHiddenHref(href)).toBe(false);
     }
   });

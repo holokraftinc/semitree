@@ -1,6 +1,7 @@
 /**
  * Career roles in the semiconductor industry, connected to what Semitree
- * teaches (Phase 1, 2026-12-05; extended in Phase 11, 2026-12-06).
+ * teaches (Phase 1, 2026-12-05; extended in Phase 11, 2026-12-06). The 3D lab
+ * and hands-on project links were removed with those sections on 2026-12-15.
  *
  * These are general descriptions of common roles, written for students. They
  * are not job listings: Semitree does not list vacancies or salaries, and
@@ -24,10 +25,6 @@ export interface CareerRole {
   paths: string[];
   /** An ordered learning path: lesson refs (resolved by resolveLesson). */
   learning: string[];
-  /** Labs that show the work (the first is the main one). */
-  labs: { label: string; href: string }[];
-  /** Recommended educational projects (ids in src/content/projects). */
-  projects: string[];
   /** Industry segments in the India explorer where this work happens (ids of src/lib/india/explorer SEGMENTS). */
   segments: ("fab" | "atmp" | "osat" | "design" | "equipment" | "materials" | "research" | "startup")[];
 }
@@ -44,8 +41,6 @@ export const CAREER_ROLES: CareerRole[] = [
     background: "B.E./B.Tech in electronics, electrical or computer engineering",
     paths: ["vlsi-design", "chip-architecture"],
     learning: ["learn:digital-electronics", "learn:combinational-circuits", "learn:sequential-circuits", "semi:rtl", "learn:verilog-introduction", "semi:synthesis"],
-    labs: [{ label: "Logic Gate Lab", href: "/labs/logic-gates/" }, { label: "Circuit builder", href: "/labs/circuit-builder/" }, { label: "CPU architecture explorer", href: "/labs/cpu/" }],
-    projects: ["half-adder", "full-adder", "simple-counter", "rtl-module"],
     segments: ["design", "startup"],
   },
   {
@@ -59,8 +54,6 @@ export const CAREER_ROLES: CareerRole[] = [
     background: "B.E./B.Tech in electronics or computer engineering",
     paths: ["vlsi-design"],
     learning: ["learn:digital-electronics", "learn:sequential-circuits", "semi:rtl", "semi:verification", "semi:signoff"],
-    labs: [{ label: "Circuit builder", href: "/labs/circuit-builder/" }, { label: "Logic Gate Lab", href: "/labs/logic-gates/" }],
-    projects: ["fsm", "alu-4bit", "rtl-module"],
     segments: ["design"],
   },
   {
@@ -74,8 +67,6 @@ export const CAREER_ROLES: CareerRole[] = [
     background: "B.E./B.Tech or M.Tech in electronics or VLSI",
     paths: ["vlsi-design", "chip-architecture"],
     learning: ["semi:synthesis", "semi:place-and-route", "semi:physical-design", "semi:signoff", "semi:tapeout"],
-    labs: [{ label: "Inside a Chip", href: "/labs/inside-a-chip/" }, { label: "CPU architecture explorer", href: "/labs/cpu/" }],
-    projects: ["take-a-chip-apart", "cache-architecture"],
     segments: ["design"],
   },
   {
@@ -89,8 +80,6 @@ export const CAREER_ROLES: CareerRole[] = [
     background: "B.E./B.Tech or M.Tech in electronics or VLSI",
     paths: ["vlsi-design", "testing"],
     learning: ["learn:sequential-circuits", "semi:introduction-to-semiconductor-testing", "semi:test-methods", "semi:wafer-test", "semi:test-yield-reliability"],
-    labs: [{ label: "Wafer explorer", href: "/labs/manufacturing/wafer/" }, { label: "Circuit builder", href: "/labs/circuit-builder/" }],
-    projects: ["register", "chips-per-wafer"],
     segments: ["design", "osat"],
   },
   {
@@ -104,8 +93,6 @@ export const CAREER_ROLES: CareerRole[] = [
     background: "B.E./B.Tech or M.Tech in chemical, materials, electrical engineering, or an M.Sc. in physics or chemistry",
     paths: ["manufacturing", "materials"],
     learning: ["semi:silicon", "semi:wafer", "semi:oxidation", "semi:photoresist", "semi:lithography", "semi:etching", "semi:metrology"],
-    labs: [{ label: "Wafer Manufacturing Lab", href: "/labs/manufacturing/" }, { label: "Manufacturing process explorer", href: "/labs/manufacturing/process/" }, { label: "Wafer cross-section", href: "/labs/manufacturing/cross-section/" }],
-    projects: ["manufacturing-flow", "chips-per-wafer"],
     segments: ["fab", "materials", "research"],
   },
   {
@@ -119,8 +106,6 @@ export const CAREER_ROLES: CareerRole[] = [
     background: "Diploma or B.E./B.Tech in mechanical, electrical or electronics engineering",
     paths: ["manufacturing"],
     learning: ["equipment:lithography", "equipment:deposition", "equipment:etching", "equipment:metrology", "equipment:inspection"],
-    labs: [{ label: "Manufacturing process explorer", href: "/labs/manufacturing/process/" }, { label: "Wafer Manufacturing Lab", href: "/labs/manufacturing/" }],
-    projects: ["manufacturing-flow"],
     segments: ["equipment", "fab"],
   },
   {
@@ -134,8 +119,6 @@ export const CAREER_ROLES: CareerRole[] = [
     background: "M.Tech, M.Sc. or PhD in electronics, physics or materials",
     paths: ["transistors", "fundamentals"],
     learning: ["semi:mosfet", "learn:transistor-as-a-switch", "learn:finfet", "learn:gate-all-around", "semi:cmos"],
-    labs: [{ label: "Transistor Lab", href: "/labs/transistor/" }, { label: "Transistor simulator", href: "/labs/transistor-simulator/" }, { label: "Inside a Chip", href: "/labs/inside-a-chip/" }],
-    projects: ["transistor-switch", "finfet-vs-gaa"],
     segments: ["research", "fab"],
   },
   {
@@ -149,8 +132,6 @@ export const CAREER_ROLES: CareerRole[] = [
     background: "Diploma or B.E./B.Tech in mechanical, electronics, materials or production engineering",
     paths: ["packaging"],
     learning: ["semi:what-is-packaging", "semi:wire-bonding", "semi:flip-chip", "semi:wafer-level-packaging", "semi:chiplets", "semi:advanced-packaging"],
-    labs: [{ label: "Chip Packaging Lab", href: "/lab/packaging/" }],
-    projects: ["open-a-package", "take-a-chip-apart"],
     segments: ["atmp", "osat"],
   },
   {
@@ -164,8 +145,6 @@ export const CAREER_ROLES: CareerRole[] = [
     background: "Diploma or B.E./B.Tech in electronics or electrical engineering",
     paths: ["testing"],
     learning: ["semi:introduction-to-semiconductor-testing", "semi:test-equipment", "semi:test-methods", "semi:wafer-test", "semi:final-test"],
-    labs: [{ label: "Wafer explorer", href: "/labs/manufacturing/wafer/" }],
-    projects: ["chips-per-wafer"],
     segments: ["osat", "atmp"],
   },
   {
@@ -179,8 +158,6 @@ export const CAREER_ROLES: CareerRole[] = [
     background: "Any degree with an interest in operations: B.E./B.Tech, MBA or supply chain management",
     paths: ["supply-chain", "india"],
     learning: ["learn:semiconductor-value-chain", "learn:chip-business-models", "learn:india-fabs-and-materials", "learn:india-atmp-osat"],
-    labs: [{ label: "Wafer Manufacturing Lab", href: "/labs/manufacturing/" }, { label: "Chip Packaging Lab", href: "/lab/packaging/" }],
-    projects: ["manufacturing-flow", "chips-per-wafer"],
     segments: ["materials", "equipment", "fab", "osat", "atmp"],
   },
 ];

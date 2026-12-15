@@ -1,5 +1,8 @@
 /**
- * The fourteen manufacturing lessons of the Phase 5 brief (/labs/manufacturing/<id>).
+ * The fourteen manufacturing lessons of the Phase 5 brief. Their pages
+ * (/labs/manufacturing/<id>) were removed with the 3D Labs on 2026-12-15 and
+ * forward to /manufacturing/<step>/; their module-end quizzes stay, at
+ * /quizzes/fab-<id>/.
  *
  * Each lesson is a window on the existing example flow in src/lib/lab/fab/flow.ts:
  * it names the flow steps it covers, so the 3D model, before/after views,
@@ -298,13 +301,3 @@ export const FAB_MODULES: FabModule[] = [
 ];
 
 export const fabModule = (id: string) => FAB_MODULES.find((m) => m.id === id);
-export const fabModuleHref = (id: string) => `/labs/manufacturing/${id}/`;
-
-/** Photolithography lab: things to inspect, each with the flow step and 3D part that shows it. */
-export const LITHO_TARGETS = [
-  { id: "wafer", label: "Wafer", step: "coat", component: "p-substrate", text: "The silicon wafer with its oxide layer, ready to be patterned." },
-  { id: "photoresist", label: "Photoresist", step: "coat", component: "photoresist", text: "A light-sensitive film about a micrometre thick, spun on evenly across the wafer." },
-  { id: "mask", label: "Mask / reticle", step: "align", component: "photomask", text: "The reticle carries the pattern in chrome on quartz. It is aligned to the patterns already on the wafer." },
-  { id: "exposure", label: "Exposure", step: "expose", component: "exposed-resist", text: "Light passes through the clear areas of the mask and changes the resist below them." },
-  { id: "pattern", label: "Developed pattern", step: "develop", component: "photoresist", text: "The developer washes away the exposed resist, leaving the mask pattern as openings in the film." },
-] as const;

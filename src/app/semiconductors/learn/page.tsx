@@ -5,13 +5,12 @@ import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { Card } from "@/components/ui/Card";
 import { LEARNING_PATHS, lessonsOfPath } from "@/lib/knowledge/semi-lessons";
 import { pageMeta } from "@/lib/seo";
-import { LAB_ENABLED } from "@/lib/features";
 import { CATEGORIES, categoryCounts, categoryHref, GLOSSARY, QUIZZES } from "@/lib/learn/curriculum";
 
 export const metadata: Metadata = pageMeta({
   title: "Semiconductor Learning Paths – Learn Chips from Zero",
   description:
-    "Semiconductor learning in eleven categories, from fundamentals and materials to manufacturing, chip design, packaging and AI chips, with lessons that open interactive 3D labs.",
+    "Semiconductor learning in eleven categories, from fundamentals and materials to manufacturing, chip design, packaging and AI chips, with lessons at three levels and a quiz for every topic.",
   path: "/semiconductors/learn",
 });
 
@@ -28,8 +27,8 @@ export default function SemiconductorLearnPage() {
         />
         <h1 className="text-3xl font-bold tracking-tight">Learn semiconductors</h1>
         <p className="max-w-2xl text-muted-foreground">
-          Eleven categories, each with learning paths, modules, lessons, lab activities and a quiz. Lessons explain each idea at beginner, intermediate and
-          advanced level and open the matching 3D lab at the right model, part or process step.
+          Eleven categories, each with learning paths, modules, lessons and a quiz. Lessons explain each idea at beginner, intermediate and
+          advanced level.
         </p>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           <Link href="/semiconductors/glossary/" className="font-medium text-brand hover:underline">
@@ -38,11 +37,6 @@ export default function SemiconductorLearnPage() {
           <Link href="/quizzes/" className="font-medium text-brand hover:underline">
             Quizzes · {QUIZZES.length} →
           </Link>
-          {LAB_ENABLED && (
-            <Link href="/labs/" className="font-medium text-brand hover:underline">
-              3D lab →
-            </Link>
-          )}
         </p>
       </div>
 
@@ -63,7 +57,7 @@ export default function SemiconductorLearnPage() {
                     </div>
                     <p className="mt-2 text-sm text-muted-foreground">{c.summary}</p>
                     <p className="mt-2 text-xs text-muted-foreground">
-                      {n.modules} modules · {n.lessons} lessons · {n.activities + n.quizzes} activities and quizzes
+                      {n.modules} modules · {n.lessons} lessons · {n.quizzes} {n.quizzes === 1 ? "quiz" : "quizzes"}
                     </p>
                   </Card>
                 </Link>

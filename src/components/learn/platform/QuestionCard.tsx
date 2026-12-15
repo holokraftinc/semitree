@@ -1,12 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { cn } from "@/lib/utils/cn";
 import { KIND_LABEL, grade, logicOutput, logicTrace, orderScore, shuffled, type CalculationQuestion, type LogicQuestion, type MatchQuestion, type Question, type Response } from "@/lib/learn/quiz";
-import { LABS, labHref } from "@/lib/learn/labLaunch";
-import { LAB_ENABLED } from "@/lib/features";
 import { FlowRunner, defaultValues, stepIndex } from "@/lib/lab/fab/flow";
 import type { RenderMaterial } from "@/lib/lab/fab/process";
 import { CrossSectionView, MATERIAL_LABEL, presentMaterials, sectionRange } from "@/components/lab/manufacturing/CrossSection";
@@ -40,7 +37,6 @@ export function QuestionCard({
   sources,
   onAnswered,
   allowRetry = false,
-  from,
 }: {
   q: Question;
   index: number;
@@ -50,8 +46,6 @@ export function QuestionCard({
   onAnswered?(a: Answered): void;
   /** Inline checks can be retried; quiz questions are answered once. */
   allowRetry?: boolean;
-  /** Lesson slug, for "open in the lab" links. */
-  from?: string;
 }) {
   const [result, setResult] = useState<Answered | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -121,11 +115,6 @@ export function QuestionCard({
           <p className="mt-1 text-muted-foreground">{q.explanation}</p>
           {q.source && sources?.[q.source] && <p className="mt-1 text-xs text-muted-foreground">Source: {sources[q.source]}</p>}
           <div className="mt-2 flex flex-wrap gap-3">
-            {LAB_ENABLED && q.kind === "model" && q.lab && (
-              <Link href={labHref(q.lab, { from, task: q.prompt })} className="text-xs font-medium text-brand hover:underline">
-                Look closer in the {LABS[q.lab.lab].title} →
-              </Link>
-            )}
             {allowRetry && (
               <button type="button" onClick={reset} className="text-xs font-medium text-brand hover:underline">
                 Try again

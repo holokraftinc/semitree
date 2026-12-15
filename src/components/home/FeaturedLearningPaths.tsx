@@ -22,7 +22,7 @@ export function FeaturedLearningPaths() {
       id="paths-h"
       eyebrow="Featured learning paths"
       title="Start from zero, one topic at a time"
-      lead="Each path is a set of short lessons, hands-on lab activities and a quiz. Pick a level, beginner to advanced, inside every lesson."
+      lead="Each path is a set of short lessons and a quiz. Pick a level, beginner to advanced, inside every lesson."
       action={{ label: "See all topics", href: "/semiconductors/learn" }}
     >
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -36,7 +36,7 @@ export function FeaturedLearningPaths() {
                   <h3 className="mt-2 text-base font-semibold tracking-tight group-hover:text-brand">{p.title}</h3>
                   <p className="mt-1 flex-1 text-sm text-muted-foreground">{p.blurb}</p>
                   <p className="mt-4 text-xs text-muted-foreground">
-                    {plural(n.lessons, "lesson")} · {plural(n.activities, "activity", "activities")}{n.quizzes ? ` · ${plural(n.quizzes, "quiz", "quizzes")}` : ""}
+                    {plural(n.lessons, "lesson")}{n.quizzes ? ` · ${plural(n.quizzes, "quiz", "quizzes")}` : ""}
                   </p>
                 </Card>
               </Link>

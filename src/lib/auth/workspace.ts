@@ -29,19 +29,18 @@ export interface PageBookmark {
 /** What the page at `pathname` can be bookmarked as, if anything. Lessons have their own button. */
 export function classifyPage(pathname: string): PageBookmark | null {
   const p = pathname.endsWith("/") ? pathname : `${pathname}/`;
-  let m = /^\/quizzes\/([a-z0-9-]{1,64})\/$/.exec(p);
+  const m = /^\/quizzes\/([a-z0-9-]{1,64})\/$/.exec(p);
   if (m) return { type: "quiz", id: m[1], noun: "quiz" };
-  m = /^\/projects\/build\/([a-z0-9-]{1,64})\/$/.exec(p);
-  if (m) return { type: "project", id: m[1], noun: "project" };
-  if (/^\/labs\/.+/.test(p) || /^\/lab\/.+/.test(p)) return { type: "lab", id: p, noun: "lab" };
+  // Projects and 3D labs were removed on 2026-12-15: their pages no longer exist, so nothing new is
+  // bookmarked as "project" or "lab". Old bookmarks of those kinds still resolve (to a title, no link).
   if (INDUSTRY_PREFIXES.some((x) => p === `${x}/` || p.startsWith(`${x}/`)) && p.length > 1) return { type: "industry_resource", id: p, noun: "page" };
   return null;
 }
 
 export interface ResolveContext {
   lessons: Record<string, { title: string; href: string }>;
-  /** Titles of chip models, and a way to name a part and build its link (injected so this file stays pure). */
-  component?: (modelId: string, componentId: string) => { title: string; href: string };
+  /** A way to name a part of a chip model (injected so this file stays pure). */
+  component?: (modelId: string, componentId: string) => { title: string };
 }
 
 const humanize = (s: string) => s.replace(/[-_]/g, " ").replace(/^\w/, (c) => c.toUpperCase());
@@ -58,20 +57,22 @@ export function resolveBookmark(type: string, id: string, ctx: ResolveContext): 
       const l = ctx.lessons[`quiz:${id}`];
       return { title: l?.title ?? humanize(id), href: l?.href ?? `/quizzes/${id}/` };
     }
-    case "project": {
-      const l = ctx.lessons[`project:${id}`];
-      return { title: l?.title ?? humanize(id), href: l?.href ?? `/projects/build/${id}/` };
+    // Removed sections (2026-12-15): the bookmark is kept, with a readable title and no link.
+    case "project":
+      return { title: humanize(id), href: null };
+    case "lab": {
+      const last = id.split("/").filter(Boolean).pop() ?? id;
+      return { title: humanize(last), href: null };
     }
-    case "lab":
+    case "model_component": {
+      const [m, c] = id.split(":");
+      if (m && c && ctx.component) return { title: ctx.component(m, c).title, href: null };
+      return { title: humanize(c ?? id), href: null };
+    }
     case "industry_resource": {
       const path = id.startsWith("/") ? id : null;
       const last = (path ?? id).split("/").filter(Boolean).pop() ?? id;
       return { title: humanize(last), href: path };
-    }
-    case "model_component": {
-      const [m, c] = id.split(":");
-      if (m && c && ctx.component) return ctx.component(m, c);
-      return { title: humanize(c ?? id), href: null };
     }
     default:
       return { title: humanize(id), href: null };

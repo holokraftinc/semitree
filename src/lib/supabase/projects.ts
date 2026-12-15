@@ -1,15 +1,13 @@
 /**
- * Project copies ↔ the project_progress table (owner-only by RLS).
- * Pure row mapping plus two small calls; merging and conflict rules are in
- * src/lib/projects/progress.ts and the database ignores stale writes.
+ * Project copies → the project_progress table (owner-only by RLS).
+ *
+ * The Projects section was removed on 2026-12-15; the table and its rows are
+ * kept. This row mapping is still used to import project work saved in a
+ * browser before sign-in (src/lib/auth/import-anonymous-work.ts). The database
+ * ignores a write older than what is stored.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ProjectCopy } from "@/lib/projects/progress";
-import type { Response } from "@/lib/learn/quiz";
-import type { Database, Json, Tables, TablesInsert } from "./database.types";
-
-type Client = SupabaseClient<Database>;
-export type ProjectRow = Tables<"project_progress">;
+import type { Json, TablesInsert } from "./database.types";
 
 export function copyToRow(c: ProjectCopy): Omit<TablesInsert<"project_progress">, "user_id"> {
   return {
@@ -24,37 +22,4 @@ export function copyToRow(c: ProjectCopy): Omit<TablesInsert<"project_progress">
     client_updated_at: c.updatedAt,
     submitted_at: c.submittedAt ?? null,
   };
-}
-
-export function rowToCopy(r: ProjectRow): ProjectCopy {
-  const copy: ProjectCopy = {
-    copyId: r.copy_id,
-    projectId: r.project_id,
-    name: r.name,
-    status: r.status === "completed" ? "completed" : "in_progress",
-    steps: r.steps_done ?? [],
-    notes: r.notes,
-    answers: (r.answers && typeof r.answers === "object" && !Array.isArray(r.answers) ? r.answers : {}) as unknown as Record<string, { response: Response; correct: boolean }>,
-    startedAt: r.created_at,
-    updatedAt: r.client_updated_at,
-  };
-  if (r.thumbnail) copy.thumbnail = r.thumbnail;
-  if (r.submitted_at) copy.submittedAt = r.submitted_at;
-  return copy;
-}
-
-export async function pullProjects(db: Client): Promise<{ copies: ProjectCopy[]; error: boolean }> {
-  const { data, error } = await db.from("project_progress").select("*").order("updated_at", { ascending: false }).limit(100);
-  return { copies: (data ?? []).map(rowToCopy), error: !!error };
-}
-
-/** Save one copy (insert, or update the same copy_id). The database ignores it if it is older than what is stored. */
-export async function pushProject(db: Client, c: ProjectCopy): Promise<boolean> {
-  const { error } = await db.from("project_progress").upsert(copyToRow(c), { onConflict: "user_id,copy_id" });
-  return !error;
-}
-
-export async function removeProject(db: Client, copyId: string): Promise<boolean> {
-  const { error } = await db.from("project_progress").delete().eq("copy_id", copyId);
-  return !error;
 }

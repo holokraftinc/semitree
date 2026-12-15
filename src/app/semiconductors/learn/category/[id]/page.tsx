@@ -7,11 +7,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { TypeBadges } from "@/components/learn/platform/parts";
 import { CATEGORIES, categoryCounts, categoryHref, getCategory, getQuiz, quizHref, resolveLesson } from "@/lib/learn/curriculum";
-import { LABS, labHref } from "@/lib/learn/labLaunch";
-import { LESSON_TYPES } from "@/lib/learn/types";
 import { courseLd, jsonLdGraph, pageMeta } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { LAB_ENABLED } from "@/lib/features";
 
 export const dynamicParams = false;
 
@@ -54,7 +51,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ id: s
         <h1 className="text-3xl font-bold tracking-tight">{c.title}</h1>
         <p className="max-w-2xl text-muted-foreground">{c.summary}</p>
         <p className="text-sm text-muted-foreground">
-          {c.paths.length} {c.paths.length === 1 ? "path" : "paths"} · {n.modules} modules · {n.lessons} lessons · {n.activities} lab activities · {n.quizzes} {n.quizzes === 1 ? "quiz" : "quizzes"}
+          {c.paths.length} {c.paths.length === 1 ? "path" : "paths"} · {n.modules} modules · {n.lessons} lessons · {n.quizzes} {n.quizzes === 1 ? "quiz" : "quizzes"}
         </p>
       </div>
 
@@ -109,23 +106,8 @@ export default async function CategoryPage({ params }: { params: Promise<{ id: s
                           </li>
                         );
                       }
-                      const a = it.activity;
-                      // Lab activities are listed only when the lab is switched on (src/lib/features.ts).
-                      if (!LAB_ENABLED) return null;
-                      return (
-                        <li key={k} className="py-3">
-                          <Link href={labHref(a.lab, { task: a.task })} className="group block">
-                            <span className="flex flex-wrap items-center gap-2">
-                              <span className="font-medium text-foreground group-hover:text-brand">{a.title}</span>
-                              <Badge variant="brand" className="text-[11px]">
-                                {LESSON_TYPES[a.kind]}
-                              </Badge>
-                              <span className="text-xs text-muted-foreground">{LABS[a.lab.lab].title}</span>
-                            </span>
-                            <span className="mt-0.5 block text-sm text-muted-foreground">{a.summary}</span>
-                          </Link>
-                        </li>
-                      );
+                      // Lab activities (it.type === "activity") opened the 3D labs, removed on 2026-12-15: they are not listed.
+                      return null;
                     })}
                   </ol>
                 </Card>

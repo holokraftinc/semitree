@@ -28,3 +28,5 @@ The repo's migrations and seed files contain no Microfluidics content, so no mig
 ## WordPress (cms.semitree.in)
 
 Not in this repo. If the WordPress site has Microfluidics posts or categories (the plugin seeds Microfluidics Fundamentals, Lab-on-Chip, Microfluidic Devices, Microfluidic Manufacturing), unpublish them there. Insights are hidden by flag today, so nothing shows on the site meanwhile.
+
+Note (2026-12-15): the 3D Labs and Projects sections were removed; see [LABS_AND_PROJECTS_REMOVAL.md](LABS_AND_PROJECTS_REMOVAL.md).

@@ -48,10 +48,11 @@ const FOOTER_SECTIONS = [
     ],
   },
   {
-    title: "Labs and projects",
+    // Was "Labs and projects" (3D Labs, Hands-on projects) until those sections
+    // were removed on 2026-12-15 (docs/LABS_AND_PROJECTS_REMOVAL.md).
+    title: "Tools",
     links: [
-      { href: "/lab", label: "3D Labs" },
-      { href: "/projects", label: "Hands-on projects" },
+      { href: "/chip-lab", label: "Chip Lab" },
       { href: "/semiconductors/tools", label: "Calculators and tools" },
     ],
   },
@@ -93,8 +94,8 @@ export function SiteFooter() {
               Semi<span className="text-brand">tree</span>
             </Link>
             <p className="max-w-xs text-sm text-muted-foreground">
-              Learn how chips work, experiment in 3D labs and build
-              hands-on semiconductor projects.
+              Learn how chips work, from first principles to
+              manufacturing, packaging and design.
             </p>
           </div>
           {FOOTER_SECTIONS.map((section) => (
@@ -119,7 +120,7 @@ export function SiteFooter() {
         </div>
         <div className="mt-10 border-t border-border pt-6 text-xs text-muted-foreground">
           <p>
-            Labs and calculators are teaching models built on standard,
+            Calculators and interactive figures are teaching models built on standard,
             published equations and simplified on purpose. Always verify
             against primary sources for critical work.
           </p>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { KINDS, OPPORTUNITIES, opportunitiesOfKind, stateOf } from "./student";
-import { getBuildProject } from "@/lib/projects/build-projects";
+import { resolveLesson } from "@/lib/learn/curriculum";
 
 describe("student opportunities", () => {
   it("has a section for every kind in the brief", () => {
@@ -26,7 +26,12 @@ describe("student opportunities", () => {
     expect(JSON.stringify(OPPORTUNITIES)).not.toMatch(/₹|\bLPA\b|stipend|salary/i);
   });
   it("links examples only to projects that exist", () => {
-    for (const o of OPPORTUNITIES) if (o.practise) expect(getBuildProject(o.practise.href.split("/").filter(Boolean).pop()!), o.id).toBeTruthy();
+    // "Practise" links go to lessons (the Projects section was removed on 2026-12-15).
+    for (const o of OPPORTUNITIES) {
+      if (!o.practise) continue;
+      const slug = o.practise.href.replace(/^\/semiconductors\/learn\//, "").replace(/\/$/, "");
+      expect(resolveLesson(`semi:${slug}`) ?? resolveLesson(`learn:${slug}`), o.id).toBeTruthy();
+    }
   });
   it("works out open, closed and ended from the dates", () => {
     const h = OPPORTUNITIES.find((o) => o.id === "semicon-india-hackathon-2026")!;

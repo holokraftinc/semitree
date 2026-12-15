@@ -1,30 +1,26 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { LAB_ENABLED } from "@/lib/features";
-import { pageMeta } from "@/lib/seo";
-import { FAB_MODULES, fabModule } from "@/lib/labs/fabModules";
-import { FabLessonLoader } from "@/app/lab/manufacturing/Loaders";
+import { MovedPage, movedMetadata } from "@/components/layout/MovedPage";
+import { FAB_LESSON_FORWARDS, fabLessonForward } from "@/lib/removed/labs-and-projects";
 
+// The manufacturing lab's lessons were removed on 2026-12-15 with the 3D Labs section
+// (docs/LABS_AND_PROJECTS_REMOVAL.md). Each old lesson URL forwards to the step of the
+// manufacturing explorer that covers the same process. Their module-end quizzes are still
+// at /quizzes/fab-<lesson>/.
 export const dynamicParams = false;
+
 export function generateStaticParams() {
-  return FAB_MODULES.map((m) => ({ lesson: m.id }));
+  return Object.keys(FAB_LESSON_FORWARDS).map((lesson) => ({ lesson }));
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ lesson: string }> }): Promise<Metadata> {
-  const m = fabModule((await params).lesson);
-  if (!m) return {};
-  return pageMeta({ title: `${m.title}: 3D manufacturing lesson`, description: m.purpose, path: `/labs/manufacturing/${m.id}/` });
+export async function generateMetadata({ params }: { params: Promise<{ lesson: string }> }) {
+  const { lesson } = await params;
+  const to = fabLessonForward(lesson);
+  return to ? movedMetadata(to, "Semiconductor manufacturing") : {};
 }
 
-/** One of the fourteen manufacturing lessons (Phase 5 brief). */
-export default async function FabLessonPage({ params }: { params: Promise<{ lesson: string }> }) {
-  if (!LAB_ENABLED) notFound();
-  const m = fabModule((await params).lesson);
-  if (!m) notFound();
-  return (
-    <div className="bg-background">
-      <h1 className="sr-only">{m.title}</h1>
-      <FabLessonLoader moduleId={m.id} />
-    </div>
-  );
+export default async function Page({ params }: { params: Promise<{ lesson: string }> }) {
+  const { lesson } = await params;
+  const to = fabLessonForward(lesson);
+  if (!to) notFound();
+  return <MovedPage to={to} message="This manufacturing lesson is now part of the manufacturing explorer." />;
 }

@@ -1,5 +1,5 @@
 import { ButtonLink } from "@/components/ui/Button";
-import { LAB_ENABLED } from "@/lib/features";
+import { CHIP_LAB_ENABLED } from "@/lib/features";
 
 /**
  * Homepage hero for the learning platform (Phase 1, 2026-12-05). Same layout,
@@ -9,8 +9,8 @@ import { LAB_ENABLED } from "@/lib/features";
 export function LearningHero() {
   const pillars = [
     { label: "Learn", text: "Short lessons that start from zero." },
-    { label: "Explore", text: "3D labs you can rotate and take apart." },
-    { label: "Build", text: "Hands-on projects, from first switch to adder." },
+    { label: "Understand", text: "Guides to design, manufacturing, packaging and testing." },
+    { label: "Look up", text: "A glossary of the terms you will meet." },
     { label: "Test", text: "Quick quizzes, with every answer explained." },
   ];
   return (
@@ -30,19 +30,19 @@ export function LearningHero() {
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand">Semitree</p>
         <h1 className="mt-3 max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">Explore the World of Semiconductors.</h1>
         <p className="mt-6 max-w-2xl text-lg text-muted-foreground sm:text-xl">
-          Learn how chips work, experiment in interactive 3D labs and build hands-on semiconductor projects, one step at a time.
+          Learn how chips work, from first principles to manufacturing and design, one step at a time.
         </p>
         <div className="mt-9 flex flex-wrap gap-3">
           <ButtonLink href="/semiconductors/learn" size="lg" variant="primary">
             Start Learning
           </ButtonLink>
-          {LAB_ENABLED && (
-            <ButtonLink href="/lab" size="lg" variant="outline">
-              Explore 3D Labs
+          {CHIP_LAB_ENABLED && (
+            <ButtonLink href="/chip-lab" size="lg" variant="outline">
+              Open Chip Lab
             </ButtonLink>
           )}
-          <ButtonLink href="/projects" size="lg" variant="outline">
-            Build Projects
+          <ButtonLink href="/quizzes" size="lg" variant="outline">
+            Take a Quiz
           </ButtonLink>
         </div>
         <dl className="mt-14 grid max-w-4xl gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">

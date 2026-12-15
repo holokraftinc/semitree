@@ -9,8 +9,7 @@ import { Container } from "@/components/ui/Container";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { Markdown } from "@/components/notes/Markdown";
 import { NoteEditor, formatWhen } from "@/components/notes/NoteEditor";
-import { chipHref, chipModelName } from "@/components/lab/chip/journey";
-import { savedHref } from "@/components/lab/chip/library";
+import { chipModelName } from "@/components/lab/chip/journey";
 import { ROUTES } from "@/lib/auth/routes";
 import { deleteNote, listNotes } from "@/lib/notes/notesApi";
 import { NOTE_VIEWS, SCOPE_LABEL, groupNotes, noteHeading, noteScope, viewNotes, type NoteRow, type NoteView } from "@/lib/notes/notes";
@@ -31,10 +30,15 @@ export function NotesPage({ lessons }: { lessons: LessonIndex }) {
 
 const partName = (modelId: string | null, id: string | null) => (id ? getModel(modelId ?? "")?.definition.components.find((c) => c.id === id)?.name ?? id : "");
 
-/** A lesson ref ("learn:<slug>" from the explorer may be a "semi:" lesson), to a title and link. */
-function lessonOf(lessons: LessonIndex, ref: string | null) {
+/**
+ * A lesson ref ("learn:<slug>" from the explorer may be a "semi:" lesson), to a title and link.
+ * Notes on a hands-on project ("project:<id>") are kept, but the Projects section was removed on
+ * 2026-12-15, so they have a title and no link.
+ */
+function lessonOf(lessons: LessonIndex, ref: string | null): { title: string; href: string | null } | null {
   if (!ref) return null;
   const slug = ref.split(":")[1] ?? ref;
+  if (ref.startsWith("project:")) return { title: slug.replace(/-/g, " "), href: null };
   return lessons[ref] ?? lessons[`semi:${slug}`] ?? lessons[`learn:${slug}`] ?? { title: slug.replace(/-/g, " "), href: `/semiconductors/learn/${slug}/` };
 }
 
@@ -77,15 +81,17 @@ function Notes({ lessons }: { lessons: LessonIndex }) {
     return "";
   };
 
-  const where = (n: NoteRow) => {
+  // Notes written in the 3D chip explorer (on a chip, a part or a saved view) are kept and can be read,
+  // edited and deleted here, but link nowhere: the 3D Labs were removed on 2026-12-15.
+  const where = (n: NoteRow): { label: string; href: string | null; open: string } => {
     const s = noteScope(n);
     if (n.learning_module_id) {
       const l = lessonOf(lessons, n.learning_module_id)!;
-      return { label: `${n.learning_module_id.startsWith("project:") ? "Project" : "Lesson"}: ${l.title}`, href: `${l.href}#my-notes`, open: "Open the lesson" };
+      return { label: `${n.learning_module_id.startsWith("project:") ? "Project" : "Lesson"}: ${l.title}`, href: l.href ? `${l.href}#my-notes` : null, open: "Open the lesson" };
     }
-    if (s === "component") return { label: `${partName(n.model_id, n.component_id)} · ${chipModelName(n.model_id)}`, href: chipHref({ modelId: n.model_id!, levelId: n.level_id, componentId: n.component_id }), open: "Show this part in 3D" };
-    if (s === "chip") return { label: `Whole chip · ${chipModelName(n.model_id)}`, href: chipHref({ modelId: n.model_id!, levelId: n.level_id }), open: "Open in 3D" };
-    return { label: SCOPE_LABEL.exploration, href: savedHref(n.exploration_id!), open: "Open the saved view" };
+    if (s === "component") return { label: `${partName(n.model_id, n.component_id)} · ${chipModelName(n.model_id)}`, href: null, open: "" };
+    if (s === "chip") return { label: `Whole chip · ${chipModelName(n.model_id)}`, href: null, open: "" };
+    return { label: SCOPE_LABEL.exploration, href: null, open: "" };
   };
 
   const card = (n: NoteRow) =>
@@ -131,9 +137,11 @@ function Notes({ lessons }: { lessons: LessonIndex }) {
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span>Created {formatWhen(n.created_at)}</span>
           {n.updated_at !== n.created_at && <span>Edited {formatWhen(n.updated_at)}</span>}
-          <Link href={where(n).href} className="ml-auto font-medium text-brand hover:underline" data-testid="notes-card-open">
-            {where(n).open} →
-          </Link>
+          {where(n).href && (
+            <Link href={where(n).href!} className="ml-auto font-medium text-brand hover:underline" data-testid="notes-card-open">
+              {where(n).open} →
+            </Link>
+          )}
         </div>
       </li>
     );
@@ -143,12 +151,9 @@ function Notes({ lessons }: { lessons: LessonIndex }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">My notes</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Notes from the 3D explorer and from lessons. Only you can see them.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Your notes on lessons. Only you can see them.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <ButtonLink href={ROUTES.library} variant="outline" size="sm">
-            My chip library
-          </ButtonLink>
           <ButtonLink href={ROUTES.dashboard} variant="outline" size="sm">
             Dashboard
           </ButtonLink>
@@ -166,16 +171,10 @@ function Notes({ lessons }: { lessons: LessonIndex }) {
             <label className="block text-sm font-medium">
               Attach it to
               <select value={attach} onChange={(e) => setAttach(e.target.value)} className="mt-1 block w-full max-w-md rounded-md border border-input bg-background px-2 py-2 text-sm" data-testid="note-new-target">
-                <option value="">Choose a project or a lesson…</option>
-                <optgroup label="Projects">
-                  {Object.entries(lessons).filter(([k]) => k.startsWith("project:")).map(([k, v]) => <option key={k} value={k}>{v.title}</option>)}
-                </optgroup>
-                <optgroup label="Lessons">
-                  {Object.entries(lessons).filter(([k]) => k.startsWith("semi:") || k.startsWith("learn:")).map(([k, v]) => <option key={k} value={k}>{v.title}</option>)}
-                </optgroup>
+                <option value="">Choose a lesson…</option>
+                {Object.entries(lessons).filter(([k]) => k.startsWith("semi:") || k.startsWith("learn:")).map(([k, v]) => <option key={k} value={k}>{v.title}</option>)}
               </select>
             </label>
-            <p className="text-xs text-muted-foreground">To attach a note to a part of a chip, open the part in the <Link href="/labs/inside-a-chip/" className="text-brand hover:underline">chip explorer</Link> and press Notes.</p>
             {attach && db && (
               <NoteEditor
                 key={attach}
@@ -216,7 +215,7 @@ function Notes({ lessons }: { lessons: LessonIndex }) {
         !error && <p className="text-sm text-muted-foreground">Loading your notes…</p>
       ) : notes.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-          No notes yet. Open <Link href="/labs/inside-a-chip/" className="text-brand hover:underline">the chip explorer</Link> and press Notes, or write one at the end of any lesson.
+          No notes yet. Write one at the end of any lesson, or press + New note.
         </div>
       ) : shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">{query ? "No notes match your search." : view === "recent" ? "No notes changed in the last 7 days." : "No notes here yet."}</p>

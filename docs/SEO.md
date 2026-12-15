@@ -123,3 +123,5 @@ NEXT_PUBLIC_LAB_ENABLED=true npm run build
 npm run seo:audit            # add --json report.json for the full per-page report
 xmllint --noout out/sitemap.xml
 ```
+
+Note (2026-12-15): the 3D Labs and Projects sections were removed; see [LABS_AND_PROJECTS_REMOVAL.md](LABS_AND_PROJECTS_REMOVAL.md).

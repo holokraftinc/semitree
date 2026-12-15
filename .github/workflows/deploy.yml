@@ -34,8 +34,8 @@ jobs:
         run: npm run build
         env:
           NEXT_PUBLIC_SITE_URL: https://semitree.in
-          # 3D lab (/lab). Set to "false" to hide it again; see src/lib/features.ts.
-          NEXT_PUBLIC_LAB_ENABLED: "true"
+          # The 3D Labs (/lab, /labs) and Projects (/projects) were removed on 2026-12-15, with their
+          # NEXT_PUBLIC_LAB_ENABLED switch (docs/LABS_AND_PROJECTS_REMOVAL.md).
           # Accounts (Phase 7): sign-in, onboarding, dashboard. The two Supabase values are public
           # (the database rules protect the data); if either secret is missing, accounts stay off.
           # Set NEXT_PUBLIC_ACCOUNTS_ENABLED to "false" to hide accounts again. See docs/ACCOUNTS.md.

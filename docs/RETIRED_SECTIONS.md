@@ -31,3 +31,5 @@ shows a company name as plain text where its page used to be.
 
 `npm run e2e:retired` (after `NEXT_PUBLIC_LAB_ENABLED=true npm run build`).
 `e2e:india` was retired with the India explorer.
+
+Note (2026-12-15): the 3D Labs and Projects sections were removed; see [LABS_AND_PROJECTS_REMOVAL.md](LABS_AND_PROJECTS_REMOVAL.md).

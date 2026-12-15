@@ -1,7 +1,7 @@
 /* eslint-disable */
 /**
  * Browser checks for the security hardening (docs/SECURITY_REPORT.md):
- *   - every page has the Content Security Policy meta tag, and public pages, 3D labs and Chip Lab load with no
+ *   - every page has the Content Security Policy meta tag, and public pages, the 3D quiz models and Chip Lab load with no
  *     policy violations or page errors;
  *   - the policy is really enforced (an injected inline script and eval are blocked);
  *   - the frame guard hides the site inside another site's frame;
@@ -64,7 +64,7 @@ const RECORD_VIOLATIONS = () => {
   document.addEventListener("securitypolicyviolation", (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI} ${e.sourceFile || ""}:${e.lineNumber || ""}`));
 };
 
-const PUBLIC_PAGES = ["/", "/learn/", "/labs/", "/lab/", "/projects/", "/quizzes/", "/careers/", "/about/", "/chip-lab/", "/chip-lab/licences/", "/chip-lab/yosys/", "/semiconductors/", "/sitemap.xml", "/does-not-exist/"];
+const PUBLIC_PAGES = ["/", "/learn/", "/quizzes/", "/careers/", "/about/", "/chip-lab/", "/chip-lab/licences/", "/chip-lab/yosys/", "/semiconductors/", "/sitemap.xml", "/does-not-exist/"];
 
 (async () => {
   if (!fs.existsSync(path.join(OUT, "chip-lab/index.html"))) {
@@ -140,19 +140,16 @@ const PUBLIC_PAGES = ["/", "/learn/", "/labs/", "/lab/", "/projects/", "/quizzes
     });
   }
 
-  await step("3D labs render under the policy (WebGL, model decoders in blob: workers)", async () => {
-    const labs = fs.readdirSync(path.join(OUT, "lab"), { withFileTypes: true }).filter((d) => d.isDirectory() && fs.existsSync(path.join(OUT, "lab", d.name, "index.html"))).map((d) => d.name);
-    const tried = [];
-    for (const l of labs.slice(0, 6)) {
-      await go(page, `/lab/${l}/`);
-      await page.waitForLoadState("networkidle").catch(() => {});
-      await page.waitForTimeout(1500);
-      const v = await violations(page);
-      assert(!v.length, `/lab/${l}/: ${v.slice(0, 3).join(" | ")}`);
-      tried.push(l);
-    }
-    const canvases = await page.locator("canvas").count();
-    return `${tried.join(", ")}; canvas on last page: ${canvases}`;
+  await step("3D quiz models render under the policy (WebGL, model decoders in blob: workers)", async () => {
+    // The 3D Labs were removed (docs/LABS_AND_PROJECTS_REMOVAL.md); the engine still draws the "pick the part"
+    // models in lesson quizzes, so check one of those quiz pages.
+    const p = "/semiconductors/learn/quiz/transistor-3d/";
+    await go(page, p);
+    await page.waitForLoadState("networkidle").catch(() => {});
+    await page.waitForTimeout(1500);
+    const v = await violations(page);
+    assert(!v.length, `${p}: ${v.slice(0, 3).join(" | ")}`);
+    return p;
   });
 
   // (eval can't be tested from here: Playwright's page.evaluate runs through the DevTools protocol, which is exempt

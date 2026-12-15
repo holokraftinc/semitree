@@ -2,7 +2,9 @@ import { visibleLink } from "@/lib/features";
 
 /**
  * Semitree information architecture — the single source of truth for the new
- * site section hierarchy (Learn, 3D Labs, Projects, Quizzes, Opportunities).
+ * site section hierarchy (Learn, Chip Lab, Quizzes, Opportunities). The 3D Labs
+ * and Projects sections were removed on 2026-12-15
+ * (docs/LABS_AND_PROJECTS_REMOVAL.md).
  *
  * This module declares the sections, their sub-items, and whether each item is
  * `available` (a real route today) or `coming-soon` (scaffolded for a later
@@ -52,11 +54,12 @@ const A = (label: string, href: string, description?: string): IaItem => ({ labe
 const SOON = (label: string, description?: string): IaItem => ({ label, description, status: "coming-soon" });
 
 /* ------------------------------------------------------------------ *
- * Previous primary sections (Explore, Supply chain, Insights, Opportunities,
- * Projects), used in the header until the Phase 1 revamp (2026-12-05). Kept,
- * not deleted: /explore still reads its section from here through
- * getIaSection. The Industry, Companies and India sections were removed on
- * 2026-12-08 with the Explore India and Industry website sections.
+ * Previous primary sections (Explore, Supply chain, Insights, Opportunities),
+ * used in the header until the Phase 1 revamp (2026-12-05). Kept, not
+ * deleted: /explore still reads its section from here through getIaSection.
+ * The Industry, Companies and India sections were removed on 2026-12-08 with
+ * the Explore India and Industry website sections, and the research-projects
+ * section on 2026-12-15 with the Projects section.
  * ------------------------------------------------------------------ */
 
 const LEGACY_IA_SECTIONS: IaSection[] = [
@@ -147,28 +150,13 @@ const LEGACY_IA_SECTIONS: IaSection[] = [
       SOON("Industry gaps", "Structural capability gaps."),
     ],
   },
-  {
-    key: "projects",
-    href: "/projects",
-    label: "Projects",
-    tagline: "Semitree's ongoing ecosystem research.",
-    landing: "existing",
-    items: [
-      A("India Semiconductor Map", "/projects/india-semiconductor-map", "Mapping India's ecosystem."),
-      A("Company Database", "/projects/company-database", "The company registry."),
-      A("Supplier Database", "/projects/supplier-database", "Mapping the supplier base."),
-      A("Startup Tracker", "/projects/startup-tracker", "Tracking new companies."),
-      A("Investment Tracker", "/projects/investment-tracker", "Where capital is flowing."),
-      A("Manufacturing Tracker", "/projects/manufacturing-tracker", "Processes and facilities."),
-      A("Supply Chain Explorer", "/projects/supply-chain-explorer", "The end-to-end chain."),
-    ],
-  },
 ];
 
 /* ------------------------------------------------------------------ *
  * Primary navigation (Phase 1 revamp, 2026-12-05; Explore India and Industry
- * removed 2026-12-08): Home, Learn, 3D Labs, Projects, Quizzes, Opportunities. Sign in / the
- * account menu sits on the right of the header (UserMenu).
+ * removed 2026-12-08; 3D Labs and Projects removed 2026-12-15): Home, Learn,
+ * Chip Lab (when on), Quizzes, Opportunities. Sign in / the account menu sits
+ * on the right of the header (UserMenu).
  * ------------------------------------------------------------------ */
 
 const ALL_IA_SECTIONS: IaSection[] = [
@@ -187,7 +175,7 @@ const ALL_IA_SECTIONS: IaSection[] = [
     tagline: "Courses, lessons and learning paths.",
     landing: "existing",
     items: [
-      A("All topics", "/semiconductors/learn", "Ten topics, each with lessons, labs and a quiz."),
+      A("All topics", "/semiconductors/learn", "Ten topics, each with lessons and a quiz."),
       A("How chips are made", "/semiconductors/learn/journey", "The wafer-to-chip journey."),
       A("Glossary", "/semiconductors/glossary", "Key terms explained simply."),
     ],
@@ -221,43 +209,6 @@ const ALL_IA_SECTIONS: IaSection[] = [
     ],
   },
   {
-    key: "labs",
-    href: "/lab",
-    label: "3D Labs",
-    tagline: "See how chips work, in 3D.",
-    landing: "existing",
-    items: [
-      A("Inside a Chip", "/labs/inside-a-chip"),
-      A("Transistor Lab", "/labs/transistor"),
-      A("Wafer Manufacturing Lab", "/labs/manufacturing"),
-      A("Logic Gate Lab", "/labs/logic-gates"),
-      A("Chip Packaging Lab", "/lab/packaging"),
-    ],
-    menu: [
-      {
-        title: "Featured labs",
-        items: [
-          A("Inside a Chip", "/labs/inside-a-chip"),
-          A("Transistor Lab", "/labs/transistor"),
-          A("Wafer Manufacturing Lab", "/labs/manufacturing"),
-          A("Logic Gate Lab", "/labs/logic-gates"),
-          A("Chip Packaging Lab", "/lab/packaging"),
-        ],
-      },
-      {
-        title: "More labs",
-        items: [
-          A("Transistor simulator", "/labs/transistor-simulator"),
-          A("Circuit builder", "/labs/circuit-builder"),
-          A("CPU explorer", "/labs/cpu"),
-          A("Wafer explorer", "/labs/manufacturing/wafer"),
-          A("Process explorer", "/labs/manufacturing/process"),
-          A("Wafer cross-section", "/labs/manufacturing/cross-section"),
-        ],
-      },
-    ],
-  },
-  {
     // Chip Lab (sign-in required). Shown only when NEXT_PUBLIC_CHIP_LAB_ENABLED is on: isHiddenHref drops /chip-lab otherwise.
     key: "chip-lab",
     href: "/chip-lab",
@@ -265,36 +216,6 @@ const ALL_IA_SECTIONS: IaSection[] = [
     tagline: "Write, simulate and synthesise Verilog in your browser.",
     landing: "existing",
     items: [],
-  },
-  {
-    key: "projects",
-    href: "/projects",
-    label: "Projects",
-    tagline: "Hands-on projects and tools.",
-    landing: "existing",
-    items: [
-      A("Hands-on projects", "/projects#build-h"),
-      A("Calculators and tools", "/semiconductors/tools"),
-    ],
-    menu: [
-      {
-        title: "Hands-on projects",
-        items: [
-          A("Beginner", "/projects#beginner"),
-          A("Intermediate", "/projects#intermediate"),
-          A("Advanced", "/projects#advanced"),
-        ],
-      },
-      {
-        title: "Tools",
-        items: [
-          A("Semiconductor calculators", "/semiconductors/tools"),
-          A("Manufacturing tools", "/semiconductors/tools?category=manufacturing"),
-          A("Packaging tools", "/semiconductors/tools?category=packaging"),
-          A("Device physics", "/semiconductors/tools?category=device-physics"),
-        ],
-      },
-    ],
   },
   {
     key: "quizzes",

@@ -23,7 +23,7 @@ const JSON_OUT = arg("--json", null);
 const ORIGIN = "https://semitree.in";
 
 /** Areas that must never be indexed (keep in step with src/lib/seo-routes.ts). */
-const PRIVATE_PREFIXES = ["/account/", "/dashboard/", "/profile/", "/lab/engine/", "/unsubscribe/"];
+const PRIVATE_PREFIXES = ["/account/", "/dashboard/", "/profile/", "/unsubscribe/"];
 /** Retired sections: noindex forwarding pages (src/lib/features.ts RETIRED_PREFIXES). */
 const RETIRED_PREFIXES = ["/india/", "/industry/", "/companies/", "/suppliers/", "/ecosystem/", "/events/", "/semiconductors/testing/india/"];
 const startsWithAny = (p, list) => list.some((x) => p === x || p.startsWith(x));
@@ -190,7 +190,7 @@ else {
 const inSitemap = new Set(sitemapUrls.map((u) => u.loc.slice(ORIGIN.length)));
 
 // ---------------------------------------------------------------- per page
-// Alias pages: crawlable, but their canonical names another page (old /lab/* URLs,
+// Alias pages: crawlable, but their canonical names another page (e.g.
 // /semiconductors/learn/quiz/* → /quizzes/*). Google folds them into the target.
 const isAlias = (p) => p.canonical && p.canonical !== ORIGIN + p.route;
 const aliases = pages.filter((p) => !p.is404 && !p.noindex && isAlias(p));

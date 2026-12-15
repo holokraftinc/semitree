@@ -9,7 +9,10 @@
  * request, and a small Auth API with fake email and a fake Google consent.
  *
  * Acceptance: Google and email sign-in work, users complete onboarding and
- * reach their dashboard, and guest exploration keeps working.
+ * reach their dashboard, and guest learning keeps working. (The 3D chip
+ * explorer and the Projects workspace were removed on 2026-12-15; their
+ * steps were replaced by checks that the workspace no longer offers them and
+ * that work saved there earlier is kept.)
  */
 const http = require("node:http");
 const fs = require("node:fs");
@@ -151,24 +154,11 @@ const PASSWORD = "chips4ever";
     await guest.waitForSelector("h1");
     return "lesson, glossary, quiz index";
   });
-  await step("guest: 3D chip explorer works without login", async () => {
-    await go(guest, "/lab/chip/");
-    await guest.waitForFunction(() => window.__semitreeEngine?.store.getState().model.status === "loaded", null, { timeout: 60000 });
-    return guest.evaluate(() => window.__semitreeEngine.store.getState().model.id);
-  });
-  await step("guest: Save offers sign-in, or keeping the view in this browser", async () => {
-    await guest.getByRole("button", { name: /^save/i }).first().click();
-    await guest.waitForSelector("[data-testid=login-dialog]");
-    await guest.click("[data-testid=login-alternative]");
-    await guest.waitForSelector("text=Saved in this browser");
-    const saves = await guest.evaluate(() => JSON.parse(localStorage.getItem("semitree.chip-explorer.saves") || "[]"));
-    assert(saves.length === 1, `saves: ${saves.length}`);
-    assert(!(await guest.evaluate(() => localStorage.getItem("semitree:pending-action:v1"))), "pending action left behind");
-  });
-  await step("guest: sample transistor simulation works without login", async () => {
-    await go(guest, "/lab/switching/");
-    await guest.waitForSelector("h1, [data-testid]", { timeout: 30000 });
-    assert(!(await guest.locator("[data-testid=login-dialog]").count()), "a login dialog appeared");
+  await step("guest: the removed 3D Labs, Projects and their workspace pages are 404", async () => {
+    for (const p of ["/lab/chip/", "/labs/inside-a-chip/", "/projects/build/half-adder/", "/dashboard/projects/", "/dashboard/explorations/", "/dashboard/library/"]) {
+      const r = await guest.goto(BASE + p);
+      assert(r.status() === 404, `${p}: ${r.status()}`);
+    }
   });
   await step("guest: account pages send you to sign in, and back afterwards", async () => {
     await go(guest, "/account/settings/");
@@ -310,23 +300,9 @@ const PASSWORD = "chips4ever";
     assert(rows.length === 1 && rows[0].resource_id === quiz.id, JSON.stringify(rows));
     return `score ${rows[0].score} of ${quiz.questions.length}`;
   });
-  await step("chip explorer: Save goes to the account, Share makes a link anyone can open", async () => {
-    await go(page, "/lab/chip/");
-    await page.waitForFunction(() => window.__semitreeEngine?.store.getState().model.status === "loaded", null, { timeout: 60000 });
-    await page.getByRole("button", { name: /^save/i }).first().click();
-    // Signed in, Save asks for a title (and offers a picture) before saving to the library.
-    await page.waitForSelector("[data-testid=save-dialog]");
-    await page.click("[data-testid=save-submit]");
-    await page.waitForSelector("text=Saved to your account", { timeout: 15000 });
-    const rows = await sql("select id, model_id, snapshot->'app'->>'journeyLevel' as lvl from public.saved_explorations");
-    assert(rows.length === 1, `rows: ${rows.length}`);
-    return `${rows[0].model_id}, level ${rows[0].lvl}`;
-  });
-  let shareUrl;
-  await step("dashboard lists explorations, bookmarks, notes and progress; share link copied", async () => {
+  await step("dashboard lists bookmarks, notes and progress, and no 3D explorations or projects", async () => {
     await go(page, "/dashboard/");
     await page.waitForSelector("[data-testid=dashboard]");
-    await page.waitForSelector("[data-testid=dash-explorations] a[href*='saved=']");
     await page.waitForSelector("[data-testid=dash-bookmarks] >> text=MOSFET");
     await page.waitForSelector("[data-testid=dash-notes] >> text=Gate voltage");
     await page.waitForSelector("[data-testid=dash-progress] a");
@@ -334,56 +310,23 @@ const PASSWORD = "chips4ever";
     await page.waitForSelector("[data-testid=dash-recommendations] [data-testid=recommendation]");
     const recs = await page.locator("[data-testid=dash-recommendations]").innerText();
     assert(/Because you chose/.test(recs), `recommendations: ${recs.slice(0, 200)}`);
-    await page.click("[data-testid=share-exploration]");
-    await page.waitForSelector("text=Link copied");
-    shareUrl = await page.evaluate(() => navigator.clipboard.readText());
-    assert(/\/labs\/inside-a-chip\/\?share=[A-Za-z0-9_-]{16}$/.test(shareUrl), shareUrl);
+    for (const gone of ["dash-explorations", "dash-projects", "dash-projects-done"]) assert((await page.locator(`[data-testid=${gone}]`).count()) === 0, `${gone} still shown`);
+    const hrefs = await page.locator("main a").evaluateAll((as) => as.map((a) => new URL(a.href).pathname));
+    assert(!hrefs.some((h) => /^\/(lab|labs|projects)\/|^\/dashboard\/(projects|explorations|library)\//.test(h)), hrefs.join(","));
     await shot(page, "07-dashboard");
   });
-  await step("guest opens the shared exploration without signing in", async () => {
-    await guest.goto(shareUrl);
-    await guest.waitForSelector("text=Shared exploration", { timeout: 60000 });
-    await guest.waitForFunction(() => window.__semitreeEngine?.store.getState().model.status === "loaded", null, { timeout: 60000 });
+  await step("workspace: project work and 3D explorations saved before the removal stay in the account", async () => {
+    const [u] = await sql("select id from auth.users where email = 'asha@example.test'");
+    await sql(`insert into public.project_progress (user_id, copy_id, project_id, name, status, steps_done, notes, answers, client_updated_at) values ('${u.id}', 'half-adder', 'half-adder', 'My half adder', 'in_progress', '{0}', '', '{}', now())`);
+    await sql(`insert into public.bookmarks (user_id, resource_type, resource_id) values ('${u.id}', 'lab', '/labs/cpu/'), ('${u.id}', 'project', 'half-adder'), ('${u.id}', 'model_component', 'finfet:fins')`);
+    await go(page, "/dashboard/");
+    await page.waitForSelector("[data-testid=dashboard]");
+    const left = await sql("select count(*)::int as n from public.project_progress");
+    assert(left[0].n === 1, "project work was changed");
+    return "project_progress and old bookmarks kept";
   });
-  await step("saved exploration reopens for its owner only", async () => {
-    const [row] = await sql("select id from public.saved_explorations");
-    await go(page, `/lab/chip/?saved=${row.id}`);
-    await page.waitForSelector("text=Opened", { timeout: 60000 });
-    await guest.goto(`${BASE}/lab/chip/?saved=${row.id}`);
-    await guest.waitForSelector("text=Sign in to open your saved exploration", { timeout: 60000 });
-  });
-  await step("workspace: a project is started, renamed, duplicated, continued, shared and deleted", async () => {
-    await go(page, "/projects/build/half-adder/");
-    await page.click("[data-testid=start-project]");
-    await page.click("[data-testid=step-0]");
-    await page.waitForTimeout(1800);
-    await go(page, "/dashboard/projects/");
-    await page.waitForSelector("[data-testid=projects-doing] [data-testid=project-row]");
-    await page.click("[data-testid=project-rename]");
-    await page.fill("[data-testid=project-rename-input]", "My half adder");
-    await page.click("[data-testid=project-rename-save]");
-    await page.waitForSelector("[data-testid=project-name] >> text=My half adder");
-    await page.click("[data-testid=project-duplicate]");
-    await page.waitForFunction(() => document.querySelectorAll("[data-testid=project-row]").length === 2);
-    await page.waitForTimeout(1800);
-    const rows = await sql("select copy_id, name, steps_done from public.project_progress order by copy_id");
-    assert(rows.length === 2 && rows[0].name === "My half adder" && rows[0].steps_done.length === 1, JSON.stringify(rows));
-    await page.click("[data-testid=project-share]");
-    // Continue restores the copy that was clicked, with its ticked steps.
-    await page.locator("[data-testid=project-row]").filter({ hasText: "(copy 1)" }).locator("[data-testid=project-open]").click();
-    await page.waitForURL((u) => u.search.includes("copy=half-adder~2"));
-    await page.waitForSelector("[data-testid=step-0]");
-    assert(await page.isChecked("[data-testid=step-0]"), "the copy keeps the steps that were ticked");
-    await go(page, "/dashboard/projects/");
-    await page.locator("[data-testid=project-row]").filter({ hasText: "(copy 1)" }).locator("[data-testid=project-delete]").click();
-    await page.click("[data-testid=project-delete-yes]");
-    await page.waitForFunction(() => document.querySelectorAll("[data-testid=project-row]").length === 1);
-    await page.waitForTimeout(1500);
-    const left = await sql("select copy_id from public.project_progress");
-    assert(left.length === 1 && left[0].copy_id === "half-adder", JSON.stringify(left));
-  });
-  await step("workspace: bookmarks for a lab, quiz, project, industry page and a part, listed and removable", async () => {
-    for (const [path, id] of [["/labs/cpu/", "lab"], [`/quizzes/${quiz.id}/`, "quiz"], ["/projects/build/half-adder/", "project"], ["/supply-chain/", "industry_resource"]]) {
+  await step("workspace: bookmarks for a quiz and an industry page; old lab, project and part bookmarks listed without links and removable", async () => {
+    for (const [path, id] of [[`/quizzes/${quiz.id}/`, "quiz"], ["/supply-chain/", "industry_resource"]]) {
       await go(page, path);
       await signedIn(page);
       await page.click(`[data-testid=bookmark-${id}]:not([disabled])`);
@@ -398,23 +341,26 @@ const PASSWORD = "chips4ever";
     await page.click("[data-testid=bookmark-filter-lab]");
     assert((await page.locator("[data-testid=bookmark-row]").count()) === 1, "filter by kind");
     await page.click("[data-testid=bookmark-filter-all]");
+    // Bookmarks of removed pages keep a readable title and link nowhere.
+    const hrefs = await page.locator("[data-testid=bookmark-list] a").evaluateAll((as) => as.map((a) => new URL(a.href).pathname));
+    assert(!hrefs.some((h) => /^\/(lab|labs|projects)\//.test(h)), hrefs.join(","));
+    assert((await page.locator("[data-testid=bookmark-row]").filter({ hasText: "Half adder" }).count()) === 1, "old project bookmark not listed");
     await page.locator("[data-testid=bookmark-row]").filter({ hasText: "Cpu" }).getByRole("button", { name: /Remove/ }).click();
     await page.waitForFunction(() => ![...document.querySelectorAll("[data-testid=bookmark-row]")].some((r) => r.textContent.includes("Cpu")));
   });
-  await step("workspace: a note about a project can be created, searched, pinned and deleted", async () => {
+  await step("workspace: a note about a lesson can be created and searched; no project targets are offered", async () => {
     await go(page, "/dashboard/notes/");
     await page.click("[data-testid=note-new]");
-    await page.selectOption("[data-testid=note-new-target]", { label: "Build a half adder" }).catch(async () => {
-      const opts = await page.locator("[data-testid=note-new-target] optgroup[label=Projects] option").allTextContents();
-      await page.selectOption("[data-testid=note-new-target]", { label: opts[0] });
-    });
+    assert((await page.locator("[data-testid=note-new-target] optgroup[label=Projects]").count()) === 0, "projects still offered");
+    const opts = await page.locator("[data-testid=note-new-target] option").allTextContents();
+    await page.selectOption("[data-testid=note-new-target]", { label: opts.find((o) => /Boolean|Logic|Combinational/i.test(o)) ?? opts[1] });
     await page.fill("textarea", "Carry is the AND of the inputs.");
     let rows = [];
     for (let i = 0; i < 30 && !rows.length; i++) {
       await page.waitForTimeout(500);
       rows = await sql("select learning_module_id, is_pinned from public.exploration_notes where content like 'Carry%'");
     }
-    assert(rows.length === 1 && rows[0].learning_module_id.startsWith("project:"), JSON.stringify(rows));
+    assert(rows.length === 1 && /^(semi|learn):/.test(rows[0].learning_module_id), JSON.stringify(rows));
     await go(page, "/dashboard/notes/");
     await page.fill("[data-testid=notes-page-search]", "carry");
     await page.waitForSelector("[data-testid=notes-card] >> text=Carry is the AND");
@@ -431,12 +377,11 @@ const PASSWORD = "chips4ever";
     await page.waitForSelector("[data-testid=learning-recommended] [data-testid=recommendation]");
     await page.waitForSelector("[data-testid=learning-current]");
     assert(/lessons completed/.test(await page.textContent("[data-testid=learning-page]")), "progress summary");
-    await go(page, "/dashboard/explorations/");
-    await page.waitForSelector("[data-testid=library]");
     await go(page, "/dashboard/");
-    await page.waitForSelector("[data-testid=dash-projects]");
+    await page.waitForSelector("[data-testid=dash-quizzes]");
     await page.waitForSelector("[data-testid=activity-item]");
-    assert((await page.locator("[data-testid=workspace-nav] a").count()) === 7, "workspace tabs");
+    // Overview, My notes, My quizzes, My learning, Bookmarks (My projects and 3D explorations were removed).
+    assert((await page.locator("[data-testid=workspace-nav] a").count()) === 5, "workspace tabs");
     await shot(page, "07b-workspace");
   });
   await step("public profile shows only what the owner chose (never the email)", async () => {
@@ -518,19 +463,21 @@ const PASSWORD = "chips4ever";
   // ------------------------------------------------------------------ Google
   const gctx = await newContext();
   const g = await gctx.newPage();
-  await step("Google: a protected save opens the dialog, Google signs in, onboarding, then the save finishes", async () => {
-    await go(g, "/lab/chip/");
-    await g.waitForFunction(() => window.__semitreeEngine?.store.getState().model.status === "loaded", null, { timeout: 60000 });
-    await g.getByRole("button", { name: /^save/i }).first().click();
+  await step("Google: a protected bookmark opens the dialog, Google signs in, onboarding, then the bookmark is made", async () => {
+    await go(g, LESSON);
+    await g.click("[data-testid=bookmark-lesson]");
     await g.waitForSelector("[data-testid=login-dialog]");
     await g.click("[data-testid=google-sign-in]");
     await g.waitForURL(/\/account\/onboarding\//, { timeout: 20000 });
     assert((await g.inputValue("[data-testid=first-name]")) === "Gita", "Google name not used");
     assert((await g.inputValue("[data-testid=username]")) === "gita_learner", `suggested ${await g.inputValue("[data-testid=username]")}`);
     for (let i = 0; i < 5; i++) await g.click("[data-testid=onboarding-next]");
-    await g.waitForURL((u) => samePath(u.pathname, "/lab/chip/"), { timeout: 20000 });
-    await g.waitForSelector("text=Saved to your account", { timeout: 60000 });
-    const rows = await sql("select count(*)::int as n from public.saved_explorations e join auth.users u on u.id = e.user_id where u.email = 'google.learner@example.test'");
+    await g.waitForURL((u) => samePath(u.pathname, LESSON), { timeout: 20000 });
+    let rows = [];
+    for (let i = 0; i < 30 && !(rows[0] && rows[0].n === 1); i++) {
+      await g.waitForTimeout(500);
+      rows = await sql("select count(*)::int as n from public.bookmarks b join auth.users u on u.id = b.user_id where u.email = 'google.learner@example.test'");
+    }
     assert(rows[0].n === 1, JSON.stringify(rows));
   });
   await step("Google: signing in again keeps the same account", async () => {
@@ -590,9 +537,9 @@ const PASSWORD = "chips4ever";
     await page.click("[data-testid=delete-account]");
     await page.waitForURL((u) => u.pathname === "/", { timeout: 20000 });
     await page.waitForSelector("[data-testid=header-sign-in]");
-    const left = await sql("select (select count(*) from auth.users where email = 'asha@example.test')::int as users, (select count(*) from public.bookmarks)::int as b, (select count(*) from public.exploration_notes)::int as n, (select count(*) from storage.objects where bucket_id = 'avatars')::int as avatars, (select count(*) from public.saved_explorations)::int as e");
-    assert(left[0].users === 0 && left[0].b === 0 && left[0].n === 0 && left[0].avatars === 0 && left[0].e === 1, JSON.stringify(left[0]));
-    return "only the Google user's exploration remains";
+    const left = await sql("select (select count(*) from auth.users where email = 'asha@example.test')::int as users, (select count(*) from public.bookmarks)::int as b, (select count(*) from public.exploration_notes)::int as n, (select count(*) from storage.objects where bucket_id = 'avatars')::int as avatars, (select count(*) from public.project_progress)::int as p");
+    assert(left[0].users === 0 && left[0].b === 1 && left[0].n === 0 && left[0].avatars === 0 && left[0].p === 0, JSON.stringify(left[0]));
+    return "only the Google user's bookmark remains";
   });
 
   // ------------------------------------------------------------------ phone

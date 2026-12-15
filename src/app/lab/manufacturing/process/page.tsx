@@ -1,23 +1,12 @@
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { LAB_ENABLED } from "@/lib/features";
-import { ProcessExplorerLoader } from "../Loaders";
+import { MovedPage, movedMetadata } from "@/components/layout/MovedPage";
+import { LABS_AND_PROJECTS_FORWARDS } from "@/lib/removed/labs-and-projects";
 
-export const metadata: Metadata = {
-  title: "Manufacturing process explorer",
-  description: "Ten stages of wafer manufacturing in 3D, from crystal growth to wafer test.",
-  robots: { index: false, follow: false },
-  // The lab's home is now /labs/manufacturing/process/; this route stays so old links keep working.
-  alternates: { canonical: "/labs/manufacturing/process/" },
-};
+// The 3D manufacturing process explorer was removed on 2026-12-15 with the 3D Labs section (docs/LABS_AND_PROJECTS_REMOVAL.md).
+// This old URL forwards to its replacement; see src/lib/removed/labs-and-projects.ts.
+const f = LABS_AND_PROJECTS_FORWARDS["/lab/manufacturing/process/"];
 
-/** Phase 4 manufacturing lab. Hidden unless the lab switch is on. */
-export default function ProcessExplorerPage() {
-  if (!LAB_ENABLED) notFound();
-  return (
-    <div className="bg-background">
-      <h1 className="sr-only">Manufacturing process explorer</h1>
-      <ProcessExplorerLoader />
-    </div>
-  );
+export const metadata = movedMetadata(f.to, f.title);
+
+export default function Page() {
+  return <MovedPage to={f.to} message={f.message} />;
 }

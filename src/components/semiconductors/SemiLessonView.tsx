@@ -15,7 +15,6 @@ import { RelatedRail, type RelatedGroup } from "@/components/platform/RelatedRai
 import { KnowledgeCheck } from "@/components/semiconductors/KnowledgeCheck";
 import { BookmarkButton, LessonNotes } from "@/components/auth/LessonTools";
 import { LevelScope } from "@/components/learn/platform/LevelScope";
-import { ActivityCard } from "@/components/learn/platform/parts";
 import { extrasFor, getQuiz, quizHref } from "@/lib/learn/curriculum";
 import { LEVELS } from "@/lib/learn/types";
 import {
@@ -397,14 +396,7 @@ export function SemiLessonView({ lesson }: { lesson: SemiLesson }) {
         </figure>
       </Section>
 
-      {/* Lab activities for this lesson (src/content/learn/lesson-extras.json) */}
-      {extras.activities && extras.activities.length > 0 && (
-        <Section id="labs" title="Try it in the lab">
-          <div className="grid gap-4 sm:grid-cols-2">
-            {extras.activities.map((a) => <ActivityCard key={a.id} activity={a} lesson={{ slug: lesson.slug, title: lesson.title }} />)}
-          </div>
-        </Section>
-      )}
+      {/* Lab activities in src/content/learn/lesson-extras.json opened the 3D labs, removed on 2026-12-15: not shown. */}
 
       {/* Key terminology */}
       <Section id="terminology" title="Key terminology">

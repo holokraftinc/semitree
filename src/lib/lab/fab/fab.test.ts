@@ -4,7 +4,6 @@ import { waferLayout } from "@/three/models/fab/waferLayout";
 import { ALL_STEPS, FlowRunner, STAGES, defaultValues, gateLength, spacerWidth, stepIndex, type FlowValues } from "./flow";
 import { dopingForResistivity, implantRange, ingotLength, oxideThickness, prestonRate, resistThickness, resistivity, scheilRatio, wafersFromIngot } from "./physics";
 import { GRID, SLICE_IZ, col, createState, deposit, junctionDepth, sliceRects, thicknessAt, toBoxes, topography } from "./process";
-import { classifyWafer } from "./waferTest";
 
 const runner = new FlowRunner();
 const withValue = (stepId: string, param: string, v: number | string): FlowValues => {
@@ -171,16 +170,5 @@ describe("wafer layout and test", () => {
     const notch = waferLayout({ diameter: 150, dieW: 10, dieH: 10, scribe: 0.1, edgeExclusion: 3 });
     const flat = waferLayout({ diameter: 150, dieW: 10, dieH: 10, scribe: 0.1, edgeExclusion: 3, flatLength: 57.5 });
     expect(flat.complete).toBeLessThanOrEqual(notch.complete);
-  });
-  it("defects kill dies roughly as Poisson predicts", () => {
-    const r = classifyWafer({ diameter: 300, die: 10, density: 0.3, seed: 7 });
-    // Killer defects only, and 2 % parametric fails.
-    const poisson = Math.exp(-r.killerDensity * r.dieAreaCm2) * 0.98;
-    expect(r.yield).toBeGreaterThan(poisson - 0.1);
-    expect(r.yield).toBeLessThan(poisson + 0.1);
-    expect(r.bins.length).toBe(r.layout.dies.length);
-    expect(r.defects.length).toBeGreaterThan(100);
-    const clean = classifyWafer({ diameter: 300, die: 10, density: 0.05, seed: 7 });
-    expect(clean.yield).toBeGreaterThan(r.yield);
   });
 });

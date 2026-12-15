@@ -6,12 +6,11 @@ import { Card } from "@/components/ui/Card";
 import { pageMeta } from "@/lib/seo";
 import { CATEGORIES, GLOSSARY, QUIZZES, categoryCounts, categoryHref, resolveLesson } from "@/lib/learn/curriculum";
 import { LEVELS } from "@/lib/learn/types";
-import { LAB_ENABLED } from "@/lib/features";
 
 export const metadata: Metadata = pageMeta({
   title: "Learn semiconductors & technology",
   description:
-    "Learn semiconductors on Semitree: fundamentals, chip design, manufacturing, packaging, materials, equipment and the industry, with structured paths, quizzes and 3D labs.",
+    "Learn semiconductors on Semitree: fundamentals, chip design, manufacturing, packaging, materials, equipment and the industry, with structured paths, lessons and quizzes.",
   path: "/learn",
 });
 
@@ -37,8 +36,7 @@ export default function LearnPage() {
             Semiconductor learning paths
           </h2>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Follow a structured path one step at a time. Each lesson explains the idea at beginner, intermediate and advanced level, and opens the matching 3D lab
-            {LAB_ENABLED ? "" : " (labs are switched off on this build)"}.
+            Follow a structured path one step at a time. Each lesson explains the idea at beginner, intermediate and advanced level.
           </p>
           <p className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-sm">
             <Link href="/semiconductors/glossary/" className="font-medium text-brand hover:underline">
@@ -46,9 +44,6 @@ export default function LearnPage() {
             </Link>
             <Link href="/quizzes/" className="font-medium text-brand hover:underline">
               Quizzes · {QUIZZES.length} →
-            </Link>
-            <Link href="/labs/" className="font-medium text-brand hover:underline">
-              3D laboratories →
             </Link>
           </p>
         </div>
@@ -122,7 +117,7 @@ export default function LearnPage() {
                     </div>
                     <p className="mt-2 text-sm text-muted-foreground">{c.summary}</p>
                     <p className="mt-2 text-xs text-muted-foreground">
-                      {n.modules} modules · {n.lessons} lessons · {n.activities} lab activities
+                      {n.modules} modules · {n.lessons} lessons · {n.quizzes} {n.quizzes === 1 ? "quiz" : "quizzes"}
                     </p>
                   </Card>
                 </Link>

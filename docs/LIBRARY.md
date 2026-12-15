@@ -1,5 +1,7 @@
 # Chip library and notes (Phase 8)
 
+> **2026-12-15:** the 3D Labs and Projects sections were removed from the site. This document is kept as history; see [LABS_AND_PROJECTS_REMOVAL.md](LABS_AND_PROJECTS_REMOVAL.md) for what still exists.
+
 A signed-in learner can save views of the chip explorer to a personal
 library, open them again exactly as they were, and keep private notes on a
 chip, on any of its parts, or on a lesson. Everything here needs accounts on

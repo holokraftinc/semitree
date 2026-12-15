@@ -130,7 +130,7 @@ export const OPPORTUNITIES: Opportunity[] = [
     organiser: "Not a real listing",
     summary: "A typical project is to write and verify a small block, such as a counter or an adder, and present the result to the team. Look for real ones on the official careers page of a company in the directory.",
     verified: false,
-    practise: { label: "Try the RTL module project", href: "/projects/build/rtl-module/" },
+    practise: { label: "Read the RTL lesson", href: "/semiconductors/learn/rtl/" },
   },
   {
     id: "example-workshop",
@@ -139,7 +139,7 @@ export const OPPORTUNITIES: Opportunity[] = [
     organiser: "Not a real listing",
     summary: "A college or training centre runs a day on writing a simple hardware description and simulating it. Ask your department or a nearby training centre what is planned.",
     verified: false,
-    practise: { label: "Try the half-adder project", href: "/projects/build/half-adder/" },
+    practise: { label: "Read the Verilog introduction", href: "/semiconductors/learn/verilog-introduction/" },
   },
   {
     id: "example-hackathon",
@@ -148,7 +148,7 @@ export const OPPORTUNITIES: Opportunity[] = [
     organiser: "Not a real listing",
     summary: "Teams get a day to design and verify a small block, such as a 4-bit ALU, against a hidden test set.",
     verified: false,
-    practise: { label: "Try the 4-bit ALU project", href: "/projects/build/alu-4bit/" },
+    practise: { label: "Read the combinational circuits lesson", href: "/semiconductors/learn/combinational-circuits/" },
   },
 ];
 

@@ -4,7 +4,8 @@
  *   npm run db:seed          # rewrites the file
  *   npm run db:seed -- --check   # exits 1 when the committed file is out of date
  *
- * Public tables (learning_paths, lessons, quizzes, project_templates) get content WITHOUT answers.
+ * Public tables (learning_paths, lessons, quizzes) get content WITHOUT answers. (project_templates was seeded too until
+ * the Projects section was removed on 2026-12-15.)
  * The answers go only into quiz_answer_keys, which no client role can read. Re-running the SQL is safe
  * (every statement upserts). Run it with the service role (the SQL Editor does).
  */
@@ -12,7 +13,6 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CATEGORIES, STRUCTURED_LESSONS, ALL_QUIZZES } from "../../src/lib/learn/curriculum.ts";
-import { BUILD_PROJECTS } from "../../src/lib/projects/build-projects.ts";
 import { logicOutput, shuffled, type Question, type Quiz } from "../../src/lib/learn/quiz.ts";
 import { getModel } from "../../src/three/index.ts";
 
@@ -123,13 +123,8 @@ for (const q of ALL_QUIZZES as Quiz[]) {
   );
 }
 
-// Project templates (the final assessment stays out: it is graded in the browser workspace for now).
-for (const p of BUILD_PROJECTS) {
-  lines.push(
-    `insert into public.project_templates (id, title, description, category, difficulty, prerequisites, instructions, default_configuration, published) values (${str(p.id)}, ${str(p.title)}, ${str(p.summary)}, ${str(p.category)}, ${str(p.level)}, ${lit(p.prerequisites)}, ${lit(p.steps)}, ${lit({ group: p.group, objective: p.objective, minutes: p.minutes, skills: p.skills, components: p.components, view3d: p.view3d ?? null, workspace: p.workspace ?? null, lessons: p.lessons })}, true)` +
-      ` on conflict (id) do update set title = excluded.title, description = excluded.description, category = excluded.category, difficulty = excluded.difficulty, prerequisites = excluded.prerequisites, instructions = excluded.instructions, default_configuration = excluded.default_configuration, published = excluded.published;`,
-  );
-}
+// Project templates: the Projects section was removed on 2026-12-15, so none are generated any more. Rows already in
+// public.project_templates are left as they are (this seed only upserts; it never deletes).
 lines.push("commit;", "");
 const sql = lines.join("\n");
 
@@ -141,5 +136,5 @@ if (process.argv.includes("--check")) {
 } else {
   mkdirSync(dirname(OUT), { recursive: true });
   writeFileSync(OUT, sql);
-  console.log(`wrote ${OUT} (${(sql.length / 1024).toFixed(0)} KB, ${ALL_QUIZZES.length} quizzes, ${STRUCTURED_LESSONS.length} lessons, ${BUILD_PROJECTS.length} templates)`);
+  console.log(`wrote ${OUT} (${(sql.length / 1024).toFixed(0)} KB, ${ALL_QUIZZES.length} quizzes, ${STRUCTURED_LESSONS.length} lessons)`);
 }

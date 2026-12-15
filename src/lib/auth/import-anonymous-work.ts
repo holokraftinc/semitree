@@ -34,9 +34,11 @@ type Client = SupabaseClient<Database>;
 export type ImportSource = "chip-explorer" | "circuit-builder" | "projects" | "reading-progress";
 
 export const SOURCE_LABEL: Record<ImportSource, { title: string; where: string }> = {
-  "chip-explorer": { title: "Saved chip explorer views", where: "your library" },
+  // The 3D chip explorer and the Projects section were removed on 2026-12-15. Work saved in a browser before then
+  // can still be brought into the account, where it is kept (saved_explorations, project_progress).
+  "chip-explorer": { title: "Saved chip explorer views", where: "your account" },
   "circuit-builder": { title: "Circuit builder design", where: "your Chip Lab designs" },
-  projects: { title: "Project work", where: "your projects" },
+  projects: { title: "Project work", where: "your account" },
   "reading-progress": { title: "Lesson reading progress", where: "your learning progress" },
 };
 

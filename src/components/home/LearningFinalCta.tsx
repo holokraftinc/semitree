@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ButtonLink } from "@/components/ui/Button";
-import { LAB_ENABLED } from "@/lib/features";
 
 /** Closing call to action for the learning platform (same band as the previous FinalCta). */
 export function LearningFinalCta() {
@@ -18,10 +17,10 @@ export function LearningFinalCta() {
           </ButtonLink>
           {/* Outline button for a dark band (Button's outline variant sets text-foreground, which would be invisible here). */}
           <Link
-            href={LAB_ENABLED ? "/lab" : "/projects"}
+            href="/quizzes"
             className="inline-flex h-11 items-center justify-center rounded-md border border-background/30 px-6 text-base font-medium text-background transition-colors hover:bg-background/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-foreground"
           >
-            {LAB_ENABLED ? "Explore 3D Labs" : "Build Projects"}
+            Take a Quiz
           </Link>
         </div>
       </div>
