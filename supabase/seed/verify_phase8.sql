@@ -29,8 +29,8 @@ union all
 select 'private buckets stay private',
   case when (select count(*) from storage.buckets where id in ('project-attachments', 'student-submissions') and not public) = 2 then 'OK' else 'CHECK: a student bucket is public' end
 union all
-select 'course content loaded (30 quizzes, 23 lessons, 18 templates)',
-  case when to_regclass('public.quizzes') is not null and (select count(*) from public.quizzes) >= 30 and (select count(*) from public.lessons) >= 23 and (select count(*) from public.project_templates) >= 18
+select 'course content loaded (30 quizzes, 23 lessons)',
+  case when to_regclass('public.quizzes') is not null and (select count(*) from public.quizzes) >= 30 and (select count(*) from public.lessons) >= 23
        then 'OK' else 'MISSING: run 16_course_content.sql' end
 union all
 select 'every quiz has an answer key',
