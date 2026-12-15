@@ -57,13 +57,14 @@ const GOAL_CATEGORY: Record<string, string[]> = {
   research: ["materials"],
 };
 const GOAL_PAGE: Record<string, { title: string; href: string; reason: string }> = {
-  "build-projects": { title: "Hands-on projects", href: "/projects/build/", reason: "You want to build practical projects" },
+  // The Projects and 3D Labs sections were removed on 2026-12-15; these goals now point at pages that remain.
+  "build-projects": { title: "Calculators and tools", href: "/semiconductors/tools/", reason: "Work through real numbers for practical problems" },
   "interview-prep": { title: "Practice quizzes", href: "/quizzes/", reason: "You are preparing for interviews" },
   "india-careers": { title: "Semiconductor careers in India", href: "/opportunities/careers/", reason: "You want to explore careers in India" },
-  "vlsi-career": { title: "Hands-on projects", href: "/projects/build/", reason: "Projects help for VLSI careers" },
+  "vlsi-career": { title: "How a chip is designed", href: "/semiconductors/design/", reason: "The design flow is the core of VLSI careers" },
 };
 
-const BEGINNER_START: Recommendation = { key: "start", title: "Inside a chip: a guided 3D tour", href: "/labs/inside-a-chip/", reason: "A good first look at how a chip is built" };
+const BEGINNER_START: Recommendation = { key: "start", title: "How chips are made", href: "/semiconductors/learn/journey/", reason: "A good first look at how a chip is built" };
 
 export function recommend(input: {
   interests: string[];
@@ -133,9 +134,6 @@ export function recommend(input: {
     const f = byId.get("fundamentals")?.lessons.find((x) => !input.completed.has(x.slug));
     if (f) add({ key: "next:fundamentals", title: f.title, href: f.href, reason: "Semiconductor basics are where most people begin" });
     add({ key: "quizzes", title: "Try a quiz", href: "/quizzes/", reason: "See what you already know" });
-  }
-  if ((input.level === "advanced" || input.level === "expert") && input.stage !== "school") {
-    add({ key: "advanced-projects", title: "Advanced projects", href: "/projects/build/", reason: "Longer builds that combine several labs" });
   }
   return out;
 }

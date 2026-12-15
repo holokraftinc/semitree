@@ -6,8 +6,6 @@ import { cn } from "@/lib/utils/cn";
 
 export const WORKSPACE_TABS = [
   { id: "overview", label: "Overview", href: ROUTES.dashboard },
-  { id: "projects", label: "My projects", href: ROUTES.projects },
-  { id: "explorations", label: "3D explorations", href: ROUTES.explorations },
   { id: "notes", label: "My notes", href: ROUTES.notes },
   { id: "quizzes", label: "My quizzes", href: ROUTES.quizzes },
   { id: "learning", label: "My learning", href: ROUTES.learning },

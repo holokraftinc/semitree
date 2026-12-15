@@ -7,14 +7,12 @@ import { Card } from "@/components/ui/Card";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { CAREER_ROLES } from "@/lib/careers/roles";
 import { CATEGORIES, categoryHref, resolveLesson } from "@/lib/learn/curriculum";
-import { getBuildProject, projectHref } from "@/lib/projects/build-projects";
-import { LAB_ENABLED } from "@/lib/features";
 import { pageMeta, jsonLdGraph } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Semiconductor Careers and Skills – Explore Career Paths",
   description:
-    "What RTL design, verification, physical design, DFT, process, equipment, packaging, test and supply chain jobs in the semiconductor industry involve, the skills they use, and the Semitree learning paths and labs that prepare you for them.",
+    "What RTL design, verification, physical design, DFT, process, equipment, packaging, test and supply chain jobs in the semiconductor industry involve, the skills they use, and the Semitree learning paths that prepare you for them.",
   path: "/opportunities/careers",
 });
 
@@ -99,28 +97,6 @@ export default function CareersPage() {
                         </Link>
                       ))}
                     </p>
-                  </dd>
-                </div>
-                {LAB_ENABLED && (
-                  <div>
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">3D labs</dt>
-                    <dd className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-                      {r.labs.map((l) => (
-                        <Link key={l.href} href={l.href} className="font-medium text-brand hover:underline">
-                          {l.label} →
-                        </Link>
-                      ))}
-                    </dd>
-                  </div>
-                )}
-                <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recommended projects</dt>
-                  <dd className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-                    {r.projects.map((id) => (
-                      <Link key={id} href={projectHref(id)} className="font-medium text-brand hover:underline">
-                        {getBuildProject(id)?.title ?? id} →
-                      </Link>
-                    ))}
                   </dd>
                 </div>
                 <div>

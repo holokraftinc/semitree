@@ -1,8 +1,6 @@
 import { LearningHero } from "@/components/home/LearningHero";
 import { ContinueLearning } from "@/components/home/ContinueLearning";
 import { FeaturedLearningPaths } from "@/components/home/FeaturedLearningPaths";
-import { FeaturedLabs } from "@/components/home/FeaturedLabs";
-import { HandsOnProjects } from "@/components/home/HandsOnProjects";
 import { TestYourKnowledge } from "@/components/home/TestYourKnowledge";
 import { CareerOpportunities } from "@/components/home/CareerOpportunities";
 import { ProblemsWorthSolving } from "@/components/home/ProblemsWorthSolving";
@@ -23,16 +21,19 @@ export const metadata: Metadata = {
 };
 
 /**
- * The Semitree homepage: a semiconductor learning platform with 3D labs and
- * hands-on projects (Phase 1 revamp, 2026-12-05).
+ * The Semitree homepage: a semiconductor learning platform (Phase 1 revamp,
+ * 2026-12-05).
  *
  * Order: hero → continue learning (returning visitors only) → learning paths →
- * 3D labs → hands-on projects → quizzes → careers → problems worth solving →
- * insights (hidden while Insights is off) → final CTA.
+ * quizzes → careers → problems worth solving → insights (hidden while Insights
+ * is off) → final CTA.
  *
  * 2026-12-08: the Explore India and Industry blocks were removed with those
  * sections (SEMICON India banner, India today, India map, value-chain preview,
  * ecosystem stats).
+ *
+ * 2026-12-15: the 3D Labs and Projects blocks were removed with those sections
+ * (docs/LABS_AND_PROJECTS_REMOVAL.md).
  */
 export default function HomePage() {
   return (
@@ -43,8 +44,6 @@ export default function HomePage() {
         <ContinueLearning />
       </Container>
       <FeaturedLearningPaths />
-      <FeaturedLabs />
-      <HandsOnProjects />
       <TestYourKnowledge />
       <CareerOpportunities />
       <ProblemsWorthSolving />

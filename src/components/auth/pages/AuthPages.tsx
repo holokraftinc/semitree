@@ -76,7 +76,7 @@ export function SignUpPage() {
     );
   if (waiting || next === undefined) return <PageSpinner />;
   return (
-    <AuthCard title="Create your account" intro="Free. You can explore the 3D labs and lessons without one; an account saves your work and progress.">
+    <AuthCard title="Create your account" intro="Free. You can read the lessons and take quizzes without one; an account saves your work and progress.">
       <div className="space-y-4">
         <GoogleButton next={next} label="Sign up with Google" />
         <OrDivider />

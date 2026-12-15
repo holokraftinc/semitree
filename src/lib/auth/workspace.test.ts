@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { attemptsFromActivity, classifyPage, mergeActivity, pathProgress, resolveBookmark, revisionLessons, topicResults, type QuizInfo } from "./workspace";
 import { recommend, type Catalog } from "./recommend";
-import { quizInfo, projectInfo, workspaceData, lessonIndex } from "./lessonIndex";
+import { quizInfo, workspaceData, lessonIndex } from "./lessonIndex";
 
 const quizzes: Record<string, QuizInfo> = {
   q1: { title: "Transistors", category: "transistors", categoryTitle: "Transistors" },
@@ -15,9 +15,10 @@ const row = (id: string, quiz: string, score: number, total: number, at: string,
 
 describe("bookmarks", () => {
   it("classifies pages that can be bookmarked", () => {
-    expect(classifyPage("/labs/cpu/")).toMatchObject({ type: "lab", id: "/labs/cpu/" });
     expect(classifyPage("/quizzes/logic-outputs")).toMatchObject({ type: "quiz", id: "logic-outputs" });
-    expect(classifyPage("/projects/build/half-adder/")).toMatchObject({ type: "project", id: "half-adder" });
+    // The 3D Labs and Projects sections were removed (2026-12-15): their old pages are not bookmarkable.
+    expect(classifyPage("/labs/cpu/")).toBeNull();
+    expect(classifyPage("/projects/build/half-adder/")).toBeNull();
     expect(classifyPage("/supply-chain/")).toMatchObject({ type: "industry_resource" });
     expect(classifyPage("/")).toBeNull();
     expect(classifyPage("/labs/")).toBeNull();
@@ -27,18 +28,18 @@ describe("bookmarks", () => {
   it("resolves every kind to a title and link", () => {
     const lessons = lessonIndex();
     expect(resolveBookmark("lesson", "learn:finfet", { lessons }).href).toBe("/semiconductors/learn/finfet/");
-    expect(resolveBookmark("project", "half-adder", { lessons }).title).not.toBe("Half adder");
+    // Old bookmarks of removed sections keep a readable title and link nowhere.
+    expect(resolveBookmark("project", "half-adder", { lessons })).toEqual({ title: "Half adder", href: null });
     expect(resolveBookmark("quiz", "logic-outputs", { lessons }).href).toBe("/quizzes/logic-outputs/");
-    expect(resolveBookmark("lab", "/labs/cpu/", { lessons })).toEqual({ title: "Cpu", href: "/labs/cpu/" });
-    expect(resolveBookmark("model_component", "finfet:gate", { lessons, component: (m, c) => ({ title: `${m} ${c}`, href: "/x/" }) }).title).toBe("finfet gate");
+    expect(resolveBookmark("lab", "/labs/cpu/", { lessons })).toEqual({ title: "Cpu", href: null });
+    expect(resolveBookmark("model_component", "finfet:gate", { lessons, component: (m, c) => ({ title: `${m} ${c}` }) })).toEqual({ title: "finfet gate", href: null });
     expect(resolveBookmark("industry_resource", "/supply-chain/", { lessons }).href).toBe("/supply-chain/");
   });
   it("every bookmarkable kind has a bookmark button somewhere or a page", () => {
     const d = workspaceData();
     expect(Object.keys(d.quizzes).length).toBeGreaterThanOrEqual(30);
-    expect(Object.keys(d.projects).length).toBe(18);
     for (const id of Object.keys(quizInfo())) expect(d.lessons[`quiz:${id}`], id).toBeTruthy();
-    for (const id of Object.keys(projectInfo())) expect(d.lessons[`project:${id}`], id).toBeTruthy();
+    expect(Object.keys(d.lessons).some((k) => k.startsWith("project:"))).toBe(false);
   });
 });
 

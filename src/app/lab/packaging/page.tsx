@@ -1,22 +1,12 @@
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { LAB_ENABLED } from "@/lib/features";
-import { pageMeta } from "@/lib/seo";
-import { PackagingExplorerLoader } from "./Loader";
+import { MovedPage, movedMetadata } from "@/components/layout/MovedPage";
+import { LABS_AND_PROJECTS_FORWARDS } from "@/lib/removed/labs-and-projects";
 
-export const metadata: Metadata = pageMeta({
-  title: "Chip packaging lab",
-  description: "Open a flip-chip BGA and a 2.5D processor package in 3D and see the lid, die, bumps, underfill, interposer, substrate and solder balls.",
-  path: "/lab/packaging/",
-});
+// The Chip Packaging Lab was removed on 2026-12-15 with the 3D Labs section (docs/LABS_AND_PROJECTS_REMOVAL.md).
+// This old URL forwards to its replacement; see src/lib/removed/labs-and-projects.ts.
+const f = LABS_AND_PROJECTS_FORWARDS["/lab/packaging/"];
 
-/** Packaging lab, built on the existing package models. Hidden unless the lab switch is on. */
-export default function PackagingLabPage() {
-  if (!LAB_ENABLED) notFound();
-  return (
-    <div className="bg-background">
-      <h1 className="sr-only">Chip packaging lab</h1>
-      <PackagingExplorerLoader />
-    </div>
-  );
+export const metadata = movedMetadata(f.to, f.title);
+
+export default function Page() {
+  return <MovedPage to={f.to} message={f.message} />;
 }

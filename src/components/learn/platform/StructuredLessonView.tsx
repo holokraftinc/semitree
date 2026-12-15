@@ -8,7 +8,7 @@ import { LearningTopicNav } from "@/components/learn/LearningTopicNav";
 import { categoryHref, getCategory, getQuiz, glossaryFor, neighbours, quizHref, resolveLesson, sourcesFor } from "@/lib/learn/curriculum";
 import { LEVELS, type StructuredLesson } from "@/lib/learn/types";
 import { getReference } from "@/lib/learn/curriculum";
-import { ActivityCard, ReferenceList, TermChips, TypeBadges } from "./parts";
+import { ReferenceList, TermChips, TypeBadges } from "./parts";
 import { LevelScope } from "./LevelScope";
 import { InlineCheck } from "./QuizPlayer";
 import { GateSymbol } from "@/components/lab/electronics/LogicSchematics";
@@ -26,7 +26,7 @@ function Section({ id, title, children, minLevel }: { id: string; title: string;
   );
 }
 
-/** A lesson written for the learning platform: three explanation levels, lab activities, checks and sources. */
+/** A lesson written for the learning platform: three explanation levels, checks and sources. */
 export function StructuredLessonView({ lesson }: { lesson: StructuredLesson }) {
   const ref = `learn:${lesson.slug}`;
   const category = getCategory(lesson.category);
@@ -36,7 +36,6 @@ export function StructuredLessonView({ lesson }: { lesson: StructuredLesson }) {
   const prereqs = (lesson.prerequisites ?? []).map(resolveLesson).filter((l): l is NonNullable<typeof l> => !!l);
   const terms = glossaryFor(ref, lesson.keyTerms);
   const quiz = lesson.quiz ? getQuiz(lesson.quiz) : undefined;
-  const ctx = { slug: lesson.slug, title: lesson.title };
 
   return (
     <article className="space-y-8" data-testid="structured-lesson">
@@ -165,7 +164,8 @@ export function StructuredLessonView({ lesson }: { lesson: StructuredLesson }) {
                 <figcaption className="mt-3 text-center text-sm text-muted-foreground">{b.caption}</figcaption>
               </figure>
             );
-          if (b.type === "activity") return <ActivityCard key={k} activity={b.activity} lesson={ctx} />;
+          // Lab activity blocks opened the 3D labs, removed on 2026-12-15: they are not shown.
+          if (b.type === "activity") return null;
           if (b.type === "table") {
             const src = getReference(b.source);
             return (
@@ -205,7 +205,7 @@ export function StructuredLessonView({ lesson }: { lesson: StructuredLesson }) {
             <section key={k} aria-label="Knowledge check" className="space-y-3">
               <h2 className="text-lg font-semibold tracking-tight">Check your understanding</h2>
               <p className="text-sm text-muted-foreground">A quick self-check. Nothing is recorded.</p>
-              <InlineCheck questions={b.questions} sources={sourcesFor(b.questions)} from={lesson.slug} />
+              <InlineCheck questions={b.questions} sources={sourcesFor(b.questions)} />
             </section>
           );
         })}
@@ -235,7 +235,7 @@ export function StructuredLessonView({ lesson }: { lesson: StructuredLesson }) {
 
         <Section id="references" title="References">
           <ReferenceList ids={lesson.references} />
-          <p className="text-xs text-muted-foreground">The 3D models and simulations are simplified teaching aids. Proportions, colours and some thicknesses are not to scale; each lab says what it simplifies.</p>
+          <p className="text-xs text-muted-foreground">The diagrams, 3D models and simulations are simplified teaching aids. Proportions, colours and some thicknesses are not to scale.</p>
         </Section>
       </LevelScope>
 

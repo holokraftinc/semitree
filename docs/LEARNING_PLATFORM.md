@@ -137,3 +137,5 @@ glossary, quizzes and labs, and the other knowledge domains (microfluidics).
   pages), checked 5 December 2026. Add the date and URL when you add a fact; do
   not state capacity, node or date a source does not give. SCL Mohali's source is
   Wikipedia, a weaker source, and is marked as such in the lesson.
+
+Note (2026-12-15): the 3D Labs and Projects sections were removed; see [LABS_AND_PROJECTS_REMOVAL.md](LABS_AND_PROJECTS_REMOVAL.md).

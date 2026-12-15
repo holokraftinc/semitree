@@ -67,7 +67,33 @@ async function shot(page, name) {
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: false });
 }
 
-const PUBLIC_PAGES = ["/", "/semiconductors/learn/", "/semiconductors/learn/mosfet/", "/semiconductors/glossary/", "/quizzes/", "/projects/", "/labs/", "/lab/electronics/", "/opportunities/", "/about/"];
+// /projects/, /labs/ and /lab/electronics/ were dropped from this list when the 3D Labs and Projects sections were
+// removed (2026-12-15); they now return the 404 page.
+const PUBLIC_PAGES = ["/", "/semiconductors/learn/", "/semiconductors/learn/mosfet/", "/semiconductors/glossary/", "/quizzes/", "/opportunities/", "/about/"];
+
+// A chip explorer view saved in the browser before sign-in. The explorer was removed with the 3D Labs (2026-12-15), so
+// the save is written the way it used to be stored (localStorage "semitree.chip-explorer.saves"): views saved before
+// the removal can still be imported into the account.
+const CHIP_SAVE = {
+  format: "semitree.chip-explorer",
+  version: 1,
+  journeyLevel: 2,
+  architecture: "finfet",
+  savedAt: "2026-12-10T09:00:00.000Z",
+  engine: {
+    format: "semitree.exploration",
+    version: 2,
+    engineVersion: "1.0.0",
+    exportedAt: "2026-12-10T09:00:00.000Z",
+    model: { id: "processor-package", version: 1, levelId: "package" },
+    camera: { projection: "perspective", position: [4, 3, 5], target: [0, 0, 0], zoom: 1, fov: 45 },
+    selection: { selectedId: null },
+    layers: { byId: {}, isolatedLayerId: null, selectedLayerId: null },
+    animation: { explosion: 0, explosionDuration: 600, layerExplosion: {}, electronFlow: false },
+    visualization: { mode: "solid", cutaway: { enabled: false, axis: "x", offset: 0, flip: false, style: "cut", thickness: 0 }, labels: true, measurements: false, hiddenComponentIds: [], isolatedComponentId: null },
+    lesson: { lessonId: null, step: null },
+  },
+};
 
 // An edited half adder (moved one part), so it counts as work rather than the untouched preset.
 const CIRCUIT = {
@@ -207,18 +233,12 @@ const COPY2 = { ...COPY, copyId: "transistor-switch", projectId: "transistor-swi
   const page = await ctx.newPage();
   await step("browser work saved before sign-in (circuit, chip view, projects, reading progress)", async () => {
     await go(page, "/");
-    await page.evaluate(({ circuit, copies }) => {
+    await page.evaluate(({ circuit, copies, chip }) => {
       localStorage.setItem("semitree.circuit-builder.v1", JSON.stringify(circuit));
       localStorage.setItem("semitree.projects", JSON.stringify({ version: 1, copies }));
       localStorage.setItem("semitree:learning-progress:v1", JSON.stringify({ "semi:mosfet": { progress: 70, completed: false, ts: Date.now() } }));
-    }, { circuit: CIRCUIT, copies: [COPY, COPY2] });
-    // A real chip explorer save, made the way a guest makes one.
-    await go(page, "/lab/chip/");
-    await page.waitForFunction(() => window.__semitreeEngine?.store.getState().model.status === "loaded", null, { timeout: 60000 });
-    await page.getByRole("button", { name: /^save/i }).first().click();
-    await page.waitForSelector("[data-testid=login-dialog]");
-    await page.click("[data-testid=login-alternative]");
-    await page.waitForSelector("text=Saved in this browser");
+      localStorage.setItem("semitree.chip-explorer.saves", JSON.stringify([chip]));
+    }, { circuit: CIRCUIT, copies: [COPY, COPY2], chip: CHIP_SAVE });
   });
   await step("email code sign-in: a wrong code is refused, the right one signs in", async () => {
     await go(page, "/chip-lab/");

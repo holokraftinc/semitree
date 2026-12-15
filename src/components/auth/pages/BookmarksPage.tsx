@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Container } from "@/components/ui/Container";
-import { chipHref, chipModelName } from "@/components/lab/chip/journey";
+import { chipModelName } from "@/components/lab/chip/journey";
 import { getModel } from "@/three/models/registry";
 import type { WorkspaceData } from "@/lib/auth/lessonIndex";
 import { BOOKMARK_KINDS, resolveBookmark } from "@/lib/auth/workspace";
@@ -28,9 +28,9 @@ export function BookmarksPage({ data }: { data: WorkspaceData }) {
   );
 }
 
+// Bookmarks of a chip part were made in the 3D chip explorer, removed on 2026-12-15: they keep their name, without a link.
 const component = (m: string, c: string) => ({
   title: `${getModel(m)?.definition.components.find((x) => x.id === c)?.name ?? c} · ${chipModelName(m)}`,
-  href: chipHref({ modelId: m, componentId: c }),
 });
 
 function Bookmarks({ data }: { data: WorkspaceData }) {
@@ -66,12 +66,12 @@ function Bookmarks({ data }: { data: WorkspaceData }) {
     <Container className="space-y-6 py-10" data-testid="bookmarks-page">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Bookmarks</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Lessons, labs, components, projects, quizzes and industry pages you saved. Only you can see them.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Lessons, quizzes and pages you saved. Only you can see them.</p>
       </div>
       <WorkspaceNav current="bookmarks" />
       {error && <Alert variant="warning">Your bookmarks couldn&apos;t be loaded. Refresh the page to try again.</Alert>}
       {rows && rows.length === 0 && (
-        <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">Nothing bookmarked yet. Use the ☆ Bookmark button on a lesson, lab, quiz, project or industry page.</div>
+        <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">Nothing bookmarked yet. Use the ☆ Bookmark button on a lesson, quiz or reference page.</div>
       )}
       {rows && rows.length > 0 && (
         <>

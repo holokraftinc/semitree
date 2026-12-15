@@ -24,11 +24,15 @@ describe("recommendations", () => {
     const r = recommend({ interests: [], goals: ["build-projects", "vlsi-career"], completed: none, started: none, catalog });
     const links = r.map((x) => x.href);
     expect(new Set(links).size).toBe(links.length);
-    expect(links).toContain("/projects/build/");
+    expect(links).toContain("/semiconductors/tools/");
+    // The Projects and 3D Labs sections were removed (2026-12-15): nothing recommends them.
+    expect(links.some((h) => h.startsWith("/projects") || h.startsWith("/lab"))).toBe(false);
     expect(links).toContain("/v1/");
   });
   it("gives a start when nothing was chosen", () => {
-    expect(recommend({ interests: [], goals: [], completed: none, started: none, catalog }).length).toBeGreaterThan(0);
+    const r = recommend({ interests: [], goals: [], completed: none, started: none, catalog });
+    expect(r.length).toBeGreaterThan(0);
+    expect(r.some((x) => x.href.startsWith("/projects") || x.href.startsWith("/lab"))).toBe(false);
   });
   it("every interest and goal that maps to a category maps to a real one", () => {
     const real = new Set(CATEGORIES.map((c) => c.id));

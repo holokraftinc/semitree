@@ -3,7 +3,7 @@ import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { SitemapRoute } from "./routes";
 
-// The lab is on for the live site; switch it on so its routes are generated.
+// The old 3D lab switch, set the way the live build used to set it: it must no longer bring anything back.
 process.env.NEXT_PUBLIC_LAB_ENABLED = "true";
 
 let routes: SitemapRoute[] = [];
@@ -35,7 +35,9 @@ function appRoutePatterns(): string[] {
 const patternRe = (pattern: string) =>
   new RegExp("^" + (pattern === "/" ? "/" : pattern.replace(/\[[^\]]+\]/g, "[^/]+") + "/") + "$");
 
-const PRIVATE = ["/account/", "/dashboard/", "/profile/", "/unsubscribe/", "/lab/engine/", "/chip-lab/"];
+const PRIVATE = ["/account/", "/dashboard/", "/profile/", "/unsubscribe/", "/chip-lab/"];
+// The 3D Labs and Projects sections were removed on 2026-12-15.
+const REMOVED = ["/lab/", "/labs/", "/projects/"];
 const RETIRED = ["/india/", "/industry/", "/companies/", "/suppliers/", "/ecosystem/", "/events/", "/semiconductors/testing/india/"];
 
 describe("sitemap routes", () => {
@@ -51,8 +53,8 @@ describe("sitemap routes", () => {
     for (const { path: p } of routes) {
       expect(PRIVATE.some((x) => p.startsWith(x)), `${p} is private`).toBe(false);
       expect(RETIRED.some((x) => p.startsWith(x)), `${p} is retired`).toBe(false);
+      expect(REMOVED.some((x) => p.startsWith(x)), `${p} belongs to a removed section`).toBe(false);
       expect(p.startsWith("/semiconductors/learn/quiz/") && p !== "/semiconductors/learn/quiz/", `${p} is an alias`).toBe(false);
-      expect(/^\/lab\/(chip|engine|electronics\/.|manufacturing\/?)/.test(p), `${p} is an old lab alias`).toBe(false);
     }
   });
 
@@ -69,9 +71,20 @@ describe("sitemap routes", () => {
 
   it("include the main public sections", () => {
     const paths = new Set(routes.map((r) => r.path));
-    for (const p of ["/", "/semiconductors/learn/", "/lab/", "/projects/", "/quizzes/", "/opportunities/careers/", "/semiconductors/glossary/", "/about/"]) {
+    for (const p of ["/", "/semiconductors/learn/", "/manufacturing/", "/quizzes/", "/opportunities/careers/", "/semiconductors/glossary/", "/about/"]) {
       expect(paths.has(p), p).toBe(true);
     }
+  });
+
+  it("forward the removed 3D Labs and Projects URLs only to pages that are in the sitemap", async () => {
+    const { LABS_AND_PROJECTS_FORWARDS, FAB_LESSON_FORWARDS } = await import("@/lib/removed/labs-and-projects");
+    const paths = new Set(routes.map((r) => r.path));
+    const targets = [...Object.values(LABS_AND_PROJECTS_FORWARDS).map((f) => f.to), ...Object.values(FAB_LESSON_FORWARDS).map((s) => `/manufacturing/${s}/`)];
+    for (const t of targets) expect(paths.has(t), t).toBe(true);
+    // Never the homepage: each forward must be a meaningful replacement.
+    expect(targets).not.toContain("/");
+    // Every forward has its page, and is excluded from the sitemap.
+    for (const from of Object.keys(LABS_AND_PROJECTS_FORWARDS)) expect(from.replace(/\/$/, "") in excluded, from).toBe(true);
   });
 
   it("stays well under the 50,000-URL limit of a single sitemap file", () => {

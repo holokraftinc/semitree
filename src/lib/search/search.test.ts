@@ -9,7 +9,9 @@ describe("global search", () => {
     expect(types.has("tool")).toBe(true);
     expect(types.has("lesson")).toBe(true);
     expect(types.has("stage")).toBe(true);
-    expect(types.has("project")).toBe(true);
+    // The Projects section was removed on 2026-12-15: nothing is indexed as a project, or under a removed URL.
+    expect(types.has("project")).toBe(false);
+    for (const d of index) expect(d.href, d.id).not.toMatch(/^\/(lab|labs|projects)(\/|$|\?|#)/);
   });
 
   it("has no Microfluidics entries", () => {

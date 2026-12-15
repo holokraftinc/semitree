@@ -12,11 +12,11 @@ export const SITE = {
   name: "Semitree",
   url: process.env.NEXT_PUBLIC_SITE_URL || "https://semitree.in",
   description:
-    "Learn semiconductors from the fundamentals to chip design. Explore interactive 3D semiconductor labs, understand transistors and chip manufacturing, and build hands-on projects with Semitree.",
+    "Learn semiconductors from the fundamentals to chip design with Semitree: short lessons at three levels, guides to transistors, chip manufacturing, packaging and testing, and quizzes with every answer explained.",
 } as const;
 
 /** Homepage title (the root layout's default title; other pages use "<page> | Semitree"). */
-export const HOME_TITLE = "Semitree | Learn Semiconductors Through Interactive 3D Labs and Projects";
+export const HOME_TITLE = "Semitree | Learn Semiconductors from First Principles to Chip Design";
 
 /** Separator for the "<page> | Semitree" title template, shared by every layout. */
 export const TITLE_TEMPLATE = "%s | Semitree";
@@ -30,12 +30,12 @@ export function absoluteUrl(path: string): string {
  * branded PNG served at a real .png URL so link previews (LinkedIn, X, Slack)
  * always show an image with the correct content type on static hosting.
  */
-export const OG_IMAGE_PATH = "/og/semitree-learn-semiconductors-3d-labs.png";
+export const OG_IMAGE_PATH = "/og/semitree-learn-semiconductors.png";
 export const OG_IMAGE = {
   url: absoluteUrl(OG_IMAGE_PATH),
   width: 1200,
   height: 630,
-  alt: "Semitree: learn semiconductors through interactive 3D labs and projects",
+  alt: "Semitree: learn semiconductors from first principles",
   type: "image/png",
 } as const;
 

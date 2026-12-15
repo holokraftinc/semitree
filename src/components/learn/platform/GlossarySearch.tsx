@@ -12,7 +12,6 @@ export interface GlossaryItem {
   technical: string;
   related: Array<{ id: string; term: string }>;
   lessons: Array<{ title: string; href: string }>;
-  components: Array<{ label: string; href: string; lab: string }>;
   references: string[];
 }
 
@@ -78,13 +77,8 @@ export function GlossarySearch({ items }: { items: GlossaryItem[] }) {
                   <span className="font-semibold text-foreground">Technically: </span>
                   {g.technical}
                 </p>
-                {(g.components.length > 0 || g.lessons.length > 0 || g.related.length > 0) && (
+                {(g.lessons.length > 0 || g.related.length > 0) && (
                   <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
-                    {g.components.map((c) => (
-                      <Link key={c.href} href={c.href} className="font-medium text-brand hover:underline" data-testid="glossary-3d">
-                        See it in 3D: {c.label} →
-                      </Link>
-                    ))}
                     {g.lessons.map((l) => (
                       <Link key={l.href} href={l.href} className="text-brand hover:underline">
                         Lesson: {l.title}

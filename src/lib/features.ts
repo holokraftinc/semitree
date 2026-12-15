@@ -18,14 +18,6 @@ export const INSIGHTS_ENABLED = process.env.NEXT_PUBLIC_INSIGHTS_ENABLED === "tr
 export const NEWSLETTER_ENABLED = process.env.NEXT_PUBLIC_NEWSLETTER_ENABLED === "true";
 
 /**
- * The interactive 3D lab (/lab, built on the engine in src/three) is under
- * construction and off by default. Off = /lab routes render 404 and are left
- * out of the sitemap. Turn on with NEXT_PUBLIC_LAB_ENABLED=true at build time.
- */
-export const LAB_ENABLED = process.env.NEXT_PUBLIC_LAB_ENABLED === "true";
-const LAB_PREFIXES = ["/lab"];
-
-/**
  * Accounts (Supabase Auth and saving to the database) are off until the project
  * is set up. On only when NEXT_PUBLIC_ACCOUNTS_ENABLED=true and the Supabase URL
  * and anon key are present (see docs/SUPABASE.md).
@@ -121,6 +113,34 @@ export function isMicrofluidicsHref(href: string | undefined | null): boolean {
   return matches(href, MICROFLUIDICS_REMOVED_LESSONS.map((s) => `/learn/${s}`));
 }
 
+/**
+ * The 3D Labs and Projects sections were removed from Semitree on 2026-12-15
+ * (see docs/LABS_AND_PROJECTS_REMOVAL.md). This replaces the old
+ * NEXT_PUBLIC_LAB_ENABLED switch: there is no flag to turn them back on. The
+ * pages were deleted, so these URLs return the 404 page, except a few that
+ * forward to a genuine replacement (components/layout/MovedPage):
+ * /labs/manufacturing and /lab/manufacturing (and their /process pages) to
+ * /manufacturing, /lab/packaging to /semiconductors/packaging,
+ * /projects/supply-chain-explorer to /supply-chain,
+ * /projects/manufacturing-tracker to /manufacturing and /projects/industry to
+ * /opportunities. Listing them here keeps any remaining link (lesson content,
+ * CMS posts, saved bookmarks and history) out of the UI, the sitemap and the
+ * search index. /chip-lab is a different prefix and is not affected.
+ */
+export const LABS_AND_PROJECTS_REMOVED_PREFIXES = [
+  "/lab",
+  "/labs",
+  "/projects",
+  "/dashboard/projects",
+  "/dashboard/explorations",
+  "/dashboard/library",
+];
+
+/** True when `href` points at a page of the removed 3D Labs or Projects sections. */
+export function isLabsOrProjectsHref(href: string | undefined | null): boolean {
+  return !!href && matches(href, LABS_AND_PROJECTS_REMOVED_PREFIXES);
+}
+
 /** True when `href` points at a retired section (see RETIRED_PREFIXES). */
 export function isRetiredHref(href: string | undefined | null): boolean {
   return !!href && matches(href, RETIRED_PREFIXES);
@@ -131,9 +151,9 @@ export function isHiddenHref(href: string | undefined | null): boolean {
   if (!href) return false;
   if (isRetiredHref(href)) return true;
   if (isMicrofluidicsHref(href)) return true;
+  if (isLabsOrProjectsHref(href)) return true;
   if (!INSIGHTS_ENABLED && matches(href, INSIGHTS_PREFIXES)) return true;
   if (!NEWSLETTER_ENABLED && matches(href, NEWSLETTER_PREFIXES)) return true;
-  if (!LAB_ENABLED && matches(href, LAB_PREFIXES)) return true;
   if (!CHIP_LAB_ENABLED && matches(href, CHIP_LAB_PREFIXES)) return true;
   return false;
 }

@@ -1,5 +1,7 @@
 # Projects and quizzes (Phase 7)
 
+> **2026-12-15:** the 3D Labs and Projects sections were removed from the site. This document is kept as history; see [LABS_AND_PROJECTS_REMOVAL.md](LABS_AND_PROJECTS_REMOVAL.md) for what still exists.
+
 ## Project library (`/projects`, `/projects/build/<id>/`)
 
 Projects are **data**: one JSON file per project in `src/content/projects/`, listed in

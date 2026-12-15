@@ -42,7 +42,7 @@ export function ChipLabIntro() {
           <ButtonLink href={start} data-testid="chip-lab-start">
             Start Chip Lab
           </ButtonLink>
-          <span className="text-sm text-muted-foreground">A free account keeps your designs. Lessons and 3D labs stay open without one.</span>
+          <span className="text-sm text-muted-foreground">A free account keeps your designs. Lessons and quizzes stay open without one.</span>
         </div>
       </section>
 

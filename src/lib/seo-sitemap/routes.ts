@@ -3,8 +3,8 @@
  *
  * Every entry is a public page that a logged-out visitor can read in full in
  * the static HTML. Entries are generated from the same content registries the
- * pages are built from (lessons, quizzes, tools, projects, labs, …), so a new
- * published lesson, quiz, tool or project lands in the sitemap automatically.
+ * pages are built from (lessons, quizzes, tools, …), so a new published
+ * lesson, quiz or tool lands in the sitemap automatically.
  *
  * Deliberately NOT listed (see SEO_EXCLUDED_ROUTES below and docs/SEO.md):
  * account, dashboard and profile pages, auth callbacks, alias routes whose
@@ -14,12 +14,11 @@
  * `sources` are the repo files a page is built from; their last git commit is
  * the page's lastmod (src/lib/seo-sitemap/lastmod.ts). Folders are fine.
  */
-import { isHiddenHref, LAB_ENABLED } from "@/lib/features";
+import { isHiddenHref } from "@/lib/features";
 import { SEMI_LESSONS } from "@/lib/knowledge/semi-lessons";
 import { CATEGORIES as LEARN_CATEGORIES, ALL_QUIZZES, STRUCTURED_LESSONS } from "@/lib/learn/curriculum";
 import { SEMI_TOOLS } from "@/lib/data/semi-tools";
 import { MFG_PROCESSES } from "@/lib/knowledge/manufacturing";
-import { FAB_MODULES } from "@/lib/labs/fabModules";
 import { SUPPLY_STAGES } from "@/lib/knowledge/supply-chain";
 import { RESEARCH_TOPICS } from "@/lib/research/registry";
 import { EQUIPMENT_TOPICS } from "@/lib/knowledge/equipment-topics";
@@ -28,8 +27,6 @@ import { ARTICLES } from "@/lib/content/articles";
 import { NEWSLETTER_ISSUES } from "@/lib/content/newsletter";
 import { CMS_TYPES } from "@/lib/wordpress/config";
 import { PROBLEMS } from "@/lib/opportunities/opportunities";
-import { PROJECTS } from "@/lib/projects/projects";
-import { BUILD_PROJECTS } from "@/lib/projects/build-projects";
 import { canonicalPath } from "@/lib/seo";
 
 export type SitemapRoute = {
@@ -48,26 +45,6 @@ const LEARN = "src/content/learn";
 
 /** A static page: its own route folder is its source. */
 const page = (path: string, priority: number, extra: string[] = []): SitemapRoute => ({ path, priority, sources: [app(path), ...extra] });
-
-function labRoutes(): SitemapRoute[] {
-  if (!LAB_ENABLED) return [];
-  return [
-    page("/lab", 0.8, ["src/components/lab/catalog.ts"]),
-    page("/lab/electronics", 0.6),
-    page("/lab/packaging", 0.6, ["src/three/models/packaging"]),
-    page("/labs/inside-a-chip", 0.8, ["src/app/lab/chip", "src/three/models/chip"]),
-    page("/labs/transistor", 0.7, ["src/app/lab/electronics/Loaders.tsx", "src/three/models/transistor"]),
-    page("/labs/transistor-simulator", 0.7),
-    page("/labs/logic-gates", 0.7),
-    page("/labs/circuit-builder", 0.7),
-    page("/labs/cpu", 0.7),
-    page("/labs/manufacturing", 0.8, ["src/lib/labs/fabModules.ts"]),
-    page("/labs/manufacturing/wafer", 0.6, ["src/app/lab/manufacturing"]),
-    page("/labs/manufacturing/process", 0.6, ["src/app/lab/manufacturing"]),
-    page("/labs/manufacturing/cross-section", 0.6, ["src/app/lab/manufacturing"]),
-    ...FAB_MODULES.map((m) => ({ path: `/labs/manufacturing/${m.id}`, priority: 0.6, sources: [app("/labs/manufacturing/[lesson]"), "src/lib/labs/fabModules.ts"] })),
-  ];
-}
 
 export function sitemapRoutes(): SitemapRoute[] {
   const routes: SitemapRoute[] = [
@@ -89,11 +66,10 @@ export function sitemapRoutes(): SitemapRoute[] {
     page("/semiconductors/tools", 0.9, ["src/lib/data/semi-tools.ts"]),
     page("/manufacturing", 0.9, ["src/lib/knowledge/manufacturing.ts"]),
     page("/supply-chain", 0.9, ["src/lib/knowledge/supply-chain.ts"]),
-    // Quizzes, projects, opportunities.
+    // Quizzes and opportunities. The 3D Labs (/lab, /labs) and Projects (/projects) sections were
+    // removed on 2026-12-15 and are intentionally absent; see SEO_EXCLUDED_ROUTES.
     page("/quizzes", 0.6, [`${LEARN}/quizzes`]),
     page("/semiconductors/learn/quiz", 0.5, [`${LEARN}/quizzes`]),
-    page("/projects", 0.7, ["src/lib/projects/build-projects.ts"]),
-    page("/projects/industry", 0.5, ["src/lib/projects/projects.ts"]),
     page("/opportunities", 0.7, ["src/lib/opportunities"]),
     page("/opportunities/careers", 0.6),
     page("/opportunities/student", 0.6, ["src/lib/opportunities/student.ts"]),
@@ -108,7 +84,6 @@ export function sitemapRoutes(): SitemapRoute[] {
     page("/insights", 0.7),
     ...CMS_TYPES.map((t) => ({ path: `/insights/${t.key}`, priority: 0.5, sources: [app("/insights/[type]")] })),
     page("/newsletter", 0.5),
-    ...labRoutes(),
 
     // Generated from the content registries.
     ...SEMI_LESSONS.map((l) => ({
@@ -136,8 +111,6 @@ export function sitemapRoutes(): SitemapRoute[] {
     ...ARTICLES.map((a) => ({ path: `/articles/${a.slug}`, priority: 0.7, sources: [app("/articles/[slug]")], contentDate: a.updatedDate ?? a.publishedDate })),
     ...NEWSLETTER_ISSUES.map((i) => ({ path: `/newsletter/${i.slug}`, priority: 0.5, sources: [app("/newsletter/[slug]")], contentDate: i.date })),
     ...PROBLEMS.map((p) => ({ path: `/opportunities/problems/${p.slug}`, priority: 0.6, sources: [app("/opportunities/problems/[slug]"), "src/lib/opportunities/opportunities.ts"] })),
-    ...PROJECTS.map((p) => ({ path: `/projects/${p.slug}`, priority: 0.6, sources: [app("/projects/[slug]"), "src/lib/projects/projects.ts"] })),
-    ...BUILD_PROJECTS.map((p) => ({ path: `/projects/build/${p.id}`, priority: 0.5, sources: [app("/projects/build/[id]"), "src/lib/projects/build-projects.ts"] })),
   ];
 
   // Normalise, drop hidden/retired sections, de-duplicate (first entry wins).
@@ -176,29 +149,23 @@ export const SEO_EXCLUDED_ROUTES: Record<string, string> = {
   "/chip-lab/sign-in": "Chip Lab sign-in (noindex)",
   "/dashboard": "private: student workspace (noindex)",
   "/dashboard/bookmarks": "private (noindex)",
-  "/dashboard/explorations": "private: saved explorations (noindex)",
   "/dashboard/learning": "private: learning progress (noindex)",
-  "/dashboard/library": "private (noindex)",
   "/dashboard/notes": "private: personal notes (noindex)",
-  "/dashboard/projects": "private: project submissions (noindex)",
   "/dashboard/quizzes": "private: quiz results (noindex)",
   "/profile": "user profiles (noindex)",
   "/unsubscribe": "newsletter opt-out utility (noindex)",
   "/tools": "removed Microfluidics hub; forwards to /semiconductors/tools/ (noindex)",
   "/tools/unit-converter": "removed Microfluidics tool; forwards to the semiconductor unit converter (noindex)",
   "/concepts": "removed Microfluidics glossary; forwards to /semiconductors/glossary/ (noindex)",
-  "/lab/engine": "internal 3D engine sandbox (noindex)",
-  "/labs": "forwards to /lab/ (noindex, canonical /lab/)",
-  "/lab/chip": "alias of /labs/inside-a-chip/ (noindex, canonical there)",
-  "/lab/electronics/transistors": "alias of /labs/transistor/",
-  "/lab/electronics/switching": "alias of /labs/transistor-simulator/",
-  "/lab/electronics/logic": "alias of /labs/logic-gates/",
-  "/lab/electronics/circuits": "alias of /labs/circuit-builder/",
-  "/lab/electronics/cpu": "alias of /labs/cpu/",
-  "/lab/manufacturing": "alias of /labs/manufacturing/ (canonical there)",
-  "/lab/manufacturing/wafer": "alias of /labs/manufacturing/wafer/",
-  "/lab/manufacturing/process": "alias of /labs/manufacturing/process/",
-  "/lab/manufacturing/cross-section": "alias of /labs/manufacturing/cross-section/",
+  "/labs/manufacturing": "removed 3D Labs (2026-12-15); forwards to /manufacturing/ (noindex)",
+  "/labs/manufacturing/process": "removed 3D Labs; forwards to /manufacturing/ (noindex)",
+  "/labs/manufacturing/[lesson]": "removed 3D Labs lessons; each forwards to its /manufacturing/<step>/ (noindex)",
+  "/lab/manufacturing": "removed 3D Labs; forwards to /manufacturing/ (noindex)",
+  "/lab/manufacturing/process": "removed 3D Labs; forwards to /manufacturing/ (noindex)",
+  "/lab/packaging": "removed 3D Labs; forwards to /semiconductors/packaging/ (noindex)",
+  "/projects/industry": "removed Projects (2026-12-15); forwards to /opportunities/ (noindex)",
+  "/projects/supply-chain-explorer": "removed Projects; forwards to /supply-chain/ (noindex)",
+  "/projects/manufacturing-tracker": "removed Projects; forwards to /manufacturing/ (noindex)",
   "/semiconductors/learn/quiz/[id]": "alias of /quizzes/<id>/ (canonical there)",
   "/blog": "Insights alias, hidden by flag",
   "/cms": "Insights alias, hidden by flag",

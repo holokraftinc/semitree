@@ -1,5 +1,7 @@
 # Semitree 3D Lab Architecture
 
+> **2026-12-15:** the 3D Labs and Projects sections were removed from the site. This document is kept as history; see [LABS_AND_PROJECTS_REMOVAL.md](LABS_AND_PROJECTS_REMOVAL.md) for what still exists.
+
 > **Phase 0, 2026-12-05. Proposal, pending approval.** How the existing 3D
 > engine and labs become the "3D Labs" and "Projects" pillars, inside the
 > Semitree design system. The engine internals are documented in

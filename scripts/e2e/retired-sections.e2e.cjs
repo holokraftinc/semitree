@@ -2,12 +2,13 @@
 /**
  * Browser acceptance test: Explore India and Industry removed (2026-12-08).
  *
- *   NEXT_PUBLIC_LAB_ENABLED=true npm run build && npm run e2e:retired
+ *   npm run build && npm run e2e:retired
  *
  * Checks the header, mobile menu and footer no longer list them, the old URLs
  * forward to the homepage, the homepage has none of their blocks, no built page
- * links into a removed route, and Opportunities, Learn, Labs, Projects and
- * Quizzes still load. Screenshots go to /tmp/semitree-retired (or SHOTS).
+ * links into a removed route, and Opportunities, Learn and Quizzes still
+ * load. (3D Labs and Projects were removed on 2026-12-15 and have their own
+ * test: npm run e2e:labs-projects-removed.) Screenshots go to /tmp/semitree-retired (or SHOTS).
  */
 const http = require("node:http");
 const fs = require("node:fs");
@@ -55,10 +56,10 @@ const BANNED = /Explore India|Discover India|SEMICON India|India semiconductor t
   const errors = [];
   desk.on("pageerror", (e) => errors.push(e.message));
 
-  await step("desktop header lists Learn, 3D Labs, Projects, Quizzes, Opportunities only", async () => {
+  await step("desktop header lists Learn, Quizzes and Opportunities, without the retired sections", async () => {
     await desk.goto(base + "/");
     const nav = (await desk.locator("header").innerText()).replace(/\s+/g, " ");
-    for (const l of ["Learn", "3D Labs", "Projects", "Quizzes", "Opportunities"]) assert(nav.includes(l), `missing ${l}`);
+    for (const l of ["Learn", "Quizzes", "Opportunities"]) assert(nav.includes(l), `missing ${l}`);
     assert(!/Explore India|Industry/.test(nav), nav);
     return nav.slice(0, 120);
   });
@@ -135,7 +136,7 @@ const BANNED = /Explore India|Discover India|SEMICON India|India semiconductor t
     return `${idx.length} search entries`;
   });
 
-  for (const [pathName, re] of [["/opportunities/", /Opportunit/], ["/opportunities/careers/", /Careers/], ["/opportunities/student/", /Student/], ["/semiconductors/learn/", /./], ["/quizzes/", /./], ["/projects/", /./], ["/lab/", /./], ["/labs/inside-a-chip/", /./], ["/supply-chain/", /./], ["/semiconductors/ecosystem/", /ecosystem/i]]) {
+  for (const [pathName, re] of [["/opportunities/", /Opportunit/], ["/opportunities/careers/", /Careers/], ["/opportunities/student/", /Student/], ["/semiconductors/learn/", /./], ["/quizzes/", /./], ["/supply-chain/", /./], ["/semiconductors/ecosystem/", /ecosystem/i]]) {
     await step(`${pathName} still loads`, async () => {
       const r = await desk.goto(base + pathName);
       assert(r.status() === 200, `status ${r.status()}`);

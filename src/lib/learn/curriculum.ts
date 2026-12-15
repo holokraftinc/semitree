@@ -7,7 +7,7 @@ import { CATEGORY_FILE, EXTRAS_FILE, GLOSSARY_FILE, LESSON_FILES, QUIZ_FILES, RE
 import { SEMI_LESSONS, getSemiLesson } from "@/lib/knowledge/semi-lessons";
 import { MATERIAL_TOPICS } from "@/lib/knowledge/material-topics";
 import { EQUIPMENT_TOPICS } from "@/lib/knowledge/equipment-topics";
-import type { Activity, Category, CategoryId, GlossaryEntry, LessonExtras, LessonType, ModuleItem, Reference, StructuredLesson } from "./types";
+import type { Category, CategoryId, GlossaryEntry, LessonExtras, LessonType, ModuleItem, Reference, StructuredLesson } from "./types";
 import type { Quiz } from "./quiz";
 import { FAB_MODULES } from "@/lib/labs/fabModules";
 
@@ -42,10 +42,6 @@ export interface ResolvedLesson {
   types: LessonType[];
 }
 
-function activityTypes(acts: Activity[]): LessonType[] {
-  return acts.map((a) => a.kind);
-}
-
 function uniq<T>(xs: T[]): T[] {
   return [...new Set(xs)];
 }
@@ -59,7 +55,6 @@ export function resolveLesson(ref: string): ResolvedLesson | undefined {
     const x = extrasFor(slug);
     const types: LessonType[] = ["written"];
     if (l.visualKey) types.push("diagram");
-    types.push(...activityTypes(x.activities ?? []));
     if (l.knowledgeCheck?.length) types.push("check");
     if (x.quiz) types.push("quiz");
     return { ref, kind, slug, title: l.title, summary: l.summary, href: `/semiconductors/learn/${slug}/`, types: uniq(types) };
@@ -70,7 +65,6 @@ export function resolveLesson(ref: string): ResolvedLesson | undefined {
     const types: LessonType[] = ["written"];
     for (const b of l.blocks) {
       if (b.type === "diagram") types.push("diagram");
-      if (b.type === "activity") types.push(b.activity.kind);
       if (b.type === "check") types.push("check");
     }
     if (l.quiz) types.push("quiz");
@@ -115,16 +109,14 @@ export function neighbours(ref: string): { prev?: ResolvedLesson; next?: Resolve
 
 export function categoryCounts(c: Category) {
   let lessons = 0;
-  let activities = 0;
   let quizzes = 0;
   for (const p of c.paths)
     for (const m of p.modules)
       for (const i of m.items) {
         if (i.type === "lesson") lessons++;
-        if (i.type === "activity") activities++;
         if (i.type === "quiz") quizzes++;
       }
-  return { lessons, activities, quizzes, modules: c.paths.reduce((a, p) => a + p.modules.length, 0) };
+  return { lessons, quizzes, modules: c.paths.reduce((a, p) => a + p.modules.length, 0) };
 }
 
 /** Glossary entries whose terms a lesson lists or which point at the lesson. */

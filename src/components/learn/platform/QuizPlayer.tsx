@@ -19,7 +19,7 @@ export function LearningRecorderProvider({ recorder, children }: { recorder: Lea
 export const useLearningRecorder = () => useContext(RecorderContext);
 
 /** Plays a quiz one question at a time, then shows the score. */
-export function QuizPlayer({ quiz, sources, from }: { quiz: Quiz; sources: Record<string, string>; from?: string }) {
+export function QuizPlayer({ quiz, sources }: { quiz: Quiz; sources: Record<string, string> }) {
   const recorder = useLearningRecorder();
   const [round, setRound] = useState(0);
   const [i, setI] = useState(0);
@@ -166,7 +166,7 @@ export function QuizPlayer({ quiz, sources, from }: { quiz: Quiz; sources: Recor
           return <span key={x.id} className={cn("h-1.5 flex-1 rounded-full", a ? (a.correct ? "bg-success" : "bg-danger") : k === i ? "bg-brand" : "bg-muted")} />;
         })}
       </div>
-      <QuestionCard key={`${round}:${q.id}`} q={q} index={i} total={quiz.questions.length} sources={sources} onAnswered={onAnswered} from={from} />
+      <QuestionCard key={`${round}:${q.id}`} q={q} index={i} total={quiz.questions.length} sources={sources} onAnswered={onAnswered} />
       <div className="flex justify-end">
         <button
           type="button"
@@ -184,11 +184,11 @@ export function QuizPlayer({ quiz, sources, from }: { quiz: Quiz; sources: Recor
 }
 
 /** Inline knowledge check inside a lesson: every question shown, retry allowed, nothing saved. */
-export function InlineCheck({ questions, sources, from }: { questions: Quiz["questions"]; sources: Record<string, string>; from?: string }) {
+export function InlineCheck({ questions, sources }: { questions: Quiz["questions"]; sources: Record<string, string> }) {
   return (
     <div className="space-y-3">
       {questions.map((q, k) => (
-        <QuestionCard key={q.id} q={q} index={k} sources={sources} allowRetry from={from} />
+        <QuestionCard key={q.id} q={q} index={k} sources={sources} allowRetry />
       ))}
     </div>
   );
