@@ -42,7 +42,12 @@ async function startDatabase() {
   run("initdb", ["-D", `${work}/data`, "-U", "postgres", "-A", "trust"]);
   run("pg_ctl", ["-D", `${work}/data`, "-o", `-p ${port} -k ${work} -c listen_addresses=''`, "-l", `${work}/log`, "-w", "start"]);
   const url = `postgresql://postgres@/postgres?host=${work}&port=${port}`;
-  const files = [path.join(ROOT, "supabase/local/supabase-shim.sql"), ...fs.readdirSync(path.join(ROOT, "supabase/migrations")).sort().map((f) => path.join(ROOT, "supabase/migrations", f))];
+  // Migrations, then the course content (quizzes need it since they are served by the database, migration 17).
+  const files = [
+    path.join(ROOT, "supabase/local/supabase-shim.sql"),
+    ...fs.readdirSync(path.join(ROOT, "supabase/migrations")).sort().map((f) => path.join(ROOT, "supabase/migrations", f)),
+    path.join(ROOT, "supabase/seed/course_content.sql"),
+  ];
   for (const f of files) {
     const r = spawnSync("psql", [url, "-v", "ON_ERROR_STOP=1", "-q", "-X", "-f", f], { encoding: "utf8" });
     if (r.status !== 0) throw new Error(`migration ${path.basename(f)} failed: ${r.stderr}`);
@@ -442,6 +447,25 @@ function createServer(pool, { confirmEmail = true } = {}) {
     return send(res, 405, {});
   }
 
+  // ---------------------------------------------------------------- Edge Function stand-in
+  // The real capture-location function (supabase/functions) looks up the caller's IP. Here every lookup "finds"
+  // the same place, or fails when the test sets geoFails, and the result goes through the real
+  // record_ip_location() so the consent and snapshot rules are the database's.
+  const geo = { fails: false, calls: 0 };
+  async function captureLocation(req, res, body, claims) {
+    if (req.method === "OPTIONS") return send(res, 204);
+    if (claims.role !== "authenticated") return send(res, 401, { error: "sign_in_required" });
+    geo.calls++;
+    const refresh = body && body.refresh === true;
+    const row = (await pool.query("select consent, location_collected_at from public.student_locations where user_id = $1", [claims.sub])).rows[0];
+    if (!row || row.consent !== "granted") return send(res, 409, { stored: false, reason: "no_consent" });
+    if (row.location_collected_at && !refresh) return send(res, 200, { stored: false, reason: "already_collected" });
+    const loc = geo.fails ? null : { code: "IN", country: "India", region: "Karnataka", city: "Bengaluru", tz: "Asia/Kolkata" };
+    const r = await pool.query("select public.record_ip_location($1, $2, $3, $4, $5, $6, $7, $8) as v", [claims.sub, loc ? "ok" : "failed", loc?.code ?? null, loc?.country ?? null, loc?.region ?? null, loc?.city ?? null, loc?.tz ?? null, !!refresh]);
+    const v = r.rows[0].v;
+    return send(res, 200, { stored: v.stored, reason: v.reason, location: v.stored && loc ? { country: loc.country, region: loc.region, city: loc.city, timezone: loc.tz } : null });
+  }
+
   // ---------------------------------------------------------------- storage
   const files = new Map(); // bucket/path -> { type, data }
   const signed = new Map(); // token -> bucket/path
@@ -541,6 +565,10 @@ function createServer(pool, { confirmEmail = true } = {}) {
     const raw = await readBody(req);
     try {
       if (url.pathname === "/__test/emails") return send(res, 200, emails);
+      if (url.pathname === "/__test/geo" && req.method === "POST") {
+        Object.assign(geo, json(raw));
+        return send(res, 200, geo);
+      }
       if (url.pathname === "/__test/texts") return send(res, 200, texts);
       if (url.pathname === "/__test/expire-sessions" && req.method === "POST") {
         // Ends every session (as "sign out everywhere" or an admin revoke would), so the site must notice.
@@ -556,6 +584,7 @@ function createServer(pool, { confirmEmail = true } = {}) {
       if (url.pathname.startsWith("/auth/v1/")) return await auth(req, res, url, json(raw));
       if (url.pathname.startsWith("/rest/v1/")) return await rest(req, res, url, json(raw), claimsOf(req));
       if (url.pathname.startsWith("/storage/v1/")) return await storage(req, res, url, raw, claimsOf(req));
+      if (url.pathname === "/functions/v1/capture-location") return await captureLocation(req, res, json(raw), claimsOf(req));
       return send(res, 404, { msg: "not found" });
     } catch (e) {
       console.error("mock-supabase", e);

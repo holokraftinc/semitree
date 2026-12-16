@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Container } from "@/components/ui/Container";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
-import { QuizRunner } from "@/components/quizzes/QuizRunner";
+import { QuizAccess, QuizSignInNote } from "@/components/quizzes/QuizAccess";
+import { ServerQuizPlayer } from "@/components/quizzes/ServerQuizPlayer";
 import { DIFFICULTY_LABEL, KIND_LABEL, difficultyOf } from "@/lib/learn/quiz";
 import { ALL_QUIZZES, categoryHref, getAnyQuiz, getCategory, quizHref, sourcesFor } from "@/lib/learn/curriculum";
 import { jsonLdGraph, learningResourceLd, pageMeta } from "@/lib/seo";
@@ -53,7 +54,15 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
           )}
         </p>
       </div>
-      <QuizRunner quiz={quiz} sources={sourcesFor(quiz.questions)} />
+      <QuizSignInNote />
+      {/*
+        Since 2026-12-16 quizzes need an account and are graded by the database (migration 17). Only the title,
+        counts and citations are in this page; the questions come from Supabase after sign-in, without answers.
+        (Was: <QuizRunner quiz={quiz} …/>, which put every question and answer into the page.)
+      */}
+      <QuizAccess>
+        <ServerQuizPlayer quizId={quiz.id} title={quiz.title} questionCount={quiz.questions.length} timeLimitSec={quiz.timeLimitSec} sources={sourcesFor(quiz.questions)} />
+      </QuizAccess>
     </Container>
   );
 }

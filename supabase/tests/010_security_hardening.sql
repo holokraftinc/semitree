@@ -67,8 +67,8 @@ select tests.ok((select coalesce(string_agg(c.relname, ','), '') from pg_class c
                 'visitors can write to no table');
 select tests.ok((select coalesce(string_agg(c.relname, ',' order by c.relname), '') from pg_class c join pg_namespace n on n.oid = c.relnamespace
                   where n.nspname = 'public' and c.relkind in ('r', 'v', 'm') and has_table_privilege('anon', c.oid, 'select'))
-                = 'learning_paths,lessons,project_templates,quizzes',
-                'visitors can read only the published course tables');
+                = 'learning_paths,lessons,project_templates',
+                'visitors can read only the published course tables (quizzes need an account since migration 17)');
 select tests.ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
                   where n.nspname = 'public' and c.relkind = 'r'
                     and (has_table_privilege('anon', c.oid, 'truncate') or has_table_privilege('authenticated', c.oid, 'truncate')

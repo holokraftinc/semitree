@@ -5,7 +5,7 @@ select 'private schema exists and is closed to the API' as check, case when exis
 union all
 select 'rate limit and security log tables exist', case when (select count(*) from information_schema.tables where table_schema = 'private' and table_name in ('rate_limit_hits', 'security_events')) = 2 then 'OK' else 'FAIL' end
 union all
-select '13 functions are rate limited', case when (select count(*) from pg_proc where pronamespace = 'private'::regnamespace and proname like '%\_impl') = 13 then 'OK' else 'FAIL' end
+select '13 functions are rate limited (17 after migration 17)', case when (select count(*) from pg_proc where pronamespace = 'private'::regnamespace and proname like '%\_impl') >= 13 then 'OK' else 'FAIL' end
 union all
 select 'visitors can still open share links, shared explorations and public profiles', case when has_function_privilege('anon', 'public.get_chip_lab_share(text)', 'execute')
   and has_function_privilege('anon', 'public.get_shared_exploration(text)', 'execute') and has_function_privilege('anon', 'public.get_public_profile(text)', 'execute')

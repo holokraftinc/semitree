@@ -41,7 +41,9 @@
     "postbuild": "node scripts/security/apply-csp.mjs out && node scripts/security/scan-build.mjs out",
     "security:csp": "node scripts/security/apply-csp.mjs out",
     "security:scan": "node scripts/security/scan-build.mjs out",
-    "e2e:security": "node scripts/e2e/security.e2e.cjs"
+    "e2e:security": "node scripts/e2e/security.e2e.cjs",
+    "quiz:leak-check": "tsx scripts/security/quiz-leak-check.mts",
+    "e2e:quiz-tracking": "node scripts/e2e/quiz-tracking.e2e.cjs"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",

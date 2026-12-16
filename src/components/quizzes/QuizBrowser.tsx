@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { useAuth } from "@/components/auth/context";
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils/cn";
 import { DIFFICULTY_LABEL, KIND_LABEL, type Difficulty, type QuestionKind } from "@/lib/learn/quiz";
-import { useLocalAttempts } from "./useAttempts";
 
 export interface QuizCard {
   id: string;
@@ -27,20 +27,27 @@ const TYPES = [
   { id: "module-end", label: "Module-end quizzes" },
 ] as const;
 
-/** Filter by difficulty and type; shows your best score per quiz from this browser. */
+/** Filter by difficulty and type; shows your best score and number of attempts per quiz from your account. */
 export function QuizBrowser({ quizzes }: { quizzes: QuizCard[] }) {
   const [diff, setDiff] = useState<Difficulty | "all">("all");
   const [type, setType] = useState<(typeof TYPES)[number]["id"]>("all");
-  const attempts = useLocalAttempts();
-  const best = useMemo(() => {
-    const m = new Map<string, { best: number; n: number }>();
-    for (const a of attempts ?? []) {
-      const p = Math.round((a.score / Math.max(1, a.total)) * 100);
-      const cur = m.get(a.quizId);
-      m.set(a.quizId, { best: Math.max(cur?.best ?? 0, p), n: (cur?.n ?? 0) + 1 });
-    }
-    return m;
-  }, [attempts]);
+  const { db } = useAuth();
+  // Before quizzes needed an account (2026-12-16) this read attempts kept in this browser (useLocalAttempts).
+  const [best, setBest] = useState<Map<string, { best: number; n: number }>>(new Map());
+  useEffect(() => {
+    if (!db) return;
+    let live = true;
+    void db
+      .from("quiz_attempt_summary")
+      .select("quiz_id, completed, best_percentage")
+      .then(({ data }) => {
+        if (!live || !data) return;
+        setBest(new Map(data.filter((r) => (r.completed ?? 0) > 0).map((r) => [r.quiz_id as string, { best: Math.round(Number(r.best_percentage ?? 0)), n: r.completed ?? 0 }])));
+      });
+    return () => {
+      live = false;
+    };
+  }, [db]);
   const shown = quizzes.filter((q) => (diff === "all" || q.difficulty === diff) && (type === "all" || q.type === type));
   const pill = (on: boolean) => cn("rounded-full border px-3 py-1 text-sm", on ? "border-brand bg-brand/10 font-semibold text-brand" : "border-border text-muted-foreground hover:bg-muted");
   return (

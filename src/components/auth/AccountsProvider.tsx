@@ -13,6 +13,7 @@ import { AuthContext, useAuth, usePendingAction, type AuthContextValue, type Aut
 import { LoginDialog } from "./LoginDialog";
 import { ProgressSync } from "./ProgressSync";
 import { ImportPrompt } from "./ImportWork";
+import { LocationConsentPrompt } from "./LocationConsent";
 
 /**
  * Accounts for the whole site.
@@ -145,6 +146,7 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
         {status === "signed-in" && db && <ProgressSync db={db} />}
         {status === "signed-in" && db && <PendingQuizSave db={db} />}
         {status === "signed-in" && db && <ImportPrompt />}
+        {status === "signed-in" && db && <LocationConsentPrompt />}
         {notice && (
           <div role="status" aria-live="polite" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-lg border border-border bg-background px-4 py-3 text-sm shadow-lg" data-testid="auth-notice">
             {notice}
