@@ -78,7 +78,19 @@ for (const [name, list] of Object.entries(tables)) {
   out += `${ind(4)}Relationships: [${rel.length ? "\n" + rel.map((f) => `${ind(5)}{ foreignKeyName: "${f.constraint_name}"; columns: ["${f.column_name}"]; isOneToOne: ${name === "user_preferences" || name === "profiles" ? "true" : "false"}; referencedRelation: "${f.ref_table}"; referencedColumns: ["id"] },`).join("\n") + `\n${ind(4)}` : ""}];\n`;
   out += `${ind(3)}};\n`;
 }
-out += `${ind(2)}};\n${ind(2)}Views: { [_ in never]: never };\n${ind(2)}Functions: {\n`;
+// Views the API roles can read (e.g. quiz_attempt_summary, migration 17).
+const vcols = q(`select c.table_name, c.column_name, c.udt_name, c.ordinal_position
+  from information_schema.columns c join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name
+  where c.table_schema = 'public' and t.table_type = 'VIEW' and has_table_privilege('authenticated', format('%I.%I', c.table_schema, c.table_name), 'select')
+  order by c.table_name, c.ordinal_position`);
+const views = {};
+for (const c of vcols) (views[c.table_name] ??= []).push(c);
+let viewOut = "";
+for (const [name, list] of Object.entries(views)) {
+  viewOut += `${ind(3)}${name}: {\n${ind(4)}Row: {\n${list.map((c) => `${ind(5)}${c.column_name}: ${tsType(c.udt_name)} | null;`).join("\n")}\n${ind(4)}};\n${ind(4)}Relationships: [];\n${ind(3)}};\n`;
+}
+out += `${ind(2)}};\n${ind(2)}Views: ${viewOut ? `{\n${viewOut}${ind(2)}}` : "{ [_ in never]: never }"};\n${ind(2)}Functions: {\n`;
+const fnSigs = {};
 for (const f of fns) {
   const names = f.argnames;
   const modes = f.argmodes.length ? f.argmodes : (f.intypes ?? []).map(() => "i");
@@ -92,8 +104,10 @@ for (const f of fns) {
   if (outs.length) ret = `{ ${outs.map((o) => `${o.n}: ${tsType(o.t)} | null`).join("; ")} }[]`;
   else if (tables[f.rettype.replace(/^public\./, "")]) ret = `Database["public"]["Tables"]["${f.rettype.replace(/^public\./, "")}"]["Row"]${f.retset ? "[]" : ""}`;
   else ret = tsType(f.rettype);
-  out += `${ind(3)}${f.name}: { Args: ${args}; Returns: ${ret} };\n`;
+  (fnSigs[f.name] ??= []).push(`{ Args: ${args}; Returns: ${ret} }`);
 }
+// Overloaded functions (e.g. submit_quiz_attempt) become a union, as `supabase gen types` writes them.
+for (const [name, sigs] of Object.entries(fnSigs)) out += `${ind(3)}${name}: ${sigs.join(" | ")};\n`;
 out += `${ind(2)}};\n${ind(2)}Enums: {\n${enums.map((e) => `${ind(3)}${e.name}: ${e.values.map((v) => `"${v}"`).join(" | ")};`).join("\n")}\n${ind(2)}};\n${ind(2)}CompositeTypes: { [_ in never]: never };\n  };\n};
 
 type PublicSchema = Database["public"];

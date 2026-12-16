@@ -52,12 +52,11 @@ insert into public.lessons (id, learning_path_id, title, published) values ('t-l
 
 -- ---------------------------------------------------------------- anonymous visitors
 set local role anon;
-select tests.ok((select count(*) from public.quizzes where id = 't-all') = 1, 'anonymous visitors can read a published quiz');
-select tests.ok((select count(*) from public.quizzes where id = 't-draft') = 0, 'an unpublished quiz is hidden');
+-- Since migration 17 quizzes need an account (they were public before).
+select tests.refused($$select * from public.quizzes$$, 'anonymous visitors cannot read quizzes (migration 17)');
 select tests.ok((select count(*) from public.learning_paths where id = 't-path') = 1 and (select count(*) from public.learning_paths where id = 't-path-hidden') = 0, 'only published paths are public');
 select tests.ok((select count(*) from public.lessons where id = 't-lesson') = 1 and (select count(*) from public.lessons where id = 't-lesson-hidden') = 0, 'only published lessons are public');
 select tests.ok((select count(*) from public.project_templates where id = 't-pub') = 1 and (select count(*) from public.project_templates where id = 't-hidden') = 0, 'only published templates are public');
-select tests.ok((select count(*) from public.quizzes) >= 30, 'the seeded course content is readable');
 select tests.refused($$select * from public.quiz_answer_keys$$, 'anonymous visitors cannot read answer keys');
 select tests.refused($$select * from public.quiz_attempts$$, 'anonymous visitors cannot read quiz attempts');
 select tests.refused($$select * from public.student_projects$$, 'anonymous visitors cannot read student projects');
@@ -69,6 +68,10 @@ select tests.refused($$update public.quizzes set title = 'x'$$, 'anonymous visit
 reset role;
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-0000000000a5", "role": "authenticated"}';
+
+select tests.ok((select count(*) from public.quizzes where id = 't-all') = 1, 'a signed-in learner can read a published quiz');
+select tests.ok((select count(*) from public.quizzes where id = 't-draft') = 0, 'an unpublished quiz is hidden');
+select tests.ok((select count(*) from public.quizzes) >= 30, 'the seeded quizzes are readable when signed in');
 
 -- Published content cannot be changed by a learner.
 select tests.refused($$update public.quizzes set title = 'hacked' where id = 't-all'$$, 'a learner cannot edit a quiz');
@@ -140,7 +143,7 @@ update public.student_projects set title = 'stolen';
 select tests.ok((select count(*) from public.student_projects where title = 'stolen') = 0, 'Ravi cannot edit Asha''s project');
 delete from public.student_projects;
 delete from public.project_notes;
-delete from public.quiz_attempts;
+select tests.refused($$delete from public.quiz_attempts$$, 'attempts cannot be deleted by a learner (history is kept, migration 17)');
 reset role;
 select tests.ok((select count(*) from public.student_projects) = 1 and (select count(*) from public.project_notes) = 1 and (select count(*) from public.quiz_attempts) = 4, 'Ravi''s deletes touched nothing of Asha''s');
 
@@ -155,8 +158,8 @@ select tests.refused(format($f$insert into public.project_notes (project_id, con
 
 -- Rate limit: 30 attempts per quiz per hour.
 reset role;
-insert into public.quiz_attempts (user_id, quiz_id, score, total_questions)
-  select '00000000-0000-4000-8000-0000000000b5', 't-all', 0, 8 from generate_series(1, 30);
+insert into public.quiz_attempts (user_id, quiz_id, score, total_questions, status, submitted_at, completed_at, total_marks, correct_answers, incorrect_answers, unanswered_questions)
+  select '00000000-0000-4000-8000-0000000000b5', 't-all', 0, 8, 'completed', now(), now(), 8, 0, 8, 0 from generate_series(1, 30);
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-0000000000b5", "role": "authenticated"}';
 select tests.refused($$select public.submit_quiz_attempt('t-all', '{}')$$, 'the 31st attempt in an hour is refused');

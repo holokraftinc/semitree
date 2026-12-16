@@ -76,6 +76,7 @@ const FOOTER_SECTIONS = [
       { href: "/research", label: "Research" },
       { href: "/insights", label: "Insights" },
       { href: "/newsletter", label: "Newsletter" },
+      { href: "/privacy", label: "Privacy" },
     ],
   },
 ] as const;

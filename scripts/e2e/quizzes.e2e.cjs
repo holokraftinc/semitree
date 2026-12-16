@@ -5,7 +5,8 @@
  *
  *   npm run build && npm run e2e:quizzes
  *
- * Acceptance: a learner can take quizzes and review their results. Runs as a guest (no account).
+ * Since 2026-12-16 quizzes need an account: this checks the build without accounts shows none (see quiz-tracking.e2e.cjs
+ * for taking quizzes).
  */
 const http = require("node:http");
 const fs = require("node:fs");
@@ -99,106 +100,30 @@ async function answer(page, q, right = true) {
   page.on("pageerror", (e) => errors.push(`pageerror on ${page.url().replace(base, "")}: ${e.message}`));
   page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text()}`));
 
-  console.log("Quizzes");
-  await step("/quizzes lists the quizzes and filters by difficulty and type", async () => {
+  // Since 2026-12-16 quizzes need an account and are graded by the database (migration 17). Taking quizzes, every
+  // question kind, timed mode, results and history are tested signed in by scripts/e2e/quiz-tracking.e2e.cjs
+  // (against build:accounts-e2e). This suite checks what a build without accounts shows: no quiz, no answers.
+  console.log("Quizzes (build without accounts)");
+  await step("/quizzes explains that quizzes need an account and lists nothing to take", async () => {
     await page.goto(base + "/quizzes/");
-    await page.waitForSelector("[data-testid=quiz-list]");
-    const all = await page.locator("[data-testid=quiz-list] > li").count();
-    assert(all >= 20, `${all} quizzes`);
-    await page.click("[data-testid=diff-hard]");
-    const hard = await page.locator("[data-testid=quiz-list] > li").count();
-    assert(hard >= 1 && hard < all, `hard ${hard}`);
-    await page.click("[data-testid=diff-all]");
-    await page.click("[data-testid=type-module-end]");
-    const mod = await page.locator("[data-testid=quiz-list] > li").count();
-    assert(mod >= 15, `module-end ${mod}`);
-    await page.click("[data-testid=type-all]");
+    await page.waitForSelector("[data-testid=quizzes-unavailable]");
+    assert((await page.locator("[data-testid=quiz-list]").count()) === 0, "quiz list shown");
     await shot(page, "quizzes-hub");
-    return `${all} quizzes, ${hard} hard, ${mod} module-end`;
+    return "account needed";
   });
-  const logicQuiz = read("learn/quizzes/logic-outputs.json");
-  await step("logic quiz untimed: answer all, see score, accuracy and explanations", async () => {
+  await step("a quiz page shows its title but no questions", async () => {
+    const q = read("learn/quizzes/logic-outputs.json");
     await page.goto(base + "/quizzes/logic-outputs/");
-    await page.click("[data-testid=quiz-begin]");
-    for (let i = 0; i < logicQuiz.questions.length; i++) {
-      await answer(page, logicQuiz.questions[i], i !== 1);
-      await page.click("[data-testid=quiz-next]");
-    }
-    const res = await page.locator("[data-testid=quiz-result]").textContent();
-    assert(res.includes(`${logicQuiz.questions.length - 1} of ${logicQuiz.questions.length}`), res.slice(0, 80));
-    assert(/\d+ % accuracy/.test(res), "accuracy");
-    assert(res.includes(logicQuiz.questions[0].explanation.slice(0, 20)), "explanations listed");
-    await shot(page, "quiz-result");
-    return res.slice(0, 60);
+    await page.waitForSelector("[data-testid=quizzes-unavailable]");
+    assert((await page.locator("h1").textContent()).includes(q.title), "title");
+    const html = await page.content();
+    assert(!html.includes(q.questions[0].prompt.slice(0, 25)) && !html.includes(q.questions[0].explanation.slice(0, 25)), "question or answer in the page");
+    return q.title;
   });
-  await step("the attempt is in the history and the best score shows on the list", async () => {
-    await page.waitForSelector("[data-testid=attempt-row]");
-    assert((await page.locator("[data-testid=attempt-row]").count()) === 1, "one attempt");
-    await page.goto(base + "/quizzes/");
-    await page.waitForSelector("[data-testid=quiz-logic-outputs]");
-    const card = await page.locator("[data-testid=quiz-logic-outputs]").textContent();
-    assert(/Best 83 % · 1 attempt/.test(card), card);
-    return "Best 83 %";
-  });
-  await step("timed mode shows a clock that counts down", async () => {
-    await page.goto(base + "/quizzes/logic-outputs/");
-    await page.check("[data-testid=quiz-timed]");
-    await page.click("[data-testid=quiz-begin]");
-    const a = await page.locator("[data-testid=quiz-clock]").textContent();
-    await page.waitForTimeout(2200);
-    const b = await page.locator("[data-testid=quiz-clock]").textContent();
-    const sec = (t) => Number(t.split(":")[0]) * 60 + Number(t.split(":")[1]);
-    assert(sec(b) < sec(a), `${a} → ${b}`);
-    return `${a} → ${b}`;
-  });
-  await step("a calculation question takes a number and shows the working", async () => {
-    const calcQ = read("learn/quizzes/chip-calculations.json");
-    await page.goto(base + "/quizzes/chip-calculations/");
-    await page.click("[data-testid=quiz-begin]");
-    await answer(page, calcQ.questions[0], true);
-    const fb = await page.locator("[data-testid=feedback]").textContent();
-    assert(fb.includes("1×8"), fb);
-    return "binary 1011 → 11";
-  });
-  await step("a matching quiz grades pairs, and wrong pairs are marked wrong", async () => {
-    const q = read("learn/quizzes/match-parts.json");
-    await page.goto(base + "/quizzes/match-parts/");
-    await page.click("[data-testid=quiz-begin]");
-    await answer(page, q.questions[0], true);
-    await page.click("[data-testid=quiz-next]");
-    await answer(page, q.questions[1], false);
-    return "right and wrong";
-  });
-  await step("an ordering question accepts the right order", async () => {
-    const q = read("learn/quizzes/vlsi-module-end.json");
-    await page.goto(base + "/quizzes/vlsi-module-end/");
-    await page.click("[data-testid=quiz-begin]");
-    for (let i = 0; i < 4; i++) {
-      await answer(page, q.questions[i], true);
-      await page.click("[data-testid=quiz-next]");
-    }
-    await answer(page, q.questions[4], true);
-    return "design flow ordered";
-  });
-  await step("a 3D question loads its model and asks to select a part", async () => {
-    await page.goto(base + "/quizzes/transistor-3d/");
-    await page.click("[data-testid=quiz-begin]");
-    await page.waitForSelector("[data-testid=model-picked]", { timeout: 30000 });
-    assert((await page.locator("[data-testid=model-picked]").textContent()).includes("Nothing selected"), "starts unselected");
-    assert((await page.locator("[data-testid=check]").isDisabled()), "check disabled until a part is selected");
-    await shot(page, "quiz-3d");
-    return "planar MOSFET";
-  });
-  await step("module-end quiz of a manufacturing lesson is listed and playable", async () => {
-    await page.goto(base + "/quizzes/fab-photolithography/");
-    const q = (await page.locator("[data-testid=quiz-player]").count()) + (await page.locator("[data-testid=quiz-start]").count());
-    assert(q === 1, "player");
-    return "fab-photolithography";
-  });
-  await step("the old quiz address still works", async () => {
+  await step("the old quiz address forwards to /quizzes/<id>/", async () => {
     await page.goto(base + "/semiconductors/learn/quiz/manufacturing-sample/");
-    assert((await page.locator("[data-testid=quiz-player]").count()) === 1, "old route");
-    return "alias";
+    await page.waitForURL((u) => u.pathname === "/quizzes/manufacturing-sample/", { timeout: 15000 });
+    return "forwarded";
   });
 
   console.log("Phone");

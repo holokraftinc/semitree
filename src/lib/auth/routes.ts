@@ -21,6 +21,8 @@ export const ROUTES = {
   checkEmail: "/account/check-email/",
   profile: "/profile/",
   quizzes: "/dashboard/quizzes/",
+  /** One finished quiz attempt (?id=<attempt id>), reopened from the history. */
+  quizAttempt: "/dashboard/quizzes/attempt/",
   learning: "/dashboard/learning/",
   bookmarks: "/dashboard/bookmarks/",
   notes: "/dashboard/notes/",

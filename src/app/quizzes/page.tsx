@@ -5,7 +5,7 @@ import { QuizBrowser, type QuizCard } from "@/components/quizzes/QuizBrowser";
 import { ALL_QUIZZES, CATEGORIES, quizHref } from "@/lib/learn/curriculum";
 import { difficultyOf } from "@/lib/learn/quiz";
 import { pageMeta } from "@/lib/seo";
-import { ACCOUNTS_ENABLED } from "@/lib/features";
+import { QuizAccess, QuizSignInNote } from "@/components/quizzes/QuizAccess";
 
 export const metadata: Metadata = pageMeta({
   title: "Semiconductor Quizzes – Test Your Knowledge",
@@ -33,11 +33,13 @@ export default function QuizzesPage() {
         <h1 className="text-3xl font-bold tracking-tight">Quizzes</h1>
         <p className="max-w-2xl text-muted-foreground">
           Topic quizzes test one idea; module-end quizzes close a lesson or path. Pick a difficulty, then take a quiz untimed or against the clock. Every answer comes with an
-          explanation, and your scores and attempts are kept in this browser.{" "}
-          {ACCOUNTS_ENABLED ? "Sign in to keep them on your account and see them on your dashboard." : "Accounts are not available yet, so results stay on this device."}
+          explanation, and every attempt is kept on your account so you can see your scores and progress on your dashboard. Quizzes need a free account.
         </p>
+        <QuizSignInNote />
       </div>
-      <QuizBrowser quizzes={cards} />
+      <QuizAccess>
+        <QuizBrowser quizzes={cards} />
+      </QuizAccess>
     </Container>
   );
 }

@@ -144,15 +144,15 @@ const PASSWORD = "chips4ever";
     await guest.waitForSelector("[data-testid=header-sign-in]");
     assert(await guest.locator("h1").count(), "no heading");
   });
-  await step("guest: learning content, quiz and glossary work without login", async () => {
+  await step("guest: learning content and glossary work without login; quizzes ask to sign in (2026-12-16)", async () => {
     await go(guest, LESSON);
     await guest.waitForSelector("h1");
     await guest.waitForSelector("[data-testid=bookmark-lesson]");
     await go(guest, "/semiconductors/glossary/");
     await guest.waitForSelector("h1");
     await go(guest, "/semiconductors/learn/quiz/");
-    await guest.waitForSelector("h1");
-    return "lesson, glossary, quiz index";
+    await guest.waitForURL(/\/account\/sign-in\/\?next=/, { timeout: 15000 });
+    return "lesson, glossary; quiz index → sign-in";
   });
   await step("guest: the removed 3D Labs, Projects and their workspace pages are 404", async () => {
     for (const p of ["/lab/chip/", "/labs/inside-a-chip/", "/projects/build/half-adder/", "/dashboard/projects/", "/dashboard/explorations/", "/dashboard/library/"]) {
@@ -271,9 +271,13 @@ const PASSWORD = "chips4ever";
     return rows.map((r) => `${r.lesson_id} ${r.completion_percentage}%`).join(", ");
   });
   const quiz = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../src/content/learn/quizzes/supply-chain-sample.json"), "utf8"));
+  // Since 2026-12-16 quizzes need an account and the database grades them (scripts/e2e/quiz-tracking.e2e.cjs covers
+  // that in depth). Answers can be changed until the quiz is submitted, so there is no per-question Check button.
   async function playQuiz(p) {
-    await go(p, `/semiconductors/learn/quiz/${quiz.id}/`);
-    for (const q of quiz.questions) {
+    await go(p, `/quizzes/${quiz.id}/`);
+    await p.waitForSelector("[data-testid=quiz-begin]:not([disabled])", { timeout: 20000 });
+    await p.click("[data-testid=quiz-begin]");
+    for (const [i, q] of quiz.questions.entries()) {
       const card = p.locator(`[data-testid=question-${q.id}]`);
       await card.waitFor();
       if (q.kind === "mcq") await card.locator("[data-testid=option]").nth(q.answer).click();
@@ -287,17 +291,17 @@ const PASSWORD = "chips4ever";
             at--;
           }
         }
-        await card.locator("[data-testid=check]").click();
+        if (await card.locator("[data-testid=order-keep]").count()) await card.locator("[data-testid=order-keep]").click();
       }
-      await p.click("[data-testid=quiz-next]");
+      await p.click(i < quiz.questions.length - 1 ? "[data-testid=quiz-next]" : "[data-testid=quiz-submit]");
     }
-    await p.waitForSelector("[data-testid=quiz-result]");
+    await p.waitForSelector("[data-testid=quiz-result]", { timeout: 20000 });
   }
   await step("a quiz result is saved for a signed-in user", async () => {
     await playQuiz(page);
-    await page.waitForSelector("[data-testid=save-note] >> text=saved to your account");
-    const rows = await sql("select resource_id, metadata->>'score' as score from public.learning_activity where activity_type = 'quiz_attempt'");
-    assert(rows.length === 1 && rows[0].resource_id === quiz.id, JSON.stringify(rows));
+    await page.waitForSelector("[data-testid=save-note] >> text=Saved to your account");
+    const rows = await sql("select quiz_id, score, status from public.quiz_attempts");
+    assert(rows.length === 1 && rows[0].quiz_id === quiz.id && rows[0].status === "completed", JSON.stringify(rows));
     return `score ${rows[0].score} of ${quiz.questions.length}`;
   });
   await step("dashboard lists bookmarks, notes and progress, and no 3D explorations or projects", async () => {
@@ -510,19 +514,18 @@ const PASSWORD = "chips4ever";
     return `other users' notes 0, profiles visible: own only, spoofed user_id ${r.spoof}, visitor ${r.anon}`;
   });
 
-  await step("a visitor can ask to save a quiz result and it is saved after signing in", async () => {
+  // Was: "a visitor can ask to save a quiz result and it is saved after signing in". Since 2026-12-16 a visitor can't
+  // take a quiz at all: they sign in first and come back to the quiz.
+  await step("a signed-out visitor opening a quiz signs in and comes back to it, and the result is saved", async () => {
     await g.click("[data-testid=user-menu]");
     await g.click("[data-testid=menu-sign-out]");
     await g.waitForSelector("[data-testid=header-sign-in]");
-    await playQuiz(g);
-    await g.click("[data-testid=quiz-sign-in-to-save]");
-    await g.waitForSelector("[data-testid=login-dialog]");
-    const pending = await g.evaluate(() => localStorage.getItem("semitree:pending-action:v1"));
+    await go(g, `/quizzes/${quiz.id}/`);
+    await g.waitForURL(/\/account\/sign-in\/\?next=/, { timeout: 15000 });
     await g.click("[data-testid=google-sign-in]");
-    await g.waitForSelector("[data-testid=auth-notice] >> text=quiz result", { timeout: 30000 }).catch(async (e) => {
-      throw new Error(`no notice at ${g.url()}; pending before ${String(pending).slice(0, 160)}; now ${String(await g.evaluate(() => localStorage.getItem("semitree:pending-action:v1"))).slice(0, 80)}`);
-    });
-    const rows = await sql("select count(*)::int as n from public.learning_activity a join auth.users u on u.id = a.user_id where u.email = 'google.learner@example.test'");
+    await g.waitForURL((u) => u.pathname === `/quizzes/${quiz.id}/`, { timeout: 30000 });
+    await playQuiz(g);
+    const rows = await sql("select count(*)::int as n from public.quiz_attempts a join auth.users u on u.id = a.user_id where u.email = 'google.learner@example.test' and a.status = 'completed'");
     assert(rows[0].n === 1, JSON.stringify(rows));
   });
 

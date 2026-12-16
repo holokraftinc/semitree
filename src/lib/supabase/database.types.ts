@@ -757,39 +757,116 @@ export type Database = {
           { foreignKeyName: "quiz_answer_keys_quiz_id_fkey"; columns: ["quiz_id"]; isOneToOne: false; referencedRelation: "quizzes"; referencedColumns: ["id"] },
         ];
       };
+      quiz_attempt_answers: {
+        Row: {
+          id: string;
+          attempt_id: string;
+          user_id: string;
+          question_id: string;
+          selected_answer: Json | null;
+          is_correct: boolean;
+          marks_awarded: number;
+          submitted_at: string;
+        };
+        Insert: {
+          id?: string;
+          attempt_id: string;
+          user_id: string;
+          question_id: string;
+          selected_answer?: Json | null;
+          is_correct: boolean;
+          marks_awarded?: number;
+          submitted_at?: string;
+        };
+        Update: {
+          id?: string;
+          attempt_id?: string;
+          user_id?: string;
+          question_id?: string;
+          selected_answer?: Json | null;
+          is_correct?: boolean;
+          marks_awarded?: number;
+          submitted_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "quiz_attempt_answers_attempt_id_fkey"; columns: ["attempt_id"]; isOneToOne: false; referencedRelation: "quiz_attempts"; referencedColumns: ["id"] },
+        ];
+      };
       quiz_attempts: {
         Row: {
           id: string;
           user_id: string;
           quiz_id: string;
-          score: number;
-          total_questions: number;
+          score: number | null;
+          total_questions: number | null;
           answers: Json;
           results: Json;
           seconds: number | null;
-          completed_at: string;
+          completed_at: string | null;
+          status: string;
+          quiz_title: string | null;
+          quiz_version: number | null;
+          started_at: string;
+          submitted_at: string | null;
+          total_marks: number | null;
+          correct_answers: number | null;
+          incorrect_answers: number | null;
+          unanswered_questions: number | null;
+          percentage: number | null;
+          duration_seconds: number | null;
+          timed: boolean;
+          timed_out: boolean;
+          created_at: string;
         };
         Insert: {
           id?: string;
           user_id?: string;
           quiz_id: string;
-          score: number;
-          total_questions: number;
+          score?: number | null;
+          total_questions?: number | null;
           answers?: Json;
           results?: Json;
           seconds?: number | null;
-          completed_at?: string;
+          completed_at?: string | null;
+          status?: string;
+          quiz_title?: string | null;
+          quiz_version?: number | null;
+          started_at?: string;
+          submitted_at?: string | null;
+          total_marks?: number | null;
+          correct_answers?: number | null;
+          incorrect_answers?: number | null;
+          unanswered_questions?: number | null;
+          percentage?: number | null;
+          duration_seconds?: number | null;
+          timed?: boolean;
+          timed_out?: boolean;
+          created_at?: string;
         };
         Update: {
           id?: string;
           user_id?: string;
           quiz_id?: string;
-          score?: number;
-          total_questions?: number;
+          score?: number | null;
+          total_questions?: number | null;
           answers?: Json;
           results?: Json;
           seconds?: number | null;
-          completed_at?: string;
+          completed_at?: string | null;
+          status?: string;
+          quiz_title?: string | null;
+          quiz_version?: number | null;
+          started_at?: string;
+          submitted_at?: string | null;
+          total_marks?: number | null;
+          correct_answers?: number | null;
+          incorrect_answers?: number | null;
+          unanswered_questions?: number | null;
+          percentage?: number | null;
+          duration_seconds?: number | null;
+          timed?: boolean;
+          timed_out?: boolean;
+          created_at?: string;
         };
         Relationships: [
           { foreignKeyName: "quiz_attempts_quiz_id_fkey"; columns: ["quiz_id"]; isOneToOne: false; referencedRelation: "quizzes"; referencedColumns: ["id"] },
@@ -804,6 +881,7 @@ export type Database = {
           time_limit_sec: number | null;
           questions: Json;
           published: boolean;
+          version: number;
         };
         Insert: {
           id: string;
@@ -813,6 +891,7 @@ export type Database = {
           time_limit_sec?: number | null;
           questions?: Json;
           published?: boolean;
+          version?: number;
         };
         Update: {
           id?: string;
@@ -822,6 +901,7 @@ export type Database = {
           time_limit_sec?: number | null;
           questions?: Json;
           published?: boolean;
+          version?: number;
         };
         Relationships: [];
       };
@@ -882,6 +962,57 @@ export type Database = {
           created_at?: string;
           updated_at?: string;
           revision?: number;
+        };
+        Relationships: [];
+      };
+      student_locations: {
+        Row: {
+          user_id: string;
+          consent: string;
+          consent_at: string;
+          consent_version: number;
+          country: string | null;
+          country_code: string | null;
+          region: string | null;
+          city: string | null;
+          timezone: string | null;
+          location_source: string | null;
+          location_collected_at: string | null;
+          lookup_status: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          consent: string;
+          consent_at?: string;
+          consent_version?: number;
+          country?: string | null;
+          country_code?: string | null;
+          region?: string | null;
+          city?: string | null;
+          timezone?: string | null;
+          location_source?: string | null;
+          location_collected_at?: string | null;
+          lookup_status?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          consent?: string;
+          consent_at?: string;
+          consent_version?: number;
+          country?: string | null;
+          country_code?: string | null;
+          region?: string | null;
+          city?: string | null;
+          timezone?: string | null;
+          location_source?: string | null;
+          location_collected_at?: string | null;
+          lookup_status?: string | null;
+          created_at?: string;
+          updated_at?: string;
         };
         Relationships: [];
       };
@@ -960,7 +1091,22 @@ export type Database = {
         Relationships: [];
       };
     };
-    Views: { [_ in never]: never };
+    Views: {
+      quiz_attempt_summary: {
+        Row: {
+          user_id: string | null;
+          quiz_id: string | null;
+          quiz_title: string | null;
+          attempts: number | null;
+          completed: number | null;
+          best_percentage: number | null;
+          latest_percentage: number | null;
+          last_submitted_at: string | null;
+          last_started_at: string | null;
+        };
+        Relationships: [];
+      };
+    };
     Functions: {
       chip_lab_cancel_job: { Args: { p_job_id: string }; Returns: undefined };
       chip_lab_copy_shared_design: { Args: { p_token: string; p_name?: string }; Returns: string };
@@ -973,6 +1119,7 @@ export type Database = {
       chip_lab_save_design: { Args: { p_design_id: string; p_expected_revision: number; p_mode?: string; p_name?: string; p_description?: string; p_files?: Json; p_top_module?: string; p_simulation_summary?: Json; p_clear_simulation?: boolean; p_label?: string }; Returns: Json };
       chip_lab_summary_ok: { Args: { p: Json }; Returns: boolean };
       chip_lab_version_limit: { Args: Record<PropertyKey, never>; Returns: number };
+      correct_my_location: { Args: { p_country_code: string; p_country: string; p_region: string; p_city: string }; Returns: Json };
       create_chip_lab_share: { Args: { p_design_id: string; p_include_testbench?: boolean; p_include_description?: boolean; p_include_simulation?: boolean; p_author_label?: string; p_expires_in_days?: number }; Returns: Json };
       create_exploration_share: { Args: { p_exploration_id: string; p_visibility?: Database["public"]["Enums"]["share_visibility"]; p_title?: string; p_description?: string }; Returns: Database["public"]["Tables"]["exploration_shares"]["Row"] };
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
@@ -980,13 +1127,16 @@ export type Database = {
       export_my_data: { Args: Record<PropertyKey, never>; Returns: Json };
       get_chip_lab_share: { Args: { p_token: string }; Returns: Json };
       get_public_profile: { Args: { p_username: string }; Returns: { username: string | null; first_name: string | null; last_name: string | null; avatar_url: string | null; bio: string | null; user_type: Database["public"]["Enums"]["user_type"] | null; institution: string | null; company: string | null; job_title: string | null; experience_level: Database["public"]["Enums"]["experience_level"] | null; areas_of_interest: Json | null }[] };
+      get_quiz_attempt_result: { Args: { p_attempt_id: string }; Returns: Json };
       get_shared_exploration: { Args: { p_slug: string }; Returns: { share_slug: string | null; visibility: Database["public"]["Enums"]["share_visibility"] | null; title: string | null; description: string | null; shared_at: string | null; model_id: string | null; model_version: number | null; exploration_level: string | null; selected_component_id: string | null; snapshot: Json | null; thumbnail_url: string | null; author_username: string | null; author_name: string | null }[] };
       is_shared_thumbnail: { Args: { p_path: string }; Returns: boolean };
       list_public_explorations: { Args: { p_limit?: number; p_before?: string }; Returns: { share_slug: string | null; title: string | null; description: string | null; shared_at: string | null; model_id: string | null; thumbnail_url: string | null; author_username: string | null }[] };
       record_progress: { Args: { p_module_id: string; p_lesson_id: string; p_percentage: number }; Returns: Database["public"]["Tables"]["learning_progress"]["Row"] };
       revoke_chip_lab_share: { Args: { p_share_id: string }; Returns: boolean };
       revoke_exploration_share: { Args: { p_share_id: string }; Returns: undefined };
-      submit_quiz_attempt: { Args: { p_quiz_id: string; p_answers: Json; p_seconds?: number }; Returns: Json };
+      set_location_consent: { Args: { p_choice: string; p_version?: number }; Returns: Json };
+      start_quiz_attempt: { Args: { p_quiz_id: string; p_fresh?: boolean }; Returns: Json };
+      submit_quiz_attempt: { Args: { p_quiz_id: string; p_answers: Json; p_seconds?: number }; Returns: Json } | { Args: { p_attempt_id: string; p_answers: Json; p_timed?: boolean }; Returns: Json };
       username_available: { Args: { p_username: string }; Returns: boolean };
     };
     Enums: {

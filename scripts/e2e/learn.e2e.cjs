@@ -236,74 +236,16 @@ let base;
     return "found";
   });
 
+  // Since 2026-12-16 quizzes need an account and the database grades them; the quizzes of every kind are played in
+  // scripts/e2e/quiz-tracking.e2e.cjs. In this build (no accounts) the quiz pages show no questions.
   console.log("Quiz");
-  const quiz = readJson("quizzes/transistors-sample.json");
-  // The Phase 5 quizzes (five question kinds, no time limit). The Phase 7 quizzes (logic, matching, calculations, timed) are driven by e2e:quizzes.
-  const all = fs.readdirSync(path.join(LEARN, "quizzes")).map((f) => readJson(`quizzes/${f}`)).filter((q) => !q.timeLimitSec);
-  async function answer(p, q) {
-    const card = p.locator(`[data-testid=question-${q.id}]`);
-    if (q.kind === "mcq") await card.locator("[data-testid=option]").nth(q.answer).click();
-    else if (q.kind === "true-false") await card.locator("[data-testid=option]").nth(q.answer ? 0 : 1).click();
-    else if (q.kind === "order") {
-      for (let target = 0; target < q.items.length; target++) {
-        const cur = (await card.locator("[data-testid=order-item]").allTextContents()).map((s) => s.replace(/^\d+\.\s*/, "").replace(/↑↓$/, "").trim());
-        let at = cur.findIndex((s) => s.startsWith(q.items[target]));
-        while (at > target) {
-          await card.locator("[data-testid=order-item]").nth(at).locator("[data-testid=move-up]").click();
-          at--;
-        }
-      }
-      await card.locator("[data-testid=check]").click();
-    } else if (q.kind === "identify") {
-      // Click the region in the drawing itself.
-      await card.locator(`[data-testid=identify-section] rect[data-m="${q.answer[0]}"]`).first().click({ force: true });
-      await card.locator("[data-testid=check]").click();
-    } else if (q.kind === "model") {
-      await settled(p, q.modelId);
-      // A part is picked by clicking it in 3D; drive the same selection through the engine.
-      await ev(p, (e, id) => e.api.select(id), q.answer[q.answer.length - 1]);
-      await p.waitForFunction(() => !/Nothing selected/.test(document.querySelector("[data-testid=model-picked]").textContent));
-      await card.locator("[data-testid=check]").click();
-    }
-    const fb = await card.locator("[data-testid=feedback]").textContent();
-    assert(fb.startsWith("Correct"), `${q.id} (${q.kind}): ${fb.slice(0, 80)}`);
-  }
-  await step(`${quiz.title}: all answers correct, result not saved`, async () => {
+  await step("sample quiz pages forward to /quizzes/ and show no questions without an account", async () => {
+    const quiz = readJson("quizzes/transistors-sample.json");
     await page.goto(base + `/semiconductors/learn/quiz/${quiz.id}/`);
-    for (const q of quiz.questions) {
-      await answer(page, q);
-      if (q.kind === "model") await shot(page, "quiz-model-question");
-      await page.click("[data-testid=quiz-next]");
-    }
-    const res = await text(page, "[data-testid=quiz-result] h2");
-    assert(res.startsWith(`You scored ${quiz.questions.length} of ${quiz.questions.length}`), res);
-    await page.waitForFunction(() => /not signed in|isn.t saved/.test(document.querySelector("[data-testid=save-note]").textContent));
-    await shot(page, "quiz-result");
-    return `${res}; kinds ${[...new Set(quiz.questions.map((q) => q.kind))].join(", ")}`;
-  });
-  const kinds = new Set();
-  for (const qz of all) {
-    if (qz.id === quiz.id) continue;
-    await step(`${qz.title}: every question answerable`, async () => {
-      await page.goto(base + `/semiconductors/learn/quiz/${qz.id}/`);
-      for (const q of qz.questions) {
-        kinds.add(q.kind);
-        await answer(page, q);
-        if (q.kind === "identify" && shots) await shot(page, `quiz-identify-${qz.id}`);
-        await page.click("[data-testid=quiz-next]");
-      }
-      return await text(page, "[data-testid=quiz-result] h2");
-    });
-  }
-  await step("a wrong answer is marked and explained", async () => {
-    await page.goto(base + `/semiconductors/learn/quiz/${quiz.id}/`);
-    const q = quiz.questions[0];
-    const card = page.locator(`[data-testid=question-${q.id}]`);
-    if (q.kind === "mcq") await card.locator("[data-testid=option]").nth((q.answer + 1) % q.options.length).click();
-    else if (q.kind === "true-false") await card.locator("[data-testid=option]").nth(q.answer ? 1 : 0).click();
-    else return "first question is not mcq/tf; skipped";
-    assert((await card.locator("[data-testid=feedback]").textContent()).startsWith("Not quite"), "not marked wrong");
-    return "marked Not quite";
+    await page.waitForURL((u) => u.pathname === `/quizzes/${quiz.id}/`, { timeout: 15000 });
+    await page.waitForSelector("[data-testid=quizzes-unavailable]");
+    assert((await page.locator("[data-testid^=question-]").count()) === 0, "questions shown");
+    return quiz.title;
   });
 
   console.log("Glossary");
@@ -329,7 +271,7 @@ let base;
   const mctx = await browser.newContext({ ...devices["iPhone 13"] });
   const m = await mctx.newPage();
   m.on("pageerror", (e) => errors.push(`mobile pageerror: ${e.message}`));
-  for (const p of ["/semiconductors/learn/", "/semiconductors/learn/category/manufacturing/", "/semiconductors/learn/finfet/", "/semiconductors/learn/quiz/manufacturing-sample/", "/semiconductors/glossary/"]) {
+  for (const p of ["/semiconductors/learn/", "/semiconductors/learn/category/manufacturing/", "/semiconductors/learn/finfet/", "/semiconductors/glossary/"]) {
     await step(`phone: ${p.split("?")[0]} fits without sideways scroll`, async () => {
       await m.goto(base + p);
       await m.waitForTimeout(600);

@@ -12,6 +12,7 @@ import { formFromProfile, validateProfile, type FormErrors, type ProfileForm } f
 import { ROUTES } from "@/lib/auth/routes";
 import { useAuth } from "../context";
 import { NewPasswordForm } from "../AuthForms";
+import { LocationSettings } from "../LocationSettings";
 import { BasicFields, CategoryFields, ExperienceFields, InterestFields, PrivacyFields, saveProfile, type SetField } from "../ProfileFields";
 import { RequireAccount, leaveAccountPage } from "./shared";
 
@@ -163,6 +164,10 @@ function Settings() {
         </div>
       </form>
 
+      <Panel id="location" title="Approximate location" intro="Whether Semitree keeps your approximate city, state and country. Optional: nothing else depends on it.">
+        <LocationSettings />
+      </Panel>
+
       <Panel
         id="password"
         title={hasPassword ? "Change password" : "Set a password"}
@@ -218,7 +223,7 @@ function Settings() {
         )}
       </Panel>
 
-      <Panel id="delete" title="Delete account" intro="This permanently deletes your account, profile, saved explorations, share links, notes, bookmarks, progress, quiz results, Chip Lab designs and uploaded files. It can't be undone.">
+      <Panel id="delete" title="Delete account" intro="This permanently deletes your account, profile, saved explorations, share links, notes, bookmarks, progress, quiz attempts and answers, approximate location, Chip Lab designs and uploaded files. It can't be undone.">
         <div className="max-w-sm space-y-3">
           <Input label={`Type ${deleteWord} to confirm`} value={confirmDelete} onChange={(e) => setConfirmDelete(e.target.value)} autoComplete="off" data-testid="delete-confirm" />
           {deleteError && <Alert variant="danger">{deleteError}</Alert>}

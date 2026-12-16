@@ -142,8 +142,10 @@ const PUBLIC_PAGES = ["/", "/learn/", "/quizzes/", "/careers/", "/about/", "/chi
 
   await step("3D quiz models render under the policy (WebGL, model decoders in blob: workers)", async () => {
     // The 3D Labs were removed (docs/LABS_AND_PROJECTS_REMOVAL.md); the engine still draws the "pick the part"
-    // models in lesson quizzes, so check one of those quiz pages.
-    const p = "/semiconductors/learn/quiz/transistor-3d/";
+    // models in quizzes. Since 2026-12-16 quizzes need an account, so a visitor's page shows only the sign-in page;
+    // the models themselves are rendered (under this policy, with violations failing the run) by
+    // scripts/e2e/quiz-tracking.e2e.cjs. Here: the quiz page and the sign-in page it leads to load cleanly.
+    const p = "/quizzes/transistor-3d/";
     await go(page, p);
     await page.waitForLoadState("networkidle").catch(() => {});
     await page.waitForTimeout(1500);
