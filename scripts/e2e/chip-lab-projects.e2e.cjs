@@ -179,6 +179,27 @@ function readZip(buf) {
     return "template and_gate, version 1";
   });
 
+  await run("Chip Lab home: Saved designs is the first section, above the workspace and all 10 templates; a row opens its design", async () => {
+    await go(page, "/chip-lab/");
+    await page.waitForSelector("[data-testid=design-row]", { timeout: 20000 });
+    // Document order of the section headings: Saved designs, then the workspace (tools), then the templates.
+    const order = await page.evaluate(() => ["designs-title", "tools-title", "templates-title"].map((id) => {
+      const el = document.getElementById(id);
+      return el ? [...document.querySelectorAll("h1, h2")].indexOf(el) : -1;
+    }));
+    assert(order.every((i) => i >= 0) && order[0] < order[1] && order[1] < order[2], `heading order ${order}`);
+    const box = await page.locator("#designs-title").boundingBox();
+    const tools = await page.locator("#tools-title").boundingBox();
+    assert(box && tools && box.y < tools.y, "Saved designs is not drawn above the workspace");
+    assert((await page.locator("[data-testid=template-list] > li").count()) === 10, "not 10 templates");
+    await shot(page, "home-01-saved-first");
+    await page.click(`[data-testid=design-row][data-design-id="${designId}"] [data-testid=design-open]`);
+    await page.waitForURL(new RegExp(`/chip-lab/design/\\?id=${designId}`), { timeout: 15000 });
+    await page.waitForSelector("[data-testid=verilog-editor][data-ready=true]", { timeout: 20000 });
+    assert((await docText(page)).includes("module and_gate"), "the wrong design opened");
+    return `headings at ${order.join(", ")}`;
+  });
+
   await run("save, then reopen: the code comes back and version 2 is in the history", async () => {
     await appendLine(page, "// saved by Save");
     await page.click("[data-testid=editor-save]");

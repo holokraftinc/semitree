@@ -99,7 +99,7 @@ function templateFiles(templateId: string, hdl: Hdl): { files: Record<string, st
   return { files: { [`${top}.${ext}`]: ex.design, [`${top}_tb.${ext}`]: ex.testbench }, top };
 }
 
-/** Chip Lab home: what the tools do, the user's saved designs and the new-design form. */
+/** Chip Lab home: the user's saved designs and the new-design form first, then what the tools do and the starter templates. */
 export function ChipLabHome() {
   const { db } = useAuth();
   const chipProfile = useChipLabProfile();
@@ -147,37 +147,16 @@ export function ChipLabHome() {
   return (
     <>
       <ChipLabHeader />
+      {/* Outside the spaced container so it adds no gap above the first section. */}
+      <h1 className="sr-only">Chip Lab</h1>
       <Container className="space-y-8 py-8">
-        <section aria-labelledby="tools-title">
-          <h1 id="tools-title" className="text-2xl font-bold tracking-tight">
-            Your chip design workspace
-          </h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Open a saved design, or{" "}
-            <a href="#new-design" className="text-brand hover:underline" data-testid="tools-new-design">
-              start a new one
-            </a>
-            , and these tools run right in your browser. Your designs are saved privately to your account, with a version history; you choose what to share, if anything.
-          </p>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {TOOLS.map((t) => (
-              <li key={t.id} className="rounded-xl border border-border bg-card p-4" data-testid={`tool-${t.id}`}>
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-semibold">{t.name}</h2>
-                  <Badge variant="success">Ready</Badge>
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground">{t.text}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <TemplateBrowser onOpen={openTemplate} />
-
+        {/* Saved designs come first: they are what a returning student opens Chip Lab for. The workspace
+            (tools and the ten starter templates) follows. Only the order changed; data loading is the same. */}
         <section aria-labelledby="designs-title" className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-          <div>
+          {/* A column, so the empty state can fill the height of the New design form beside it on wide screens. */}
+          <div className="flex flex-col">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 id="designs-title" className="text-lg font-semibold">
+              <h2 id="designs-title" className="text-2xl font-bold tracking-tight">
                 Saved designs
               </h2>
               <Link href={ROUTES.importWork} className="text-sm text-brand hover:underline">
@@ -192,7 +171,7 @@ export function ChipLabHome() {
             {rows === null ? (
               <p className="text-sm text-muted-foreground">Loading your designs…</p>
             ) : rows.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground" data-testid="designs-empty">
+              <p className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground" data-testid="designs-empty">
                 No designs yet. Create your first one with New design.
               </p>
             ) : (
@@ -212,6 +191,32 @@ export function ChipLabHome() {
             <p className="text-xs text-muted-foreground">Designs are private to your account until you make a share link.</p>
           </form>
         </section>
+
+        <section aria-labelledby="tools-title">
+          <h2 id="tools-title" className="text-2xl font-bold tracking-tight">
+            Your chip design workspace
+          </h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            Open a saved design above, or{" "}
+            <a href="#new-design" className="text-brand hover:underline" data-testid="tools-new-design">
+              start a new one
+            </a>
+            , and these tools run right in your browser. Your designs are saved privately to your account, with a version history; you choose what to share, if anything.
+          </p>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {TOOLS.map((t) => (
+              <li key={t.id} className="rounded-xl border border-border bg-card p-4" data-testid={`tool-${t.id}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-semibold">{t.name}</h3>
+                  <Badge variant="success">Ready</Badge>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">{t.text}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <TemplateBrowser onOpen={openTemplate} />
       </Container>
     </>
   );

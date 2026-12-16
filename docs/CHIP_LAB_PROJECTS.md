@@ -7,6 +7,14 @@ through an **unlisted, read-only link** that works without signing in.
 Chip Lab is still behind `NEXT_PUBLIC_CHIP_LAB_ENABLED` (off on the live site). **Ankur must review migration 15 and
 its access rules before it is applied to the production Supabase project** (see "Manual tasks").
 
+## Chip Lab home layout
+
+Since 2026-12-16 the Chip Lab home page (`src/components/chip-lab/ChipLabWorkspace.tsx`, `ChipLabHome`) shows, in
+order: **Saved designs** (list or empty state, with the New design form beside it on wide screens and below it on
+phones), then **Your chip design workspace** (the four tool cards), then the ten starter templates. Only the order
+changed: the designs are still loaded once with `listDesigns`. `scripts/e2e/chip-lab-auth.e2e.cjs` and
+`scripts/e2e/chip-lab-projects.e2e.cjs` check the order.
+
 ## What a student can do
 
 | Action | Where | What happens |
