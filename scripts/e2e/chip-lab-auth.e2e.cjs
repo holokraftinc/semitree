@@ -372,6 +372,17 @@ const COPY2 = { ...COPY, copyId: "transistor-switch", projectId: "transistor-swi
     await gpage.waitForSelector("[data-testid=designs-empty]", { timeout: 20000 });
     return "new Google user → onboarding → Chip Lab";
   });
+  await step("with no designs, the empty state is at the top and the workspace follows straight after", async () => {
+    const y = async (sel) => (await gpage.locator(sel).boundingBox())?.y ?? NaN;
+    const [empty, tools, templates] = [await y("[data-testid=designs-empty]"), await y("#tools-title"), await y("[data-testid=template-browser]")];
+    assert(empty < tools && tools < templates, `empty ${empty}, workspace ${tools}, templates ${templates}`);
+    // Nothing tall between the top of the page content and the Saved designs heading.
+    const head = await y("#designs-title");
+    const bar = await gpage.locator("[data-testid=chip-lab-user]").boundingBox();
+    assert(head - (bar.y + bar.height) < 80, `gap above Saved designs ${Math.round(head - bar.y - bar.height)}px`);
+    await shot(gpage, "home-00-empty-state");
+    return `Saved designs heading ${Math.round(head)}px, workspace ${Math.round(tools)}px`;
+  });
   await step("another user can't see or open Asha's designs", async () => {
     await go(gpage, `/chip-lab/design/?id=${designId}`);
     await gpage.waitForSelector("[data-testid=design-not-found]", { timeout: 20000 });
