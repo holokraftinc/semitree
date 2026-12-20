@@ -24,7 +24,8 @@ export function editorLanguage(language: string | null | undefined): EditorLangu
 export function splitDesignFiles(files: unknown, lang: EditorLanguage, top: string): EditorFiles {
   const f = files && typeof files === "object" ? (files as Record<string, unknown>) : {};
   const paths = Object.keys(f)
-    .filter((p) => typeof f[p] === "string")
+    // Only source files: a workspace project also keeps headers, notes and its settings file (chiplab.project.json).
+    .filter((p) => typeof f[p] === "string" && /\.(v|sv|vhd|vhdl)$/i.test(p))
     .sort();
   const designPath = paths.find((p) => !isTestbenchPath(p)) ?? `${top}.${EXT[lang]}`;
   const tbPath = paths.find((p) => isTestbenchPath(p)) ?? `${top}_tb.${EXT[lang]}`;

@@ -89,6 +89,12 @@ const HALF_TB = (top) => `\`timescale 1ns/1ps\nmodule ${top}_tb;\n  reg a, b;\n 
   };
   const newContext = async (opts = {}) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, ...opts });
+    // These checks cover the simple two-tab editor; the HDL workspace has its own suite (chip-lab-workspace.e2e.cjs).
+    await ctx.addInitScript(() => {
+      try {
+        if (!localStorage.getItem("semitree.chip-lab.view")) localStorage.setItem("semitree.chip-lab.view", "classic");
+      } catch {}
+    });
     ctx.on("page", watch);
     return ctx;
   };
@@ -297,7 +303,7 @@ const HALF_TB = (top) => `\`timescale 1ns/1ps\nmodule ${top}_tb;\n  reg a, b;\n 
   });
 
   await step("source over the limit is refused before compiling", async () => {
-    await setTab(page, "design", AND(top) + "// " + "x".repeat(200_100) + "\n");
+    await setTab(page, "design", AND(top) + "// " + "x".repeat(500_100) + "\n");
     const outcome = await compile(page);
     assert(outcome === "rejected", `outcome ${outcome}`);
     assert((await page.locator("[data-testid=compile-message]").innerText()).includes("too long"), "no limit message");

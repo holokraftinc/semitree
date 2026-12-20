@@ -9,7 +9,7 @@
  *
  * The wall-clock limit and Cancel are the page's job (it terminates the worker); see simulation-service.ts.
  */
-import { compileWith, type EmscriptenModule, type ModuleOptions, type Toolchain } from "../compiler/compile-core";
+import { compileWith, validateRequest, type EmscriptenModule, type ModuleOptions, type Toolchain } from "../compiler/compile-core";
 import type { CompileResult } from "../compiler/compiler-types";
 import { runtimeNotes } from "./runtime-notes";
 import { LimitHit, SIM_LIMITS, TIME_LIMIT_MARKER, addWatchdog, capMemory, programPrecision, type LimitKind } from "./simulation-limits";
@@ -66,6 +66,20 @@ function exitStatus(e: unknown): number | null {
   return typeof status === "number" && Number.isInteger(status) ? status : null;
 }
 
+const SAFE_PLUSARG = /^\+[A-Za-z_][A-Za-z0-9_]{0,63}(=[A-Za-z0-9_.,:+\-/]{0,100})?$/;
+
+/** Checks a simulation request (the compile part, then plusargs and the time limit); returns why it is refused, or null. */
+export function validateSimRequest(req: SimulationRequest): string | null {
+  const refused = validateRequest(req);
+  if (refused) return refused;
+  const plus = req.plusargs ?? [];
+  if (!Array.isArray(plus) || plus.length > 32) return "At most 32 plusargs.";
+  for (const p of plus) if (typeof p !== "string" || !SAFE_PLUSARG.test(p)) return `"${String(p)}" is not a plusarg the simulator accepts (like +SEED=5 or +VERBOSE).`;
+  if (req.maxSimSeconds !== undefined && !(typeof req.maxSimSeconds === "number" && Number.isFinite(req.maxSimSeconds) && req.maxSimSeconds > 0 && req.maxSimSeconds <= 1000))
+    return "The simulated-time limit must be a positive time of at most 1000 s.";
+  return null;
+}
+
 /** Runs compile + simulation. Never throws for bad Verilog; throws only if the WebAssembly runtime fails to load. */
 export async function simulateWith(tools: SimToolchain, req: SimulationRequest, hooks: SimulateHooks = {}): Promise<SimulateOutput> {
   const L: SimLimits = { ...SIM_LIMITS, ...hooks.limits };
@@ -88,6 +102,9 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
     vcdName: null,
     ...rest,
   });
+
+  const refused = validateSimRequest(req);
+  if (refused) return { result: base("rejected", null, { message: refused, verdict: noRunVerdict("The simulation didn't run.") }), wave: null, vcd: null };
 
   // 1. Compile.
   const compiled = await compileWith(tools, req, {
@@ -114,7 +131,13 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
   const programText = new TextDecoder().decode(program);
   const precision = programPrecision(programText);
   const precisionSeconds = precision === null ? null : 10 ** precision;
-  const guarded = addWatchdog(programText, L.maxSimSteps);
+  // A shorter simulated-time limit chosen for this run (HDL workspace run settings), in the design's own steps.
+  let maxSteps = L.maxSimSteps;
+  if (req.maxSimSeconds && req.maxSimSeconds > 0 && precisionSeconds) {
+    const wanted = BigInt(Math.max(1, Math.min(Number.MAX_SAFE_INTEGER, Math.ceil(req.maxSimSeconds / precisionSeconds))));
+    if (wanted < maxSteps) maxSteps = wanted;
+  }
+  const guarded = addWatchdog(programText, maxSteps);
 
   // 3. Run vvp with hooks.
   hooks.onProgress?.("simulating");
@@ -127,8 +150,17 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
   // Set by `capture`; thrown by the FS.write hook below. (Emscripten's terminal driver turns any exception thrown
   // from print() into an I/O error that vvp ignores, so the stop has to be thrown from outside it.)
   let pendingLimit: LimitKind | null = null;
-  const capture = (text: string) => {
+  const streamParts = { stdout: [] as string[], stderr: [] as string[] };
+  const streamSize = { stdout: 0, stderr: 0 };
+  const keepStream = (which: "stdout" | "stderr", line: string) => {
+    if (streamSize[which] + line.length <= L.keptStdoutChars) {
+      streamParts[which].push(line);
+      streamSize[which] += line.length;
+    }
+  };
+  const capture = (text: string, which: "stdout" | "stderr" = "stdout") => {
     const line = `${text}\n`;
+    keepStream(which, line);
     printed += line.length;
     if (keptSize + line.length <= L.keptStdoutChars) {
       kept.push(line);
@@ -136,7 +168,7 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
     } else cut = true;
     if (printed > L.maxStdoutChars) pendingLimit ??= "output";
   };
-  const vvp = await tools.vvp({ print: capture, printErr: capture }, (imports) => {
+  const vvp = await tools.vvp({ print: (t) => capture(t, "stdout"), printErr: (t) => capture(t, "stderr") }, (imports) => {
     capMemory(imports, L.maxMemoryBytes, () => {
       memoryHit = true;
     });
@@ -185,7 +217,7 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
   let exitCode: number | null = null;
   let crash: string | null = null;
   try {
-    exitCode = vvp.callMain(["-n", PROGRAM]) ?? 0;
+    exitCode = vvp.callMain(["-n", PROGRAM, ...(req.plusargs ?? [])]) ?? 0;
   } catch (e) {
     if (e instanceof LimitHit) limit = e.limit;
     else if (exitStatus(e) !== null) exitCode = exitStatus(e);
@@ -203,8 +235,8 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
   if (markerAt >= 0) {
     limit ??= "sim-time";
     raw = raw.slice(0, markerAt) + raw.slice(markerAt + TIME_LIMIT_MARKER.length + 1).replace(/^N\/A:0: \$finish called at \d+ \([^)]*\)\n/, "");
-    simTime = L.maxSimSteps.toString();
-    if (precisionSeconds) simEndSeconds = Number(L.maxSimSteps) * precisionSeconds;
+    simTime = maxSteps.toString();
+    if (precisionSeconds) simEndSeconds = Number(maxSteps) * precisionSeconds;
   }
   if (!limit && !crash) {
     const fin = /: \$(finish|stop) called at (\d+) \((\d+)(s|ms|us|ns|ps|fs)\)/.exec(raw);
@@ -273,6 +305,10 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
       vcdBytes: vcd?.bytes.length ?? 0,
       vcdName: vcd?.name ?? null,
       ...(crash ? { stdout: `${raw}${crash}\n` } : {}),
+      streams: {
+        stdout: streamParts.stdout.join("").replace(`${TIME_LIMIT_MARKER}\n`, "").replace(/^N\/A:0: \$finish called at \d+ \([^)]*\)\n/m, ""),
+        stderr: `${streamParts.stderr.join("")}${crash ? `${crash}\n` : ""}`,
+      },
     }),
     wave,
     vcd,

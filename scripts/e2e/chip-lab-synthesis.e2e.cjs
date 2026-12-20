@@ -93,6 +93,12 @@ const MUL64 = (top) => `module ${top}(input wire [63:0] a, input wire [63:0] b, 
   };
   const newContext = async (opts = {}) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...opts });
+    // These checks cover the simple two-tab editor; the HDL workspace has its own suite (chip-lab-workspace.e2e.cjs).
+    await ctx.addInitScript(() => {
+      try {
+        if (!localStorage.getItem("semitree.chip-lab.view")) localStorage.setItem("semitree.chip-lab.view", "classic");
+      } catch {}
+    });
     ctx.on("page", watch);
     return ctx;
   };

@@ -15,6 +15,8 @@
 export const SIM_LIMITS = {
   /** Wall-clock time for compile + simulation, once the toolchain has downloaded. Catches zero-delay loops. */
   runTimeoutMs: 15_000,
+  /** The longest wall-clock limit a learner can choose in the workspace's run settings. */
+  maxRunTimeoutMs: 60_000,
   /** Time to download and start the toolchain (first run on a slow phone connection). */
   loadTimeoutMs: 120_000,
   /**

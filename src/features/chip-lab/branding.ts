@@ -128,11 +128,13 @@ export function brandSimulationResult<
     message?: string;
     notes: { title: string; text: string; raw?: string }[];
     compile: { stdout: string; stderr: string; message?: string; diagnostics: Diag[]; compiler: string } | null;
+    streams?: { stdout: string; stderr: string };
   },
 >(r: R): R {
   return {
     ...r,
     stdout: brandText(r.stdout),
+    ...(r.streams ? { streams: { stdout: brandText(r.streams.stdout), stderr: brandText(r.streams.stderr) } } : {}),
     message: brandText(r.message) ?? undefined,
     notes: r.notes.map((n) => ({ ...n, title: brandText(n.title), text: brandText(n.text), ...(n.raw !== undefined ? { raw: brandText(n.raw) } : {}) })),
     compile: r.compile ? brandCompileResult(r.compile) : null,

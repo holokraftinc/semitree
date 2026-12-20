@@ -11,7 +11,12 @@ import type { TestVerdict } from "./test-result";
 
 export type { LimitKind };
 
-export type SimulationRequest = CompileRequest;
+export interface SimulationRequest extends CompileRequest {
+  /** Run-time arguments for $test$plusargs / $value$plusargs, each like "+SEED=5" or "+VERBOSE". */
+  plusargs?: string[];
+  /** Simulated-time limit in seconds (never more than SIM_LIMITS.maxSimSteps of the design's precision). */
+  maxSimSeconds?: number;
+}
 
 /** One signal in the waveform. Signals that are the same net (aliases) share a track. */
 export interface WaveSignal {
@@ -118,6 +123,11 @@ export interface SimulationResult {
   vcdBytes: number;
   /** The VCD file name the testbench chose with $dumpfile. */
   vcdName: string | null;
+  /**
+   * The simulator's two output streams kept apart (HDL workspace). `stdout` above is both, interleaved in the order
+   * they were printed (what the classic panel shows). Absent for runs that never reached the simulator.
+   */
+  streams?: { stdout: string; stderr: string };
 }
 
 /** Messages between the page and simulation.worker.ts. */

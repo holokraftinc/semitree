@@ -247,6 +247,77 @@ export type Database = {
         };
         Relationships: [];
       };
+      chip_lab_runs: {
+        Row: {
+          id: string;
+          user_id: string;
+          design_id: string;
+          design_revision: number;
+          kind: string;
+          engine: string;
+          engine_version: string;
+          status: string;
+          verdict: string | null;
+          top_module: string | null;
+          exit_code: number | null;
+          duration_ms: number;
+          errors: number;
+          warnings: number;
+          summary: Json;
+          config: Json;
+          files_sha256: string | null;
+          log_path: string | null;
+          log_bytes: number | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          design_id: string;
+          design_revision: number;
+          kind: string;
+          engine: string;
+          engine_version: string;
+          status: string;
+          verdict?: string | null;
+          top_module?: string | null;
+          exit_code?: number | null;
+          duration_ms: number;
+          errors?: number;
+          warnings?: number;
+          summary?: Json;
+          config?: Json;
+          files_sha256?: string | null;
+          log_path?: string | null;
+          log_bytes?: number | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          design_id?: string;
+          design_revision?: number;
+          kind?: string;
+          engine?: string;
+          engine_version?: string;
+          status?: string;
+          verdict?: string | null;
+          top_module?: string | null;
+          exit_code?: number | null;
+          duration_ms?: number;
+          errors?: number;
+          warnings?: number;
+          summary?: Json;
+          config?: Json;
+          files_sha256?: string | null;
+          log_path?: string | null;
+          log_bytes?: number | null;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "chip_lab_runs_design_id_fkey"; columns: ["design_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },
+        ];
+      };
       chip_lab_shares: {
         Row: {
           id: string;
@@ -1113,9 +1184,11 @@ export type Database = {
       chip_lab_duplicate_design: { Args: { p_design_id: string; p_name?: string }; Returns: string };
       chip_lab_files_ok: { Args: { p_files: Json }; Returns: boolean };
       chip_lab_is_testbench: { Args: { p_path: string }; Returns: boolean };
+      chip_lab_record_run: { Args: { p_design_id: string; p_run: Json }; Returns: Json };
       chip_lab_rename_design: { Args: { p_design_id: string; p_name: string; p_description?: string }; Returns: Json };
       chip_lab_request_job: { Args: { p_design_id: string; p_kind: string }; Returns: Database["public"]["Tables"]["chip_lab_jobs"]["Row"] };
       chip_lab_restore_version: { Args: { p_version_id: string; p_expected_revision: number }; Returns: Json };
+      chip_lab_run_limit: { Args: Record<PropertyKey, never>; Returns: number };
       chip_lab_save_design: { Args: { p_design_id: string; p_expected_revision: number; p_mode?: string; p_name?: string; p_description?: string; p_files?: Json; p_top_module?: string; p_simulation_summary?: Json; p_clear_simulation?: boolean; p_label?: string }; Returns: Json };
       chip_lab_summary_ok: { Args: { p: Json }; Returns: boolean };
       chip_lab_version_limit: { Args: Record<PropertyKey, never>; Returns: number };
@@ -1136,7 +1209,7 @@ export type Database = {
       revoke_exploration_share: { Args: { p_share_id: string }; Returns: undefined };
       set_location_consent: { Args: { p_choice: string; p_version?: number }; Returns: Json };
       start_quiz_attempt: { Args: { p_quiz_id: string; p_fresh?: boolean }; Returns: Json };
-      submit_quiz_attempt: { Args: { p_quiz_id: string; p_answers: Json; p_seconds?: number }; Returns: Json } | { Args: { p_attempt_id: string; p_answers: Json; p_timed?: boolean }; Returns: Json };
+      submit_quiz_attempt: { Args: { p_attempt_id: string; p_answers: Json; p_timed?: boolean }; Returns: Json } | { Args: { p_quiz_id: string; p_answers: Json; p_seconds?: number }; Returns: Json };
       username_available: { Args: { p_username: string }; Returns: boolean };
     };
     Enums: {

@@ -12,6 +12,7 @@ import { verilog } from "@codemirror/legacy-modes/mode/verilog";
 import { vhdl } from "@codemirror/legacy-modes/mode/vhdl";
 import { tags as t } from "@lezer/highlight";
 import type { EditorLanguage } from "./editor-types";
+import { SV_ONLY_KEYWORDS } from "@/features/chip-lab/workspace/sv-support";
 
 /** Token colours. Each maps to a site token; nothing here is a new palette. */
 export const chipLabHighlight = HighlightStyle.define([
@@ -151,9 +152,28 @@ function indentFoldRange(state: EditorState, lineStart: number): { from: number;
   return { from: first.to, to: state.doc.line(end).to };
 }
 
+/**
+ * Verilog-2005 only: the same stream mode, but words that are keywords only in SystemVerilog (logic, always_ff,
+ * class, ...) are coloured as ordinary names. A .v file then looks like what the compiler will accept as Verilog,
+ * and a .sv file shows the full SystemVerilog keyword set.
+ */
+const verilog2005: StreamParser<unknown> = {
+  ...(verilog as StreamParser<unknown>),
+  name: "verilog-2005",
+  token(stream, state) {
+    const style = (verilog as StreamParser<unknown>).token(stream, state);
+    if (style === "keyword" && SV_ONLY_KEYWORDS.has(stream.current())) return "variableName";
+    return style;
+  },
+};
+
+/** Which language an editor shows: the classic editor's three, plus the workspace's per-file modes. */
+export type ChipLabEditorMode = EditorLanguage | "verilog-2005" | "markdown" | "text";
+
 /** Everything language-specific, as one CodeMirror extension. */
-export function chipLabLanguage(lang: EditorLanguage): Extension {
-  const mode = (lang === "vhdl" ? vhdl : verilog) as StreamParser<unknown>;
+export function chipLabLanguage(lang: ChipLabEditorMode): Extension {
+  if (lang === "markdown" || lang === "text") return [syntaxHighlighting(chipLabHighlight)];
+  const mode = (lang === "vhdl" ? vhdl : lang === "verilog-2005" ? verilog2005 : verilog) as StreamParser<unknown>;
   return [
     StreamLanguage.define(mode),
     syntaxHighlighting(chipLabHighlight),
