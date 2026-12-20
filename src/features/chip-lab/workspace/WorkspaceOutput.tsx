@@ -12,18 +12,21 @@ import { lazy, Suspense, useState } from "react";
 import { cn } from "@/lib/utils/cn";
 import type { CompileResult } from "../compiler/compiler-types";
 import { explain } from "../compiler/error-explainer";
-import type { SimulationResult, WaveData } from "../simulation/simulation-types";
+import type { SimulationResult } from "../simulation/simulation-types";
 import { COMPILE_CLASS_TEXT, simulationStatusText, type CompileClass, type ProjectDiagnostic } from "./project-build";
 import type { SupportIssue } from "./sv-support";
-import type { RunListRow } from "./run-history";
+import type { RunCoverageRow, RunListRow } from "./run-history";
+import type { CoverageResult } from "./coverage";
+import type { WaveSource } from "./wave-client";
+import { CoveragePanel } from "./CoveragePanel";
 import { runLabel } from "./ProjectExplorer";
 import { ASSERTION_STATUS_TEXT, type AssertionResult } from "./assertions";
 import { parseRunReport, reportMarkdown, type RunReport } from "./run-report";
 import { saveToDevice } from "../projects/DesignStorage";
 
-const WaveformViewer = lazy(() => import("../simulation/WaveformViewer"));
+const WaveExplorer = lazy(() => import("./WaveExplorer"));
 
-export type OutputTab = "problems" | "compile" | "simulation" | "report" | "waveform" | "history";
+export type OutputTab = "problems" | "compile" | "simulation" | "report" | "waveform" | "coverage" | "history";
 
 export interface CompileShown {
   result: CompileResult;
@@ -59,7 +62,13 @@ export interface WorkspaceOutputProps {
   files: () => Record<string, string>;
   compile: CompileShown | null;
   sim: SimShown | null;
-  wave: WaveData | null;
+  /** Phase 3: the waveform open in the Waveforms tab, and which run it belongs to. */
+  waveSrc: WaveSource | null;
+  waveState: { key: string | null; busy: boolean; error: string | null };
+  onOpenWave: (run: RunListRow) => void;
+  coverage: { runId: string; at: Date; results: CoverageResult[]; note: string | null } | null;
+  covHistory: RunCoverageRow[] | null;
+  loadRunCoverage: (runId: string) => Promise<CoverageResult[]>;
   onJump: (path: string, line: number) => void;
   runs: RunListRow[] | null;
   openRun: { run: RunListRow; text: string | null | "loading"; assertions: AssertionResult[] | null } | null;
@@ -88,7 +97,8 @@ export function WorkspaceOutput(p: WorkspaceOutputProps) {
     { id: "compile", label: "Compile output" },
     { id: "simulation", label: "Simulation output" },
     { id: "report", label: "Report" },
-    { id: "waveform", label: "Waveform" },
+    { id: "waveform", label: "Waveforms" },
+    { id: "coverage", label: "Coverage" },
     { id: "history", label: "Run history" },
   ];
 
@@ -112,25 +122,66 @@ export function WorkspaceOutput(p: WorkspaceOutputProps) {
           {p.phaseText ? <span className="text-brand">{p.phaseText}</span> : p.lastStatus ? <span className={toneCls[p.lastStatus.tone]}>{p.lastStatus.text}</span> : <span className="text-muted-foreground">Ready</span>}
         </span>
       </div>
-      <div className="max-h-[22rem] overflow-auto p-3 text-sm" role="tabpanel">
+      <div className={cn("overflow-auto p-3 text-sm", p.tab === "waveform" || p.tab === "coverage" ? "max-h-none" : "max-h-[22rem]")} role="tabpanel">
         {p.notice && <p className="mb-2 rounded-md bg-warning/10 px-2 py-1 text-xs text-warning" data-testid="ws-output-notice">{p.notice}</p>}
         {p.tab === "problems" && <Problems {...p} />}
         {p.tab === "compile" && <CompileOut c={p.compile} />}
         {p.tab === "simulation" && <SimOut s={p.sim} onJump={p.onJump} />}
-        {p.tab === "waveform" &&
-          (p.wave && p.sim ? (
-            <Suspense fallback={<p className="text-xs text-muted-foreground">Loading the waveform viewer…</p>}>
-              <WaveformViewer wave={p.wave} runId={p.sim.runId} />
-            </Suspense>
-          ) : (
-            <p className="text-xs text-muted-foreground" data-testid="ws-no-wave">
-              No waveform yet. Add <code>$dumpfile(&quot;wave.vcd&quot;); $dumpvars;</code> to the testbench and run it.
-            </p>
-          ))}
+        {p.tab === "waveform" && <Waves {...p} />}
+        {p.tab === "coverage" && <CoveragePanel current={p.coverage} history={p.covHistory} runs={p.runs} loadRunCoverage={p.loadRunCoverage} />}
         {p.tab === "report" && (p.sim ? <ReportView report={p.sim.report} assertions={p.sim.assertions} /> : <p className="text-xs text-muted-foreground">Run a testbench to get its report.</p>)}
         {p.tab === "history" && <History {...p} />}
       </div>
     </section>
+  );
+}
+
+function Waves({ waveSrc, waveState, runs, onOpenWave }: WorkspaceOutputProps) {
+  const stored = (runs ?? []).filter((r) => r.wave_path);
+  const key = waveState.key;
+  const choices = [...(waveSrc && !stored.some((r) => `run:${r.id}` === waveSrc.key) ? [{ key: waveSrc.key, label: waveSrc.label }] : []), ...stored.map((r) => ({ key: `run:${r.id}`, label: `${when(r.created_at)}${r.testbench ? ` · ${r.testbench}` : ""} · ${runLabel(r)}` }))];
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <label className="flex items-center gap-1">
+          Waveform
+          <select
+            className="max-w-[22rem] rounded border border-border bg-background px-1.5 py-0.5"
+            value={key ?? ""}
+            onChange={(e) => {
+              const r = stored.find((x) => `run:${x.id}` === e.target.value);
+              if (r) onOpenWave(r);
+            }}
+            data-testid="ws-wave-pick"
+          >
+            {!key && <option value="">(none open)</option>}
+            {choices.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="text-muted-foreground">{stored.length ? `${stored.length} stored waveform${stored.length === 1 ? "" : "s"} (the newest 20 of this design are kept)` : "Waveforms of your runs are stored here (the newest 20)."}</span>
+      </div>
+      {waveState.busy ? (
+        <p className="text-xs text-muted-foreground" data-testid="ws-wave-loading">
+          Opening the waveform…
+        </p>
+      ) : waveState.error ? (
+        <p className="text-xs text-danger" data-testid="ws-wave-error">
+          {waveState.error}
+        </p>
+      ) : waveSrc ? (
+        <Suspense fallback={<p className="text-xs text-muted-foreground">Loading the waveform viewer…</p>}>
+          <WaveExplorer source={waveSrc} />
+        </Suspense>
+      ) : (
+        <p className="text-xs text-muted-foreground" data-testid="ws-no-wave">
+          No waveform yet. Add <code>$dumpfile(&quot;wave.vcd&quot;); $dumpvars;</code> to the testbench and run it. A run stopped with Stop or by the time limit has no waveform.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -475,7 +526,7 @@ function Compare({ a, b }: { a: RunListRow; b: RunListRow }) {
   );
 }
 
-function History({ runs, openRun, onOpenRun, onDeleteRun, onRerun, currentSha, testbenches, historyFilter, onHistoryFilter }: WorkspaceOutputProps) {
+function History({ runs, openRun, onOpenRun, onDeleteRun, onRerun, onOpenWave, currentSha, testbenches, historyFilter, onHistoryFilter }: WorkspaceOutputProps) {
   const [picked, setPicked] = useState<string[]>([]);
   if (runs === null) return <p className="text-xs text-muted-foreground">Loading run history…</p>;
   if (!runs.length) return <p className="text-xs text-muted-foreground">No runs yet. Each compile and simulation is kept here with its full log (the latest 100 per design).</p>;
@@ -526,6 +577,11 @@ function History({ runs, openRun, onOpenRun, onDeleteRun, onRerun, currentSha, t
                   {openRun.run.kind === "compile" ? "Compile" : "Simulation"} · {when(openRun.run.created_at)}
                 </span>
                 <span className="ml-auto flex gap-1">
+                  {openRun.run.wave_path && (
+                    <button type="button" className="rounded border border-border px-2 py-0.5 hover:bg-muted" onClick={() => onOpenWave(openRun.run)} data-testid="ws-history-wave">
+                      Open waveform
+                    </button>
+                  )}
                   <button type="button" className="rounded border border-border px-2 py-0.5 hover:bg-muted" onClick={() => onRerun(openRun.run)} data-testid="ws-history-rerun" title="Run again with the settings this run used, on the code as it is now">
                     Rerun
                   </button>

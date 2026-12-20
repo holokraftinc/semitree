@@ -16,6 +16,8 @@ export interface SimulationRequest extends CompileRequest {
   plusargs?: string[];
   /** Simulated-time limit in seconds (never more than SIM_LIMITS.maxSimSteps of the design's precision). */
   maxSimSeconds?: number;
+  /** False: keep the parsed waveform in the worker (the workspace fetches the VCD and opens it in its own worker). */
+  waveToPage?: boolean;
 }
 
 /** One signal in the waveform. Signals that are the same net (aliases) share a track. */

@@ -51,7 +51,8 @@ self.onmessage = async (event: MessageEvent<SimWorkerRequest>) => {
     await loader.preload(baseUrl, ["ivlpp", "ivl", "vvp"]);
     const { result, wave, vcd } = await simulateWith(tools, request, { onProgress: (phase) => post({ type: "progress", id, phase }) });
     lastVcd = vcd;
-    post({ type: "result", id, result, wave }, transferables(wave));
+    const sent = request.waveToPage === false ? null : wave;
+    post({ type: "result", id, result, wave: sent }, transferables(sent));
   } catch (e) {
     loader.reset();
     post({

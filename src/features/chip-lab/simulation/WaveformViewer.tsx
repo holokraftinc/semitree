@@ -27,12 +27,12 @@ export interface WaveformViewerProps {
   className?: string;
 }
 
-const ROW_H = 30;
+export const ROW_H = 30;
 const RULER_H = 26;
 const MAX_SHOWN = 64;
 const DEFAULT_SHOWN = 24;
 
-interface Colors {
+export interface Colors {
   fg: string;
   muted: string;
   grid: string;
@@ -46,7 +46,7 @@ interface Colors {
   marker: string;
 }
 
-function readColors(el: HTMLElement): Colors {
+export function readColors(el: HTMLElement): Colors {
   const cs = getComputedStyle(el);
   const v = (name: string, fallback: string) => {
     const raw = cs.getPropertyValue(name).trim();
@@ -77,7 +77,7 @@ function defaultShown(signals: WaveSignal[]): number[] {
   return (top.length ? top : signals).slice(0, DEFAULT_SHOWN).map((s) => s.index);
 }
 
-function setupCanvas(canvas: HTMLCanvasElement, w: number, h: number): CanvasRenderingContext2D | null {
+export function setupCanvas(canvas: HTMLCanvasElement, w: number, h: number): CanvasRenderingContext2D | null {
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   const pw = Math.max(1, Math.round(w * dpr));
   const ph = Math.max(1, Math.round(h * dpr));
@@ -96,7 +96,7 @@ function bitsOf(track: WaveTrack, i: number) {
   return track.values.subarray(i * track.width, (i + 1) * track.width);
 }
 
-function drawRow(ctx: CanvasRenderingContext2D, track: WaveTrack, top: number, w: number, view: View, endTime: number, radix: Radix, c: Colors) {
+export function drawRow(ctx: CanvasRenderingContext2D, track: WaveTrack, top: number, w: number, view: View, endTime: number, radix: Radix, c: Colors) {
   const span = view.end - view.start;
   const xOf = (t: number) => ((t - view.start) / span) * w;
   const hi = top + 6;
