@@ -109,6 +109,8 @@ const otps = new Map(); // email or phone -> { code, at, tries }
 const texts = []; // { to, code } SMS stand-in (phone sign-in is off on the site unless switched on)
 const unconfirmed = new Set(); // user ids
 const authLog = [];
+// Edge Functions a test runs for real (name -> async (Request, { userIdFor, rpc }) => Response). See registerFunction.
+const functions = new Map();
 
 function createServer(pool, { confirmEmail = true } = {}) {
   async function asRole(claims, fn) {
@@ -559,6 +561,48 @@ function createServer(pool, { confirmEmail = true } = {}) {
     return send(res, 404, { message: `mock storage: ${req.method} ${p} not implemented` });
   }
 
+  // ---------------------------------------------------------------- real Edge Functions
+  // The function gets a WHATWG Request and two helpers standing in for its Supabase client: userIdFor (the same session
+  // check as every other mock route) and rpc (calls a public function as service_role, with named arguments).
+  async function runFunction(fn, req, res, raw) {
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) if (typeof v === "string") headers.set(k, v);
+    const bodyless = req.method === "GET" || req.method === "HEAD";
+    const request = new Request(`http://127.0.0.1${req.url}`, { method: req.method, headers, body: bodyless ? undefined : raw });
+    const userIdFor = async (token) => {
+      const c = claimsOf({ headers: { authorization: `Bearer ${token}` } });
+      return c.role === "authenticated" ? c.sub : null;
+    };
+    const rpc = async (name, args) => {
+      if (!IDENT.test(name)) throw new Error("bad function name");
+      const keys = Object.keys(args).filter((k) => IDENT.test(k));
+      const values = keys.map((k) => {
+        const v = args[k];
+        const plainArray = Array.isArray(v) && v.every((x) => typeof x !== "object");
+        if (v && typeof v === "object" && !plainArray) return JSON.stringify(v);
+        return v === undefined ? null : v;
+      });
+      const c = await pool.connect();
+      try {
+        await c.query("begin");
+        await c.query("set local role service_role");
+        const r = await c.query(`select public.${name}(${keys.map((k, i) => `${k} => $${i + 1}`).join(", ")}) as v`, values);
+        await c.query("commit");
+        return r.rows[0].v;
+      } catch (e) {
+        await c.query("rollback").catch(() => {});
+        throw e;
+      } finally {
+        c.release();
+      }
+    };
+    const out = await fn(request, { userIdFor, rpc });
+    const h = {};
+    out.headers.forEach((v, k) => (h[k] = v));
+    // The browser calls from the site's origin: keep the function's own CORS answer.
+    res.writeHead(out.status, h).end(Buffer.from(await out.arrayBuffer()));
+  }
+
   return http.createServer(async (req, res) => {
     if (req.method === "OPTIONS") return send(res, 204);
     const url = new URL(req.url, "http://mock");
@@ -585,6 +629,8 @@ function createServer(pool, { confirmEmail = true } = {}) {
       if (url.pathname.startsWith("/rest/v1/")) return await rest(req, res, url, json(raw), claimsOf(req));
       if (url.pathname.startsWith("/storage/v1/")) return await storage(req, res, url, raw, claimsOf(req));
       if (url.pathname === "/functions/v1/capture-location") return await captureLocation(req, res, json(raw), claimsOf(req));
+      const fname = url.pathname.startsWith("/functions/v1/") ? url.pathname.slice("/functions/v1/".length).split("/")[0] : null;
+      if (fname && functions.has(fname)) return await runFunction(functions.get(fname), req, res, raw);
       return send(res, 404, { msg: "not found" });
     } catch (e) {
       console.error("mock-supabase", e);
@@ -609,7 +655,10 @@ async function startMockSupabase(port, opts) {
   };
 }
 
-module.exports = { startMockSupabase, startDatabase, emails, texts };
+/** Serves /functions/v1/<name> (and its sub-paths) with a real function handler. */
+const registerFunction = (name, fn) => functions.set(name, fn);
+
+module.exports = { startMockSupabase, startDatabase, emails, texts, registerFunction };
 
 if (require.main === module) {
   startMockSupabase(Number(process.env.PORT || 54398)).then((m) => console.log(`mock Supabase at ${m.url}`));

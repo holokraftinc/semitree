@@ -176,6 +176,104 @@ export type Database = {
         };
         Relationships: [];
       };
+      chip_lab_git_audit: {
+        Row: {
+          id: number;
+          user_id: string;
+          design_id: string | null;
+          action: string;
+          repo_full_name: string | null;
+          ref: string | null;
+          commit_sha: string | null;
+          ok: boolean;
+          detail: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id: number;
+          user_id: string;
+          design_id?: string | null;
+          action: string;
+          repo_full_name?: string | null;
+          ref?: string | null;
+          commit_sha?: string | null;
+          ok: boolean;
+          detail?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: number;
+          user_id?: string;
+          design_id?: string | null;
+          action?: string;
+          repo_full_name?: string | null;
+          ref?: string | null;
+          commit_sha?: string | null;
+          ok?: boolean;
+          detail?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "chip_lab_git_audit_design_id_fkey"; columns: ["design_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },
+        ];
+      };
+      chip_lab_github_accounts: {
+        Row: {
+          user_id: string;
+          github_user_id: number;
+          login: string;
+          linked_at: string;
+        };
+        Insert: {
+          user_id: string;
+          github_user_id: number;
+          login: string;
+          linked_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          github_user_id?: number;
+          login?: string;
+          linked_at?: string;
+        };
+        Relationships: [];
+      };
+      chip_lab_github_installations: {
+        Row: {
+          id: number;
+          user_id: string;
+          installation_id: number;
+          account_login: string;
+          account_type: string;
+          repository_selection: string;
+          repo_ids: number[];
+          status: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: number;
+          user_id: string;
+          installation_id: number;
+          account_login: string;
+          account_type: string;
+          repository_selection: string;
+          repo_ids?: number[];
+          status?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: number;
+          user_id?: string;
+          installation_id?: number;
+          account_login?: string;
+          account_type?: string;
+          repository_selection?: string;
+          repo_ids?: number[];
+          status?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       chip_lab_jobs: {
         Row: {
           id: string;
@@ -246,6 +344,59 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [];
+      };
+      chip_lab_repo_links: {
+        Row: {
+          design_id: string;
+          user_id: string;
+          installation_id: number;
+          repo_id: number;
+          repo_full_name: string;
+          private: boolean;
+          default_branch: string;
+          branch: string;
+          base_commit: string | null;
+          base_blobs: Json;
+          mapping: Json;
+          status: string;
+          synced_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          design_id: string;
+          user_id: string;
+          installation_id: number;
+          repo_id: number;
+          repo_full_name: string;
+          private: boolean;
+          default_branch: string;
+          branch: string;
+          base_commit?: string | null;
+          base_blobs?: Json;
+          mapping?: Json;
+          status?: string;
+          synced_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          design_id?: string;
+          user_id?: string;
+          installation_id?: number;
+          repo_id?: number;
+          repo_full_name?: string;
+          private?: boolean;
+          default_branch?: string;
+          branch?: string;
+          base_commit?: string | null;
+          base_blobs?: Json;
+          mapping?: Json;
+          status?: string;
+          synced_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "chip_lab_repo_links_design_id_fkey"; columns: ["design_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },
+        ];
       };
       chip_lab_run_assertions: {
         Row: {
@@ -365,6 +516,10 @@ export type Database = {
           testbench: string | null;
           wave_path: string | null;
           wave_bytes: number | null;
+          git_repo: string | null;
+          git_branch: string | null;
+          git_commit: string | null;
+          git_dirty: boolean | null;
         };
         Insert: {
           id?: string;
@@ -390,6 +545,10 @@ export type Database = {
           testbench?: string | null;
           wave_path?: string | null;
           wave_bytes?: number | null;
+          git_repo?: string | null;
+          git_branch?: string | null;
+          git_commit?: string | null;
+          git_dirty?: boolean | null;
         };
         Update: {
           id?: string;
@@ -415,6 +574,10 @@ export type Database = {
           testbench?: string | null;
           wave_path?: string | null;
           wave_bytes?: number | null;
+          git_repo?: string | null;
+          git_branch?: string | null;
+          git_commit?: string | null;
+          git_dirty?: boolean | null;
         };
         Relationships: [
           { foreignKeyName: "chip_lab_runs_design_id_fkey"; columns: ["design_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },
@@ -1285,6 +1448,7 @@ export type Database = {
       chip_lab_copy_shared_design: { Args: { p_token: string; p_name?: string }; Returns: string };
       chip_lab_duplicate_design: { Args: { p_design_id: string; p_name?: string }; Returns: string };
       chip_lab_files_ok: { Args: { p_files: Json }; Returns: boolean };
+      chip_lab_forget_github: { Args: Record<PropertyKey, never>; Returns: undefined };
       chip_lab_is_testbench: { Args: { p_path: string }; Returns: boolean };
       chip_lab_record_run: { Args: { p_design_id: string; p_run: Json }; Returns: Json };
       chip_lab_rename_design: { Args: { p_design_id: string; p_name: string; p_description?: string }; Returns: Json };
@@ -1293,6 +1457,7 @@ export type Database = {
       chip_lab_run_limit: { Args: Record<PropertyKey, never>; Returns: number };
       chip_lab_save_design: { Args: { p_design_id: string; p_expected_revision: number; p_mode?: string; p_name?: string; p_description?: string; p_files?: Json; p_top_module?: string; p_simulation_summary?: Json; p_clear_simulation?: boolean; p_label?: string }; Returns: Json };
       chip_lab_summary_ok: { Args: { p: Json }; Returns: boolean };
+      chip_lab_unlink_repo: { Args: { p_design_id: string }; Returns: undefined };
       chip_lab_version_limit: { Args: Record<PropertyKey, never>; Returns: number };
       chip_lab_wave_limit: { Args: Record<PropertyKey, never>; Returns: number };
       correct_my_location: { Args: { p_country_code: string; p_country: string; p_region: string; p_city: string }; Returns: Json };
@@ -1312,7 +1477,7 @@ export type Database = {
       revoke_exploration_share: { Args: { p_share_id: string }; Returns: undefined };
       set_location_consent: { Args: { p_choice: string; p_version?: number }; Returns: Json };
       start_quiz_attempt: { Args: { p_quiz_id: string; p_fresh?: boolean }; Returns: Json };
-      submit_quiz_attempt: { Args: { p_attempt_id: string; p_answers: Json; p_timed?: boolean }; Returns: Json } | { Args: { p_quiz_id: string; p_answers: Json; p_seconds?: number }; Returns: Json };
+      submit_quiz_attempt: { Args: { p_quiz_id: string; p_answers: Json; p_seconds?: number }; Returns: Json } | { Args: { p_attempt_id: string; p_answers: Json; p_timed?: boolean }; Returns: Json };
       username_available: { Args: { p_username: string }; Returns: boolean };
     };
     Enums: {
