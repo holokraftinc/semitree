@@ -8,7 +8,7 @@
  * Words matter here: "Compiled successfully" only when the compiler succeeded, and a simulation that ran to the
  * end is reported as having run, with its test result beside it; PASS comes only from the testbench's own checks.
  */
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { cn } from "@/lib/utils/cn";
 import type { CompileResult } from "../compiler/compiler-types";
 import { explain } from "../compiler/error-explainer";
@@ -17,10 +17,13 @@ import { COMPILE_CLASS_TEXT, simulationStatusText, type CompileClass, type Proje
 import type { SupportIssue } from "./sv-support";
 import type { RunListRow } from "./run-history";
 import { runLabel } from "./ProjectExplorer";
+import { ASSERTION_STATUS_TEXT, type AssertionResult } from "./assertions";
+import { parseRunReport, reportMarkdown, type RunReport } from "./run-report";
+import { saveToDevice } from "../projects/DesignStorage";
 
 const WaveformViewer = lazy(() => import("../simulation/WaveformViewer"));
 
-export type OutputTab = "problems" | "compile" | "simulation" | "waveform" | "history";
+export type OutputTab = "problems" | "compile" | "simulation" | "report" | "waveform" | "history";
 
 export interface CompileShown {
   result: CompileResult;
@@ -40,6 +43,10 @@ export interface SimShown {
   compiled: string[];
   top?: string;
   at: Date;
+  /** Phase 2: per-assertion results and the run's structured report. */
+  assertions: AssertionResult[];
+  report: RunReport;
+  testbench: string | null;
 }
 
 export interface WorkspaceOutputProps {
@@ -55,9 +62,15 @@ export interface WorkspaceOutputProps {
   wave: WaveData | null;
   onJump: (path: string, line: number) => void;
   runs: RunListRow[] | null;
-  openRun: { run: RunListRow; text: string | null | "loading" } | null;
+  openRun: { run: RunListRow; text: string | null | "loading"; assertions: AssertionResult[] | null } | null;
   onOpenRun: (run: RunListRow) => void;
   onDeleteRun: (run: RunListRow) => void;
+  onRerun: (run: RunListRow) => void;
+  /** Files' SHA-256 now, to say when a past run used different code. */
+  currentSha: string | null;
+  testbenches: string[];
+  historyFilter: string;
+  onHistoryFilter: (tb: string) => void;
   notice: string | null;
 }
 
@@ -74,6 +87,7 @@ export function WorkspaceOutput(p: WorkspaceOutputProps) {
     { id: "problems", label: `Problems${errors + warnings ? ` (${errors + warnings})` : ""}` },
     { id: "compile", label: "Compile output" },
     { id: "simulation", label: "Simulation output" },
+    { id: "report", label: "Report" },
     { id: "waveform", label: "Waveform" },
     { id: "history", label: "Run history" },
   ];
@@ -113,6 +127,7 @@ export function WorkspaceOutput(p: WorkspaceOutputProps) {
               No waveform yet. Add <code>$dumpfile(&quot;wave.vcd&quot;); $dumpvars;</code> to the testbench and run it.
             </p>
           ))}
+        {p.tab === "report" && (p.sim ? <ReportView report={p.sim.report} assertions={p.sim.assertions} /> : <p className="text-xs text-muted-foreground">Run a testbench to get its report.</p>)}
         {p.tab === "history" && <History {...p} />}
       </div>
     </section>
@@ -213,6 +228,7 @@ function SimOut({ s, onJump }: { s: SimShown | null; onJump: (p: string, l: numb
           ))}
         </ul>
         <p className="text-xs text-muted-foreground">Nothing was simulated, so there is no test result. Running it anyway could fail or, for some constructs, give wrong answers without an error.</p>
+        {s.assertions.length > 0 && <AssertionTable rows={s.assertions} />}
       </div>
     );
   const r = s.result;
@@ -269,6 +285,12 @@ function SimOut({ s, onJump }: { s: SimShown | null; onJump: (p: string, l: numb
           {r.stdoutCut && <p className="text-xs text-warning">The output was cut at the Chip Lab limit.</p>}
         </>
       )}
+      {s.assertions.length > 0 && (
+        <div>
+          <h3 className="mb-1 text-xs font-semibold">Assertions</h3>
+          <AssertionTable rows={s.assertions} />
+        </div>
+      )}
       {v.checks.length > 0 && (
         <ul className="space-y-0.5 text-xs" data-testid="ws-sim-checks">
           {v.checks.map((ch, i) => (
@@ -292,49 +314,236 @@ function formatSimTime(steps: string, precision: number): string {
   return `${+(s * 1e3).toPrecision(4)} ms`;
 }
 
-function History({ runs, openRun, onOpenRun, onDeleteRun }: WorkspaceOutputProps) {
+const assertionCls: Record<string, string> = {
+  passed: "text-success",
+  failed: "text-danger",
+  "not-executed": "text-warning",
+  unsupported: "text-danger",
+  unobservable: "text-muted-foreground",
+  disabled: "text-muted-foreground",
+};
+
+export function AssertionTable({ rows }: { rows: AssertionResult[] }) {
+  if (!rows.length) return <p className="text-xs text-muted-foreground">No assertions found in the files this run compiled.</p>;
+  return (
+    <table className="w-full text-left text-xs" data-testid="ws-assertions">
+      <thead className="text-muted-foreground">
+        <tr>
+          <th className="py-1 pr-2 font-medium">Assertion</th>
+          <th className="py-1 pr-2 font-medium">Status</th>
+          <th className="py-1 pr-2 font-medium">Passed</th>
+          <th className="py-1 pr-2 font-medium">Failed</th>
+          <th className="py-1 font-medium">Note</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((a, i) => (
+          <tr key={i} className="border-t border-border align-top" data-testid="ws-assertion" data-status={a.status} data-line={a.line} data-file={a.file}>
+            <td className="py-1 pr-2 font-mono">
+              {a.label ? `${a.label} ` : ""}
+              {a.file}:{a.line}
+              {a.kind !== "immediate" && <span className="ml-1 text-muted-foreground">({a.kind})</span>}
+            </td>
+            <td className={cn("py-1 pr-2 font-semibold", assertionCls[a.status])}>{ASSERTION_STATUS_TEXT[a.status]}</td>
+            <td className="py-1 pr-2">{a.status === "unsupported" || a.status === "unobservable" ? "–" : a.pass_count}</td>
+            <td className="py-1 pr-2">{a.status === "unsupported" ? "–" : a.fail_count}</td>
+            <td className="py-1 text-muted-foreground">{a.message ?? ""}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+const shaOf = (r: RunListRow) => {
+  const v = (r.summary as Record<string, unknown> | null)?.projectSha;
+  return typeof v === "string" ? v : null;
+};
+
+const fileSafe = (s: string) => s.replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 60) || "run";
+
+export function ReportView({ report, assertions }: { report: RunReport; assertions: AssertionResult[] }) {
+  const t = report.totals;
+  const dl = (kind: "json" | "md") => {
+    const base = `${fileSafe(report.project)}-${fileSafe(report.testbench ?? "run")}-${report.at.slice(0, 19).replace(/[:T]/g, "-")}`;
+    if (kind === "json") saveToDevice(`${base}.json`, JSON.stringify({ ...report, assertions }, null, 2), "application/json");
+    else saveToDevice(`${base}.md`, reportMarkdown(report, assertions), "text/markdown");
+  };
+  const row = (k: string, v: React.ReactNode, testId?: string) => (
+    <>
+      <dt className="text-muted-foreground">{k}</dt>
+      <dd data-testid={testId}>{v ?? "–"}</dd>
+    </>
+  );
+  return (
+    <div className="space-y-3" data-testid="ws-report">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-semibold">Run report</h3>
+        {report.verdict && (
+          <span className={cn("rounded px-1.5 py-0.5 text-xs font-bold", verdictCls[report.verdict])} data-testid="ws-report-verdict">
+            {report.verdict}
+          </span>
+        )}
+        <span className="ml-auto flex gap-1">
+          <button type="button" className="rounded border border-border px-2 py-0.5 text-xs hover:bg-muted" onClick={() => dl("md")} data-testid="ws-report-md">
+            Export Markdown
+          </button>
+          <button type="button" className="rounded border border-border px-2 py-0.5 text-xs hover:bg-muted" onClick={() => dl("json")} data-testid="ws-report-json">
+            Export JSON
+          </button>
+        </span>
+      </div>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-xs sm:grid-cols-[auto_1fr_auto_1fr]">
+        {row("Project", report.project)}
+        {row("Design top", report.designTop)}
+        {row("Testbench", report.testbench, "ws-report-testbench")}
+        {row("Testbench top", report.testbenchTop)}
+        {row("Run id", report.runId ? <span className="font-mono">{report.runId.slice(0, 8)}</span> : null)}
+        {row("Date", new Date(report.at).toLocaleString())}
+        {row("Simulator", `${report.engine} (${report.engineVersion})`)}
+        {row("Compile status", report.compileStatus ? COMPILE_CLASS_TEXT[report.compileStatus] : "not compiled")}
+        {row("Simulation status", report.statusText, "ws-report-status")}
+        {row("Exit code", report.exitCode)}
+        {row("Runtime", `${report.durationMs} ms`)}
+        {row("Simulated time", report.simulatedTime)}
+      </dl>
+      <p className="text-xs">{report.verdictReason}</p>
+      <div>
+        <h4 className="mb-1 text-xs font-semibold">Totals, by where they come from</h4>
+        <ul className="space-y-0.5 text-xs" data-testid="ws-report-totals">
+          <li>Self-check lines (PASS:/FAIL:): {t.selfCheck ? `${t.selfCheck.passed} passed, ${t.selfCheck.failed} failed` : "none printed"}</li>
+          <li>@expect checks: {t.expect ? `${t.expect.passed} passed, ${t.expect.failed} failed, ${t.expect.notEvaluated} not evaluated` : "none"}</li>
+          <li data-testid="ws-report-assert-totals">
+            Assertions:{" "}
+            {t.assertions
+              ? `${t.assertions.total} found · ${t.assertions.passed} passed · ${t.assertions.failed} failed · ${t.assertions.notExecuted} not executed · ${t.assertions.unsupported} not supported · ${t.assertions.unobservable} not countable · ${t.assertions.disabled} disabled`
+              : "none found"}
+          </li>
+        </ul>
+      </div>
+      <AssertionTable rows={assertions} />
+      {report.errors.length > 0 && (
+        <div>
+          <h4 className="mb-1 text-xs font-semibold">Errors</h4>
+          <ul className="space-y-0.5 font-mono text-xs text-danger">
+            {report.errors.map((e, i) => (
+              <li key={i}>{e}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="text-[11px] text-muted-foreground">
+        Assertion counts come from counters added to the copy of the code that is simulated (your files are unchanged). Concurrent and deferred assertions can&apos;t run on the browser engine and are listed as not supported, never as passed.
+        Disabling assertions ($assertoff) isn&apos;t available on this engine.
+      </p>
+    </div>
+  );
+}
+
+function Compare({ a, b }: { a: RunListRow; b: RunListRow }) {
+  const ra = parseRunReport((a.summary as Record<string, unknown> | null)?.report);
+  const rb = parseRunReport((b.summary as Record<string, unknown> | null)?.report);
+  const line = (k: string, x: React.ReactNode, y: React.ReactNode) => (
+    <tr className="border-t border-border">
+      <td className="py-0.5 pr-2 text-muted-foreground">{k}</td>
+      <td className={cn("py-0.5 pr-2", String(x) !== String(y) && "font-semibold")}>{x ?? "–"}</td>
+      <td className={cn("py-0.5", String(x) !== String(y) && "font-semibold")}>{y ?? "–"}</td>
+    </tr>
+  );
+  const at = (r: RunReport | null) => r?.totals.assertions;
+  return (
+    <table className="w-full text-left text-xs" data-testid="ws-compare">
+      <thead>
+        <tr className="text-muted-foreground">
+          <th className="py-0.5 pr-2 font-medium" />
+          <th className="py-0.5 pr-2 font-medium">{when(a.created_at)}</th>
+          <th className="py-0.5 font-medium">{when(b.created_at)}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {line("Testbench", a.testbench, b.testbench)}
+        {line("Status", runLabel(a), runLabel(b))}
+        {line("Test result", a.verdict, b.verdict)}
+        {line("Exit code", a.exit_code, b.exit_code)}
+        {line("Runtime", `${a.duration_ms} ms`, `${b.duration_ms} ms`)}
+        {line("Errors", a.errors, b.errors)}
+        {line("Self-check passed / failed", ra?.totals.selfCheck ? `${ra.totals.selfCheck.passed} / ${ra.totals.selfCheck.failed}` : null, rb?.totals.selfCheck ? `${rb.totals.selfCheck.passed} / ${rb.totals.selfCheck.failed}` : null)}
+        {line("Assertions passed / failed", at(ra) ? `${at(ra)!.passed} / ${at(ra)!.failed}` : null, at(rb) ? `${at(rb)!.passed} / ${at(rb)!.failed}` : null)}
+        {line("Code", a.files_sha256?.slice(0, 10), b.files_sha256?.slice(0, 10))}
+      </tbody>
+    </table>
+  );
+}
+
+function History({ runs, openRun, onOpenRun, onDeleteRun, onRerun, currentSha, testbenches, historyFilter, onHistoryFilter }: WorkspaceOutputProps) {
+  const [picked, setPicked] = useState<string[]>([]);
   if (runs === null) return <p className="text-xs text-muted-foreground">Loading run history…</p>;
   if (!runs.length) return <p className="text-xs text-muted-foreground">No runs yet. Each compile and simulation is kept here with its full log (the latest 100 per design).</p>;
+  const shown = historyFilter === "" ? runs : historyFilter === "compile" ? runs.filter((r) => r.kind === "compile") : runs.filter((r) => r.testbench === historyFilter);
+  const pair = picked.map((id) => runs.find((r) => r.id === id)).filter((r): r is RunListRow => !!r);
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p.slice(-1), id]));
+  const report = openRun ? parseRunReport((openRun.run.summary as Record<string, unknown> | null)?.report) : null;
   return (
-    <div className="grid gap-3 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
-      <ul className="max-h-72 space-y-0.5 overflow-auto" data-testid="ws-history">
-        {runs.map((r) => (
-          <li key={r.id}>
-            <button
-              type="button"
-              className={cn("w-full rounded px-2 py-1 text-left text-xs hover:bg-muted/60", openRun?.run.id === r.id && "bg-muted")}
-              onClick={() => onOpenRun(r)}
-              data-testid="ws-history-row"
-              data-kind={r.kind}
-              data-status={r.status}
-            >
-              <span className="font-medium">{r.kind === "compile" ? "Compile" : "Simulation"}</span> · {runLabel(r)}
-              <span className="block text-muted-foreground">
-                {when(r.created_at)} · {r.duration_ms} ms{r.errors ? ` · ${r.errors} error${r.errors === 1 ? "" : "s"}` : ""}
-                {r.warnings ? ` · ${r.warnings} warning${r.warnings === 1 ? "" : "s"}` : ""}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div>
-        {openRun ? (
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2 text-xs">
-              <span className="font-medium">
-                {openRun.run.kind === "compile" ? "Compile" : "Simulation"} log · {when(openRun.run.created_at)}
-              </span>
-              <button type="button" className="ml-auto rounded px-1.5 py-0.5 text-danger hover:bg-danger/10" onClick={() => onDeleteRun(openRun.run)} data-testid="ws-history-delete">
-                Delete run
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <label className="flex items-center gap-1">
+          Show
+          <select className="rounded border border-border bg-background px-1.5 py-0.5" value={historyFilter} onChange={(e) => onHistoryFilter(e.target.value)} data-testid="ws-history-filter">
+            <option value="">all runs</option>
+            <option value="compile">compiles</option>
+            {testbenches.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="text-muted-foreground">Tick two runs to compare them.</span>
+      </div>
+      {pair.length === 2 && <Compare a={pair[0]} b={pair[1]} />}
+      <div className="grid gap-3 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        <ul className="max-h-80 space-y-0.5 overflow-auto" data-testid="ws-history">
+          {shown.map((r) => (
+            <li key={r.id} className={cn("flex items-start gap-1.5 rounded px-1 py-1 text-xs hover:bg-muted/60", openRun?.run.id === r.id && "bg-muted")}>
+              <input type="checkbox" className="mt-0.5" aria-label="Compare" checked={picked.includes(r.id)} onChange={() => toggle(r.id)} data-testid="ws-history-compare" />
+              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onOpenRun(r)} data-testid="ws-history-row" data-kind={r.kind} data-status={r.status} data-verdict={r.verdict ?? ""} data-testbench={r.testbench ?? ""}>
+                <span className="font-medium">{r.kind === "compile" ? "Compile" : "Simulation"}</span> · {runLabel(r)}
+                {r.testbench && <span className="text-muted-foreground"> · {r.testbench}</span>}
+                <span className="block text-muted-foreground">
+                  {when(r.created_at)} · {r.duration_ms} ms{r.errors ? ` · ${r.errors} error${r.errors === 1 ? "" : "s"}` : ""}
+                  {r.warnings ? ` · ${r.warnings} warning${r.warnings === 1 ? "" : "s"}` : ""}
+                  {currentSha && shaOf(r) && shaOf(r) !== currentSha ? " · older code" : ""}
+                </span>
               </button>
+            </li>
+          ))}
+        </ul>
+        <div>
+          {openRun ? (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-medium">
+                  {openRun.run.kind === "compile" ? "Compile" : "Simulation"} · {when(openRun.run.created_at)}
+                </span>
+                <span className="ml-auto flex gap-1">
+                  <button type="button" className="rounded border border-border px-2 py-0.5 hover:bg-muted" onClick={() => onRerun(openRun.run)} data-testid="ws-history-rerun" title="Run again with the settings this run used, on the code as it is now">
+                    Rerun
+                  </button>
+                  <button type="button" className="rounded px-2 py-0.5 text-danger hover:bg-danger/10" onClick={() => onDeleteRun(openRun.run)} data-testid="ws-history-delete">
+                    Delete run
+                  </button>
+                </span>
+              </div>
+              {report && <ReportView report={report} assertions={openRun.assertions ?? []} />}
+              <h4 className="text-xs font-semibold">Log</h4>
+              <pre className={cn(pre, "max-h-72")} data-testid="ws-history-log">
+                {openRun.text === "loading" ? "Loading the log…" : openRun.text ?? "This run's log isn't available."}
+              </pre>
             </div>
-            <pre className={cn(pre, "max-h-72")} data-testid="ws-history-log">
-              {openRun.text === "loading" ? "Loading the log…" : openRun.text ?? "This run's log isn't available."}
-            </pre>
-          </div>
-        ) : (
-          <p className="text-xs text-muted-foreground">Choose a run to read its log.</p>
-        )}
+          ) : (
+            <p className="text-xs text-muted-foreground">Choose a run to read its report and log.</p>
+          )}
+        </div>
       </div>
     </div>
   );

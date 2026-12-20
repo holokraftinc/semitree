@@ -38,7 +38,7 @@ import type { CompilerService } from "../compiler/compiler-service";
 import { countBySeverity } from "../compiler/diagnostic-parser";
 import { compilerDiagnostics, revealLine, setLineMarks, type LineMark } from "../compiler/editor-diagnostics";
 import type { SimulationService } from "../simulation/simulation-service";
-import type { WaveData } from "../simulation/simulation-types";
+import type { SimulationResult, WaveData } from "../simulation/simulation-types";
 import {
   allFolders,
   isHdl,
@@ -72,16 +72,23 @@ import {
   simulationStatusText,
   testbenchFiles,
   testbenchTop,
+  type CompileClass,
   type ProjectDiagnostic,
   type ProjectView,
 } from "./project-build";
 import { checkProject, type SupportIssue } from "./sv-support";
-import { deleteRun, listRuns, readRunLog, recordRun, type NewRun, type RunListRow } from "./run-history";
+import { assertionResults, instrumentAssertions, withAssertions, assertionLog, type AssertionResult } from "./assertions";
+import { buildRunReport } from "./run-report";
+import { testbenchText } from "./testbench-template";
+import { deleteRun, listRunAssertions, listRuns, readRunLog, recordRun, type NewRun, type RunListRow } from "./run-history";
 import { createWorkspaceDraftSaver, deleteWorkspaceDraft, loadWorkspaceDraft, sameFileMap, writeWorkspaceDraft, type WorkspaceDraft } from "./workspace-storage";
 import type { HdlWorkspaceProps, WorkspaceController } from "./workspace-types";
 import { fileBadge, ProjectExplorer } from "./ProjectExplorer";
 import { WorkspaceInspector } from "./WorkspaceInspector";
 import { WorkspaceOutput, type CompileShown, type OutputTab, type SimShown } from "./WorkspaceOutput";
+
+/** SHA-256 of every Verilog/SystemVerilog file in the project (to tell which runs used the code as it is now). */
+const projectSha = (files: Record<string, string>) => filesSha256(hdlFiles(files).map((p) => ({ name: p, text: files[p] })));
 
 // ---------------------------------------------------------------------------------------------- engines
 
@@ -183,9 +190,13 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const [outTab, setOutTab] = useState<OutputTab>("problems");
   const [lastStatus, setLastStatus] = useState<{ text: string; tone: "ok" | "bad" | "warn" | "info" } | null>(null);
   const [runs, setRuns] = useState<RunListRow[] | null>(null);
-  const [openRun, setOpenRun] = useState<{ run: RunListRow; text: string | null | "loading" } | null>(null);
+  const [openRun, setOpenRun] = useState<{ run: RunListRow; text: string | null | "loading"; assertions: AssertionResult[] | null } | null>(null);
+  const [historyFilter, setHistoryFilter] = useState("");
+  const [currentSha, setCurrentSha] = useState<string | null>(null);
   const [outNotice, setOutNotice] = useState<string | null>(null);
   const problemIdx = useRef(-1);
+  /** The next new file is a testbench (fill it with a testbench for the design top). */
+  const tbTemplateRef = useRef(false);
 
   const onSaveRef = useRef(props.onSave);
   onSaveRef.current = props.onSave;
@@ -610,8 +621,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     runTimeoutSec: c.runTimeoutSec,
   });
 
-  const record = async (run: NewRun, log: string) => {
-    const res = await recordRun(db, userId, designId, run, log);
+  const record = async (run: NewRun, log: string, id?: string) => {
+    const res = await recordRun(db, userId, designId, run, log, id);
     if (!res.ok) setOutNotice(`This run couldn't be added to the run history (${res.message}). Its output is still shown here.`);
     else if (!res.logSaved) setOutNotice("The run was added to the history, but its log couldn't be stored.");
     else setOutNotice(null);
@@ -663,7 +674,13 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         duration_ms: Math.round(r.durationMs),
         errors,
         warnings,
-        summary: { stage: r.stage, message: r.message?.slice(0, 500) ?? null, compiled: b.compiled, diagnostics: diags.slice(0, 20).map((d) => ({ severity: d.severity, path: d.path, line: d.line, message: d.message.slice(0, 300) })) },
+        summary: {
+          projectSha: await projectSha(files),
+          stage: r.stage,
+          message: r.message?.slice(0, 500) ?? null,
+          compiled: b.compiled,
+          diagnostics: diags.slice(0, 20).map((d) => ({ severity: d.severity, path: d.path, line: d.line, message: d.message.slice(0, 300) })),
+        },
         config: runConfig(cfg, b.request),
         files_sha256: await filesSha256([...b.request.files, ...(b.request.headers ?? [])]),
         design_revision: propsRef.current.getRevision(),
@@ -673,10 +690,10 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentFiles, applyMarks]);
 
-  const simulate = useCallback(async () => {
+  const simulate = useCallback(async (opts: { config?: ProjectConfig; note?: string } = {}) => {
     if (runningRef.current || !viewRef.current) return;
     const files = currentFiles();
-    const cfg = configRef.current;
+    const cfg = opts.config ?? configRef.current;
     const view: ProjectView = { files, config: cfg, rowTop: propsRef.current.rowTop, language: propsRef.current.language };
     const b = buildProjectRequest(view, "simulate");
     if (b.problem) {
@@ -686,24 +703,30 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       return;
     }
     const at = new Date();
-    const issues = checkProject([...b.request.files, ...(b.request.headers ?? [])].map((f) => ({ path: f.name, text: f.text })));
+    const runUuid = crypto.randomUUID();
+    const tb = selectedTestbench(view) ?? null;
+    const dTop = designTop(view) ?? null;
+    const sources = [...b.request.files, ...(b.request.headers ?? [])];
+    const issues = checkProject(sources.map((f) => ({ path: f.name, text: f.text })));
     const blocked = issues.filter((i) => i.level === "block");
     const warns = issues.filter((i) => i.level === "warn");
+    // Assertion counters go only into the copy sent to the engine, and only for SystemVerilog (assert is an SV keyword).
+    const ins = instrumentAssertions(b.request.files, { instrument: b.request.generation === "2012" && !blocked.length });
+    const sha = await filesSha256(sources);
+    const reportBase = { project: propsRef.current.projectName, designId, designTop: dTop, testbench: tb, testbenchTop: b.request.top ?? null, runId: runUuid, at, engine: PRODUCT.simulator, engineVersion: COMPILER_VERSION };
+    const baseLog = (r: SimulationResult | null, cls: CompileClass | null) =>
+      runLogText({ kind: "simulate", project: propsRef.current.projectName, when: at, engine: PRODUCT.simulator, engineVersion: COMPILER_VERSION, request: b.request, compile: r?.compile ?? null, compileClass: cls, sim: r, note: [tb ? `Testbench: ${tb}` : "", opts.note ?? ""].filter(Boolean).join("\n") || undefined }).trimEnd();
     if (blocked.length) {
+      const assertions = assertionResults(ins.sites, "", { ranToEnd: false, refused: true, countsAvailable: false });
+      const report = buildRunReport({ ...reportBase, compileStatus: null, result: null, refusedStatus: "unsupported", assertions, errors: blocked.map((x) => `${x.file}:${x.line} ${x.construct}: ${x.message}`), logPath: null });
       applyMarks([], issues);
       setProblems([]);
       setSupport(issues);
       setWave(null);
-      setSimShown({ result: null, runId: 0, blocked, warnings: warns, compiled: b.compiled, top: b.request.top, at });
+      setSimShown({ result: null, runId: 0, blocked, warnings: warns, compiled: b.compiled, top: b.request.top, at, assertions, report, testbench: tb });
       setLastStatus({ text: "Not run: unsupported constructs for the browser simulator", tone: "bad" });
       setOutTab("simulation");
-      const log = [
-        runLogText({ kind: "simulate", project: propsRef.current.projectName, when: at, engine: PRODUCT.simulator, engineVersion: COMPILER_VERSION, request: b.request, compile: null, compileClass: null }).trimEnd(),
-        "",
-        "NOT RUN: the project uses constructs the browser simulator can't run correctly.",
-        ...blocked.map((x) => `  ${x.file}:${x.line} ${x.construct}: ${x.message}`),
-        "",
-      ].join("\n");
+      const log = [baseLog(null, null), "", "NOT RUN: the project uses constructs the browser simulator can't run correctly.", ...blocked.map((x) => `  ${x.file}:${x.line} ${x.construct}: ${x.message}`), "", assertionLog(assertions), ""].join("\n");
       await record(
         {
           kind: "simulate",
@@ -716,12 +739,20 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
           duration_ms: 0,
           errors: blocked.length,
           warnings: warns.length,
-          summary: { blocked: blocked.slice(0, 20).map((x) => ({ file: x.file, line: x.line, construct: x.construct })), compiled: b.compiled },
+          summary: {
+            projectSha: await projectSha(files),
+            blocked: blocked.slice(0, 20).map((x) => ({ file: x.file, line: x.line, construct: x.construct })),
+            compiled: b.compiled,
+            report,
+          },
           config: runConfig(cfg, b.request),
-          files_sha256: await filesSha256([...b.request.files, ...(b.request.headers ?? [])]),
+          files_sha256: sha,
           design_revision: propsRef.current.getRevision(),
+          testbench: tb,
+          assertions: assertions.slice(0, 500),
         },
         log,
+        runUuid,
       );
       return;
     }
@@ -729,22 +760,39 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     setPhase(PHASE_TEXT.loading);
     setOutNotice(null);
     const svc = await getSimulator();
-    const { runId, result: r } = await svc.run(b.request, (ph) => setPhase(ph === "idle" ? null : (PHASE_TEXT[ph] ?? null)), { runTimeoutMs: cfg.runTimeoutSec * 1000 });
+    const runWith = (sent: { name: string; text: string }[]) =>
+      svc.run({ ...b.request, files: sent }, (ph) => setPhase(ph === "idle" ? null : (PHASE_TEXT[ph] ?? null)), { runTimeoutMs: cfg.runTimeoutSec * 1000 });
+    let out = await runWith(ins.files);
+    let sites = ins.sites;
+    // A compile failure with counters added: run the learner's own code instead, so its messages are exactly theirs.
+    if (out.result.outcome === "compile-failed" && sites.some((x) => x.instrumented)) {
+      out = await runWith(b.request.files);
+      sites = sites.map((x) => (x.instrumented ? { ...x, instrumented: false, reason: "Chip Lab couldn't add its counters to this code, so passes weren't counted." } : x));
+    }
     runningRef.current = null;
     setPhase(null);
+    const { runId } = out;
+    const assertions = assertionResults(sites, out.result.stdout, { ranToEnd: out.result.outcome === "completed", refused: false, countsAvailable: !out.result.stdoutCut });
+    const r = withAssertions(out.result, assertions);
     const diags = projectDiagnostics(r.compile, files);
     applyMarks(diags, warns);
     setProblems(diags);
     setSupport(warns);
     setWave(svc.wave);
-    setSimShown({ result: r, runId, blocked: [], warnings: warns, compiled: b.compiled, top: b.request.top, at });
+    const cls = r.compile ? classifyCompile(r.compile) : null;
+    const { errors, warnings } = countBySeverity(diags);
+    const errorTexts = [
+      ...diags.filter((d) => d.severity === "error" || d.severity === "sorry").map((d) => `${d.path ?? d.file ?? ""}${d.line ? `:${d.line}` : ""} ${d.message}`.trim()),
+      ...r.notes.filter((n) => n.level === "error").map((n) => `${n.title}: ${n.text}`),
+      ...(r.message && r.outcome !== "completed" ? [r.message] : []),
+    ];
+    const report = buildRunReport({ ...reportBase, compileStatus: cls, result: r, assertions, errors: errorTexts, logPath: null });
+    setSimShown({ result: r, runId, blocked: [], warnings: warns, compiled: b.compiled, top: b.request.top, at, assertions, report, testbench: tb });
     const ran = r.outcome === "completed" || r.outcome === "limit";
     setLastStatus({ text: simulationStatusText(r), tone: ran ? (r.verdict.verdict === "PASS" ? "ok" : r.verdict.verdict === "FAIL" ? "bad" : "warn") : r.outcome === "cancelled" ? "info" : "bad" });
     setOutTab(r.outcome === "compile-failed" ? "problems" : "simulation");
     propsRef.current.onSimulationResult?.(r, files);
-    const cls = r.compile ? classifyCompile(r.compile) : null;
-    const log = runLogText({ kind: "simulate", project: propsRef.current.projectName, when: at, engine: PRODUCT.simulator, engineVersion: COMPILER_VERSION, request: b.request, compile: r.compile, compileClass: cls, sim: r });
-    const { errors, warnings } = countBySeverity(diags);
+    const log = [baseLog(r, cls), "", assertionLog(assertions), ""].join("\n");
     await record(
       {
         kind: "simulate",
@@ -758,6 +806,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         errors,
         warnings,
         summary: {
+          projectSha: await projectSha(files),
           compileClass: cls,
           endReason: r.endReason,
           limit: r.limit,
@@ -766,15 +815,56 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
           verdict: { verdict: r.verdict.verdict, reason: r.verdict.reason.slice(0, 300), passed: r.verdict.passed, failed: r.verdict.failed },
           message: r.message?.slice(0, 500) ?? null,
           compiled: b.compiled,
+          report,
         },
         config: runConfig(cfg, b.request),
-        files_sha256: await filesSha256([...b.request.files, ...(b.request.headers ?? [])]),
+        files_sha256: sha,
         design_revision: propsRef.current.getRevision(),
+        testbench: tb,
+        assertions: assertions.slice(0, 500),
       },
       log,
+      runUuid,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentFiles, applyMarks]);
+
+  /** Runs again with the settings a past run used, on the code as it is now. */
+  const rerun = (run: RunListRow) => {
+    const c = (run.config ?? {}) as Record<string, unknown>;
+    const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+    const map = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string>) : {});
+    const secs = typeof c.maxSimSeconds === "number" ? c.maxSimSeconds : null;
+    const cur = configRef.current;
+    if (run.kind === "compile") return void compile();
+    const tb = run.testbench ?? (typeof c.testbench === "string" ? c.testbench : "");
+    if (tb && !(tb in textsRef.current)) {
+      setOutNotice(`${tb} isn't in the project any more, so that run can't be repeated.`);
+      return;
+    }
+    const cfg: ProjectConfig = {
+      ...cur,
+      testbench: tb || cur.testbench,
+      testbenchTop: typeof c.testbenchTop === "string" ? c.testbenchTop : "",
+      generation: c.generation === "2005" || c.generation === "2012" || c.generation === "auto" ? c.generation : cur.generation,
+      includeDirs: strs(c.includeDirs),
+      defines: map(c.defines),
+      parameters: map(c.parameters),
+      simParameters: map(c.simParameters),
+      plusargs: strs(c.plusargs),
+      simTimeLimit: secs ? { value: +(secs * 1e6).toPrecision(6), unit: "us" } : null,
+      runTimeoutSec: typeof c.runTimeoutSec === "number" ? c.runTimeoutSec : cur.runTimeoutSec,
+    };
+    void simulate({ config: cfg, note: `Rerun of the run from ${new Date(run.created_at).toISOString()} with its settings.` });
+  };
+
+  /** Selects a testbench and runs it. */
+  const runTestbench = (tb: string) => {
+    const next = { ...configRef.current, testbench: tb, testbenchTop: configRef.current.testbench === tb ? configRef.current.testbenchTop : "" };
+    if (next.testbench !== configRef.current.testbench) setConfig(next);
+    configRef.current = next;
+    void simulate({ config: next });
+  };
 
   const stop = useCallback(() => {
     if (runningRef.current === "compile") void getCompiler().then((s) => s.cancel());
@@ -827,11 +917,14 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const openRunLog = useCallback(
     async (run: RunListRow) => {
       setOutTab("history");
-      setOpenRun({ run, text: "loading" });
+      setOpenRun({ run, text: "loading", assertions: null });
       const text = run.log_path ? await readRunLog(db, run.log_path) : null;
-      setOpenRun((cur) => (cur?.run.id === run.id ? { run, text } : cur));
+      const { data } = run.kind === "simulate" ? await listRunAssertions(db, run.id) : { data: [] };
+      setOpenRun((cur) => (cur?.run.id === run.id ? { run, text, assertions: (data as AssertionResult[] | null) ?? [] } : cur));
+      // Which runs used the code as it is now ("older code" in the list).
+      setCurrentSha(await projectSha(currentFiles()));
     },
-    [db],
+    [db, currentFiles],
   );
 
   // ------------------------------------------------------------------------------------------- file dialogs
@@ -843,6 +936,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
 
   const openDialog = (d: FileDialog) => {
     setDialogError(null);
+    tbTemplateRef.current = false;
     if (d?.kind === "new-file") {
       setNameInput("");
       setExtInput("v");
@@ -865,7 +959,14 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       if (existing.length >= MAX_PROJECT_FILES) return setDialogError(`A project can have ${MAX_PROJECT_FILES} files at most.`);
       const problem = pathProblem(path, existing, folders, "file");
       if (problem) return setDialogError(problem);
-      textsRef.current[path] = newFileText(path);
+      if (tbTemplateRef.current && isHdl(path)) {
+        const view: ProjectView = { files, config: configRef.current, rowTop: propsRef.current.rowTop, language: propsRef.current.language };
+        const top = designTop(view);
+        const topFile = allDeclarations(files).find((m) => m.name === top)?.file;
+        const tbName = (path.split("/").pop() ?? "tb").replace(/\.[^.]*$/, "").replace(/[^A-Za-z0-9_]/g, "_");
+        textsRef.current[path] = testbenchText(/^[A-Za-z_]/.test(tbName) ? tbName : `tb_${tbName}`, top, topFile ? files[topFile] : undefined, /\.svh?$/.test(path));
+      } else textsRef.current[path] = newFileText(path);
+      tbTemplateRef.current = false;
       setPaths(Object.keys(textsRef.current).sort());
       setDialog(null);
       openFile(path);
@@ -912,6 +1013,19 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     }
   };
 
+  /** "+ Testbench": the new-file dialog with a testbench for the design top filled in. */
+  const newTestbench = () => {
+    const files = currentFiles();
+    const view: ProjectView = { files, config: configRef.current, rowTop: propsRef.current.rowTop, language: propsRef.current.language };
+    const top = designTop(view);
+    const sv = Object.keys(files).some((p) => /\.svh?$/.test(p));
+    const folder = folders.includes("tb") ? "tb" : "";
+    let name = `${top ?? "design"}_tb.${sv ? "sv" : "v"}`;
+    for (let i = 2; (folder ? `${folder}/${name}` : name) in files; i++) name = `${top ?? "design"}_${i}_tb.${sv ? "sv" : "v"}`;
+    openDialog({ kind: "new-file", folder });
+    setNameInput(name);
+    tbTemplateRef.current = true;
+  };
   const confirmDelete = async () => {
     if (dialog?.kind !== "delete") return;
     const { path, type } = dialog;
@@ -996,6 +1110,16 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             onRename={(path, type) => openDialog({ kind: "rename", path, type })}
             onDelete={(path, type) => openDialog({ kind: "delete", path, type })}
             onOpenRun={(r) => void openRunLog(r)}
+            testbenches={tbs}
+            selectedTestbench={resolvedTb}
+            running={running}
+            onSelectTestbench={(p) => setConfig({ ...configRef.current, testbench: p, testbenchTop: "" })}
+            onRunTestbench={runTestbench}
+            onNewTestbench={newTestbench}
+            onTestbenchHistory={(p) => {
+              setHistoryFilter(p);
+              setOutTab("history");
+            }}
           />
         </aside>
 
@@ -1104,6 +1228,11 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
               await refreshRuns();
             }}
             notice={outNotice}
+            onRerun={(r) => rerun(r)}
+            currentSha={currentSha}
+            testbenches={tbs}
+            historyFilter={historyFilter}
+            onHistoryFilter={setHistoryFilter}
           />
         </div>
 
