@@ -295,6 +295,51 @@ export type Database = {
           { foreignKeyName: "chip_lab_run_assertions_run_id_fkey"; columns: ["run_id"]; isOneToOne: false; referencedRelation: "chip_lab_runs"; referencedColumns: ["id"] },
         ];
       };
+      chip_lab_run_coverage: {
+        Row: {
+          id: number;
+          run_id: string;
+          user_id: string;
+          design_id: string;
+          category: string;
+          metric: string;
+          covered: number;
+          total: number;
+          source: string;
+          items: Json;
+          created_at: string;
+        };
+        Insert: {
+          id: number;
+          run_id: string;
+          user_id?: string;
+          design_id: string;
+          category: string;
+          metric: string;
+          covered: number;
+          total: number;
+          source: string;
+          items?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: number;
+          run_id?: string;
+          user_id?: string;
+          design_id?: string;
+          category?: string;
+          metric?: string;
+          covered?: number;
+          total?: number;
+          source?: string;
+          items?: Json;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "chip_lab_run_coverage_design_id_fkey"; columns: ["design_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },
+          { foreignKeyName: "chip_lab_run_coverage_run_id_fkey"; columns: ["run_id"]; isOneToOne: false; referencedRelation: "chip_lab_runs"; referencedColumns: ["id"] },
+        ];
+      };
       chip_lab_runs: {
         Row: {
           id: string;
@@ -318,6 +363,8 @@ export type Database = {
           log_bytes: number | null;
           created_at: string;
           testbench: string | null;
+          wave_path: string | null;
+          wave_bytes: number | null;
         };
         Insert: {
           id?: string;
@@ -341,6 +388,8 @@ export type Database = {
           log_bytes?: number | null;
           created_at?: string;
           testbench?: string | null;
+          wave_path?: string | null;
+          wave_bytes?: number | null;
         };
         Update: {
           id?: string;
@@ -364,6 +413,8 @@ export type Database = {
           log_bytes?: number | null;
           created_at?: string;
           testbench?: string | null;
+          wave_path?: string | null;
+          wave_bytes?: number | null;
         };
         Relationships: [
           { foreignKeyName: "chip_lab_runs_design_id_fkey"; columns: ["design_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },
@@ -1243,6 +1294,7 @@ export type Database = {
       chip_lab_save_design: { Args: { p_design_id: string; p_expected_revision: number; p_mode?: string; p_name?: string; p_description?: string; p_files?: Json; p_top_module?: string; p_simulation_summary?: Json; p_clear_simulation?: boolean; p_label?: string }; Returns: Json };
       chip_lab_summary_ok: { Args: { p: Json }; Returns: boolean };
       chip_lab_version_limit: { Args: Record<PropertyKey, never>; Returns: number };
+      chip_lab_wave_limit: { Args: Record<PropertyKey, never>; Returns: number };
       correct_my_location: { Args: { p_country_code: string; p_country: string; p_region: string; p_city: string }; Returns: Json };
       create_chip_lab_share: { Args: { p_design_id: string; p_include_testbench?: boolean; p_include_description?: boolean; p_include_simulation?: boolean; p_author_label?: string; p_expires_in_days?: number }; Returns: Json };
       create_exploration_share: { Args: { p_exploration_id: string; p_visibility?: Database["public"]["Enums"]["share_visibility"]; p_title?: string; p_description?: string }; Returns: Database["public"]["Tables"]["exploration_shares"]["Row"] };

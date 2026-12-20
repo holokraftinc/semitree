@@ -80,7 +80,9 @@ import { checkProject, type SupportIssue } from "./sv-support";
 import { assertionResults, instrumentAssertions, withAssertions, assertionLog, type AssertionResult } from "./assertions";
 import { buildRunReport } from "./run-report";
 import { testbenchText } from "./testbench-template";
-import { deleteRun, listRunAssertions, listRuns, readRunLog, recordRun, type NewRun, type RunListRow } from "./run-history";
+import { deleteRun, listDesignCoverage, listRunAssertions, listRunCoverage, listRuns, readRunLog, readRunWave, recordRun, type NewRun, type RunCoverageRow, type RunListRow } from "./run-history";
+import { assertionCoverage, coverageFromRows, type CoverageResult } from "./coverage";
+import { openWave, type OpenedWave, type WaveSource } from "./wave-client";
 import { createWorkspaceDraftSaver, deleteWorkspaceDraft, loadWorkspaceDraft, sameFileMap, writeWorkspaceDraft, type WorkspaceDraft } from "./workspace-storage";
 import type { HdlWorkspaceProps, WorkspaceController } from "./workspace-types";
 import { fileBadge, ProjectExplorer } from "./ProjectExplorer";
@@ -184,7 +186,12 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const runningRef = useRef<null | "compile" | "simulate">(null);
   const [compileShown, setCompileShown] = useState<CompileShown | null>(null);
   const [simShown, setSimShown] = useState<SimShown | null>(null);
-  const [wave, setWave] = useState<WaveData | null>(null);
+  const [, setWave] = useState<WaveData | null>(null);
+  // Phase 3: the waveform open in the Waveforms tab (kept in the waveform worker) and the coverage shown.
+  const [waveSrc, setWaveSrc] = useState<WaveSource | null>(null);
+  const [waveState, setWaveState] = useState<{ key: string | null; busy: boolean; error: string | null }>({ key: null, busy: false, error: null });
+  const [coverage, setCoverage] = useState<{ runId: string; at: Date; results: CoverageResult[]; note: string | null } | null>(null);
+  const [covHistory, setCovHistory] = useState<RunCoverageRow[] | null>(null);
   const [problems, setProblems] = useState<ProjectDiagnostic[]>([]);
   const [support, setSupport] = useState<SupportIssue[]>([]);
   const [outTab, setOutTab] = useState<OutputTab>("problems");
@@ -462,6 +469,54 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     setRuns(error ? [] : ((data as RunListRow[] | null) ?? []));
   }, [db, designId]);
   useEffect(() => void refreshRuns(), [refreshRuns]);
+  const refreshCoverage = useCallback(async () => {
+    const { data, error } = await listDesignCoverage(db, designId);
+    setCovHistory(error ? [] : ((data as RunCoverageRow[] | null) ?? []));
+  }, [db, designId]);
+  useEffect(() => void refreshCoverage(), [refreshCoverage]);
+
+  const showWave = useCallback((src: WaveSource | null, key: string | null, error: string | null = null) => {
+    setWaveSrc((prev) => {
+      if (prev && prev !== src) prev.close();
+      return src;
+    });
+    setWaveState({ key, busy: false, error });
+  }, []);
+  /** Opens a past run's stored waveform in the Waveforms tab. */
+  const openRunWave = useCallback(
+    async (run: RunListRow) => {
+      setOutTab("waveform");
+      const key = `run:${run.id}`;
+      if (waveSrc?.key === key) return;
+      if (!run.wave_path) {
+        setWaveState({ key, busy: false, error: "This run's waveform wasn't stored." });
+        return;
+      }
+      setWaveState({ key, busy: true, error: null });
+      const gz = await readRunWave(db, run.wave_path);
+      if (!gz) {
+        setWaveState({ key, busy: false, error: "The stored waveform couldn't be downloaded. Check your connection and try again." });
+        return;
+      }
+      try {
+        const ended = (run.summary as Record<string, unknown> | null) ?? {};
+        const endSeconds = Number(ended.simTime) * Number(ended.precisionSeconds);
+        const o = await openWave(key, new Date(run.created_at).toLocaleString(), gz, { gz: true, cutShort: run.status !== "completed", endSeconds: endSeconds > 0 ? endSeconds : undefined });
+        showWave(o.source, key);
+      } catch (e) {
+        setWaveState({ key, busy: false, error: e instanceof Error ? e.message : String(e) });
+      }
+    },
+    [db, waveSrc, showWave],
+  );
+  const loadRunCoverage = useCallback(
+    async (runId: string): Promise<CoverageResult[]> => {
+      if (coverage?.runId === runId) return coverage.results;
+      const { data } = await listRunCoverage(db, runId);
+      return coverageFromRows((data as RunCoverageRow[] | null)?.map((r) => ({ ...r, items: r.items ?? [] })) ?? []);
+    },
+    [db, coverage],
+  );
 
   // ------------------------------------------------------------------------------------------- save
 
@@ -621,12 +676,14 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     runTimeoutSec: c.runTimeoutSec,
   });
 
-  const record = async (run: NewRun, log: string, id?: string) => {
-    const res = await recordRun(db, userId, designId, run, log, id);
+  const record = async (run: NewRun, log: string, id?: string, waveGz?: Uint8Array | null) => {
+    const res = await recordRun(db, userId, designId, run, log, id, waveGz);
     if (!res.ok) setOutNotice(`This run couldn't be added to the run history (${res.message}). Its output is still shown here.`);
     else if (!res.logSaved) setOutNotice("The run was added to the history, but its log couldn't be stored.");
+    else if (res.waveSaved === false)
+      setOutNotice(waveGz && waveGz.length > 8 * 1024 * 1024 ? "The waveform is too big to keep (over 8 MB compressed), so it can be viewed now but won't be in the run history." : "The run was added to the history, but its waveform couldn't be stored.");
     else setOutNotice(null);
-    await refreshRuns();
+    await Promise.all([refreshRuns(), refreshCoverage()]);
   };
 
   const compile = useCallback(async () => {
@@ -723,6 +780,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       setProblems([]);
       setSupport(issues);
       setWave(null);
+      setCoverage({ runId: runUuid, at, results: [], note: "This run was refused before it started (unsupported constructs), so nothing was measured." });
       setSimShown({ result: null, runId: 0, blocked, warnings: warns, compiled: b.compiled, top: b.request.top, at, assertions, report, testbench: tb });
       setLastStatus({ text: "Not run: unsupported constructs for the browser simulator", tone: "bad" });
       setOutTab("simulation");
@@ -761,7 +819,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     setOutNotice(null);
     const svc = await getSimulator();
     const runWith = (sent: { name: string; text: string }[]) =>
-      svc.run({ ...b.request, files: sent }, (ph) => setPhase(ph === "idle" ? null : (PHASE_TEXT[ph] ?? null)), { runTimeoutMs: cfg.runTimeoutSec * 1000 });
+      svc.run({ ...b.request, files: sent, waveToPage: false }, (ph) => setPhase(ph === "idle" ? null : (PHASE_TEXT[ph] ?? null)), { runTimeoutMs: cfg.runTimeoutSec * 1000 });
     let out = await runWith(ins.files);
     let sites = ins.sites;
     // A compile failure with counters added: run the learner's own code instead, so its messages are exactly theirs.
@@ -769,8 +827,6 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       out = await runWith(b.request.files);
       sites = sites.map((x) => (x.instrumented ? { ...x, instrumented: false, reason: "Chip Lab couldn't add its counters to this code, so passes weren't counted." } : x));
     }
-    runningRef.current = null;
-    setPhase(null);
     const { runId } = out;
     const assertions = assertionResults(sites, out.result.stdout, { ranToEnd: out.result.outcome === "completed", refused: false, countsAvailable: !out.result.stdoutCut });
     const r = withAssertions(out.result, assertions);
@@ -787,6 +843,33 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       ...(r.message && r.outcome !== "completed" ? [r.message] : []),
     ];
     const report = buildRunReport({ ...reportBase, compileStatus: cls, result: r, assertions, errors: errorTexts, logPath: null });
+    // The waveform: fetched from the simulator and opened in the waveform worker, which also gzips it for storage and
+    // measures toggle coverage. A run stopped by Stop or the real-time limit has no waveform (its worker was ended).
+    let opened: OpenedWave | null = null;
+    let waveError: string | null = null;
+    const waveKey = `run:${runUuid}`;
+    if (r.vcdBytes > 0) {
+      setPhase("Reading the waveform…");
+      const v = await svc.downloadVcd();
+      if (v) {
+        try {
+          const endSeconds = r.simTime && r.precisionSeconds ? Number(r.simTime) * r.precisionSeconds : undefined;
+          opened = await openWave(waveKey, "This run", v.bytes, { compress: true, coverage: true, cutShort: r.outcome !== "completed", endSeconds });
+        } catch (e) {
+          waveError = e instanceof Error ? e.message : String(e);
+        }
+      } else waveError = "The waveform couldn't be read from the simulator.";
+    }
+    runningRef.current = null;
+    setPhase(null);
+    showWave(opened?.source ?? null, opened ? waveKey : null, waveError);
+    const coverageResults = [opened?.toggles ?? null, assertionCoverage(assertions)].filter((c): c is CoverageResult => !!c);
+    setCoverage({
+      runId: runUuid,
+      at,
+      results: coverageResults,
+      note: r.outcome === "compile-failed" ? "The code didn't compile, so nothing was measured." : !opened && r.outcome !== "completed" && r.outcome !== "limit" ? "The run didn't finish, so there's no waveform to measure toggle coverage from." : null,
+    });
     setSimShown({ result: r, runId, blocked: [], warnings: warns, compiled: b.compiled, top: b.request.top, at, assertions, report, testbench: tb });
     const ran = r.outcome === "completed" || r.outcome === "limit";
     setLastStatus({ text: simulationStatusText(r), tone: ran ? (r.verdict.verdict === "PASS" ? "ok" : r.verdict.verdict === "FAIL" ? "bad" : "warn") : r.outcome === "cancelled" ? "info" : "bad" });
@@ -822,9 +905,12 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         design_revision: propsRef.current.getRevision(),
         testbench: tb,
         assertions: assertions.slice(0, 500),
+        coverage: coverageResults,
+        wave_bytes: opened?.rawBytes ?? null,
       },
       log,
       runUuid,
+      opened?.gz ?? null,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentFiles, applyMarks]);
@@ -1217,7 +1303,12 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             files={filesNow}
             compile={compileShown}
             sim={simShown}
-            wave={wave}
+            waveSrc={waveSrc}
+            waveState={waveState}
+            onOpenWave={(r) => void openRunWave(r)}
+            coverage={coverage}
+            covHistory={covHistory}
+            loadRunCoverage={loadRunCoverage}
             onJump={jump}
             runs={runs}
             openRun={openRun}
@@ -1225,7 +1316,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             onDeleteRun={async (r) => {
               await deleteRun(db, r);
               setOpenRun(null);
-              await refreshRuns();
+              await Promise.all([refreshRuns(), refreshCoverage()]);
             }}
             notice={outNotice}
             onRerun={(r) => rerun(r)}

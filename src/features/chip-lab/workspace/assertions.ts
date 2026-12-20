@@ -26,6 +26,9 @@
 import { decideVerdict, type CheckResult } from "../simulation/test-result";
 import type { SimulationResult } from "../simulation/simulation-types";
 
+/** Names of the counters Chip Lab adds (hidden from waveforms and coverage: they are not the learner's signals). */
+export const COUNTER_PREFIX = "__sta_";
+
 export type AssertionKind = "immediate" | "concurrent" | "deferred";
 export type AssertionStatus = "passed" | "failed" | "not-executed" | "unsupported" | "unobservable" | "disabled";
 
@@ -278,8 +281,8 @@ export function instrumentAssertions(files: InstrumentedFile[], opts: { instrume
       sites.push({ ...base, endLine: lineAt(text, endPos), kind: "immediate", instrumented, ...(bad ? { reason: bad } : {}) });
       if (!instrumented || !unit) continue;
       const id = base.id;
-      const P = `__sta_p${id}`;
-      const F = `__sta_f${id}`;
+      const P = `${COUNTER_PREFIX}p${id}`;
+      const F = `${COUNTER_PREFIX}f${id}`;
       const list = decls.get(unit.scope.itemsAt) ?? [];
       list.push(id);
       decls.set(unit.scope.itemsAt, list);
