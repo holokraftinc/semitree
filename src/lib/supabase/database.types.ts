@@ -247,6 +247,54 @@ export type Database = {
         };
         Relationships: [];
       };
+      chip_lab_run_assertions: {
+        Row: {
+          id: number;
+          run_id: string;
+          user_id: string;
+          design_id: string;
+          file: string;
+          line: number;
+          label: string | null;
+          kind: string;
+          status: string;
+          pass_count: number;
+          fail_count: number;
+          message: string | null;
+        };
+        Insert: {
+          id: number;
+          run_id: string;
+          user_id?: string;
+          design_id: string;
+          file: string;
+          line: number;
+          label?: string | null;
+          kind: string;
+          status: string;
+          pass_count?: number;
+          fail_count?: number;
+          message?: string | null;
+        };
+        Update: {
+          id?: number;
+          run_id?: string;
+          user_id?: string;
+          design_id?: string;
+          file?: string;
+          line?: number;
+          label?: string | null;
+          kind?: string;
+          status?: string;
+          pass_count?: number;
+          fail_count?: number;
+          message?: string | null;
+        };
+        Relationships: [
+          { foreignKeyName: "chip_lab_run_assertions_design_id_fkey"; columns: ["design_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },
+          { foreignKeyName: "chip_lab_run_assertions_run_id_fkey"; columns: ["run_id"]; isOneToOne: false; referencedRelation: "chip_lab_runs"; referencedColumns: ["id"] },
+        ];
+      };
       chip_lab_runs: {
         Row: {
           id: string;
@@ -269,6 +317,7 @@ export type Database = {
           log_path: string | null;
           log_bytes: number | null;
           created_at: string;
+          testbench: string | null;
         };
         Insert: {
           id?: string;
@@ -291,6 +340,7 @@ export type Database = {
           log_path?: string | null;
           log_bytes?: number | null;
           created_at?: string;
+          testbench?: string | null;
         };
         Update: {
           id?: string;
@@ -313,6 +363,7 @@ export type Database = {
           log_path?: string | null;
           log_bytes?: number | null;
           created_at?: string;
+          testbench?: string | null;
         };
         Relationships: [
           { foreignKeyName: "chip_lab_runs_design_id_fkey"; columns: ["design_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },

@@ -228,6 +228,10 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
 
   // Output: drop the watchdog's marker (and its $finish line), and notice how the run ended.
   let raw = kept.join("");
+  // vvp refuses to start a program that calls a system task it doesn't provide (e.g. $assertoff); it exits 0
+  // after "Program not runnable". That is not a completed run.
+  if (!limit && !crash && /Program not runnable, \d+ errors?\./.test(raw))
+    crash = "The simulator couldn't start the compiled program: it calls a system task or function this engine doesn't provide (see the messages above).";
   let endReason: EndReason | null = null;
   let simTime: string | null = null;
   let simEndSeconds: number | null = null;

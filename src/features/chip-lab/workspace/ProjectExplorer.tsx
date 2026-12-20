@@ -42,9 +42,17 @@ export interface ProjectExplorerProps {
   onRename: (path: string, kind: "file" | "folder") => void;
   onDelete: (path: string, kind: "file" | "folder") => void;
   onOpenRun: (run: RunListRow) => void;
+  /** Phase 2: the testbenches section. */
+  testbenches: string[];
+  selectedTestbench: string | undefined;
+  running: boolean;
+  onSelectTestbench: (path: string) => void;
+  onRunTestbench: (path: string) => void;
+  onNewTestbench: () => void;
+  onTestbenchHistory: (path: string) => void;
 }
 
-export function ProjectExplorer({ paths, folders, active, dirty, problems, runs, onOpen, onNewFile, onNewFolder, onRename, onDelete, onOpenRun }: ProjectExplorerProps) {
+export function ProjectExplorer({ paths, folders, active, dirty, problems, runs, onOpen, onNewFile, onNewFolder, onRename, onDelete, onOpenRun, ...tb }: ProjectExplorerProps) {
   const tree = useMemo(() => buildTree(paths, folders), [paths, folders]);
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<{ path: string; kind: "file" | "folder" } | null>(null);
@@ -176,6 +184,41 @@ export function ProjectExplorer({ paths, folders, active, dirty, problems, runs,
           .map((r) => `${counts[r]} ${ROLE_LABEL[r].toLowerCase()}${counts[r] === 1 ? "" : "s"}`)
           .join(" · ") || "Empty project"}
       </p>
+      <div className="border-t border-border pt-2" data-testid="testbench-panel">
+        <div className="mb-1 flex items-center justify-between">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Testbenches</h2>
+          <button type="button" className="rounded px-1.5 py-0.5 text-xs hover:bg-muted" onClick={tb.onNewTestbench} data-testid="tb-new" title="New testbench for the design top">
+            + Testbench
+          </button>
+        </div>
+        {tb.testbenches.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No testbench yet. A file whose name ends in _tb (or starts with tb_) is a testbench.</p>
+        ) : (
+          <ul className="space-y-0.5" role="radiogroup" aria-label="Testbench to run">
+            {tb.testbenches.map((p) => {
+              const last = runs?.find((r) => r.kind === "simulate" && r.testbench === p);
+              const sel = tb.selectedTestbench === p;
+              return (
+                <li key={p} className={cn("flex items-center gap-1 rounded px-1 py-0.5 text-xs", sel && "bg-brand/10")} data-testid="tb-row" data-path={p} data-selected={sel ? "true" : "false"}>
+                  <input type="radio" name="ws-testbench" className="accent-[rgb(var(--brand))]" checked={sel} onChange={() => tb.onSelectTestbench(p)} aria-label={`Use ${p}`} data-testid="tb-select" />
+                  <button type="button" className="min-w-0 flex-1 truncate text-left hover:underline" onClick={() => onOpen(p)} title={`Open ${p}`}>
+                    {p}
+                  </button>
+                  {last && (
+                    <span className={cn("h-2 w-2 shrink-0 rounded-full", runDot(last))} title={`Last run: ${runLabel(last)}`} data-testid="tb-last" data-verdict={last.verdict ?? last.status} />
+                  )}
+                  <button type="button" className="shrink-0 rounded px-1 hover:bg-muted" onClick={() => tb.onTestbenchHistory(p)} title="This testbench's runs" data-testid="tb-history">
+                    Runs
+                  </button>
+                  <button type="button" disabled={tb.running} className="shrink-0 rounded px-1 font-semibold text-brand hover:bg-muted disabled:opacity-40" onClick={() => tb.onRunTestbench(p)} title={`Run ${p}`} data-testid="tb-run">
+                    ▶ Run
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
       <div className="border-t border-border pt-2">
         <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Generated results</h2>
         {runs === null ? (

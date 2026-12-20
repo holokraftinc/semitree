@@ -52,6 +52,18 @@ const RULES: Rule[] = [
     level: "block",
   },
   {
+    re: /\b(assert|assume|cover)\s+(final\b|#\s*0)/,
+    construct: "deferred assertion",
+    message: `Deferred assertions (assert final, assert #0) aren't supported by ${ENGINE}. Use an immediate assertion: assert (cond) else $error(...).`,
+    level: "block",
+  },
+  {
+    re: /\$(assertoff|asserton|assertkill|assertcontrol|assertpasson|assertpassoff|assertfailon|assertfailoff|assertnonvacuouson|assertvacuousoff)\b/,
+    construct: "assertion control task",
+    message: `$assertoff, $asserton and the other assertion control tasks aren't provided by ${ENGINE}, so assertions can't be disabled. Remove the call, or guard the assertion with an if.`,
+    level: "block",
+  },
+  {
     re: /\bcovergroup\b|\bcoverpoint\b|\bendgroup\b/,
     construct: "functional coverage",
     message: `Covergroups and coverpoints aren't supported by ${ENGINE}.`,
