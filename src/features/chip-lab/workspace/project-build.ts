@@ -7,7 +7,6 @@
  * so messages name real project paths ("rtl/alu.v:12") and `include "defs.vh" resolves the way it would on a
  * desktop (the including file's folder first, then the include folders, then the project root).
  */
-import { moduleNames } from "../compiler/compile-files";
 import type { CompileRequest, CompileResult, Diagnostic, SourceFile, VerilogGeneration } from "../compiler/compiler-types";
 import { stripComments } from "../compiler/error-explainer";
 import type { SimulationRequest, SimulationResult } from "../simulation/simulation-types";
@@ -117,9 +116,7 @@ export interface BuiltProjectRequest {
 export function buildProjectRequest(p: ProjectView, target: RunTarget): BuiltProjectRequest {
   const hdl = hdlFiles(p.files);
   const sources = hdl.filter((f) => !isHeader(f) && roleOf(f) === "source");
-  const tbs = hdl.filter((f) => roleOf(f) === "testbench");
   const tb = selectedTestbench(p);
-  void tbs;
   const chosen = [...sources, ...(tb ? [tb] : [])];
   const compiled = compileOrder(p.files, chosen);
   const headers: SourceFile[] = hdl.filter(isHeader).map((f) => ({ name: f, text: p.files[f] }));
@@ -130,7 +127,8 @@ export function buildProjectRequest(p: ProjectView, target: RunTarget): BuiltPro
     headers,
     includeDirs: p.config.includeDirs,
     defines: p.config.defines,
-    parameters: p.config.parameters,
+    // Each target overrides parameters of the top it elaborates: the design top, or the testbench top.
+    parameters: target === "compile" ? p.config.parameters : p.config.simParameters,
     top,
     generation,
   };

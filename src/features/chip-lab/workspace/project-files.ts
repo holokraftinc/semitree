@@ -122,8 +122,10 @@ export interface ProjectConfig {
   includeDirs: string[];
   /** `define macros set before the first file. */
   defines: Record<string, string>;
-  /** Parameter overrides of the top module, "PARAM" or "module.PARAM" -> value. */
+  /** Parameter overrides of the design top (Compile), "PARAM" or "inst.PARAM" -> value. */
   parameters: Record<string, string>;
+  /** Parameter overrides of the testbench top (Run testbench), "PARAM" or "inst.PARAM" (e.g. dut.WIDTH) -> value. */
+  simParameters: Record<string, string>;
   /** Run-time plusargs, e.g. "+SEED=5". */
   plusargs: string[];
   /** Simulated-time limit; null = the Chip Lab maximum. */
@@ -142,6 +144,7 @@ export const DEFAULT_CONFIG: ProjectConfig = {
   includeDirs: [],
   defines: {},
   parameters: {},
+  simParameters: {},
   plusargs: [],
   simTimeLimit: null,
   runTimeoutSec: 15,
@@ -184,6 +187,7 @@ export function parseConfig(text: string | undefined | null): ProjectConfig {
     includeDirs: strList(r.includeDirs, 16),
     defines: strMap(r.defines),
     parameters: strMap(r.parameters),
+    simParameters: strMap(r.simParameters),
     plusargs: strList(r.plusargs, 32),
     simTimeLimit: unit && value ? { value, unit } : null,
     runTimeoutSec: Math.min(60, Math.max(5, tmo)),

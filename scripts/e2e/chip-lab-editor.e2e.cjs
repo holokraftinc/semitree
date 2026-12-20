@@ -86,6 +86,12 @@ function hundredLines() {
   };
   const newContext = async (opts = {}) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, acceptDownloads: true, ...opts });
+    // These checks cover the simple two-tab editor; the HDL workspace has its own suite (chip-lab-workspace.e2e.cjs).
+    await ctx.addInitScript(() => {
+      try {
+        if (!localStorage.getItem("semitree.chip-lab.view")) localStorage.setItem("semitree.chip-lab.view", "classic");
+      } catch {}
+    });
     ctx.on("page", watch);
     // These checks are about browser drafts (Phase 2). Phase 7's autosave to the account is tested in
     // chip-lab-projects.e2e.cjs, so it is switched off here to keep "no server writes while typing" exact.

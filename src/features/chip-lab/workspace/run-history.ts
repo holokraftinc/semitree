@@ -75,9 +75,11 @@ export async function listRuns(db: Client, designId: string, limit = 50) {
 
 /** The text of a run's log, or null if it has none or it can't be read. */
 export async function readRunLog(db: Client, logPath: string): Promise<string | null> {
-  const { data, error } = await db.storage.from(LOG_BUCKET).createSignedUrl(logPath, 60);
-  if (error || !data?.signedUrl) return null;
-  const res = await fetch(data.signedUrl).catch(() => null);
+  // The batch form: Storage checks the caller may read the object before it signs a short-lived link.
+  const { data, error } = await db.storage.from(LOG_BUCKET).createSignedUrls([logPath], 60);
+  const url = data?.[0]?.signedUrl;
+  if (error || !url) return null;
+  const res = await fetch(url).catch(() => null);
   if (!res || !res.ok) return null;
   return res.text();
 }

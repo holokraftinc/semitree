@@ -86,6 +86,12 @@ const PUBLIC_PAGES = ["/", "/learn/", "/quizzes/", "/careers/", "/about/", "/chi
   const cspConsole = [];
   const newContext = async (opts = {}) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, ...opts });
+    // These checks cover the simple two-tab editor; the HDL workspace has its own suite (chip-lab-workspace.e2e.cjs).
+    await ctx.addInitScript(() => {
+      try {
+        if (!localStorage.getItem("semitree.chip-lab.view")) localStorage.setItem("semitree.chip-lab.view", "classic");
+      } catch {}
+    });
     await ctx.addInitScript(RECORD_VIOLATIONS);
     ctx.on("page", (p) => {
       p.on("pageerror", (e) => errors.push(`${p.url()}: ${e.message}`));

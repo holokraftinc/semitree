@@ -115,7 +115,7 @@ describe.skipIf(!built)("HDL workspace engine (real browser engine)", () => {
         "inc/common.vh": "`define GREETING \"hello\"\n",
         "tb/top_tb.v": "`include \"../rtl/defs.vh\"\n`include \"common.vh\"\nmodule top_tb #(parameter N = 1);\n  initial begin\n    $display(\"W=%0d N=%0d M=%0d G=%s\", `WIDTH, N, `MODE, `GREETING);\n    if (N == 7) $display(\"PASS: parameter override\"); else $display(\"FAIL: N=%0d\", N);\n    $finish;\n  end\nendmodule\n",
       },
-      { includeDirs: ["inc"], defines: { MODE: "3" }, parameters: { N: "7" } },
+      { includeDirs: ["inc"], defines: { MODE: "3" }, simParameters: { N: "7" }, parameters: { N: "99" } },
     );
     const { result } = await simulate(p);
     expect(result.outcome).toBe("completed");

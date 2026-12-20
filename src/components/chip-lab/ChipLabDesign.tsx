@@ -48,9 +48,47 @@ import { editorLanguage, mergeDesignFiles, splitDesignFiles } from "./editor/des
 import { draftKey } from "./editor/editor-storage";
 import type { EditorController, EditorFiles, EditorSaveOutcome } from "./editor/editor-types";
 import { ChipLabHeader } from "./ChipLabWorkspace";
+import { WorkspaceLoader } from "@/features/chip-lab/workspace/WorkspaceLoader";
+import { projectFingerprint, workspaceDraftKey } from "@/features/chip-lab/workspace/workspace-storage";
+import type { WorkspaceController } from "@/features/chip-lab/workspace/workspace-types";
+
+type View = "workspace" | "classic";
+/** Which editor a design opens in on this device: the HDL workspace (default) or the simple two-tab view. */
+export const VIEW_PREF = "semitree.chip-lab.view";
+function viewPreference(): View {
+  try {
+    return localStorage.getItem(VIEW_PREF) === "classic" ? "classic" : "workspace";
+  } catch {
+    return "workspace";
+  }
+}
+function setViewPreference(v: View) {
+  try {
+    localStorage.setItem(VIEW_PREF, v);
+  } catch {
+    /* storage blocked: the choice lasts for this page only */
+  }
+}
 
 type Msg = { ok: boolean; text: string } | null;
 type Conflict = { revision: number; updated_at: string; version_number: number };
+
+const isEditorFiles = (f: EditorFiles | Record<string, string>): f is EditorFiles =>
+  typeof (f as EditorFiles).design === "object" && typeof (f as EditorFiles).testbench === "object";
+/** A saved design's files as a plain { path: text } map (anything that isn't text is dropped). */
+const filesMap = (files: unknown): Record<string, string> => {
+  const out: Record<string, string> = {};
+  if (files && typeof files === "object") for (const [k, v] of Object.entries(files as Record<string, unknown>)) if (typeof v === "string") out[k] = v;
+  return out;
+};
+
+/** "Verilog", "SystemVerilog" or "Verilog and SystemVerilog", from the project's file names. */
+function projectLanguages(files: unknown): string {
+  const names = Object.keys(filesMap(files));
+  const v = names.some((n) => /\.(v|vh)$/i.test(n));
+  const sv = names.some((n) => /\.(sv|svh)$/i.test(n));
+  return v && sv ? "Verilog and SystemVerilog" : sv ? "SystemVerilog" : v ? "Verilog" : "";
+}
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 
@@ -73,6 +111,12 @@ export function ChipLabDesign() {
   /** The revision the editor's copy is based on: sent with every save. */
   const revisionRef = useRef(0);
   const controllerRef = useRef<EditorController | null>(null);
+  /** The HDL workspace's controller (when the workspace view is showing). */
+  const wsRef = useRef<WorkspaceController | null>(null);
+  /** null until this device's preference is read (so the wrong editor never flashes up first). */
+  const [view, setView] = useState<View | null>(null);
+  const viewRef = useRef<View | null>(null);
+  viewRef.current = view;
   const [msg, setMsg] = useState<Msg>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [autosave, setAutosave] = useState(true);
@@ -85,7 +129,10 @@ export function ChipLabDesign() {
   const [openRows, setOpenRows] = useState<DesignListRow[] | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => setAutosave(autosavePreference()), []);
+  useEffect(() => {
+    setAutosave(autosavePreference());
+    setView(viewPreference());
+  }, []);
 
   useEffect(() => {
     if (!db || id === undefined) return;
@@ -102,13 +149,18 @@ export function ChipLabDesign() {
   // The editor's baseline, worked out once per design: the editor keeps its own state after that.
   const savedFiles = useMemo(() => (row ? splitDesignFiles(row.files, lang, top) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rowId]);
+    [rowId, view]);
+
+  // The workspace's baseline, also once per design (it keeps its own state after that).
+  const workspaceSaved = useMemo(() => (row ? filesMap(row.files) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rowId, view]);
 
   const storedSim = parseSimulationSummary(row?.simulation_summary);
 
   /** Which simulation summary goes with these files: the new one if it ran on exactly this code, null to clear a stale one. */
-  const summaryFor = useCallback(async (files: EditorFiles): Promise<SimulationSummary | null | undefined> => {
-    const fp = await filesFingerprint(files);
+  const summaryFor = useCallback(async (files: EditorFiles | Record<string, string>): Promise<SimulationSummary | null | undefined> => {
+    const fp = isEditorFiles(files) ? await filesFingerprint(files) : await projectFingerprint(files);
     const pending = pendingSimRef.current;
     if (pending && pending.files_sha256 === fp) return pending;
     const stored = parseSimulationSummary(rowRef.current?.simulation_summary);
@@ -156,6 +208,41 @@ export function ChipLabDesign() {
     setPendingSim(summarizeSimulation(r, fp, PRODUCT.simulator));
   }, []);
 
+  /** Save from the HDL workspace: the whole project replaces the saved files (so deleted files stay deleted). */
+  const saveProject = useCallback(
+    async (files: Record<string, string>, mode: "manual" | "auto"): Promise<EditorSaveOutcome> => {
+      const current = rowRef.current;
+      if (!db || !current) return "error";
+      if (mode === "manual") setMsg(null);
+      const sim = await summaryFor(files);
+      const res = await saveDesign(db, current.id, revisionRef.current, mode === "auto" ? "autosave" : "save", { files, simulationSummary: sim });
+      if (res.status === "saved") {
+        revisionRef.current = res.revision;
+        setRow({ ...current, files, revision: res.revision, updated_at: res.updated_at, version_number: res.version_number, simulation_summary: sim === undefined ? current.simulation_summary : (sim as DesignRow["simulation_summary"]) });
+        if (sim) setPendingSim(null);
+        setLastSave({ auto: mode === "auto", versionCreated: res.version_created });
+        if (mode === "manual") setMsg({ ok: true, text: `Saved to your account. This is version ${res.version_number}.` });
+        return "saved";
+      }
+      if (res.status === "conflict") {
+        setConflict({ revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
+        return "conflict";
+      }
+      if (res.status === "not_found") {
+        setMsg({ ok: false, text: "This design no longer exists in your account (it may have been deleted on another device). Your changes are kept as a draft in this browser; use Save as to keep them." });
+        return "error";
+      }
+      if (mode === "manual")
+        setMsg({ ok: false, text: res.status === "error" && /64 text files|files can.t be saved|check/i.test(res.message) ? `Couldn't save: ${res.message}` : "Couldn't save. Your changes are still kept as a draft in this browser. Check your connection and try again." });
+      return "error";
+    },
+    [db, summaryFor],
+  );
+
+  const onProjectSimulation = useCallback(async (r: SimulationResult, files: Record<string, string>) => {
+    setPendingSim(summarizeSimulation(r, await projectFingerprint(files), PRODUCT.simulator));
+  }, []);
+
   /** Re-reads the design and puts its saved files in the editor (undoable). */
   const reloadFromAccount = useCallback(
     async (message: string) => {
@@ -164,7 +251,8 @@ export function ChipLabDesign() {
       if (!data) return false;
       revisionRef.current = data.revision;
       setRow(data);
-      controllerRef.current?.loadSaved(splitDesignFiles(data.files, editorLanguage(data.language), data.top_module || moduleName(data.name)), message);
+      if (viewRef.current === "workspace") wsRef.current?.loadSaved(filesMap(data.files), message);
+      else controllerRef.current?.loadSaved(splitDesignFiles(data.files, editorLanguage(data.language), data.top_module || moduleName(data.name)), message);
       return true;
     },
     [db],
@@ -198,17 +286,46 @@ export function ChipLabDesign() {
   const simUnsaved = !!pendingSim && pendingSim.files_sha256 !== storedSim?.files_sha256;
   const savedText = lastSave?.auto && !lastSave.versionCreated ? `Autosaved · after version ${row.version_number}` : `Saved · version ${row.version_number}`;
 
-  const keepMine = async () => {
+  const inWorkspace = view === "workspace";
+  /** Every file as it is in the editor now (unsaved edits included), or null before the editor is ready. */
+  const currentMap = (): Record<string, string> | null => {
+    if (inWorkspace) return wsRef.current?.getFiles() ?? null;
     const files = controllerRef.current?.getFiles();
-    if (!db || !files) return;
+    return files ? mergeDesignFiles(row.files, files) : null;
+  };
+
+  const switchView = async (next: View) => {
+    if (next === view || !view) return;
+    // Each view keeps its own browser draft, so unsaved work is saved first rather than left behind.
+    const dirty = inWorkspace ? wsRef.current?.dirty : controllerRef.current?.dirty;
+    if (dirty) {
+      const map = currentMap();
+      if (!db || !map) return;
+      setBusy(true);
+      const res = await saveDesign(db, row.id, revisionRef.current, "save", { files: map, label: "Saved before switching view" });
+      setBusy(false);
+      if (res.status !== "saved") return setMsg({ ok: false, text: "Couldn't save your changes, so the view wasn't switched. Save first, then try again." });
+      revisionRef.current = res.revision;
+      setRow({ ...row, files: map, revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
+      await (inWorkspace ? wsRef.current?.dropDraft() : controllerRef.current?.dropDraft());
+    }
+    setViewPreference(next);
+    setView(next);
+  };
+
+  const keepMine = async () => {
+    const map = currentMap();
+    const files = inWorkspace ? map : controllerRef.current?.getFiles();
+    if (!db || !files || !map) return;
     setBusy(true);
-    const merged = mergeDesignFiles(row.files, files);
+    const merged = map;
     const res = await saveDesign(db, row.id, revisionRef.current, "overwrite", { files: merged, simulationSummary: await summaryFor(files), label: "Kept my version after a conflict" });
     setBusy(false);
     if (res.status !== "saved") return setMsg({ ok: false, text: "Couldn't save your version. Check your connection and try again." });
     revisionRef.current = res.revision;
     setRow({ ...row, files: merged, revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
-    controllerRef.current?.markSaved(files);
+    if (inWorkspace) wsRef.current?.markSaved(merged);
+    else if (isEditorFiles(files)) controllerRef.current?.markSaved(files);
     setConflict(null);
     setMsg({ ok: true, text: `Kept your version as version ${res.version_number}. The other copy is in the version history.` });
   };
@@ -225,19 +342,23 @@ export function ChipLabDesign() {
 
   const restore = async (v: VersionListRow): Promise<string | null> => {
     if (!db) return "Not signed in.";
-    const ctl = controllerRef.current;
+    const ctl = inWorkspace ? wsRef.current : controllerRef.current;
     // Unsaved editor work is kept as a version first, so a restore never loses it.
     if (ctl?.dirty) {
-      const files = ctl.getFiles();
+      const files = currentMap();
       if (files) {
-        const res = await saveDesign(db, row.id, revisionRef.current, "save", { files: mergeDesignFiles(row.files, files), label: `Kept before restoring version ${v.version_number}` });
+        const res = await saveDesign(db, row.id, revisionRef.current, "save", { files, label: `Kept before restoring version ${v.version_number}` });
         if (res.status === "conflict") {
           setConflict({ revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
           return "This design changed on another device or tab. Choose what to keep first, then restore.";
         }
         if (res.status !== "saved") return "Couldn't keep your unsaved changes, so nothing was restored. Check your connection and try again.";
         revisionRef.current = res.revision;
-        ctl.markSaved(files);
+        if (inWorkspace) wsRef.current?.markSaved(files);
+        else {
+          const ef = controllerRef.current?.getFiles();
+          if (ef) controllerRef.current?.markSaved(ef);
+        }
       }
     }
     const res = await restoreVersion(db, v.id, revisionRef.current);
@@ -255,8 +376,8 @@ export function ChipLabDesign() {
 
   const saveAs = async (name: string, description: string): Promise<string | null> => {
     if (!db) return "Not signed in.";
-    const files = controllerRef.current?.getFiles();
-    const merged = files ? mergeDesignFiles(row.files, files) : (row.files as Record<string, string>);
+    const files = inWorkspace ? wsRef.current?.getFiles() : controllerRef.current?.getFiles();
+    const merged = currentMap() ?? (row.files as Record<string, string>);
     const sim = files ? await summaryFor(files) : undefined;
     const { data, error } = await createDesign(db, {
       name,
@@ -270,6 +391,7 @@ export function ChipLabDesign() {
     if (error || !data) return error?.message?.includes("200 designs") ? "You can keep up to 200 designs. Delete one first." : "The copy couldn't be saved. Please try again.";
     // The edits now live in the new design: forget this design's browser draft so it reopens as last saved.
     await controllerRef.current?.dropDraft();
+    await wsRef.current?.dropDraft();
     window.location.assign(designHref(data.id));
     return null;
   };
@@ -284,10 +406,11 @@ export function ChipLabDesign() {
   };
 
   const exportFile = (kind: "design" | "testbench" | "zip") => {
-    const files = controllerRef.current?.getFiles() ?? savedFiles;
+    const map = currentMap();
+    const files = inWorkspace && map ? splitDesignFiles(map, lang, top) : (controllerRef.current?.getFiles() ?? savedFiles);
     if (!files) return;
     if (kind === "zip") {
-      const all = mergeDesignFiles(row.files, files);
+      const all = map ?? mergeDesignFiles(row.files, files);
       saveToDevice(`${zipBaseName(row.name)}.zip`, designZip({ name: row.name, top: row.top_module, language: HDL_LABEL[row.language] ?? row.language, files: all }), "application/zip");
     } else saveToDevice(downloadName(files[kind].path, kind === "design" ? "design.v" : "testbench.v"), files[kind].text);
     setDialog(null);
@@ -300,7 +423,7 @@ export function ChipLabDesign() {
     setOpenRows((data as DesignListRow[] | null) ?? []);
   };
 
-  const dirtyNow = () => !!controllerRef.current?.dirty;
+  const dirtyNow = () => !!(inWorkspace ? wsRef.current?.dirty : controllerRef.current?.dirty);
 
   return (
     <>
@@ -316,7 +439,7 @@ export function ChipLabDesign() {
             </p>
           )}
           <p className="text-xs text-muted-foreground" data-testid="design-meta">
-            {HDL_LABEL[row.language] ?? row.language} · version {row.version_number} · saved {when(row.updated_at)}
+            {inWorkspace ? projectLanguages(row.files) || (HDL_LABEL[row.language] ?? row.language) : (HDL_LABEL[row.language] ?? row.language)} · version {row.version_number} · saved {when(row.updated_at)}
             {row.origin === "browser-import" ? " · imported from work saved in this browser" : row.origin === "shared-copy" ? " · copied from a shared link" : ""}
             {storedSim ? ` · last saved simulation: ${storedSim.verdict}` : ""}
           </p>
@@ -359,6 +482,20 @@ export function ChipLabDesign() {
                 Reset to template
               </Button>
             </>
+          )}
+          {!isCircuit && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="shrink-0"
+              disabled={busy}
+              onClick={() => void switchView(inWorkspace ? "classic" : "workspace")}
+              data-testid="design-view-toggle"
+              data-view={view}
+              title={inWorkspace ? "Switch to the simple two-tab editor (design and testbench, with synthesis and the gate diagram)" : "Switch to the multi-file workspace"}
+            >
+              {inWorkspace ? "Simple view" : "Workspace view"}
+            </Button>
           )}
           <Button size="sm" variant="ghost" className="shrink-0" onClick={() => setDialog("delete")} data-testid="design-delete">
             Delete
@@ -414,6 +551,32 @@ export function ChipLabDesign() {
         {isCircuit ? (
           <Alert variant="info">This is a logic circuit from the circuit builder. It is kept safely in your account, but Chip Lab&apos;s Verilog editor can&apos;t open circuit-builder designs.</Alert>
         ) : (
+          user &&
+          inWorkspace && (
+            <WorkspaceLoader
+              key={row.id}
+              db={db!}
+              userId={user.id}
+              designId={row.id}
+              projectName={row.name}
+              description={row.description}
+              language={row.language}
+              rowTop={row.top_module}
+              versionNumber={row.version_number}
+              storageKey={workspaceDraftKey(user.id, row.id)}
+              saved={workspaceSaved!}
+              savedAt={row.updated_at}
+              getRevision={() => revisionRef.current}
+              onSave={saveProject}
+              autosave={autosave && !conflict}
+              controllerRef={wsRef}
+              onSimulationResult={onProjectSimulation}
+              externalDirty={simUnsaved}
+              savedText={savedText}
+            />
+          )
+        )}
+        {!isCircuit && view === "classic" && (
           savedFiles &&
           user && (
             <ChipLabEditor
@@ -502,6 +665,16 @@ export function ChipLabDesign() {
           testId="reset-template-dialog"
           onClose={() => setDialog(null)}
           onConfirm={async () => {
+            if (inWorkspace) {
+              const map = currentMap() ?? filesMap(row.files);
+              const parts = splitDesignFiles(map, lang, top);
+              wsRef.current?.loadFiles(
+                { ...map, [parts.design.path]: template.design, [parts.testbench.path]: template.testbench },
+                `The design and testbench files are back to the "${template.title}" template. Nothing is saved until you save; earlier versions stay in the history.`,
+              );
+              setDialog(null);
+              return;
+            }
             controllerRef.current?.loadFiles(
               { design: template.design, testbench: template.testbench },
               `Both tabs are back to the "${template.title}" template. Undo in each tab brings your code back.`,
@@ -526,6 +699,7 @@ export function ChipLabDesign() {
             return setMsg({ ok: false, text: "The design couldn't be deleted. Please try again." });
           }
           await controllerRef.current?.dropDraft();
+          await wsRef.current?.dropDraft();
           router.replace(ROUTES.chipLab);
         }}
       />
