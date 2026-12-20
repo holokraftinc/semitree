@@ -600,7 +600,13 @@ class Actions {
       if (e instanceof GitError && e.code === "repo_too_large") return this.tree(full, head.tree, link.mapping, auth);
       throw e;
     });
-    const existing = new Map(entries.filter((e) => e.type === "blob").map((e) => [e.path, e]));
+    const existing = new Map(entries.filter((e) => e.type !== "tree").map((e) => [e.path, e]));
+    // Only files the design holds from the repository may be changed or deleted. A repository file the design never
+    // took (skipped, or outside the last pull) is not overwritten by a design file of the same name.
+    for (const i of items) {
+      const e = existing.get(i.path);
+      if (e && (link.base_blobs ?? {})[i.path] !== e.sha) throw new GitError("conflict", 409, { reason: "remote_file", path: i.path });
+    }
     const tree = items
       .filter((i) => i.text !== null || existing.has(i.path))
       .map((i) => (i.text === null ? { path: i.path, mode: "100644", type: "blob", sha: null } : { path: i.path, mode: existing.get(i.path)?.mode === "100755" ? "100755" : "100644", type: "blob", content: i.text }));

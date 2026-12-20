@@ -353,6 +353,14 @@ describe("chip-lab-git handler", () => {
     expect(gh.fileAt(501, "main", "src/alu.sv")).toBeNull();
   });
 
+  it("never overwrites a repository file the design didn't take", async () => {
+    const { fetch } = await linkAndImport(501);
+    // docs/logo.txt was skipped (binary): a design file of the same name must not replace it.
+    const r = await call("commit", { message: "x", expectedHead: fetch.commit, changes: [{ path: "docs/logo.txt", text: "not a logo" }] });
+    expect(r.status).toBe(409);
+    expect(r.body).toMatchObject({ error: "conflict", reason: "remote_file", path: "docs/logo.txt" });
+  });
+
   it("refuses to push to a protected branch", async () => {
     const { fetch } = await linkAndImport(501);
     gh.state.repos.get(501).protected.add("main");

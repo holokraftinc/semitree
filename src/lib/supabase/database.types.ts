@@ -246,6 +246,7 @@ export type Database = {
           account_login: string;
           account_type: string;
           repository_selection: string;
+          repo_ids: number[];
           status: string;
           updated_at: string;
         };
@@ -256,6 +257,7 @@ export type Database = {
           account_login: string;
           account_type: string;
           repository_selection: string;
+          repo_ids?: number[];
           status?: string;
           updated_at?: string;
         };
@@ -266,6 +268,7 @@ export type Database = {
           account_login?: string;
           account_type?: string;
           repository_selection?: string;
+          repo_ids?: number[];
           status?: string;
           updated_at?: string;
         };

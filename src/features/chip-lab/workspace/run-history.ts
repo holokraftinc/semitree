@@ -14,8 +14,8 @@ import type { Database, Json, Tables } from "@/lib/supabase/database.types";
 
 type Client = SupabaseClient<Database>;
 export type RunRow = Tables<"chip_lab_runs">;
-export const RUN_LIST_COLUMNS = "id, design_id, design_revision, kind, engine, engine_version, status, verdict, top_module, exit_code, duration_ms, errors, warnings, summary, config, files_sha256, log_path, log_bytes, testbench, wave_path, wave_bytes, created_at" as const;
-export type RunListRow = Pick<RunRow, "id" | "design_id" | "design_revision" | "kind" | "engine" | "engine_version" | "status" | "verdict" | "top_module" | "exit_code" | "duration_ms" | "errors" | "warnings" | "summary" | "config" | "files_sha256" | "log_path" | "log_bytes" | "testbench" | "wave_path" | "wave_bytes" | "created_at">;
+export const RUN_LIST_COLUMNS = "id, design_id, design_revision, kind, engine, engine_version, status, verdict, top_module, exit_code, duration_ms, errors, warnings, summary, config, files_sha256, log_path, log_bytes, testbench, wave_path, wave_bytes, git_repo, git_branch, git_commit, git_dirty, created_at" as const;
+export type RunListRow = Pick<RunRow, "id" | "design_id" | "design_revision" | "kind" | "engine" | "engine_version" | "status" | "verdict" | "top_module" | "exit_code" | "duration_ms" | "errors" | "warnings" | "summary" | "config" | "files_sha256" | "log_path" | "log_bytes" | "testbench" | "wave_path" | "wave_bytes" | "git_repo" | "git_branch" | "git_commit" | "git_dirty" | "created_at">;
 
 export const LOG_BUCKET = "chip-lab-logs";
 /** Same as the bucket's size limit (2 MB); a longer log is cut, and says so. */
@@ -47,6 +47,12 @@ export interface NewRun {
   coverage?: CoverageResult[];
   /** Size of the run's VCD before compression. */
   wave_bytes?: number | null;
+  /** The source revision (Phase 4): repository, branch and commit the design was in step with, and whether the run's
+   * code had changes not yet committed. Absent when the design isn't linked to a repository. */
+  git_repo?: string | null;
+  git_branch?: string | null;
+  git_commit?: string | null;
+  git_dirty?: boolean | null;
 }
 
 export function cutLog(text: string): string {

@@ -34,6 +34,13 @@ export const ACCOUNTS_ENABLED =
 export const CHIP_LAB_ENABLED = process.env.NEXT_PUBLIC_CHIP_LAB_ENABLED === "true" && ACCOUNTS_ENABLED;
 
 /**
+ * Chip Lab source control (Phase 4 of the design and verification environment, 2026-12-20): linking a design to a
+ * GitHub repository. It needs the chip-lab-git Edge Function and a GitHub App (docs/CHIP_LAB_GIT.md), so it is off
+ * until NEXT_PUBLIC_CHIP_LAB_GIT_ENABLED=true. Off, the Source control button is not shown; nothing else changes.
+ */
+export const CHIP_LAB_GIT_ENABLED = process.env.NEXT_PUBLIC_CHIP_LAB_GIT_ENABLED === "true" && CHIP_LAB_ENABLED;
+
+/**
  * Sign-in methods offered on the Chip Lab sign-in page (see src/lib/auth/provider.ts).
  * Email codes are on unless NEXT_PUBLIC_EMAIL_CODE_SIGNIN=false. Phone codes stay off until an SMS provider is
  * configured in Supabase and NEXT_PUBLIC_PHONE_OTP_ENABLED=true is set.

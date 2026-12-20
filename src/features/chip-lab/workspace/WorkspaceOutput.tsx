@@ -521,9 +521,16 @@ function Compare({ a, b }: { a: RunListRow; b: RunListRow }) {
         {line("Self-check passed / failed", ra?.totals.selfCheck ? `${ra.totals.selfCheck.passed} / ${ra.totals.selfCheck.failed}` : null, rb?.totals.selfCheck ? `${rb.totals.selfCheck.passed} / ${rb.totals.selfCheck.failed}` : null)}
         {line("Assertions passed / failed", at(ra) ? `${at(ra)!.passed} / ${at(ra)!.failed}` : null, at(rb) ? `${at(rb)!.passed} / ${at(rb)!.failed}` : null)}
         {line("Code", a.files_sha256?.slice(0, 10), b.files_sha256?.slice(0, 10))}
+        {line("Source commit", gitLabel(a), gitLabel(b))}
       </tbody>
     </table>
   );
+}
+
+/** "main @ 1a2b3c4 (+ uncommitted changes)": the source revision a run used. */
+function gitLabel(r: Pick<RunListRow, "git_branch" | "git_commit" | "git_dirty">): string | null {
+  if (!r.git_commit) return null;
+  return `${r.git_branch ?? "?"} @ ${r.git_commit.slice(0, 7)}${r.git_dirty ? " + uncommitted changes" : ""}`;
 }
 
 function History({ runs, openRun, onOpenRun, onDeleteRun, onRerun, onOpenWave, currentSha, testbenches, historyFilter, onHistoryFilter }: WorkspaceOutputProps) {
@@ -565,6 +572,11 @@ function History({ runs, openRun, onOpenRun, onDeleteRun, onRerun, onOpenWave, c
                   {r.warnings ? ` · ${r.warnings} warning${r.warnings === 1 ? "" : "s"}` : ""}
                   {currentSha && shaOf(r) && shaOf(r) !== currentSha ? " · older code" : ""}
                 </span>
+                {r.git_commit && (
+                  <span className="block font-mono text-[10px] text-muted-foreground" data-testid="ws-history-git" data-commit={r.git_commit} data-dirty={r.git_dirty ? "true" : "false"}>
+                    {gitLabel(r)}
+                  </span>
+                )}
               </button>
             </li>
           ))}

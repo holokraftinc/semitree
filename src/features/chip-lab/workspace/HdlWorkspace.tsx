@@ -86,6 +86,10 @@ import { openWave, type OpenedWave, type WaveSource } from "./wave-client";
 import { createWorkspaceDraftSaver, deleteWorkspaceDraft, loadWorkspaceDraft, sameFileMap, writeWorkspaceDraft, type WorkspaceDraft } from "./workspace-storage";
 import type { HdlWorkspaceProps, WorkspaceController } from "./workspace-types";
 import { fileBadge, ProjectExplorer } from "./ProjectExplorer";
+import { CHIP_LAB_GIT_ENABLED } from "@/lib/features";
+import { GitPanel } from "../git/GitPanel";
+import { readLink, type GitLink } from "../git/git-client";
+import { localChanges } from "../git/git-state";
 import { WorkspaceInspector } from "./WorkspaceInspector";
 import { WorkspaceOutput, type CompileShown, type OutputTab, type SimShown } from "./WorkspaceOutput";
 
@@ -201,6 +205,11 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const [historyFilter, setHistoryFilter] = useState("");
   const [currentSha, setCurrentSha] = useState<string | null>(null);
   const [outNotice, setOutNotice] = useState<string | null>(null);
+  // Source control (Phase 4): the design's repository link, and whether the panel is open.
+  const [gitOpen, setGitOpen] = useState(() => CHIP_LAB_GIT_ENABLED && typeof window !== "undefined" && /(?:^#|&)git=/.test(window.location.hash));
+  const [gitLink, setGitLink] = useState<GitLink | null>(null);
+  const gitLinkRef = useRef<GitLink | null>(null);
+  gitLinkRef.current = gitLink;
   const problemIdx = useRef(-1);
   /** The next new file is a testbench (fill it with a testbench for the design top). */
   const tbTemplateRef = useRef(false);
@@ -464,6 +473,23 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     else if (statusRef.current.kind === "unsaved" || statusRef.current.kind === "draft") autosaverRef.current?.touch();
   }, [autosave]);
 
+  useEffect(() => {
+    if (!CHIP_LAB_GIT_ENABLED) return;
+    let cancelled = false;
+    void readLink(db, designId).then((l) => !cancelled && setGitLink(l));
+    return () => {
+      cancelled = true;
+    };
+  }, [db, designId]);
+
+  /** The source revision a run's files came from: the linked commit, and whether these files differ from it. */
+  const gitRunInfo = useCallback(async (files: Record<string, string>): Promise<Partial<NewRun>> => {
+    const l = gitLinkRef.current;
+    if (!l || l.status !== "active" || !l.baseCommit) return {};
+    const s = await localChanges(files, l.baseBlobs, l.mapping).catch(() => null);
+    return { git_repo: l.repo, git_branch: l.branch, git_commit: l.baseCommit, git_dirty: s ? s.changes.length > 0 : null };
+  }, []);
+
   const refreshRuns = useCallback(async () => {
     const { data, error } = await listRuns(db, designId);
     setRuns(error ? [] : ((data as RunListRow[] | null) ?? []));
@@ -689,6 +715,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const compile = useCallback(async () => {
     if (runningRef.current || !viewRef.current) return;
     const files = currentFiles();
+    const gitP = gitRunInfo(files);
     const cfg = configRef.current;
     const view: ProjectView = { files, config: cfg, rowTop: propsRef.current.rowTop, language: propsRef.current.language };
     const b = buildProjectRequest(view, "compile");
@@ -740,6 +767,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         },
         config: runConfig(cfg, b.request),
         files_sha256: await filesSha256([...b.request.files, ...(b.request.headers ?? [])]),
+        ...(await gitP),
         design_revision: propsRef.current.getRevision(),
       },
       log,
@@ -750,6 +778,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const simulate = useCallback(async (opts: { config?: ProjectConfig; note?: string } = {}) => {
     if (runningRef.current || !viewRef.current) return;
     const files = currentFiles();
+    const gitP = gitRunInfo(files);
     const cfg = opts.config ?? configRef.current;
     const view: ProjectView = { files, config: cfg, rowTop: propsRef.current.rowTop, language: propsRef.current.language };
     const b = buildProjectRequest(view, "simulate");
@@ -805,7 +834,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
           },
           config: runConfig(cfg, b.request),
           files_sha256: sha,
-          design_revision: propsRef.current.getRevision(),
+          ...(await gitP),
+        design_revision: propsRef.current.getRevision(),
           testbench: tb,
           assertions: assertions.slice(0, 500),
         },
@@ -902,6 +932,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         },
         config: runConfig(cfg, b.request),
         files_sha256: sha,
+        ...(await gitP),
         design_revision: propsRef.current.getRevision(),
         testbench: tb,
         assertions: assertions.slice(0, 500),
@@ -1150,6 +1181,16 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         <span className={cn("text-xs", status.kind === "conflict" || status.kind === "error" ? "text-danger" : status.kind === "saved" ? "text-muted-foreground" : "text-warning")} data-testid="ws-save-status" data-kind={status.kind}>
           {statusText(status, props.savedText)}
         </span>
+        {CHIP_LAB_GIT_ENABLED && (
+          <Button size="sm" variant={gitOpen ? "secondary" : "outline"} onClick={() => setGitOpen((o) => !o)} aria-expanded={gitOpen} data-testid="ws-git-toggle" title="Source control (GitHub)">
+            Source control
+            {gitLink && (
+              <span className={cn("font-mono text-[11px]", gitLink.status === "active" ? "text-muted-foreground" : "text-danger")} data-testid="ws-git-branch">
+                {gitLink.status === "active" ? gitLink.branch : "access withdrawn"}
+              </span>
+            )}
+          </Button>
+        )}
         <div className="ml-auto flex gap-1.5 lg:hidden">
           <Button size="sm" variant={panel === "files" ? "secondary" : "outline"} onClick={() => setPanel((p) => (p === "files" ? null : "files"))} data-testid="ws-toggle-files" aria-expanded={panel === "files"}>
             Files
@@ -1179,6 +1220,24 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             </button>
           )}
         </Alert>
+      )}
+
+      {CHIP_LAB_GIT_ENABLED && gitOpen && status.kind !== "loading" && (
+        <section className="rounded-xl border border-border bg-card p-3 shadow-card" aria-label="Source control" data-testid="ws-git">
+          <GitPanel
+            db={db}
+            designId={designId}
+            getFiles={currentFiles}
+            dirty={dirtyAny}
+            save={() => persistRef.current("manual")}
+            loadFiles={(files, message) => {
+              replaceAll(files, false);
+              setNotice({ variant: "info", text: message });
+            }}
+            onLink={setGitLink}
+            changeTick={snapshot}
+          />
+        </section>
       )}
 
       <div className="grid gap-3 lg:grid-cols-[15rem_minmax(0,1fr)_17rem]">
