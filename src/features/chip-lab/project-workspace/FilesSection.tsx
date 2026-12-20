@@ -11,7 +11,7 @@ import { Dialog } from "../projects/Dialog";
 import { designHref } from "../projects/DesignList";
 import { getVersion, saveDesign } from "../projects/DesignRepository";
 import { makeZip } from "../projects/zip";
-import { LANGUAGE_LABEL, MAX_FILE_CHARS, MAX_PROJECT_CHARS, MAX_PROJECT_FILES, PROJECT_FILE, ROLE_LABEL, isHeader, languageOf, parseConfig, pathProblem, renamePath, roleOf, serializeConfig } from "../workspace/project-files";
+import { LANGUAGE_LABEL, MAX_FILE_CHARS, MAX_PROJECT_BYTES, MAX_PROJECT_FILES, projectBytes, PROJECT_FILE, ROLE_LABEL, isHeader, languageOf, parseConfig, pathProblem, renamePath, roleOf, serializeConfig } from "../workspace/project-files";
 import { ARTIFACT_EXTENSIONS, HDL_UPLOAD_EXTENSIONS, checkUpload, cleanDocPath, decodeText, docNameFor, extensionOf, sha256Hex } from "./file-types";
 import { deleteArtifact, downloadDocument, registerArtifact, removeDocuments, renameArtifact, uploadDocument, type ArtifactRow, type ProjectData } from "./project-data";
 import { fileBase, saveBytes } from "./exports";
@@ -34,7 +34,6 @@ function filesOf(data: ProjectData): Record<string, string> {
   return out;
 }
 
-const totalChars = (f: Record<string, string>) => Object.values(f).reduce((n, t) => n + t.length, 0);
 
 export function FilesSection({ db, userId, data, readOnly, reload }: { db: Client; userId: string; data: ProjectData; readOnly: boolean; reload: () => Promise<void> }) {
   const files = useMemo(() => filesOf(data), [data]);
@@ -63,7 +62,7 @@ export function FilesSection({ db, userId, data, readOnly, reload }: { db: Clien
   /** Saves a new files map, only if nobody saved the project in the meantime. */
   const saveFiles = async (next: Record<string, string>, label: string): Promise<boolean> => {
     if (Object.keys(next).length > MAX_PROJECT_FILES) return setMsg({ ok: false, text: `A project can have at most ${MAX_PROJECT_FILES} files.` }), false;
-    if (totalChars(next) > MAX_PROJECT_CHARS) return setMsg({ ok: false, text: "The project's files together would be over 1.5 million characters." }), false;
+    if (projectBytes(next) > MAX_PROJECT_BYTES) return setMsg({ ok: false, text: `The project's files together would be over ${MAX_PROJECT_BYTES.toLocaleString("en-IN")} bytes (about 1 MB), the most a project can hold.` }), false;
     setBusy(true);
     const r = await saveDesign(db, data.design.id, data.design.revision, "save", { files: next, label });
     setBusy(false);

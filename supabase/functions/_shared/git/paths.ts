@@ -10,7 +10,8 @@
 export const GIT_LIMITS = {
   maxFiles: 64,
   maxFileChars: 500_000,
-  maxProjectChars: 1_500_000,
+  /** Bytes of text in all (project-files.ts MAX_PROJECT_BYTES; the database check, migration 18). Was 1,500,000. */
+  maxProjectChars: 1_000_000,
   maxMappings: 20,
   maxCommitChanges: 64,
   maxMessageChars: 2000,

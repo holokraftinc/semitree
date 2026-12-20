@@ -49,7 +49,8 @@
     "e2e:security": "node scripts/e2e/security.e2e.cjs",
     "quiz:leak-check": "tsx scripts/security/quiz-leak-check.mts",
     "e2e:quiz-tracking": "node scripts/e2e/quiz-tracking.e2e.cjs",
-    "e2e:chip-lab-acceptance": "node scripts/e2e/chip-lab-acceptance.e2e.cjs"
+    "e2e:chip-lab-acceptance": "node scripts/e2e/chip-lab-acceptance.e2e.cjs",
+    "perf:chip-lab": "node scripts/perf/chip-lab-perf.cjs"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",

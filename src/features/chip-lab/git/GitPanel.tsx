@@ -252,12 +252,12 @@ export function GitPanel(props: GitPanelProps) {
     }
     const result = applyResolutions(plan, res);
     const count = Object.keys(result).length;
-    const chars = Object.values(result).reduce((n, t) => n + t.length, 0);
+    const chars = Object.values(result).reduce((n, t) => n + new TextEncoder().encode(t).length, 0);
     if (count > GIT_LIMITS.maxFiles || chars > GIT_LIMITS.maxProjectChars) {
       setPull(null);
       return setMsg({
         tone: "danger",
-        text: `Pulling would give this design ${count} files (${chars.toLocaleString()} characters); a design holds at most ${GIT_LIMITS.maxFiles} files and ${GIT_LIMITS.maxProjectChars.toLocaleString()} characters. Nothing was changed. Map fewer folders in the Repository tab, or remove files from the design.`,
+        text: `Pulling would give this design ${count} files (${chars.toLocaleString()} bytes of text); a design holds at most ${GIT_LIMITS.maxFiles} files and ${GIT_LIMITS.maxProjectChars.toLocaleString()} bytes (about 1 MB). Nothing was changed. Map fewer folders in the Repository tab, or remove files from the design.`,
       });
     }
     const changed = JSON.stringify(Object.entries(result).sort()) !== JSON.stringify(Object.entries(start).sort());

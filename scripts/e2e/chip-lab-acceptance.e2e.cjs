@@ -640,6 +640,23 @@ async function shot(page, name) {
     return `${tables.length} tables show nothing of hers; storage refused (${codes.join(", ")}); Git function refused; update reached nothing (${upd.status})`;
   });
 
+  await run("no broken links: every link on the Chip Lab pages visited opens a page", async () => {
+    const hrefs = new Set();
+    for (const url of ["/chip-lab/", `/chip-lab/design/?id=${id}`, `/chip-lab/project/?id=${id}`, "/chip-lab/licences/"]) {
+      await go(page, url);
+      await page.waitForLoadState("networkidle").catch(() => {});
+      for (const h of await page.$$eval("a[href]", (as) => as.map((a) => a.href))) hrefs.add(h.split("#")[0]);
+    }
+    const internal = [...hrefs].filter((h) => h.startsWith(BASE));
+    const broken = [];
+    for (const h of internal) {
+      const r = await fetch(h);
+      if (r.status !== 200) broken.push(`${h.slice(BASE.length)} ${r.status}`);
+    }
+    assert(!broken.length, broken.join(", "));
+    return `${internal.length} internal links, all open`;
+  });
+
   await run("sign out: the Chip Lab pages ask to sign in again and the old session is gone from the browser", async () => {
     await go(page, "/chip-lab/");
     await page.waitForSelector("[data-testid=chip-lab-sign-out]", { timeout: 20000 });
