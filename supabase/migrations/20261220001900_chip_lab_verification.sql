@@ -8,6 +8,14 @@
 --   engine, which has no $assertoff).
 -- * Rows are written only by chip_lab_record_run (same rate limit as before); owners may read and delete them.
 
+-- Needs migration 18 (20261220001800_chip_lab_workspace.sql), which creates chip_lab_runs, first.
+do $$
+begin
+  if to_regclass('public.chip_lab_runs') is null then
+    raise exception 'Run 20261220001800_chip_lab_workspace.sql (Chip Lab run history) before this file.';
+  end if;
+end $$;
+
 alter table public.chip_lab_runs add column testbench text check (testbench is null or char_length(testbench) between 1 and 128);
 create index chip_lab_runs_testbench on public.chip_lab_runs (design_id, testbench, created_at desc);
 
