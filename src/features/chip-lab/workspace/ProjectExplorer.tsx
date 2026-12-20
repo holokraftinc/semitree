@@ -154,7 +154,7 @@ export function ProjectExplorer({ paths, folders, active, dirty, problems, runs,
           </button>
         </div>
       </div>
-      <ul className="-mx-1 min-h-[6rem] flex-1 overflow-auto" role="tree" aria-label="Project files">
+      <ul className="-mx-1 min-h-[6rem] flex-1 overflow-auto" aria-label="Project files">
         {tree.length ? tree.map((n) => row(n, 0)) : <li className="px-2 text-sm text-muted-foreground">No files yet.</li>}
       </ul>
       {selected && (
@@ -194,7 +194,7 @@ export function ProjectExplorer({ paths, folders, active, dirty, problems, runs,
         {tb.testbenches.length === 0 ? (
           <p className="text-xs text-muted-foreground">No testbench yet. A file whose name ends in _tb (or starts with tb_) is a testbench.</p>
         ) : (
-          <ul className="space-y-0.5" role="radiogroup" aria-label="Testbench to run">
+          <ul className="space-y-0.5" aria-label="Testbench to run">
             {tb.testbenches.map((p) => {
               const last = runs?.find((r) => r.kind === "simulate" && r.testbench === p);
               const sel = tb.selectedTestbench === p;

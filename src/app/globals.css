@@ -46,6 +46,13 @@
   --lab-grid-section: 203 213 225; /* slate-300 */
 }
 
+/* Chip Lab (src/app/chip-lab/layout.tsx): its dense panels put small muted and amber text on tinted backgrounds
+   (bg-muted, bg-warning/10), where slate-500 and amber-700 fall just under WCAG AA 4.5:1. Darker in light mode only. */
+.chip-lab {
+  --muted-foreground: 71 85 105; /* slate-600 */
+  --warning: 146 64 14; /* amber-800 */
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --background: 15 23 42; /* slate-900 */
@@ -70,6 +77,10 @@
     --lab-canvas: 15 23 42; /* slate-900, same as the page */
     --lab-grid: 30 41 59; /* slate-800 */
     --lab-grid-section: 51 65 85; /* slate-700 */
+  }
+  .chip-lab {
+    --muted-foreground: 148 163 184; /* slate-400, as the rest of the site */
+    --warning: 251 191 36; /* amber-400 */
   }
 }
 

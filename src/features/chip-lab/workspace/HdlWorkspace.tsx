@@ -16,29 +16,76 @@
  *
  * Load it through WorkspaceLoader (next/dynamic) so CodeMirror and this code download only on a design page.
  */
-import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from "@codemirror/commands";
-import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit } from "@codemirror/language";
-import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from "@codemirror/search";
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentLess,
+  indentMore,
+} from "@codemirror/commands";
+import {
+  bracketMatching,
+  foldGutter,
+  foldKeymap,
+  indentOnInput,
+  indentUnit,
+} from "@codemirror/language";
+import {
+  highlightSelectionMatches,
+  openSearchPanel,
+  search,
+  searchKeymap,
+} from "@codemirror/search";
 import { EditorState, Prec, type Extension } from "@codemirror/state";
-import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, type ViewUpdate } from "@codemirror/view";
+import {
+  drawSelection,
+  EditorView,
+  highlightActiveLine,
+  highlightActiveLineGutter,
+  highlightSpecialChars,
+  keymap,
+  lineNumbers,
+  type ViewUpdate,
+} from "@codemirror/view";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
 import { chipLabEditorTheme } from "@/components/chip-lab/editor/editor-theme";
-import type { EditorSaveOutcome, SaveStatus } from "@/components/chip-lab/editor/editor-types";
-import { planFormat, type FormatPlan } from "@/components/chip-lab/editor/format";
-import { chipLabLanguage, type ChipLabEditorMode } from "@/components/chip-lab/editor/verilog-language";
+import type {
+  EditorSaveOutcome,
+  SaveStatus,
+} from "@/components/chip-lab/editor/editor-types";
+import {
+  planFormat,
+  type FormatPlan,
+} from "@/components/chip-lab/editor/format";
+import {
+  chipLabLanguage,
+  type ChipLabEditorMode,
+} from "@/components/chip-lab/editor/verilog-language";
 import { Dialog } from "../projects/Dialog";
 import { ConfirmDialog } from "../projects/DesignDialogs";
-import { createAutosaver, type Autosaver, type SaveOutcome } from "../projects/DesignStorage";
+import {
+  createAutosaver,
+  type Autosaver,
+  type SaveOutcome,
+} from "../projects/DesignStorage";
 import { PRODUCT } from "../branding";
 import { COMPILER_VERSION } from "../compiler/compiler-types";
 import type { CompilerService } from "../compiler/compiler-service";
 import { countBySeverity } from "../compiler/diagnostic-parser";
-import { compilerDiagnostics, revealLine, setLineMarks, type LineMark } from "../compiler/editor-diagnostics";
+import {
+  compilerDiagnostics,
+  revealLine,
+  setLineMarks,
+  type LineMark,
+} from "../compiler/editor-diagnostics";
 import type { SimulationService } from "../simulation/simulation-service";
-import type { SimulationResult, WaveData } from "../simulation/simulation-types";
+import type {
+  SimulationResult,
+  WaveData,
+} from "../simulation/simulation-types";
 import {
   allFolders,
   isHdl,
@@ -77,13 +124,43 @@ import {
   type ProjectView,
 } from "./project-build";
 import { checkProject, type SupportIssue } from "./sv-support";
-import { assertionResults, instrumentAssertions, withAssertions, assertionLog, type AssertionResult } from "./assertions";
+import {
+  assertionResults,
+  instrumentAssertions,
+  withAssertions,
+  assertionLog,
+  type AssertionResult,
+} from "./assertions";
 import { buildRunReport } from "./run-report";
 import { testbenchText } from "./testbench-template";
-import { deleteRun, listDesignCoverage, listRunAssertions, listRunCoverage, listRuns, readRunLog, readRunWave, recordRun, RUN_LIST_COLUMNS, type NewRun, type RunCoverageRow, type RunListRow } from "./run-history";
-import { assertionCoverage, coverageFromRows, type CoverageResult } from "./coverage";
+import {
+  deleteRun,
+  listDesignCoverage,
+  listRunAssertions,
+  listRunCoverage,
+  listRuns,
+  readRunLog,
+  readRunWave,
+  recordRun,
+  RUN_LIST_COLUMNS,
+  type NewRun,
+  type RunCoverageRow,
+  type RunListRow,
+} from "./run-history";
+import {
+  assertionCoverage,
+  coverageFromRows,
+  type CoverageResult,
+} from "./coverage";
 import { openWave, type OpenedWave, type WaveSource } from "./wave-client";
-import { createWorkspaceDraftSaver, deleteWorkspaceDraft, loadWorkspaceDraft, sameFileMap, writeWorkspaceDraft, type WorkspaceDraft } from "./workspace-storage";
+import {
+  createWorkspaceDraftSaver,
+  deleteWorkspaceDraft,
+  loadWorkspaceDraft,
+  sameFileMap,
+  writeWorkspaceDraft,
+  type WorkspaceDraft,
+} from "./workspace-storage";
 import type { HdlWorkspaceProps, WorkspaceController } from "./workspace-types";
 import { fileBadge, ProjectExplorer } from "./ProjectExplorer";
 import { CHIP_LAB_GIT_ENABLED } from "@/lib/features";
@@ -91,17 +168,29 @@ import { GitPanel } from "../git/GitPanel";
 import { readLink, type GitLink } from "../git/git-client";
 import { localChanges } from "../git/git-state";
 import { WorkspaceInspector } from "./WorkspaceInspector";
-import { WorkspaceOutput, type CompileShown, type OutputTab, type SimShown } from "./WorkspaceOutput";
+import {
+  WorkspaceOutput,
+  type CompileShown,
+  type OutputTab,
+  type SimShown,
+} from "./WorkspaceOutput";
 
 /** SHA-256 of every Verilog/SystemVerilog file in the project (to tell which runs used the code as it is now). */
-const projectSha = (files: Record<string, string>) => filesSha256(hdlFiles(files).map((p) => ({ name: p, text: files[p] })));
+const projectSha = (files: Record<string, string>) =>
+  filesSha256(hdlFiles(files).map((p) => ({ name: p, text: files[p] })));
 
 // ---------------------------------------------------------------------------------------------- engines
 
 let compilerP: Promise<CompilerService> | null = null;
 let simulatorP: Promise<SimulationService> | null = null;
-const getCompiler = () => (compilerP ??= import("../compiler/compiler-service").then((m) => new m.CompilerService()));
-const getSimulator = () => (simulatorP ??= import("../simulation/simulation-service").then((m) => new m.SimulationService()));
+const getCompiler = () =>
+  (compilerP ??= import("../compiler/compiler-service").then(
+    (m) => new m.CompilerService(),
+  ));
+const getSimulator = () =>
+  (simulatorP ??= import("../simulation/simulation-service").then(
+    (m) => new m.SimulationService(),
+  ));
 
 const PHASE_TEXT: Record<string, string> = {
   loading: "Loading the engine…",
@@ -134,7 +223,10 @@ const statusText = (s: SaveStatus, savedText?: string): string => {
     case "loading":
       return "Loading…";
     case "saved":
-      return savedText ?? (s.auto ? "Autosaved to your account" : "Saved to your account");
+      return (
+        savedText ??
+        (s.auto ? "Autosaved to your account" : "Saved to your account")
+      );
     case "unsaved":
       return "Unsaved changes";
     case "draft":
@@ -148,13 +240,35 @@ const statusText = (s: SaveStatus, savedText?: string): string => {
   }
 };
 
-const timeText = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const timeText = (ms: number) =>
+  new Date(ms).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 
-type Notice = { variant: "info" | "success" | "warning" | "danger"; text: string; discard?: boolean } | null;
-type FileDialog = { kind: "new-file"; folder: string } | { kind: "new-folder"; parent: string } | { kind: "rename"; path: string; type: "file" | "folder" } | { kind: "delete"; path: string; type: "file" | "folder" } | null;
+type Notice = {
+  variant: "info" | "success" | "warning" | "danger";
+  text: string;
+  discard?: boolean;
+} | null;
+type FileDialog =
+  | { kind: "new-file"; folder: string }
+  | { kind: "new-folder"; parent: string }
+  | { kind: "rename"; path: string; type: "file" | "folder" }
+  | { kind: "delete"; path: string; type: "file" | "folder" }
+  | null;
 
 export default function HdlWorkspace(props: HdlWorkspaceProps) {
-  const { db, userId, designId, storageKey, saved, savedAt, autosave, controllerRef } = props;
+  const {
+    db,
+    userId,
+    designId,
+    storageKey,
+    saved,
+    savedAt,
+    autosave,
+    controllerRef,
+  } = props;
 
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -170,7 +284,9 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const emptyStateRef = useRef<EditorState | null>(null);
 
   const [paths, setPaths] = useState<string[]>(() => Object.keys(saved).sort());
-  const [config, setConfigState] = useState<ProjectConfig>(() => parseConfig(saved[PROJECT_FILE]));
+  const [config, setConfigState] = useState<ProjectConfig>(() =>
+    parseConfig(saved[PROJECT_FILE]),
+  );
   const configRef = useRef(config);
   configRef.current = config;
   const [tabs, setTabs] = useState<string[]>([]);
@@ -193,20 +309,41 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const [, setWave] = useState<WaveData | null>(null);
   // Phase 3: the waveform open in the Waveforms tab (kept in the waveform worker) and the coverage shown.
   const [waveSrc, setWaveSrc] = useState<WaveSource | null>(null);
-  const [waveState, setWaveState] = useState<{ key: string | null; busy: boolean; error: string | null }>({ key: null, busy: false, error: null });
-  const [coverage, setCoverage] = useState<{ runId: string; at: Date; results: CoverageResult[]; note: string | null } | null>(null);
+  const [waveState, setWaveState] = useState<{
+    key: string | null;
+    busy: boolean;
+    error: string | null;
+  }>({ key: null, busy: false, error: null });
+  const [coverage, setCoverage] = useState<{
+    runId: string;
+    at: Date;
+    results: CoverageResult[];
+    note: string | null;
+  } | null>(null);
   const [covHistory, setCovHistory] = useState<RunCoverageRow[] | null>(null);
   const [problems, setProblems] = useState<ProjectDiagnostic[]>([]);
   const [support, setSupport] = useState<SupportIssue[]>([]);
   const [outTab, setOutTab] = useState<OutputTab>("problems");
-  const [lastStatus, setLastStatus] = useState<{ text: string; tone: "ok" | "bad" | "warn" | "info" } | null>(null);
+  const [lastStatus, setLastStatus] = useState<{
+    text: string;
+    tone: "ok" | "bad" | "warn" | "info";
+  } | null>(null);
   const [runs, setRuns] = useState<RunListRow[] | null>(null);
-  const [openRun, setOpenRun] = useState<{ run: RunListRow; text: string | null | "loading"; assertions: AssertionResult[] | null } | null>(null);
+  const [openRun, setOpenRun] = useState<{
+    run: RunListRow;
+    text: string | null | "loading";
+    assertions: AssertionResult[] | null;
+  } | null>(null);
   const [historyFilter, setHistoryFilter] = useState("");
   const [currentSha, setCurrentSha] = useState<string | null>(null);
   const [outNotice, setOutNotice] = useState<string | null>(null);
   // Source control (Phase 4): the design's repository link, and whether the panel is open.
-  const [gitOpen, setGitOpen] = useState(() => CHIP_LAB_GIT_ENABLED && typeof window !== "undefined" && /(?:^#|&)git=/.test(window.location.hash));
+  const [gitOpen, setGitOpen] = useState(
+    () =>
+      CHIP_LAB_GIT_ENABLED &&
+      typeof window !== "undefined" &&
+      /(?:^#|&)git=/.test(window.location.hash),
+  );
   const [gitLink, setGitLink] = useState<GitLink | null>(null);
   const gitLinkRef = useRef<GitLink | null>(null);
   gitLinkRef.current = gitLink;
@@ -220,11 +357,19 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   propsRef.current = props;
   const autosaveOnRef = useRef(autosave);
   autosaveOnRef.current = autosave;
-  const saverRef = useRef<ReturnType<typeof createWorkspaceDraftSaver> | null>(null);
+  const saverRef = useRef<ReturnType<typeof createWorkspaceDraftSaver> | null>(
+    null,
+  );
   const autosaverRef = useRef<Autosaver | null>(null);
   const savingRef = useRef(false);
   const manualQueuedRef = useRef(false);
-  const actionsRef = useRef({ save: () => {}, compile: () => {}, simulate: () => {}, next: (() => {}) as (d: 1 | -1) => void, format: () => {} });
+  const actionsRef = useRef({
+    save: () => {},
+    compile: () => {},
+    simulate: () => {},
+    next: (() => {}) as (d: 1 | -1) => void,
+    format: () => {},
+  });
 
   // ------------------------------------------------------------------------------------------- files
 
@@ -232,7 +377,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const currentFiles = useCallback((): Record<string, string> => {
     const out = { ...textsRef.current };
     const a = activeRef.current;
-    if (a && viewRef.current && a in out) out[a] = viewRef.current.state.doc.toString();
+    if (a && viewRef.current && a in out)
+      out[a] = viewRef.current.state.doc.toString();
     return out;
   }, []);
 
@@ -256,13 +402,26 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         chipLabLanguage(editorModeFor(path)),
         chipLabEditorTheme,
         compilerDiagnostics,
-        EditorView.contentAttributes.of({ autocapitalize: "off", autocorrect: "off", spellcheck: "false", "aria-label": `${path} source` }),
+        EditorView.contentAttributes.of({
+          autocapitalize: "off",
+          autocorrect: "off",
+          spellcheck: "false",
+          "aria-label": `${path} source`,
+        }),
         extraRef.current,
-        keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, ...foldKeymap, { key: "Tab", run: indentMore }, { key: "Shift-Tab", run: indentLess }]),
+        keymap.of([
+          ...defaultKeymap,
+          ...historyKeymap,
+          ...searchKeymap,
+          ...foldKeymap,
+          { key: "Tab", run: indentMore },
+          { key: "Shift-Tab", run: indentLess },
+        ]),
       ],
     });
     const marks = marksRef.current[path];
-    if (marks?.length) st = st.update({ effects: setLineMarks.of(marks) }).state;
+    if (marks?.length)
+      st = st.update({ effects: setLineMarks.of(marks) }).state;
     return st;
   }, []);
 
@@ -273,7 +432,9 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     const d = new Set<string>();
     for (const p of Object.keys(files)) if (base[p] !== files[p]) d.add(p);
     const removed = Object.keys(base).some((p) => !(p in files));
-    setDirtySet((prev) => (prev.size === d.size && [...d].every((p) => prev.has(p)) ? prev : d));
+    setDirtySet((prev) =>
+      prev.size === d.size && [...d].every((p) => prev.has(p)) ? prev : d,
+    );
     const dirty = d.size > 0 || removed;
     dirtyAllRef.current = dirty;
     const saver = saverRef.current;
@@ -282,12 +443,31 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       saver.cancel();
       autosaverRef.current?.cancel();
       void deleteWorkspaceDraft(storageKey).catch(() => {});
-      setStatus((s) => (s.kind === "saving" ? s : { kind: "saved", auto: s.kind === "saved" ? s.auto : false }));
+      setStatus((s) =>
+        s.kind === "saving"
+          ? s
+          : { kind: "saved", auto: s.kind === "saved" ? s.auto : false },
+      );
       return;
     }
-    setStatus((s) => (s.kind === "saving" || s.kind === "conflict" ? s : s.kind === "draft" ? s : { kind: "unsaved" }));
-    saver.schedule({ version: 1, key: storageKey, files, open: tabsRef.current, active: activeRef.current, updatedAt: Date.now(), baseUpdatedAt: savedAt });
-    if (autosaveOnRef.current && statusRef.current.kind !== "conflict") autosaverRef.current?.touch();
+    setStatus((s) =>
+      s.kind === "saving" || s.kind === "conflict"
+        ? s
+        : s.kind === "draft"
+          ? s
+          : { kind: "unsaved" },
+    );
+    saver.schedule({
+      version: 1,
+      key: storageKey,
+      files,
+      open: tabsRef.current,
+      active: activeRef.current,
+      updatedAt: Date.now(),
+      baseUpdatedAt: savedAt,
+    });
+    if (autosaveOnRef.current && statusRef.current.kind !== "conflict")
+      autosaverRef.current?.touch();
   }, [currentFiles, storageKey, savedAt]);
   const afterEditRef = useRef(afterEdit);
   afterEditRef.current = afterEdit;
@@ -295,7 +475,12 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const refreshCursor = useCallback((st: EditorState) => {
     const head = st.selection.main.head;
     const line = st.doc.lineAt(head);
-    setCursor({ line: line.number, col: head - line.from + 1, lines: st.doc.lines, chars: st.doc.length });
+    setCursor({
+      line: line.number,
+      col: head - line.from + 1,
+      lines: st.doc.lines,
+      chars: st.doc.length,
+    });
   }, []);
 
   /** Shows a file in the editor (the previous file's state is kept). */
@@ -334,7 +519,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const openFile = useCallback(
     (path: string, focus = true) => {
       if (!(path in textsRef.current) || path === PROJECT_FILE) return;
-      if (!tabsRef.current.includes(path)) setTabsBoth([...tabsRef.current, path]);
+      if (!tabsRef.current.includes(path))
+        setTabsBoth([...tabsRef.current, path]);
       if (activeRef.current !== path) switchTo(path);
       setPanel((p) => (p === "files" ? null : p));
       if (focus) viewRef.current?.focus();
@@ -347,7 +533,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     if (i < 0) return;
     const next = tabsRef.current.filter((p) => p !== path);
     setTabsBoth(next);
-    if (activeRef.current === path) switchTo(next[Math.min(i, next.length - 1)] ?? null);
+    if (activeRef.current === path)
+      switchTo(next[Math.min(i, next.length - 1)] ?? null);
   };
 
   /** Writes new settings into chiplab.project.json (an ordinary, saveable change). */
@@ -355,7 +542,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     (next: ProjectConfig) => {
       textsRef.current[PROJECT_FILE] = serializeConfig(next);
       setConfigState(next);
-      if (!paths.includes(PROJECT_FILE)) setPaths(Object.keys(textsRef.current).sort());
+      if (!paths.includes(PROJECT_FILE))
+        setPaths(Object.keys(textsRef.current).sort());
       afterEditRef.current();
     },
     [paths],
@@ -363,7 +551,12 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
 
   /** Puts a whole project in place (restore, conflict, reset, discard draft). */
   const replaceAll = useCallback(
-    (files: Record<string, string>, asSaved: boolean, openTabs?: string[], activePath?: string | null) => {
+    (
+      files: Record<string, string>,
+      asSaved: boolean,
+      openTabs?: string[],
+      activePath?: string | null,
+    ) => {
       const view = viewRef.current;
       statesRef.current.clear();
       marksRef.current = {};
@@ -374,17 +567,29 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       setPaths(ps);
       const cfg = parseConfig(files[PROJECT_FILE]);
       setConfigState(cfg);
-      let t = (openTabs ?? tabsRef.current).filter((p) => p in files && p !== PROJECT_FILE);
+      let t = (openTabs ?? tabsRef.current).filter(
+        (p) => p in files && p !== PROJECT_FILE,
+      );
       if (!t.length) {
-        const pv: ProjectView = { files, config: cfg, rowTop: propsRef.current.rowTop, language: propsRef.current.language };
+        const pv: ProjectView = {
+          files,
+          config: cfg,
+          rowTop: propsRef.current.rowTop,
+          language: propsRef.current.language,
+        };
         const top = designTop(pv);
-        const srcFile = allDeclarations(files).find((m) => m.name === top)?.file ?? hdlFiles(files).find((p) => roleOf(p) === "source");
+        const srcFile =
+          allDeclarations(files).find((m) => m.name === top)?.file ??
+          hdlFiles(files).find((p) => roleOf(p) === "source");
         const tb = selectedTestbench(pv);
         t = [srcFile, tb].filter((x): x is string => !!x);
         if (!t.length) t = ps.filter((p) => p !== PROJECT_FILE).slice(0, 1);
       }
       setTabsBoth(t);
-      if (view) switchTo(activePath && t.includes(activePath) ? activePath : (t[0] ?? null));
+      if (view)
+        switchTo(
+          activePath && t.includes(activePath) ? activePath : (t[0] ?? null),
+        );
       afterEditRef.current();
     },
     [switchTo],
@@ -396,11 +601,20 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     let cancelled = false;
     const saver = createWorkspaceDraftSaver({
       write: writeWorkspaceDraft,
-      onWritten: (d) => setStatus((s) => (s.kind === "unsaved" ? { kind: "draft", at: d.updatedAt } : s)),
-      onError: () => setStatus({ kind: "error", message: "Browser storage refused the draft." }),
+      onWritten: (d) =>
+        setStatus((s) =>
+          s.kind === "unsaved" ? { kind: "draft", at: d.updatedAt } : s,
+        ),
+      onError: () =>
+        setStatus({
+          kind: "error",
+          message: "Browser storage refused the draft.",
+        }),
     });
     saverRef.current = saver;
-    const autosaver = createAutosaver({ run: () => persistRef.current("auto") });
+    const autosaver = createAutosaver({
+      run: () => persistRef.current("auto"),
+    });
     autosaverRef.current = autosaver;
 
     extraRef.current = [
@@ -410,30 +624,72 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       }),
       Prec.highest(
         keymap.of([
-          { key: "Mod-s", preventDefault: true, run: () => (actionsRef.current.save(), true) },
-          { key: "Mod-b", preventDefault: true, run: () => (actionsRef.current.compile(), true) },
-          { key: "Mod-Enter", preventDefault: true, run: () => (actionsRef.current.simulate(), true) },
-          { key: "F8", preventDefault: true, run: () => (actionsRef.current.next(1), true) },
-          { key: "Shift-F8", preventDefault: true, run: () => (actionsRef.current.next(-1), true) },
-          { key: "Shift-Alt-f", preventDefault: true, run: () => (actionsRef.current.format(), true) },
+          {
+            key: "Mod-s",
+            preventDefault: true,
+            run: () => (actionsRef.current.save(), true),
+          },
+          {
+            key: "Mod-b",
+            preventDefault: true,
+            run: () => (actionsRef.current.compile(), true),
+          },
+          {
+            key: "Mod-Enter",
+            preventDefault: true,
+            run: () => (actionsRef.current.simulate(), true),
+          },
+          {
+            key: "F8",
+            preventDefault: true,
+            run: () => (actionsRef.current.next(1), true),
+          },
+          {
+            key: "Shift-F8",
+            preventDefault: true,
+            run: () => (actionsRef.current.next(-1), true),
+          },
+          {
+            key: "Shift-Alt-f",
+            preventDefault: true,
+            run: () => (actionsRef.current.format(), true),
+          },
         ]),
       ),
     ];
-    emptyStateRef.current = EditorState.create({ doc: "", extensions: [chipLabEditorTheme, EditorState.readOnly.of(true), EditorView.editable.of(false)] });
+    emptyStateRef.current = EditorState.create({
+      doc: "",
+      extensions: [
+        chipLabEditorTheme,
+        EditorState.readOnly.of(true),
+        EditorView.editable.of(false),
+      ],
+    });
 
     void (async () => {
       let draft: WorkspaceDraft | null = null;
       try {
         draft = await loadWorkspaceDraft(storageKey);
       } catch {
-        if (!cancelled) setNotice({ variant: "warning", text: "This browser won't keep drafts (private browsing or storage turned off). Save to your account to keep your work." });
+        if (!cancelled)
+          setNotice({
+            variant: "warning",
+            text: "This browser won't keep drafts (private browsing or storage turned off). Save to your account to keep your work.",
+          });
       }
       if (cancelled || !hostRef.current) return;
-      viewRef.current = new EditorView({ state: emptyStateRef.current!, parent: hostRef.current });
+      viewRef.current = new EditorView({
+        state: emptyStateRef.current!,
+        parent: hostRef.current,
+      });
       const useDraft = !!draft && !sameFileMap(draft.files, savedRef.current);
       if (useDraft && draft) {
         replaceAll(draft.files, false, draft.open, draft.active);
-        const newer = !!(savedAt && draft.baseUpdatedAt && new Date(savedAt) > new Date(draft.baseUpdatedAt));
+        const newer = !!(
+          savedAt &&
+          draft.baseUpdatedAt &&
+          new Date(savedAt) > new Date(draft.baseUpdatedAt)
+        );
         setStatus({ kind: "draft", at: draft.updatedAt });
         setNotice({
           variant: newer ? "warning" : "info",
@@ -470,7 +726,11 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
 
   useEffect(() => {
     if (!autosave) autosaverRef.current?.cancel();
-    else if (statusRef.current.kind === "unsaved" || statusRef.current.kind === "draft") autosaverRef.current?.touch();
+    else if (
+      statusRef.current.kind === "unsaved" ||
+      statusRef.current.kind === "draft"
+    )
+      autosaverRef.current?.touch();
   }, [autosave]);
 
   useEffect(() => {
@@ -483,12 +743,22 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   }, [db, designId]);
 
   /** The source revision a run's files came from: the linked commit, and whether these files differ from it. */
-  const gitRunInfo = useCallback(async (files: Record<string, string>): Promise<Partial<NewRun>> => {
-    const l = gitLinkRef.current;
-    if (!l || l.status !== "active" || !l.baseCommit) return {};
-    const s = await localChanges(files, l.baseBlobs, l.mapping).catch(() => null);
-    return { git_repo: l.repo, git_branch: l.branch, git_commit: l.baseCommit, git_dirty: s ? s.changes.length > 0 : null };
-  }, []);
+  const gitRunInfo = useCallback(
+    async (files: Record<string, string>): Promise<Partial<NewRun>> => {
+      const l = gitLinkRef.current;
+      if (!l || l.status !== "active" || !l.baseCommit) return {};
+      const s = await localChanges(files, l.baseBlobs, l.mapping).catch(
+        () => null,
+      );
+      return {
+        git_repo: l.repo,
+        git_branch: l.branch,
+        git_commit: l.baseCommit,
+        git_dirty: s ? s.changes.length > 0 : null,
+      };
+    },
+    [],
+  );
 
   const refreshRuns = useCallback(async () => {
     const { data, error } = await listRuns(db, designId);
@@ -501,13 +771,20 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   }, [db, designId]);
   useEffect(() => void refreshCoverage(), [refreshCoverage]);
 
-  const showWave = useCallback((src: WaveSource | null, key: string | null, error: string | null = null) => {
-    setWaveSrc((prev) => {
-      if (prev && prev !== src) prev.close();
-      return src;
-    });
-    setWaveState({ key, busy: false, error });
-  }, []);
+  const showWave = useCallback(
+    (
+      src: WaveSource | null,
+      key: string | null,
+      error: string | null = null,
+    ) => {
+      setWaveSrc((prev) => {
+        if (prev && prev !== src) prev.close();
+        return src;
+      });
+      setWaveState({ key, busy: false, error });
+    },
+    [],
+  );
   /** Opens a past run's stored waveform in the Waveforms tab. */
   const openRunWave = useCallback(
     async (run: RunListRow) => {
@@ -515,22 +792,45 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       const key = `run:${run.id}`;
       if (waveSrc?.key === key) return;
       if (!run.wave_path) {
-        setWaveState({ key, busy: false, error: "This run's waveform wasn't stored." });
+        setWaveState({
+          key,
+          busy: false,
+          error: "This run's waveform wasn't stored.",
+        });
         return;
       }
       setWaveState({ key, busy: true, error: null });
       const gz = await readRunWave(db, run.wave_path);
       if (!gz) {
-        setWaveState({ key, busy: false, error: "The stored waveform couldn't be downloaded. Check your connection and try again." });
+        setWaveState({
+          key,
+          busy: false,
+          error:
+            "The stored waveform couldn't be downloaded. Check your connection and try again.",
+        });
         return;
       }
       try {
         const ended = (run.summary as Record<string, unknown> | null) ?? {};
-        const endSeconds = Number(ended.simTime) * Number(ended.precisionSeconds);
-        const o = await openWave(key, new Date(run.created_at).toLocaleString(), gz, { gz: true, cutShort: run.status !== "completed", endSeconds: endSeconds > 0 ? endSeconds : undefined });
+        const endSeconds =
+          Number(ended.simTime) * Number(ended.precisionSeconds);
+        const o = await openWave(
+          key,
+          new Date(run.created_at).toLocaleString(),
+          gz,
+          {
+            gz: true,
+            cutShort: run.status !== "completed",
+            endSeconds: endSeconds > 0 ? endSeconds : undefined,
+          },
+        );
         showWave(o.source, key);
       } catch (e) {
-        setWaveState({ key, busy: false, error: e instanceof Error ? e.message : String(e) });
+        setWaveState({
+          key,
+          busy: false,
+          error: e instanceof Error ? e.message : String(e),
+        });
       }
     },
     [db, waveSrc, showWave],
@@ -557,14 +857,21 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     async (runId: string): Promise<CoverageResult[]> => {
       if (coverage?.runId === runId) return coverage.results;
       const { data } = await listRunCoverage(db, runId);
-      return coverageFromRows((data as RunCoverageRow[] | null)?.map((r) => ({ ...r, items: r.items ?? [] })) ?? []);
+      return coverageFromRows(
+        (data as RunCoverageRow[] | null)?.map((r) => ({
+          ...r,
+          items: r.items ?? [],
+        })) ?? [],
+      );
     },
     [db, coverage],
   );
 
   // ------------------------------------------------------------------------------------------- save
 
-  const persistRef = useRef<(mode: "manual" | "auto") => Promise<SaveOutcome | "skipped">>(async () => "skipped");
+  const persistRef = useRef<
+    (mode: "manual" | "auto") => Promise<SaveOutcome | "skipped">
+  >(async () => "skipped");
   const persist = useCallback(
     async (mode: "manual" | "auto"): Promise<SaveOutcome | "skipped"> => {
       if (!viewRef.current) return "skipped";
@@ -573,10 +880,21 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         if (mode === "manual") manualQueuedRef.current = true;
         return "skipped";
       }
-      if (mode === "auto" && (sameFileMap(files, savedRef.current) || statusRef.current.kind === "conflict")) return "skipped";
-      const big = Object.entries(files).find(([, t]) => t.length > MAX_FILE_CHARS);
+      if (
+        mode === "auto" &&
+        (sameFileMap(files, savedRef.current) ||
+          statusRef.current.kind === "conflict")
+      )
+        return "skipped";
+      const big = Object.entries(files).find(
+        ([, t]) => t.length > MAX_FILE_CHARS,
+      );
       const total = Object.values(files).reduce((n, t) => n + t.length, 0);
-      if (big || total > MAX_PROJECT_CHARS || Object.keys(files).length > MAX_PROJECT_FILES) {
+      if (
+        big ||
+        total > MAX_PROJECT_CHARS ||
+        Object.keys(files).length > MAX_PROJECT_FILES
+      ) {
         if (mode === "manual")
           setNotice({
             variant: "danger",
@@ -591,8 +909,11 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       savingRef.current = true;
       await saverRef.current?.flush();
       setStatus({ kind: "saving", auto: mode === "auto" });
-      const res = await onSaveRef.current(files, mode).catch((): EditorSaveOutcome => "error");
-      const outcome: SaveOutcome = res === true ? "saved" : res === false ? "error" : res;
+      const res = await onSaveRef
+        .current(files, mode)
+        .catch((): EditorSaveOutcome => "error");
+      const outcome: SaveOutcome =
+        res === true ? "saved" : res === false ? "error" : res;
       savingRef.current = false;
       if (outcome === "saved") {
         savedRef.current = files;
@@ -605,7 +926,15 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       } else if (outcome === "conflict") {
         autosaverRef.current?.cancel();
         setStatus({ kind: "conflict" });
-        saverRef.current?.schedule({ version: 1, key: storageKey, files: currentFiles(), open: tabsRef.current, active: activeRef.current, updatedAt: Date.now(), baseUpdatedAt: savedAt });
+        saverRef.current?.schedule({
+          version: 1,
+          key: storageKey,
+          files: currentFiles(),
+          open: tabsRef.current,
+          active: activeRef.current,
+          updatedAt: Date.now(),
+          baseUpdatedAt: savedAt,
+        });
       } else {
         setStatus({ kind: "unsaved" });
         afterEditRef.current();
@@ -666,33 +995,74 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     return currentFiles();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paths, config, dirtySet, status.kind, active]);
-  const pv: ProjectView = { files: snapshot, config, rowTop: props.rowTop, language: props.language };
+  const pv: ProjectView = {
+    files: snapshot,
+    config,
+    rowTop: props.rowTop,
+    language: props.language,
+  };
   const modules = useMemo(() => allDeclarations(snapshot), [snapshot]);
   const tbs = useMemo(() => testbenchFiles(snapshot), [snapshot]);
   const resolvedTb = selectedTestbench(pv);
-  const built = useMemo(() => buildProjectRequest(pv, "compile"), [snapshot, config]); // eslint-disable-line react-hooks/exhaustive-deps
-  const resolved = { top: designTop(pv), testbench: resolvedTb, testbenchTop: testbenchTop(pv), generation: generationFor(pv, built.compiled) };
-  const folders = useMemo(() => allFolders(paths, config.folders), [paths, config.folders]);
+  const built = useMemo(
+    () => buildProjectRequest(pv, "compile"),
+    [snapshot, config],
+  ); // eslint-disable-line react-hooks/exhaustive-deps
+  const resolved = {
+    top: designTop(pv),
+    testbench: resolvedTb,
+    testbenchTop: testbenchTop(pv),
+    generation: generationFor(pv, built.compiled),
+  };
+  const folders = useMemo(
+    () => allFolders(paths, config.folders),
+    [paths, config.folders],
+  );
 
   // ------------------------------------------------------------------------------------------- results
 
-  const applyMarks = useCallback((diags: ProjectDiagnostic[], issues: SupportIssue[]) => {
-    const m: Record<string, LineMark[]> = {};
-    for (const d of diags) if (d.path && d.line) (m[d.path] ??= []).push({ line: d.line, severity: d.severity === "warning" ? "warning" : "error" });
-    for (const s of issues) (m[s.file] ??= []).push({ line: s.line, severity: s.level === "block" ? "error" : "warning" });
-    marksRef.current = m;
-    for (const [p, st] of statesRef.current) {
-      if (p === activeRef.current) continue;
-      statesRef.current.set(p, st.update({ effects: setLineMarks.of(m[p] ?? []) }).state);
-    }
-    viewRef.current?.dispatch({ effects: setLineMarks.of(activeRef.current ? (m[activeRef.current] ?? []) : []) });
-    problemIdx.current = -1;
-  }, []);
+  const applyMarks = useCallback(
+    (diags: ProjectDiagnostic[], issues: SupportIssue[]) => {
+      const m: Record<string, LineMark[]> = {};
+      for (const d of diags)
+        if (d.path && d.line)
+          (m[d.path] ??= []).push({
+            line: d.line,
+            severity: d.severity === "warning" ? "warning" : "error",
+          });
+      for (const s of issues)
+        (m[s.file] ??= []).push({
+          line: s.line,
+          severity: s.level === "block" ? "error" : "warning",
+        });
+      marksRef.current = m;
+      for (const [p, st] of statesRef.current) {
+        if (p === activeRef.current) continue;
+        statesRef.current.set(
+          p,
+          st.update({ effects: setLineMarks.of(m[p] ?? []) }).state,
+        );
+      }
+      viewRef.current?.dispatch({
+        effects: setLineMarks.of(
+          activeRef.current ? (m[activeRef.current] ?? []) : [],
+        ),
+      });
+      problemIdx.current = -1;
+    },
+    [],
+  );
 
   const problemFiles = useMemo(() => {
     const out: Record<string, "error" | "warning"> = {};
-    for (const d of problems) if (d.path) out[d.path] = d.severity === "warning" && out[d.path] !== "error" ? "warning" : "error";
-    for (const s of support) out[s.file] = s.level === "block" ? "error" : (out[s.file] ?? "warning");
+    for (const d of problems)
+      if (d.path)
+        out[d.path] =
+          d.severity === "warning" && out[d.path] !== "error"
+            ? "warning"
+            : "error";
+    for (const s of support)
+      out[s.file] = s.level === "block" ? "error" : (out[s.file] ?? "warning");
     return out;
   }, [problems, support]);
 
@@ -720,12 +1090,27 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     runTimeoutSec: c.runTimeoutSec,
   });
 
-  const record = async (run: NewRun, log: string, id?: string, waveGz?: Uint8Array | null) => {
+  const record = async (
+    run: NewRun,
+    log: string,
+    id?: string,
+    waveGz?: Uint8Array | null,
+  ) => {
     const res = await recordRun(db, userId, designId, run, log, id, waveGz);
-    if (!res.ok) setOutNotice(`This run couldn't be added to the run history (${res.message}). Its output is still shown here.`);
-    else if (!res.logSaved) setOutNotice("The run was added to the history, but its log couldn't be stored.");
+    if (!res.ok)
+      setOutNotice(
+        `This run couldn't be added to the run history (${res.message}). Its output is still shown here.`,
+      );
+    else if (!res.logSaved)
+      setOutNotice(
+        "The run was added to the history, but its log couldn't be stored.",
+      );
     else if (res.waveSaved === false)
-      setOutNotice(waveGz && waveGz.length > 8 * 1024 * 1024 ? "The waveform is too big to keep (over 8 MB compressed), so it can be viewed now but won't be in the run history." : "The run was added to the history, but its waveform couldn't be stored.");
+      setOutNotice(
+        waveGz && waveGz.length > 8 * 1024 * 1024
+          ? "The waveform is too big to keep (over 8 MB compressed), so it can be viewed now but won't be in the run history."
+          : "The run was added to the history, but its waveform couldn't be stored.",
+      );
     else setOutNotice(null);
     await Promise.all([refreshRuns(), refreshCoverage()]);
   };
@@ -735,7 +1120,12 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     const files = currentFiles();
     const gitP = gitRunInfo(files);
     const cfg = configRef.current;
-    const view: ProjectView = { files, config: cfg, rowTop: propsRef.current.rowTop, language: propsRef.current.language };
+    const view: ProjectView = {
+      files,
+      config: cfg,
+      rowTop: propsRef.current.rowTop,
+      language: propsRef.current.language,
+    };
     const b = buildProjectRequest(view, "compile");
     if (b.problem) {
       setLastStatus({ text: b.problem, tone: "warn" });
@@ -748,7 +1138,10 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     setOutNotice(null);
     const at = new Date();
     const svc = await getCompiler();
-    const r = await svc.compile(b.request, { onPhase: (ph) => setPhase(ph === "idle" ? null : (PHASE_TEXT[ph] ?? null)) });
+    const r = await svc.compile(b.request, {
+      onPhase: (ph) =>
+        setPhase(ph === "idle" ? null : (PHASE_TEXT[ph] ?? null)),
+    });
     runningRef.current = null;
     setPhase(null);
     const cls = classifyCompile(r);
@@ -756,14 +1149,43 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     applyMarks(diags, []);
     setProblems(diags);
     setSupport([]);
-    setCompileShown({ result: r, cls, diags, compiled: b.compiled, top: b.request.top, at });
+    setCompileShown({
+      result: r,
+      cls,
+      diags,
+      compiled: b.compiled,
+      top: b.request.top,
+      at,
+    });
     const { errors, warnings } = countBySeverity(diags);
     setLastStatus({
       text: `${COMPILE_CLASS_TEXT[cls]}${errors ? ` · ${errors} error${errors === 1 ? "" : "s"}` : ""}${warnings ? ` · ${warnings} warning${warnings === 1 ? "" : "s"}` : ""}`,
-      tone: cls === "success" ? (warnings ? "warn" : "ok") : cls === "cancelled" ? "info" : "bad",
+      tone:
+        cls === "success"
+          ? warnings
+            ? "warn"
+            : "ok"
+          : cls === "cancelled"
+            ? "info"
+            : "bad",
     });
-    setOutTab(cls === "success" && !warnings ? "compile" : diags.length ? "problems" : "compile");
-    const log = runLogText({ kind: "compile", project: propsRef.current.projectName, when: at, engine: PRODUCT.compiler, engineVersion: COMPILER_VERSION, request: b.request, compile: r, compileClass: cls });
+    setOutTab(
+      cls === "success" && !warnings
+        ? "compile"
+        : diags.length
+          ? "problems"
+          : "compile",
+    );
+    const log = runLogText({
+      kind: "compile",
+      project: propsRef.current.projectName,
+      when: at,
+      engine: PRODUCT.compiler,
+      engineVersion: COMPILER_VERSION,
+      request: b.request,
+      compile: r,
+      compileClass: cls,
+    });
     await record(
       {
         kind: "compile",
@@ -781,10 +1203,20 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
           stage: r.stage,
           message: r.message?.slice(0, 500) ?? null,
           compiled: b.compiled,
-          diagnostics: diags.slice(0, 20).map((d) => ({ severity: d.severity, path: d.path, line: d.line, message: d.message.slice(0, 300) })),
+          diagnostics: diags
+            .slice(0, 20)
+            .map((d) => ({
+              severity: d.severity,
+              path: d.path,
+              line: d.line,
+              message: d.message.slice(0, 300),
+            })),
         },
         config: runConfig(cfg, b.request),
-        files_sha256: await filesSha256([...b.request.files, ...(b.request.headers ?? [])]),
+        files_sha256: await filesSha256([
+          ...b.request.files,
+          ...(b.request.headers ?? []),
+        ]),
         ...(await gitP),
         design_revision: propsRef.current.getRevision(),
       },
@@ -793,224 +1225,424 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentFiles, applyMarks]);
 
-  const simulate = useCallback(async (opts: { config?: ProjectConfig; note?: string } = {}) => {
-    if (runningRef.current || !viewRef.current) return;
-    const files = currentFiles();
-    const gitP = gitRunInfo(files);
-    const cfg = opts.config ?? configRef.current;
-    const view: ProjectView = { files, config: cfg, rowTop: propsRef.current.rowTop, language: propsRef.current.language };
-    const b = buildProjectRequest(view, "simulate");
-    if (b.problem) {
-      setLastStatus({ text: b.problem, tone: "warn" });
-      setOutNotice(b.problem);
-      setOutTab("simulation");
-      return;
-    }
-    const at = new Date();
-    const runUuid = crypto.randomUUID();
-    const tb = selectedTestbench(view) ?? null;
-    const dTop = designTop(view) ?? null;
-    const sources = [...b.request.files, ...(b.request.headers ?? [])];
-    const issues = checkProject(sources.map((f) => ({ path: f.name, text: f.text })));
-    const blocked = issues.filter((i) => i.level === "block");
-    const warns = issues.filter((i) => i.level === "warn");
-    // Assertion counters go only into the copy sent to the engine, and only for SystemVerilog (assert is an SV keyword).
-    const ins = instrumentAssertions(b.request.files, { instrument: b.request.generation === "2012" && !blocked.length });
-    const sha = await filesSha256(sources);
-    const reportBase = { project: propsRef.current.projectName, designId, designTop: dTop, testbench: tb, testbenchTop: b.request.top ?? null, runId: runUuid, at, engine: PRODUCT.simulator, engineVersion: COMPILER_VERSION };
-    const baseLog = (r: SimulationResult | null, cls: CompileClass | null) =>
-      runLogText({ kind: "simulate", project: propsRef.current.projectName, when: at, engine: PRODUCT.simulator, engineVersion: COMPILER_VERSION, request: b.request, compile: r?.compile ?? null, compileClass: cls, sim: r, note: [tb ? `Testbench: ${tb}` : "", opts.note ?? ""].filter(Boolean).join("\n") || undefined }).trimEnd();
-    if (blocked.length) {
-      const assertions = assertionResults(ins.sites, "", { ranToEnd: false, refused: true, countsAvailable: false });
-      const report = buildRunReport({ ...reportBase, compileStatus: null, result: null, refusedStatus: "unsupported", assertions, errors: blocked.map((x) => `${x.file}:${x.line} ${x.construct}: ${x.message}`), logPath: null });
-      applyMarks([], issues);
-      setProblems([]);
-      setSupport(issues);
-      setWave(null);
-      setCoverage({ runId: runUuid, at, results: [], note: "This run was refused before it started (unsupported constructs), so nothing was measured." });
-      setSimShown({ result: null, runId: 0, blocked, warnings: warns, compiled: b.compiled, top: b.request.top, at, assertions, report, testbench: tb });
-      setLastStatus({ text: "Not run: unsupported constructs for the browser simulator", tone: "bad" });
-      setOutTab("simulation");
-      const log = [baseLog(null, null), "", "NOT RUN: the project uses constructs the browser simulator can't run correctly.", ...blocked.map((x) => `  ${x.file}:${x.line} ${x.construct}: ${x.message}`), "", assertionLog(assertions), ""].join("\n");
+  const simulate = useCallback(
+    async (opts: { config?: ProjectConfig; note?: string } = {}) => {
+      if (runningRef.current || !viewRef.current) return;
+      const files = currentFiles();
+      const gitP = gitRunInfo(files);
+      const cfg = opts.config ?? configRef.current;
+      const view: ProjectView = {
+        files,
+        config: cfg,
+        rowTop: propsRef.current.rowTop,
+        language: propsRef.current.language,
+      };
+      const b = buildProjectRequest(view, "simulate");
+      if (b.problem) {
+        setLastStatus({ text: b.problem, tone: "warn" });
+        setOutNotice(b.problem);
+        setOutTab("simulation");
+        return;
+      }
+      const at = new Date();
+      const runUuid = crypto.randomUUID();
+      const tb = selectedTestbench(view) ?? null;
+      const dTop = designTop(view) ?? null;
+      const sources = [...b.request.files, ...(b.request.headers ?? [])];
+      const issues = checkProject(
+        sources.map((f) => ({ path: f.name, text: f.text })),
+      );
+      const blocked = issues.filter((i) => i.level === "block");
+      const warns = issues.filter((i) => i.level === "warn");
+      // Assertion counters go only into the copy sent to the engine, and only for SystemVerilog (assert is an SV keyword).
+      const ins = instrumentAssertions(b.request.files, {
+        instrument: b.request.generation === "2012" && !blocked.length,
+      });
+      const sha = await filesSha256(sources);
+      const reportBase = {
+        project: propsRef.current.projectName,
+        designId,
+        designTop: dTop,
+        testbench: tb,
+        testbenchTop: b.request.top ?? null,
+        runId: runUuid,
+        at,
+        engine: PRODUCT.simulator,
+        engineVersion: COMPILER_VERSION,
+      };
+      const baseLog = (r: SimulationResult | null, cls: CompileClass | null) =>
+        runLogText({
+          kind: "simulate",
+          project: propsRef.current.projectName,
+          when: at,
+          engine: PRODUCT.simulator,
+          engineVersion: COMPILER_VERSION,
+          request: b.request,
+          compile: r?.compile ?? null,
+          compileClass: cls,
+          sim: r,
+          note:
+            [tb ? `Testbench: ${tb}` : "", opts.note ?? ""]
+              .filter(Boolean)
+              .join("\n") || undefined,
+        }).trimEnd();
+      if (blocked.length) {
+        const assertions = assertionResults(ins.sites, "", {
+          ranToEnd: false,
+          refused: true,
+          countsAvailable: false,
+        });
+        const report = buildRunReport({
+          ...reportBase,
+          compileStatus: null,
+          result: null,
+          refusedStatus: "unsupported",
+          assertions,
+          errors: blocked.map(
+            (x) => `${x.file}:${x.line} ${x.construct}: ${x.message}`,
+          ),
+          logPath: null,
+        });
+        applyMarks([], issues);
+        setProblems([]);
+        setSupport(issues);
+        setWave(null);
+        setCoverage({
+          runId: runUuid,
+          at,
+          results: [],
+          note: "This run was refused before it started (unsupported constructs), so nothing was measured.",
+        });
+        setSimShown({
+          result: null,
+          runId: 0,
+          blocked,
+          warnings: warns,
+          compiled: b.compiled,
+          top: b.request.top,
+          at,
+          assertions,
+          report,
+          testbench: tb,
+        });
+        setLastStatus({
+          text: "Not run: unsupported constructs for the browser simulator",
+          tone: "bad",
+        });
+        setOutTab("simulation");
+        const log = [
+          baseLog(null, null),
+          "",
+          "NOT RUN: the project uses constructs the browser simulator can't run correctly.",
+          ...blocked.map(
+            (x) => `  ${x.file}:${x.line} ${x.construct}: ${x.message}`,
+          ),
+          "",
+          assertionLog(assertions),
+          "",
+        ].join("\n");
+        await record(
+          {
+            kind: "simulate",
+            engine: PRODUCT.simulator,
+            engine_version: COMPILER_VERSION,
+            status: "unsupported",
+            verdict: null,
+            top_module: b.request.top ?? null,
+            exit_code: null,
+            duration_ms: 0,
+            errors: blocked.length,
+            warnings: warns.length,
+            summary: {
+              projectSha: await projectSha(files),
+              blocked: blocked
+                .slice(0, 20)
+                .map((x) => ({
+                  file: x.file,
+                  line: x.line,
+                  construct: x.construct,
+                })),
+              compiled: b.compiled,
+              report,
+            },
+            config: runConfig(cfg, b.request),
+            files_sha256: sha,
+            ...(await gitP),
+            design_revision: propsRef.current.getRevision(),
+            testbench: tb,
+            assertions: assertions.slice(0, 500),
+          },
+          log,
+          runUuid,
+        );
+        return;
+      }
+      runningRef.current = "simulate";
+      setPhase(PHASE_TEXT.loading);
+      setOutNotice(null);
+      const svc = await getSimulator();
+      const runWith = (sent: { name: string; text: string }[]) =>
+        svc.run(
+          { ...b.request, files: sent, waveToPage: false },
+          (ph) => setPhase(ph === "idle" ? null : (PHASE_TEXT[ph] ?? null)),
+          { runTimeoutMs: cfg.runTimeoutSec * 1000 },
+        );
+      let out = await runWith(ins.files);
+      let sites = ins.sites;
+      // A compile failure with counters added: run the learner's own code instead, so its messages are exactly theirs.
+      if (
+        out.result.outcome === "compile-failed" &&
+        sites.some((x) => x.instrumented)
+      ) {
+        out = await runWith(b.request.files);
+        sites = sites.map((x) =>
+          x.instrumented
+            ? {
+                ...x,
+                instrumented: false,
+                reason:
+                  "Chip Lab couldn't add its counters to this code, so passes weren't counted.",
+              }
+            : x,
+        );
+      }
+      const { runId } = out;
+      const assertions = assertionResults(sites, out.result.stdout, {
+        ranToEnd: out.result.outcome === "completed",
+        refused: false,
+        countsAvailable: !out.result.stdoutCut,
+      });
+      const r = withAssertions(out.result, assertions);
+      const diags = projectDiagnostics(r.compile, files);
+      applyMarks(diags, warns);
+      setProblems(diags);
+      setSupport(warns);
+      setWave(svc.wave);
+      const cls = r.compile ? classifyCompile(r.compile) : null;
+      const { errors, warnings } = countBySeverity(diags);
+      const errorTexts = [
+        ...diags
+          .filter((d) => d.severity === "error" || d.severity === "sorry")
+          .map((d) =>
+            `${d.path ?? d.file ?? ""}${d.line ? `:${d.line}` : ""} ${d.message}`.trim(),
+          ),
+        ...r.notes
+          .filter((n) => n.level === "error")
+          .map((n) => `${n.title}: ${n.text}`),
+        ...(r.message && r.outcome !== "completed" ? [r.message] : []),
+      ];
+      const report = buildRunReport({
+        ...reportBase,
+        compileStatus: cls,
+        result: r,
+        assertions,
+        errors: errorTexts,
+        logPath: null,
+      });
+      // The waveform: fetched from the simulator and opened in the waveform worker, which also gzips it for storage and
+      // measures toggle coverage. A run stopped by Stop or the real-time limit has no waveform (its worker was ended).
+      let opened: OpenedWave | null = null;
+      let waveError: string | null = null;
+      const waveKey = `run:${runUuid}`;
+      if (r.vcdBytes > 0) {
+        setPhase("Reading the waveform…");
+        const v = await svc.downloadVcd();
+        if (v) {
+          try {
+            const endSeconds =
+              r.simTime && r.precisionSeconds
+                ? Number(r.simTime) * r.precisionSeconds
+                : undefined;
+            opened = await openWave(waveKey, "This run", v.bytes, {
+              compress: true,
+              coverage: true,
+              cutShort: r.outcome !== "completed",
+              endSeconds,
+            });
+          } catch (e) {
+            waveError = e instanceof Error ? e.message : String(e);
+          }
+        } else waveError = "The waveform couldn't be read from the simulator.";
+      }
+      runningRef.current = null;
+      setPhase(null);
+      showWave(opened?.source ?? null, opened ? waveKey : null, waveError);
+      const coverageResults = [
+        opened?.toggles ?? null,
+        assertionCoverage(assertions),
+      ].filter((c): c is CoverageResult => !!c);
+      setCoverage({
+        runId: runUuid,
+        at,
+        results: coverageResults,
+        note:
+          r.outcome === "compile-failed"
+            ? "The code didn't compile, so nothing was measured."
+            : !opened && r.outcome !== "completed" && r.outcome !== "limit"
+              ? "The run didn't finish, so there's no waveform to measure toggle coverage from."
+              : null,
+      });
+      setSimShown({
+        result: r,
+        runId,
+        blocked: [],
+        warnings: warns,
+        compiled: b.compiled,
+        top: b.request.top,
+        at,
+        assertions,
+        report,
+        testbench: tb,
+      });
+      const ran = r.outcome === "completed" || r.outcome === "limit";
+      setLastStatus({
+        text: simulationStatusText(r),
+        tone: ran
+          ? r.verdict.verdict === "PASS"
+            ? "ok"
+            : r.verdict.verdict === "FAIL"
+              ? "bad"
+              : "warn"
+          : r.outcome === "cancelled"
+            ? "info"
+            : "bad",
+      });
+      setOutTab(r.outcome === "compile-failed" ? "problems" : "simulation");
+      propsRef.current.onSimulationResult?.(r, files);
+      const log = [baseLog(r, cls), "", assertionLog(assertions), ""].join(
+        "\n",
+      );
       await record(
         {
           kind: "simulate",
           engine: PRODUCT.simulator,
           engine_version: COMPILER_VERSION,
-          status: "unsupported",
-          verdict: null,
+          status: r.outcome,
+          verdict: r.verdict.verdict,
           top_module: b.request.top ?? null,
-          exit_code: null,
-          duration_ms: 0,
-          errors: blocked.length,
-          warnings: warns.length,
+          exit_code: r.exitCode,
+          duration_ms: Math.round(r.durationMs),
+          errors,
+          warnings,
           summary: {
             projectSha: await projectSha(files),
-            blocked: blocked.slice(0, 20).map((x) => ({ file: x.file, line: x.line, construct: x.construct })),
+            compileClass: cls,
+            endReason: r.endReason,
+            limit: r.limit,
+            simTime: r.simTime,
+            precisionSeconds: r.precisionSeconds,
+            verdict: {
+              verdict: r.verdict.verdict,
+              reason: r.verdict.reason.slice(0, 300),
+              passed: r.verdict.passed,
+              failed: r.verdict.failed,
+            },
+            message: r.message?.slice(0, 500) ?? null,
             compiled: b.compiled,
             report,
           },
           config: runConfig(cfg, b.request),
           files_sha256: sha,
           ...(await gitP),
-        design_revision: propsRef.current.getRevision(),
+          design_revision: propsRef.current.getRevision(),
           testbench: tb,
           assertions: assertions.slice(0, 500),
+          coverage: coverageResults,
+          wave_bytes: opened?.rawBytes ?? null,
         },
         log,
         runUuid,
+        opened?.gz ?? null,
       );
-      return;
-    }
-    runningRef.current = "simulate";
-    setPhase(PHASE_TEXT.loading);
-    setOutNotice(null);
-    const svc = await getSimulator();
-    const runWith = (sent: { name: string; text: string }[]) =>
-      svc.run({ ...b.request, files: sent, waveToPage: false }, (ph) => setPhase(ph === "idle" ? null : (PHASE_TEXT[ph] ?? null)), { runTimeoutMs: cfg.runTimeoutSec * 1000 });
-    let out = await runWith(ins.files);
-    let sites = ins.sites;
-    // A compile failure with counters added: run the learner's own code instead, so its messages are exactly theirs.
-    if (out.result.outcome === "compile-failed" && sites.some((x) => x.instrumented)) {
-      out = await runWith(b.request.files);
-      sites = sites.map((x) => (x.instrumented ? { ...x, instrumented: false, reason: "Chip Lab couldn't add its counters to this code, so passes weren't counted." } : x));
-    }
-    const { runId } = out;
-    const assertions = assertionResults(sites, out.result.stdout, { ranToEnd: out.result.outcome === "completed", refused: false, countsAvailable: !out.result.stdoutCut });
-    const r = withAssertions(out.result, assertions);
-    const diags = projectDiagnostics(r.compile, files);
-    applyMarks(diags, warns);
-    setProblems(diags);
-    setSupport(warns);
-    setWave(svc.wave);
-    const cls = r.compile ? classifyCompile(r.compile) : null;
-    const { errors, warnings } = countBySeverity(diags);
-    const errorTexts = [
-      ...diags.filter((d) => d.severity === "error" || d.severity === "sorry").map((d) => `${d.path ?? d.file ?? ""}${d.line ? `:${d.line}` : ""} ${d.message}`.trim()),
-      ...r.notes.filter((n) => n.level === "error").map((n) => `${n.title}: ${n.text}`),
-      ...(r.message && r.outcome !== "completed" ? [r.message] : []),
-    ];
-    const report = buildRunReport({ ...reportBase, compileStatus: cls, result: r, assertions, errors: errorTexts, logPath: null });
-    // The waveform: fetched from the simulator and opened in the waveform worker, which also gzips it for storage and
-    // measures toggle coverage. A run stopped by Stop or the real-time limit has no waveform (its worker was ended).
-    let opened: OpenedWave | null = null;
-    let waveError: string | null = null;
-    const waveKey = `run:${runUuid}`;
-    if (r.vcdBytes > 0) {
-      setPhase("Reading the waveform…");
-      const v = await svc.downloadVcd();
-      if (v) {
-        try {
-          const endSeconds = r.simTime && r.precisionSeconds ? Number(r.simTime) * r.precisionSeconds : undefined;
-          opened = await openWave(waveKey, "This run", v.bytes, { compress: true, coverage: true, cutShort: r.outcome !== "completed", endSeconds });
-        } catch (e) {
-          waveError = e instanceof Error ? e.message : String(e);
-        }
-      } else waveError = "The waveform couldn't be read from the simulator.";
-    }
-    runningRef.current = null;
-    setPhase(null);
-    showWave(opened?.source ?? null, opened ? waveKey : null, waveError);
-    const coverageResults = [opened?.toggles ?? null, assertionCoverage(assertions)].filter((c): c is CoverageResult => !!c);
-    setCoverage({
-      runId: runUuid,
-      at,
-      results: coverageResults,
-      note: r.outcome === "compile-failed" ? "The code didn't compile, so nothing was measured." : !opened && r.outcome !== "completed" && r.outcome !== "limit" ? "The run didn't finish, so there's no waveform to measure toggle coverage from." : null,
-    });
-    setSimShown({ result: r, runId, blocked: [], warnings: warns, compiled: b.compiled, top: b.request.top, at, assertions, report, testbench: tb });
-    const ran = r.outcome === "completed" || r.outcome === "limit";
-    setLastStatus({ text: simulationStatusText(r), tone: ran ? (r.verdict.verdict === "PASS" ? "ok" : r.verdict.verdict === "FAIL" ? "bad" : "warn") : r.outcome === "cancelled" ? "info" : "bad" });
-    setOutTab(r.outcome === "compile-failed" ? "problems" : "simulation");
-    propsRef.current.onSimulationResult?.(r, files);
-    const log = [baseLog(r, cls), "", assertionLog(assertions), ""].join("\n");
-    await record(
-      {
-        kind: "simulate",
-        engine: PRODUCT.simulator,
-        engine_version: COMPILER_VERSION,
-        status: r.outcome,
-        verdict: r.verdict.verdict,
-        top_module: b.request.top ?? null,
-        exit_code: r.exitCode,
-        duration_ms: Math.round(r.durationMs),
-        errors,
-        warnings,
-        summary: {
-          projectSha: await projectSha(files),
-          compileClass: cls,
-          endReason: r.endReason,
-          limit: r.limit,
-          simTime: r.simTime,
-          precisionSeconds: r.precisionSeconds,
-          verdict: { verdict: r.verdict.verdict, reason: r.verdict.reason.slice(0, 300), passed: r.verdict.passed, failed: r.verdict.failed },
-          message: r.message?.slice(0, 500) ?? null,
-          compiled: b.compiled,
-          report,
-        },
-        config: runConfig(cfg, b.request),
-        files_sha256: sha,
-        ...(await gitP),
-        design_revision: propsRef.current.getRevision(),
-        testbench: tb,
-        assertions: assertions.slice(0, 500),
-        coverage: coverageResults,
-        wave_bytes: opened?.rawBytes ?? null,
-      },
-      log,
-      runUuid,
-      opened?.gz ?? null,
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentFiles, applyMarks]);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    },
+    [currentFiles, applyMarks],
+  );
 
   /** Runs again with the settings a past run used, on the code as it is now. */
   const rerun = (run: RunListRow) => {
     const c = (run.config ?? {}) as Record<string, unknown>;
-    const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-    const map = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string>) : {});
+    const strs = (v: unknown) =>
+      Array.isArray(v)
+        ? v.filter((x): x is string => typeof x === "string")
+        : [];
+    const map = (v: unknown) =>
+      v && typeof v === "object" && !Array.isArray(v)
+        ? (v as Record<string, string>)
+        : {};
     const secs = typeof c.maxSimSeconds === "number" ? c.maxSimSeconds : null;
     const cur = configRef.current;
     if (run.kind === "compile") return void compile();
-    const tb = run.testbench ?? (typeof c.testbench === "string" ? c.testbench : "");
+    const tb =
+      run.testbench ?? (typeof c.testbench === "string" ? c.testbench : "");
     if (tb && !(tb in textsRef.current)) {
-      setOutNotice(`${tb} isn't in the project any more, so that run can't be repeated.`);
+      setOutNotice(
+        `${tb} isn't in the project any more, so that run can't be repeated.`,
+      );
       return;
     }
     const cfg: ProjectConfig = {
       ...cur,
       testbench: tb || cur.testbench,
       testbenchTop: typeof c.testbenchTop === "string" ? c.testbenchTop : "",
-      generation: c.generation === "2005" || c.generation === "2012" || c.generation === "auto" ? c.generation : cur.generation,
+      generation:
+        c.generation === "2005" ||
+        c.generation === "2012" ||
+        c.generation === "auto"
+          ? c.generation
+          : cur.generation,
       includeDirs: strs(c.includeDirs),
       defines: map(c.defines),
       parameters: map(c.parameters),
       simParameters: map(c.simParameters),
       plusargs: strs(c.plusargs),
-      simTimeLimit: secs ? { value: +(secs * 1e6).toPrecision(6), unit: "us" } : null,
-      runTimeoutSec: typeof c.runTimeoutSec === "number" ? c.runTimeoutSec : cur.runTimeoutSec,
+      simTimeLimit: secs
+        ? { value: +(secs * 1e6).toPrecision(6), unit: "us" }
+        : null,
+      runTimeoutSec:
+        typeof c.runTimeoutSec === "number"
+          ? c.runTimeoutSec
+          : cur.runTimeoutSec,
     };
-    void simulate({ config: cfg, note: `Rerun of the run from ${new Date(run.created_at).toISOString()} with its settings.` });
+    void simulate({
+      config: cfg,
+      note: `Rerun of the run from ${new Date(run.created_at).toISOString()} with its settings.`,
+    });
   };
 
   /** Selects a testbench and runs it. */
   const runTestbench = (tb: string) => {
-    const next = { ...configRef.current, testbench: tb, testbenchTop: configRef.current.testbench === tb ? configRef.current.testbenchTop : "" };
+    const next = {
+      ...configRef.current,
+      testbench: tb,
+      testbenchTop:
+        configRef.current.testbench === tb
+          ? configRef.current.testbenchTop
+          : "",
+    };
     if (next.testbench !== configRef.current.testbench) setConfig(next);
     configRef.current = next;
     void simulate({ config: next });
   };
 
   const stop = useCallback(() => {
-    if (runningRef.current === "compile") void getCompiler().then((s) => s.cancel());
-    if (runningRef.current === "simulate") void getSimulator().then((s) => s.cancel());
+    if (runningRef.current === "compile")
+      void getCompiler().then((s) => s.cancel());
+    if (runningRef.current === "simulate")
+      void getSimulator().then((s) => s.cancel());
   }, []);
 
   const nextProblem = useCallback(
     (dir: 1 | -1) => {
-      const list = [...support.map((s) => ({ path: s.file, line: s.line })), ...problems.filter((d) => d.path && d.line).map((d) => ({ path: d.path!, line: d.line! }))];
+      const list = [
+        ...support.map((s) => ({ path: s.file, line: s.line })),
+        ...problems
+          .filter((d) => d.path && d.line)
+          .map((d) => ({ path: d.path!, line: d.line! })),
+      ];
       if (!list.length) return;
-      problemIdx.current = (problemIdx.current + dir + list.length) % list.length;
+      problemIdx.current =
+        (problemIdx.current + dir + list.length) % list.length;
       const t = list[problemIdx.current];
       jump(t.path, t.line);
     },
@@ -1022,8 +1654,16 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     const a = activeRef.current;
     if (!view || !a || !isHdl(a)) return;
     const plan = planFormat(view.state);
-    if (plan === "tidy") setNotice({ variant: "success", text: "Already tidy: Format would change nothing." });
-    else if (plan === "unsafe") setNotice({ variant: "warning", text: "Format was skipped because it would have changed more than spacing." });
+    if (plan === "tidy")
+      setNotice({
+        variant: "success",
+        text: "Already tidy: Format would change nothing.",
+      });
+    else if (plan === "unsafe")
+      setNotice({
+        variant: "warning",
+        text: "Format was skipped because it would have changed more than spacing.",
+      });
     else setFormatPlan(plan);
   }, []);
 
@@ -1032,16 +1672,38 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     if (!view) return;
     const fresh = planFormat(view.state);
     setFormatPlan(null);
-    if (typeof fresh === "object") view.dispatch({ changes: fresh.changes, userEvent: "input.format", scrollIntoView: true });
+    if (typeof fresh === "object")
+      view.dispatch({
+        changes: fresh.changes,
+        userEvent: "input.format",
+        scrollIntoView: true,
+      });
   };
 
-  actionsRef.current = { save: () => void persist("manual"), compile: () => void compile(), simulate: () => void simulate(), next: nextProblem, format };
+  actionsRef.current = {
+    save: () => void persist("manual"),
+    compile: () => void compile(),
+    simulate: () => void simulate(),
+    next: nextProblem,
+    format,
+  };
 
   const onRootKey = (e: React.KeyboardEvent) => {
     if (e.defaultPrevented) return;
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
-    const act = mod && k === "s" ? "save" : mod && k === "b" ? "compile" : mod && e.key === "Enter" ? "simulate" : e.key === "F8" ? (e.shiftKey ? "prev" : "next") : null;
+    const act =
+      mod && k === "s"
+        ? "save"
+        : mod && k === "b"
+          ? "compile"
+          : mod && e.key === "Enter"
+            ? "simulate"
+            : e.key === "F8"
+              ? e.shiftKey
+                ? "prev"
+                : "next"
+              : null;
     if (!act) return;
     e.preventDefault();
     if (act === "prev") nextProblem(-1);
@@ -1054,8 +1716,15 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       setOutTab("history");
       setOpenRun({ run, text: "loading", assertions: null });
       const text = run.log_path ? await readRunLog(db, run.log_path) : null;
-      const { data } = run.kind === "simulate" ? await listRunAssertions(db, run.id) : { data: [] };
-      setOpenRun((cur) => (cur?.run.id === run.id ? { run, text, assertions: (data as AssertionResult[] | null) ?? [] } : cur));
+      const { data } =
+        run.kind === "simulate"
+          ? await listRunAssertions(db, run.id)
+          : { data: [] };
+      setOpenRun((cur) =>
+        cur?.run.id === run.id
+          ? { run, text, assertions: (data as AssertionResult[] | null) ?? [] }
+          : cur,
+      );
       // Which runs used the code as it is now ("older code" in the list).
       setCurrentSha(await projectSha(currentFiles()));
     },
@@ -1091,15 +1760,32 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       let name = nameInput.trim();
       if (name && !/\.[A-Za-z0-9]+$/.test(name)) name = `${name}.${extInput}`;
       const path = folderInput ? `${folderInput}/${name}` : name;
-      if (existing.length >= MAX_PROJECT_FILES) return setDialogError(`A project can have ${MAX_PROJECT_FILES} files at most.`);
+      if (existing.length >= MAX_PROJECT_FILES)
+        return setDialogError(
+          `A project can have ${MAX_PROJECT_FILES} files at most.`,
+        );
       const problem = pathProblem(path, existing, folders, "file");
       if (problem) return setDialogError(problem);
       if (tbTemplateRef.current && isHdl(path)) {
-        const view: ProjectView = { files, config: configRef.current, rowTop: propsRef.current.rowTop, language: propsRef.current.language };
+        const view: ProjectView = {
+          files,
+          config: configRef.current,
+          rowTop: propsRef.current.rowTop,
+          language: propsRef.current.language,
+        };
         const top = designTop(view);
-        const topFile = allDeclarations(files).find((m) => m.name === top)?.file;
-        const tbName = (path.split("/").pop() ?? "tb").replace(/\.[^.]*$/, "").replace(/[^A-Za-z0-9_]/g, "_");
-        textsRef.current[path] = testbenchText(/^[A-Za-z_]/.test(tbName) ? tbName : `tb_${tbName}`, top, topFile ? files[topFile] : undefined, /\.svh?$/.test(path));
+        const topFile = allDeclarations(files).find(
+          (m) => m.name === top,
+        )?.file;
+        const tbName = (path.split("/").pop() ?? "tb")
+          .replace(/\.[^.]*$/, "")
+          .replace(/[^A-Za-z0-9_]/g, "_");
+        textsRef.current[path] = testbenchText(
+          /^[A-Za-z_]/.test(tbName) ? tbName : `tb_${tbName}`,
+          top,
+          topFile ? files[topFile] : undefined,
+          /\.svh?$/.test(path),
+        );
       } else textsRef.current[path] = newFileText(path);
       tbTemplateRef.current = false;
       setPaths(Object.keys(textsRef.current).sort());
@@ -1107,19 +1793,39 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       openFile(path);
       afterEditRef.current();
     } else if (dialog.kind === "new-folder") {
-      const path = folderInput ? `${folderInput}/${nameInput.trim()}` : nameInput.trim();
+      const path = folderInput
+        ? `${folderInput}/${nameInput.trim()}`
+        : nameInput.trim();
       const problem = pathProblem(path, existing, folders, "folder");
       if (problem) return setDialogError(problem);
-      setConfig({ ...configRef.current, folders: [...configRef.current.folders, path] });
+      setConfig({
+        ...configRef.current,
+        folders: [...configRef.current.folders, path],
+      });
       setDialog(null);
     } else if (dialog.kind === "rename") {
       const to = nameInput.trim();
       const from = dialog.path;
       // Sync the active file's text before moving things around.
-      if (activeRef.current && viewRef.current) textsRef.current[activeRef.current] = viewRef.current.state.doc.toString();
-      const r = renamePath(textsRef.current, configRef.current.folders, from, to, dialog.type);
+      if (activeRef.current && viewRef.current)
+        textsRef.current[activeRef.current] =
+          viewRef.current.state.doc.toString();
+      const r = renamePath(
+        textsRef.current,
+        configRef.current.folders,
+        from,
+        to,
+        dialog.type,
+      );
       if (typeof r === "string") return setDialogError(r);
-      const moved = (p: string) => (dialog.type === "file" ? (p === from ? to : null) : p.startsWith(`${from}/`) ? `${to}${p.slice(from.length)}` : null);
+      const moved = (p: string) =>
+        dialog.type === "file"
+          ? p === from
+            ? to
+            : null
+          : p.startsWith(`${from}/`)
+            ? `${to}${p.slice(from.length)}`
+            : null;
       const states = new Map<string, EditorState>();
       for (const [p, st] of statesRef.current) {
         const np = moved(p);
@@ -1130,7 +1836,16 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       statesRef.current = states;
       textsRef.current = r.files;
       const cfg = configRef.current;
-      const nextCfg: ProjectConfig = { ...cfg, folders: r.folders, testbench: moved(cfg.testbench) ?? cfg.testbench, includeDirs: cfg.includeDirs.map((d) => (d === from || d.startsWith(`${from}/`) ? `${to}${d.slice(from.length)}` : d)) };
+      const nextCfg: ProjectConfig = {
+        ...cfg,
+        folders: r.folders,
+        testbench: moved(cfg.testbench) ?? cfg.testbench,
+        includeDirs: cfg.includeDirs.map((d) =>
+          d === from || d.startsWith(`${from}/`)
+            ? `${to}${d.slice(from.length)}`
+            : d,
+        ),
+      };
       if (JSON.stringify(nextCfg) !== JSON.stringify(cfg)) {
         textsRef.current[PROJECT_FILE] = serializeConfig(nextCfg);
         setConfigState(nextCfg);
@@ -1141,7 +1856,10 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       const na = a ? (moved(a) ?? a) : null;
       activeRef.current = na;
       setActive(na);
-      if (na && viewRef.current) viewRef.current.setState(statesRef.current.get(na) ?? makeState(na, textsRef.current[na]));
+      if (na && viewRef.current)
+        viewRef.current.setState(
+          statesRef.current.get(na) ?? makeState(na, textsRef.current[na]),
+        );
       setPaths(Object.keys(textsRef.current).sort());
       setDialog(null);
       afterEditRef.current();
@@ -1151,12 +1869,18 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   /** "+ Testbench": the new-file dialog with a testbench for the design top filled in. */
   const newTestbench = () => {
     const files = currentFiles();
-    const view: ProjectView = { files, config: configRef.current, rowTop: propsRef.current.rowTop, language: propsRef.current.language };
+    const view: ProjectView = {
+      files,
+      config: configRef.current,
+      rowTop: propsRef.current.rowTop,
+      language: propsRef.current.language,
+    };
     const top = designTop(view);
     const sv = Object.keys(files).some((p) => /\.svh?$/.test(p));
     const folder = folders.includes("tb") ? "tb" : "";
     let name = `${top ?? "design"}_tb.${sv ? "sv" : "v"}`;
-    for (let i = 2; (folder ? `${folder}/${name}` : name) in files; i++) name = `${top ?? "design"}_${i}_tb.${sv ? "sv" : "v"}`;
+    for (let i = 2; (folder ? `${folder}/${name}` : name) in files; i++)
+      name = `${top ?? "design"}_${i}_tb.${sv ? "sv" : "v"}`;
     openDialog({ kind: "new-file", folder });
     setNameInput(name);
     tbTemplateRef.current = true;
@@ -1164,17 +1888,25 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const confirmDelete = async () => {
     if (dialog?.kind !== "delete") return;
     const { path, type } = dialog;
-    const gone = (p: string) => (type === "file" ? p === path : p.startsWith(`${path}/`));
+    const gone = (p: string) =>
+      type === "file" ? p === path : p.startsWith(`${path}/`);
     if (activeRef.current && gone(activeRef.current)) {
       const next = tabsRef.current.filter((p) => !gone(p));
       setTabsBoth(next);
       switchTo(next[0] ?? null);
     } else setTabsBoth(tabsRef.current.filter((p) => !gone(p)));
-    for (const p of Object.keys(textsRef.current)) if (gone(p)) delete textsRef.current[p];
-    for (const p of [...statesRef.current.keys()]) if (gone(p)) statesRef.current.delete(p);
+    for (const p of Object.keys(textsRef.current))
+      if (gone(p)) delete textsRef.current[p];
+    for (const p of [...statesRef.current.keys()])
+      if (gone(p)) statesRef.current.delete(p);
     if (type === "folder") {
       const cfg = configRef.current;
-      setConfig({ ...cfg, folders: cfg.folders.filter((f) => f !== path && !f.startsWith(`${path}/`)) });
+      setConfig({
+        ...cfg,
+        folders: cfg.folders.filter(
+          (f) => f !== path && !f.startsWith(`${path}/`),
+        ),
+      });
     }
     setPaths(Object.keys(textsRef.current).sort());
     setDialog(null);
@@ -1185,35 +1917,94 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
 
   const running = phase !== null;
   const activeMode = active ? editorModeFor(active) : null;
-  const dirtyAny = dirtySet.size > 0 || dirtyAllRef.current || !!props.externalDirty;
-  const deleteCount = dialog?.kind === "delete" && dialog.type === "folder" ? paths.filter((p) => p.startsWith(`${dialog.path}/`)).length : 0;
+  const dirtyAny =
+    dirtySet.size > 0 || dirtyAllRef.current || !!props.externalDirty;
+  const deleteCount =
+    dialog?.kind === "delete" && dialog.type === "folder"
+      ? paths.filter((p) => p.startsWith(`${dialog.path}/`)).length
+      : 0;
   const visiblePaths = paths.filter((p) => p !== PROJECT_FILE);
   const totalChars = Object.values(snapshot).reduce((n, t) => n + t.length, 0);
 
   return (
-    <div className="space-y-3" onKeyDown={onRootKey} data-testid="hdl-workspace" data-ready={status.kind !== "loading" ? "true" : "false"}>
+    <div
+      className="space-y-3"
+      onKeyDown={onRootKey}
+      data-testid="hdl-workspace"
+      data-ready={status.kind !== "loading" ? "true" : "false"}
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={() => void persist("manual")} disabled={status.kind === "saving" || (!dirtyAny && status.kind === "saved")} data-testid="ws-save" title="Save to your account (Ctrl+S)">
+        <Button
+          size="sm"
+          onClick={() => void persist("manual")}
+          disabled={
+            status.kind === "saving" || (!dirtyAny && status.kind === "saved")
+          }
+          data-testid="ws-save"
+          title="Save to your account (Ctrl+S)"
+        >
           Save
         </Button>
-        <span className={cn("text-xs", status.kind === "conflict" || status.kind === "error" ? "text-danger" : status.kind === "saved" ? "text-muted-foreground" : "text-warning")} data-testid="ws-save-status" data-kind={status.kind}>
+        <span
+          className={cn(
+            "text-xs",
+            status.kind === "conflict" || status.kind === "error"
+              ? "text-danger"
+              : status.kind === "saved"
+                ? "text-muted-foreground"
+                : "text-warning",
+          )}
+          data-testid="ws-save-status"
+          data-kind={status.kind}
+        >
           {statusText(status, props.savedText)}
         </span>
         {CHIP_LAB_GIT_ENABLED && (
-          <Button size="sm" variant={gitOpen ? "secondary" : "outline"} onClick={() => setGitOpen((o) => !o)} aria-expanded={gitOpen} data-testid="ws-git-toggle" title="Source control (GitHub)">
+          <Button
+            size="sm"
+            variant={gitOpen ? "secondary" : "outline"}
+            onClick={() => setGitOpen((o) => !o)}
+            aria-expanded={gitOpen}
+            data-testid="ws-git-toggle"
+            title="Source control (GitHub)"
+          >
             Source control
             {gitLink && (
-              <span className={cn("font-mono text-[11px]", gitLink.status === "active" ? "text-muted-foreground" : "text-danger")} data-testid="ws-git-branch">
-                {gitLink.status === "active" ? gitLink.branch : "access withdrawn"}
+              <span
+                className={cn(
+                  "font-mono text-[11px]",
+                  gitLink.status === "active"
+                    ? "text-muted-foreground"
+                    : "text-danger",
+                )}
+                data-testid="ws-git-branch"
+              >
+                {gitLink.status === "active"
+                  ? gitLink.branch
+                  : "access withdrawn"}
               </span>
             )}
           </Button>
         )}
         <div className="ml-auto flex gap-1.5 lg:hidden">
-          <Button size="sm" variant={panel === "files" ? "secondary" : "outline"} onClick={() => setPanel((p) => (p === "files" ? null : "files"))} data-testid="ws-toggle-files" aria-expanded={panel === "files"}>
+          <Button
+            size="sm"
+            variant={panel === "files" ? "secondary" : "outline"}
+            onClick={() => setPanel((p) => (p === "files" ? null : "files"))}
+            data-testid="ws-toggle-files"
+            aria-expanded={panel === "files"}
+          >
             Files
           </Button>
-          <Button size="sm" variant={panel === "settings" ? "secondary" : "outline"} onClick={() => setPanel((p) => (p === "settings" ? null : "settings"))} data-testid="ws-toggle-settings" aria-expanded={panel === "settings"}>
+          <Button
+            size="sm"
+            variant={panel === "settings" ? "secondary" : "outline"}
+            onClick={() =>
+              setPanel((p) => (p === "settings" ? null : "settings"))
+            }
+            data-testid="ws-toggle-settings"
+            aria-expanded={panel === "settings"}
+          >
             Settings & run
           </Button>
         </div>
@@ -1241,7 +2032,11 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       )}
 
       {CHIP_LAB_GIT_ENABLED && gitOpen && status.kind !== "loading" && (
-        <section className="rounded-xl border border-border bg-card p-3 shadow-card" aria-label="Source control" data-testid="ws-git">
+        <section
+          className="rounded-xl border border-border bg-card p-3 shadow-card"
+          aria-label="Source control"
+          data-testid="ws-git"
+        >
           <GitPanel
             db={db}
             designId={designId}
@@ -1259,7 +2054,13 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       )}
 
       <div className="grid gap-3 lg:grid-cols-[15rem_minmax(0,1fr)_17rem]">
-        <aside className={cn("rounded-xl border border-border bg-card p-3 shadow-card lg:block lg:max-h-[calc(55vh+3.5rem)] lg:overflow-auto", panel === "files" ? "block" : "hidden")} aria-label="Project explorer">
+        <aside
+          className={cn(
+            "rounded-xl border border-border bg-card p-3 shadow-card lg:block lg:max-h-[calc(55vh+3.5rem)] lg:overflow-auto",
+            panel === "files" ? "block" : "hidden",
+          )}
+          aria-label="Project explorer"
+        >
           <ProjectExplorer
             paths={visiblePaths}
             folders={folders}
@@ -1270,13 +2071,23 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             onOpen={(p) => openFile(p)}
             onNewFile={(folder) => openDialog({ kind: "new-file", folder })}
             onNewFolder={(parent) => openDialog({ kind: "new-folder", parent })}
-            onRename={(path, type) => openDialog({ kind: "rename", path, type })}
-            onDelete={(path, type) => openDialog({ kind: "delete", path, type })}
+            onRename={(path, type) =>
+              openDialog({ kind: "rename", path, type })
+            }
+            onDelete={(path, type) =>
+              openDialog({ kind: "delete", path, type })
+            }
             onOpenRun={(r) => void openRunLog(r)}
             testbenches={tbs}
             selectedTestbench={resolvedTb}
             running={running}
-            onSelectTestbench={(p) => setConfig({ ...configRef.current, testbench: p, testbenchTop: "" })}
+            onSelectTestbench={(p) =>
+              setConfig({
+                ...configRef.current,
+                testbench: p,
+                testbenchTop: "",
+              })
+            }
             onRunTestbench={runTestbench}
             onNewTestbench={newTestbench}
             onTestbenchHistory={(p) => {
@@ -1289,31 +2100,63 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         <div className="min-w-0 space-y-3">
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
             <div className="flex items-stretch border-b border-border">
-              <div className="flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:thin]" role="tablist" aria-label="Open files">
+              {/* A group of buttons, not a tablist: each open file also has its own close button, which a tablist can't hold. */}
+              <div
+                className="flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:thin]"
+                role="group"
+                aria-label="Open files"
+              >
                 {tabs.map((p) => {
                   const b = fileBadge(p);
                   const isA = p === active;
                   return (
-                    <div key={p} className={cn("group flex shrink-0 items-center border-r border-border", isA ? "bg-background" : "bg-muted/30")}>
+                    <div
+                      key={p}
+                      className={cn(
+                        "group flex shrink-0 items-center border-r border-border",
+                        isA ? "bg-background" : "bg-muted/30",
+                      )}
+                    >
                       <button
                         type="button"
-                        role="tab"
-                        aria-selected={isA}
-                        className={cn("flex items-center gap-1.5 py-2 pl-3 pr-1 text-xs", isA ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground")}
+                        aria-current={isA ? "true" : undefined}
+                        className={cn(
+                          "flex items-center gap-1.5 py-2 pl-3 pr-1 text-xs",
+                          isA
+                            ? "font-semibold text-foreground"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
                         onClick={() => openFile(p)}
                         title={p}
                         data-testid="ws-tab"
                         data-path={p}
                       >
-                        <span className={cn("rounded px-1 font-mono text-[10px] font-semibold", b.cls)}>{b.text}</span>
+                        <span
+                          className={cn(
+                            "rounded px-1 font-mono text-[10px] font-semibold",
+                            b.cls,
+                          )}
+                        >
+                          {b.text}
+                        </span>
                         {p.split("/").pop()}
                         {dirtySet.has(p) && (
-                          <span className="text-brand" aria-label="unsaved" data-testid="ws-tab-dirty">
+                          <span
+                            className="text-brand"
+                            aria-label="unsaved"
+                            data-testid="ws-tab-dirty"
+                          >
                             ●
                           </span>
                         )}
                       </button>
-                      <button type="button" className="mr-1 rounded px-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Close ${p}`} onClick={() => closeTab(p)} data-testid="ws-tab-close">
+                      <button
+                        type="button"
+                        className="mr-1 rounded px-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                        aria-label={`Close ${p}`}
+                        onClick={() => closeTab(p)}
+                        data-testid="ws-tab-close"
+                      >
                         ×
                       </button>
                     </div>
@@ -1321,52 +2164,113 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
                 })}
               </div>
               <div className="flex shrink-0 items-center gap-0.5 px-1.5">
-                <button type="button" className="rounded px-2 py-1 text-xs hover:bg-muted disabled:opacity-40" disabled={!active} onClick={() => viewRef.current && openSearchPanel(viewRef.current)} data-testid="ws-find" title="Find and replace (Ctrl+F)">
+                <button
+                  type="button"
+                  className="rounded px-2 py-1 text-xs hover:bg-muted disabled:opacity-40"
+                  disabled={!active}
+                  onClick={() =>
+                    viewRef.current && openSearchPanel(viewRef.current)
+                  }
+                  data-testid="ws-find"
+                  title="Find and replace (Ctrl+F)"
+                >
                   Find
                 </button>
-                <button type="button" className="rounded px-2 py-1 text-xs hover:bg-muted disabled:opacity-40" disabled={!active || !isHdl(active)} onClick={format} data-testid="ws-format" title="Re-indent this file (Shift+Alt+F)">
+                <button
+                  type="button"
+                  className="rounded px-2 py-1 text-xs hover:bg-muted disabled:opacity-40"
+                  disabled={!active || !isHdl(active)}
+                  onClick={format}
+                  data-testid="ws-format"
+                  title="Re-indent this file (Shift+Alt+F)"
+                >
                   Format
                 </button>
-                <button type="button" className="rounded px-2 py-1 text-xs hover:bg-muted disabled:opacity-40" disabled={!problems.length && !support.length} onClick={() => nextProblem(1)} data-testid="ws-next-problem" title="Go to the next problem (F8)">
+                <button
+                  type="button"
+                  className="rounded px-2 py-1 text-xs hover:bg-muted disabled:opacity-40"
+                  disabled={!problems.length && !support.length}
+                  onClick={() => nextProblem(1)}
+                  data-testid="ws-next-problem"
+                  title="Go to the next problem (F8)"
+                >
                   Next problem
                 </button>
               </div>
             </div>
             {formatPlan && (
-              <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/30 px-3 py-2 text-xs" data-testid="ws-format-plan">
+              <div
+                className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/30 px-3 py-2 text-xs"
+                data-testid="ws-format-plan"
+              >
                 <span>
-                  Format will re-indent {formatPlan.reindented} line{formatPlan.reindented === 1 ? "" : "s"}
-                  {formatPlan.trimmed ? ` and remove trailing spaces on ${formatPlan.trimmed} line${formatPlan.trimmed === 1 ? "" : "s"}` : ""}. Only spacing changes; Undo takes it back.
+                  Format will re-indent {formatPlan.reindented} line
+                  {formatPlan.reindented === 1 ? "" : "s"}
+                  {formatPlan.trimmed
+                    ? ` and remove trailing spaces on ${formatPlan.trimmed} line${formatPlan.trimmed === 1 ? "" : "s"}`
+                    : ""}
+                  . Only spacing changes; Undo takes it back.
                 </span>
-                <Button size="sm" onClick={applyFormat} data-testid="ws-format-apply">
+                <Button
+                  size="sm"
+                  onClick={applyFormat}
+                  data-testid="ws-format-apply"
+                >
                   Format
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => setFormatPlan(null)}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setFormatPlan(null)}
+                >
                   Cancel
                 </Button>
               </div>
             )}
             <div className="relative">
-              <div ref={hostRef} className="h-[55vh] min-h-[18rem] overflow-hidden text-sm [&_.cm-editor]:h-full" data-testid="ws-editor" data-path={active ?? ""} data-mode={activeMode ?? ""} />
+              <div
+                ref={hostRef}
+                className="h-[55vh] min-h-[18rem] overflow-hidden text-sm [&_.cm-editor]:h-full"
+                data-testid="ws-editor"
+                data-path={active ?? ""}
+                data-mode={activeMode ?? ""}
+              />
               {!active && status.kind !== "loading" && (
-                <div className="absolute inset-0 flex items-center justify-center bg-card text-sm text-muted-foreground" data-testid="ws-no-file">
-                  Open a file from the project explorer, or create one with + File.
+                <div
+                  className="absolute inset-0 flex items-center justify-center bg-card text-sm text-muted-foreground"
+                  data-testid="ws-no-file"
+                >
+                  Open a file from the project explorer, or create one with +
+                  File.
                 </div>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-border px-3 py-1 text-[11px] text-muted-foreground" data-testid="ws-statusbar">
-              <span className="truncate font-mono">{active ?? "No file open"}</span>
+            <div
+              className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-border px-3 py-1 text-[11px] text-muted-foreground"
+              data-testid="ws-statusbar"
+            >
+              <span className="truncate font-mono">
+                {active ?? "No file open"}
+              </span>
               {activeMode && (
-                <span data-testid="ws-mode" className="font-medium text-foreground">
+                <span
+                  data-testid="ws-mode"
+                  className="font-medium text-foreground"
+                >
                   {MODE_LABEL[activeMode]}
                 </span>
               )}
               {active && (
                 <span>
-                  Ln {cursor.line}, Col {cursor.col} · {cursor.lines.toLocaleString()} lines
+                  Ln {cursor.line}, Col {cursor.col} ·{" "}
+                  {cursor.lines.toLocaleString()} lines
                 </span>
               )}
-              <span className="ml-auto">{running ? phase : `Standard: ${resolved.generation === "2012" ? "SystemVerilog-2012" : "Verilog-2005"}`}</span>
+              <span className="ml-auto">
+                {running
+                  ? phase
+                  : `Standard: ${resolved.generation === "2012" ? "SystemVerilog-2012" : "Verilog-2005"}`}
+              </span>
             </div>
           </div>
 
@@ -1404,14 +2308,29 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
           />
         </div>
 
-        <aside className={cn("order-first rounded-xl border border-border bg-card p-3 shadow-card lg:order-none lg:block lg:max-h-[calc(55vh+3.5rem)] lg:overflow-auto", panel === "settings" ? "block" : "hidden")} aria-label="Project settings">
+        <aside
+          className={cn(
+            "order-first rounded-xl border border-border bg-card p-3 shadow-card lg:order-none lg:block lg:max-h-[calc(55vh+3.5rem)] lg:overflow-auto",
+            panel === "settings" ? "block" : "hidden",
+          )}
+          aria-label="Project settings"
+        >
           <WorkspaceInspector
             projectName={props.projectName}
             description={props.description}
             versionNumber={props.versionNumber}
             fileCount={visiblePaths.length}
             totalChars={totalChars}
-            active={active ? { path: active, lines: cursor.lines, chars: cursor.chars, dirty: dirtySet.has(active) } : null}
+            active={
+              active
+                ? {
+                    path: active,
+                    lines: cursor.lines,
+                    chars: cursor.chars,
+                    dirty: dirtySet.has(active),
+                  }
+                : null
+            }
             config={config}
             onConfig={setConfig}
             modules={modules}
@@ -1427,10 +2346,23 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
 
       {/* Compile / Run are also reachable on small screens without opening the settings panel. */}
       <div className="flex gap-2 lg:hidden">
-        <Button size="sm" className="flex-1" disabled={running} onClick={() => void compile()} data-testid="ws-compile-mobile">
+        <Button
+          size="sm"
+          className="flex-1"
+          disabled={running}
+          onClick={() => void compile()}
+          data-testid="ws-compile-mobile"
+        >
           Compile
         </Button>
-        <Button size="sm" variant="outline" className="flex-1" disabled={running} onClick={() => void simulate()} data-testid="ws-simulate-mobile">
+        <Button
+          size="sm"
+          variant="outline"
+          className="flex-1"
+          disabled={running}
+          onClick={() => void simulate()}
+          data-testid="ws-simulate-mobile"
+        >
           Run testbench
         </Button>
         {running && (
@@ -1440,7 +2372,22 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         )}
       </div>
 
-      <Dialog open={dialog?.kind === "new-file" || dialog?.kind === "new-folder" || dialog?.kind === "rename"} onClose={() => setDialog(null)} title={dialog?.kind === "new-file" ? "New file" : dialog?.kind === "new-folder" ? "New folder" : "Rename"} testId="ws-file-dialog">
+      <Dialog
+        open={
+          dialog?.kind === "new-file" ||
+          dialog?.kind === "new-folder" ||
+          dialog?.kind === "rename"
+        }
+        onClose={() => setDialog(null)}
+        title={
+          dialog?.kind === "new-file"
+            ? "New file"
+            : dialog?.kind === "new-folder"
+              ? "New folder"
+              : "Rename"
+        }
+        testId="ws-file-dialog"
+      >
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -1450,8 +2397,15 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         >
           {(dialog?.kind === "new-file" || dialog?.kind === "new-folder") && (
             <label className="block text-sm">
-              <span className="mb-1 block text-xs font-medium text-muted-foreground">In folder</span>
-              <select className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm" value={folderInput} onChange={(e) => setFolderInput(e.target.value)} data-testid="ws-dialog-folder">
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">
+                In folder
+              </span>
+              <select
+                className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+                value={folderInput}
+                onChange={(e) => setFolderInput(e.target.value)}
+                data-testid="ws-dialog-folder"
+              >
                 <option value="">(project root)</option>
                 {folders.map((f) => (
                   <option key={f} value={f}>
@@ -1462,13 +2416,29 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             </label>
           )}
           <label className="block text-sm">
-            <span className="mb-1 block text-xs font-medium text-muted-foreground">{dialog?.kind === "rename" ? "New path" : "Name"}</span>
-            <input autoFocus className="w-full rounded-md border border-border bg-background px-2 py-1.5 font-mono text-sm" value={nameInput} onChange={(e) => setNameInput(e.target.value)} spellCheck={false} data-testid="ws-dialog-name" />
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">
+              {dialog?.kind === "rename" ? "New path" : "Name"}
+            </span>
+            <input
+              autoFocus
+              className="w-full rounded-md border border-border bg-background px-2 py-1.5 font-mono text-sm"
+              value={nameInput}
+              onChange={(e) => setNameInput(e.target.value)}
+              spellCheck={false}
+              data-testid="ws-dialog-name"
+            />
           </label>
           {dialog?.kind === "new-file" && (
             <label className="block text-sm">
-              <span className="mb-1 block text-xs font-medium text-muted-foreground">Type (used when the name has no extension)</span>
-              <select className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm" value={extInput} onChange={(e) => setExtInput(e.target.value)} data-testid="ws-dialog-type">
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">
+                Type (used when the name has no extension)
+              </span>
+              <select
+                className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+                value={extInput}
+                onChange={(e) => setExtInput(e.target.value)}
+                data-testid="ws-dialog-type"
+              >
                 {NEW_FILE_TYPES.map((t) => (
                   <option key={t.ext} value={t.ext}>
                     {t.label} (.{t.ext})
@@ -1477,14 +2447,27 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
               </select>
             </label>
           )}
-          {dialog?.kind === "new-file" && <p className="text-xs text-muted-foreground">Testbenches are recognised by name: end it in _tb (counter_tb.sv) or start it with tb_.</p>}
+          {dialog?.kind === "new-file" && (
+            <p className="text-xs text-muted-foreground">
+              Testbenches are recognised by name: end it in _tb (counter_tb.sv)
+              or start it with tb_.
+            </p>
+          )}
           {dialogError && (
-            <p className="text-sm text-danger" role="alert" data-testid="ws-dialog-error">
+            <p
+              className="text-sm text-danger"
+              role="alert"
+              data-testid="ws-dialog-error"
+            >
               {dialogError}
             </p>
           )}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setDialog(null)}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setDialog(null)}
+            >
               Cancel
             </Button>
             <Button type="submit" data-testid="ws-dialog-ok">
@@ -1495,12 +2478,20 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       </Dialog>
       <ConfirmDialog
         open={dialog?.kind === "delete"}
-        title={dialog?.kind === "delete" && dialog.type === "folder" ? "Delete this folder?" : "Delete this file?"}
+        title={
+          dialog?.kind === "delete" && dialog.type === "folder"
+            ? "Delete this folder?"
+            : "Delete this file?"
+        }
         body={
           dialog?.kind === "delete" ? (
             <>
               <span className="font-mono">{dialog.path}</span>
-              {dialog.type === "folder" ? ` and the ${deleteCount} file${deleteCount === 1 ? "" : "s"} in it` : ""} will be removed from the project. Nothing changes in your account until you save, and earlier versions stay in the history.
+              {dialog.type === "folder"
+                ? ` and the ${deleteCount} file${deleteCount === 1 ? "" : "s"} in it`
+                : ""}{" "}
+              will be removed from the project. Nothing changes in your account
+              until you save, and earlier versions stay in the history.
             </>
           ) : null
         }
@@ -1513,4 +2504,3 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     </div>
   );
 }
-
