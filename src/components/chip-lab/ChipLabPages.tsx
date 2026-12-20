@@ -12,6 +12,7 @@ const Home = dynamic(() => import("./ChipLabWorkspace").then((m) => m.ChipLabHom
 // content a visitor can open). The database lets
 // visitors read nothing but the shared copy for a working token.
 const Shared = dynamic(() => import("@/features/chip-lab/sharing/SharedDesignPage").then((m) => m.SharedDesignPage), { ssr: false, loading: () => <PageSpinner label="Opening the shared design" /> });
+const Project = dynamic(() => import("@/features/chip-lab/project-workspace/ProjectWorkspace").then((m) => m.ProjectWorkspace), { ssr: false, loading: () => <PageSpinner label="Opening the project" /> });
 const Design = dynamic(() => import("./ChipLabDesign").then((m) => m.ChipLabDesign), { ssr: false, loading: () => <PageSpinner label="Opening the design" /> });
 
 /** Visitors get the public introduction (Start Chip Lab leads to sign-in); signed-in users get the workspace. */
@@ -27,6 +28,14 @@ export function ChipLabDesignPage() {
   return (
     <ChipLabAuthGuard>
       <Design />
+    </ChipLabAuthGuard>
+  );
+}
+
+export function ChipLabProjectPage() {
+  return (
+    <ChipLabAuthGuard>
+      <Project />
     </ChipLabAuthGuard>
   );
 }

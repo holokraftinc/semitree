@@ -15,6 +15,7 @@ import { nameError, type Hdl } from "@/lib/chip-lab/designs";
 import { EXAMPLE_LIST } from "@/features/chip-lab/simulation/examples";
 import { createDesign, listDesigns, type DesignListRow } from "@/features/chip-lab/projects/DesignRepository";
 import { DesignList } from "@/features/chip-lab/projects/DesignList";
+import { TrashSection } from "@/features/chip-lab/project-workspace/TrashSection";
 import { MAX_DESCRIPTION, TextArea } from "@/features/chip-lab/projects/DesignDialogs";
 import { TemplateBrowser } from "@/features/chip-lab/templates/TemplateBrowser";
 import { getTemplate, TEMPLATES, templateFiles as starterTemplateFiles } from "@/features/chip-lab/templates/template-registry";
@@ -112,9 +113,11 @@ export function ChipLabHome() {
   const [template, setTemplate] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loads, setLoads] = useState(0);
 
   const load = useCallback(async () => {
     if (!db) return;
+    setLoads((n) => n + 1);
     const { data, error } = await listDesigns(db);
     setLoadError(!!error);
     setRows((data as DesignListRow[] | null) ?? []);
@@ -217,6 +220,8 @@ export function ChipLabHome() {
         </section>
 
         <TemplateBrowser onOpen={openTemplate} />
+
+        <TrashSection refreshKey={loads} onChanged={() => void load()} />
       </Container>
     </>
   );

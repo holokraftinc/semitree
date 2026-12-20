@@ -38,8 +38,14 @@ function asSaveResult(data: unknown, error: { message: string } | null): SaveRes
 
 // ---------------------------------------------------------------------------------------------- designs
 
+/** The user's projects, without those in the trash. */
 export async function listDesigns(db: Client) {
-  return db.from("chip_lab_designs").select(LIST_COLUMNS).order("updated_at", { ascending: false }).limit(200);
+  return db.from("chip_lab_designs").select(LIST_COLUMNS).is("deleted_at", null).order("updated_at", { ascending: false }).limit(200);
+}
+
+/** Projects in the trash (Phase 5): restorable, or deleted forever from there. */
+export async function listTrash(db: Client) {
+  return db.from("chip_lab_designs").select(`${LIST_COLUMNS}, deleted_at`).not("deleted_at", "is", null).order("deleted_at", { ascending: false }).limit(200);
 }
 
 export async function getDesign(db: Client, id: string) {
@@ -112,6 +118,11 @@ export async function duplicateDesign(db: Client, id: string, name?: string) {
   return db.rpc("chip_lab_duplicate_design", { p_design_id: id, ...(name ? { p_name: name.trim() } : {}) });
 }
 
+/**
+ * Deletes a design at once with its runs' logs. Since Phase 5 the app moves projects to the trash instead
+ * (chip_lab_trash_design) and deletes forever only from there (chip_lab_purge_design, which keeps verification
+ * reports); this direct delete is kept for scripts and tests but no longer used by the pages.
+ */
 export async function deleteDesign(db: Client, id: string) {
   // Run logs live in Storage, which doesn't cascade: remove them first (best effort; the rows go with the design).
   await deleteDesignLogs(db, id).catch(() => {});

@@ -146,6 +146,7 @@ export const SEO_EXCLUDED_ROUTES: Record<string, string> = {
   "/chip-lab": "Chip Lab: public introduction for visitors, private workspace once signed in (noindex while in development)",
   "/chip-lab/licences": "Chip Lab third-party licences and source offers (noindex)",
   "/chip-lab/design": "private: a saved Chip Lab design (noindex)",
+  "/chip-lab/project": "private: a Chip Lab project workspace, specs, files, results and reports (noindex)",
   "/chip-lab/shared": "unlisted: a Chip Lab design shared by link, token in the URL fragment (noindex, no referrer)",
   "/chip-lab/sign-in": "Chip Lab sign-in (noindex)",
   "/dashboard": "private: student workspace (noindex)",

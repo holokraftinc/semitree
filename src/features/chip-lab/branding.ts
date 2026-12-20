@@ -58,6 +58,7 @@ export const BANNED_TERMS: { term: string; re: RegExp }[] = [
   { term: "Sky130 / SkyWater", re: /\bsky-?130\w*|\bskywater\b/i },
   { term: "open_pdks", re: /\bopen_pdks\b/i },
   { term: "GTKWave", re: /\bgtkwave\b/i },
+  { term: "PDF.js", re: /\bpdf\.?js\b|\bpdfjs\b/i },
 ];
 
 /** The banned terms found in `text` (empty when it is clean). */

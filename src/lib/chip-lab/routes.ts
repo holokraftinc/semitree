@@ -19,6 +19,7 @@ export type ChipLabAccess = "signed-in" | "intro" | "share-link" | "public";
 export const CHIP_LAB_ROUTES: Record<string, ChipLabAccess> = {
   "/chip-lab/": "intro",
   "/chip-lab/design/": "signed-in",
+  "/chip-lab/project/": "signed-in",
   "/chip-lab/shared/": "share-link",
   "/chip-lab/sign-in/": "public",
   "/chip-lab/licences/": "public",

@@ -80,7 +80,7 @@ import { checkProject, type SupportIssue } from "./sv-support";
 import { assertionResults, instrumentAssertions, withAssertions, assertionLog, type AssertionResult } from "./assertions";
 import { buildRunReport } from "./run-report";
 import { testbenchText } from "./testbench-template";
-import { deleteRun, listDesignCoverage, listRunAssertions, listRunCoverage, listRuns, readRunLog, readRunWave, recordRun, type NewRun, type RunCoverageRow, type RunListRow } from "./run-history";
+import { deleteRun, listDesignCoverage, listRunAssertions, listRunCoverage, listRuns, readRunLog, readRunWave, recordRun, RUN_LIST_COLUMNS, type NewRun, type RunCoverageRow, type RunListRow } from "./run-history";
 import { assertionCoverage, coverageFromRows, type CoverageResult } from "./coverage";
 import { openWave, type OpenedWave, type WaveSource } from "./wave-client";
 import { createWorkspaceDraftSaver, deleteWorkspaceDraft, loadWorkspaceDraft, sameFileMap, writeWorkspaceDraft, type WorkspaceDraft } from "./workspace-storage";
@@ -535,6 +535,24 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     },
     [db, waveSrc, showWave],
   );
+  // Opened from the project workspace's Results ("Open waveform"): ?run=<id> shows that run's stored waveform.
+  const openedFromUrl = useRef(false);
+  useEffect(() => {
+    if (openedFromUrl.current) return;
+    openedFromUrl.current = true;
+    const rid = new URLSearchParams(window.location.search).get("run");
+    if (!rid || !/^[0-9a-f-]{36}$/.test(rid)) return;
+    void db
+      .from("chip_lab_runs")
+      .select(RUN_LIST_COLUMNS)
+      .eq("id", rid)
+      .eq("design_id", designId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) void openRunWave(data as RunListRow);
+        else setOutTab("history");
+      });
+  }, [db, designId, openRunWave]);
   const loadRunCoverage = useCallback(
     async (runId: string): Promise<CoverageResult[]> => {
       if (coverage?.runId === runId) return coverage.results;

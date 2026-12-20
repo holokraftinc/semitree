@@ -26,6 +26,7 @@ const BANNED_TERMS = [
   { term: "Sky130 / SkyWater", re: /\bsky-?130\w*|\bskywater\b/i },
   { term: "open_pdks", re: /\bopen_pdks\b/i },
   { term: "GTKWave", re: /\bgtkwave\b/i },
+  { term: "PDF.js", re: /\bpdf\.?js\b|\bpdfjs\b/i },
 ];
 
 /** [{ term, match, context }] for every banned term in `text`. */
@@ -45,7 +46,7 @@ function findBanned(text) {
  * Student-reachable paths that may name the third-party software, because they are its licence notices and source
  * offers (required by the licences). Nothing else is allowlisted.
  */
-const LEGAL_ALLOWLIST = [/^\/chip-lab\/licences\//, /^\/chip-lab\/iverilog\//, /^\/chip-lab\/yosys\//, /^\/chip-lab\/diagram\//, /^\/chip-lab\/layouts\/(NOTICE\.md|manifest\.json)$/];
+const LEGAL_ALLOWLIST = [/^\/chip-lab\/licences\//, /^\/chip-lab\/iverilog\//, /^\/chip-lab\/yosys\//, /^\/chip-lab\/diagram\//, /^\/chip-lab\/pdf-text\//, /^\/chip-lab\/layouts\/(NOTICE\.md|manifest\.json)$/];
 
 const isLegalPath = (p) => LEGAL_ALLOWLIST.some((re) => re.test(p));
 

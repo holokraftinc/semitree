@@ -151,6 +151,7 @@ const INTERNAL: Record<string, RegExp[]> = {
   "src/features/chip-lab/synthesis/wasm-cache.ts": [/^semitree-yosys-$/, /^application\/wasm$/, /^\.wasm$/],
   "src/features/chip-lab/diagram/diagram-layout.ts": [/^elk\.[\w.]+$/],
   "src/features/chip-lab/templates/template-content.generated.ts": [/^Yosys \d[^\n]*YoWASP [\d.]+$/, /^Icarus Verilog s[\w-]+$/, /^LibreLane [^\n]+$/, /^SkyWater Sky130 PDK, [^\n]+$/],
+  "src/features/chip-lab/project-workspace/pdfjs-modules.d.ts": [/^pdfjs-dist\/build\/pdf(\.worker)?\.min\.mjs$/], // module type declarations, never shown
 };
 
 function sourceFiles(): string[] {

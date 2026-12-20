@@ -322,18 +322,27 @@ function createServer(pool, { confirmEmail = true } = {}) {
       if (["select", "order", "limit", "offset", "on_conflict", "columns"].includes(k)) continue;
       if (!IDENT.test(k)) throw Object.assign(new Error(`bad filter ${k}`), { code: "42703" });
       const dot = v.indexOf(".");
-      const op = v.slice(0, dot);
-      const arg = v.slice(dot + 1);
+      let op = v.slice(0, dot);
+      let arg = v.slice(dot + 1);
+      // not.<op>.<value> (e.g. not.is.null) negates the condition.
+      const negate = op === "not";
+      if (negate) {
+        const d2 = arg.indexOf(".");
+        op = arg.slice(0, d2);
+        arg = arg.slice(d2 + 1);
+      }
       const ops = { eq: "=", neq: "<>", gt: ">", gte: ">=", lt: "<", lte: "<=" };
+      let cond;
       if (ops[op]) {
         values.push(arg);
-        where.push(`"${k}"::text ${ops[op]} $${values.length}`);
-      } else if (op === "is") where.push(`"${k}" is ${arg === "null" ? "null" : arg === "true" ? "true" : "false"}`);
+        cond = `"${k}"::text ${ops[op]} $${values.length}`;
+      } else if (op === "is") cond = `"${k}" is ${arg === "null" ? "null" : arg === "true" ? "true" : "false"}`;
       else if (op === "in") {
         const items = arg.replace(/^\(|\)$/g, "").split(",");
         const ph = items.map((it) => (values.push(it.replace(/^"|"$/g, "")), `$${values.length}`));
-        where.push(`"${k}"::text in (${ph.join(",")})`);
+        cond = `"${k}"::text in (${ph.join(",")})`;
       } else throw Object.assign(new Error(`unsupported operator ${op}`), { code: "PGRST100" });
+      where.push(negate ? `not (${cond})` : cond);
     }
     return where.length ? ` where ${where.join(" and ")}` : "";
   }
@@ -378,9 +387,16 @@ function createServer(pool, { confirmEmail = true } = {}) {
       if (!IDENT.test(fn)) return send(res, 404, {});
       const args = req.method === "GET" ? Object.fromEntries(url.searchParams) : body;
       const names = Object.keys(args).filter((k) => IDENT.test(k));
-      const values = names.map((k) => (args[k] !== null && typeof args[k] === "object" ? JSON.stringify(args[k]) : args[k]));
       const call = `public."${fn}"(${names.map((k, i) => `"${k}" => $${i + 1}`).join(", ")})`;
       return asRole(claims, async (c) => {
+        // Like PostgREST: a JSON array for a Postgres array argument (uuid[], text[]) becomes that array; any other
+        // object or array is passed as JSON.
+        const argTypes = await c.query(
+          "select a.name, t.typcategory from pg_proc p, unnest(p.proargnames, p.proargtypes::oid[]) as a(name, oid) join pg_type t on t.oid = a.oid where p.proname = $1 and p.pronamespace = 'public'::regnamespace",
+          [fn],
+        );
+        const isArray = new Set(argTypes.rows.filter((r) => r.typcategory === "A").map((r) => r.name));
+        const values = names.map((k) => (Array.isArray(args[k]) && isArray.has(k) ? args[k] : args[k] !== null && typeof args[k] === "object" ? JSON.stringify(args[k]) : args[k]));
         const info = await c.query("select p.proretset, t.typname, t.typtype from pg_proc p join pg_type t on t.oid = p.prorettype where p.proname = $1 and p.pronamespace = 'public'::regnamespace limit 1", [fn]);
         const ret = info.rows[0];
         if (!ret) return send(res, 404, { code: "PGRST202", message: `function ${fn} not found` });
@@ -516,6 +532,13 @@ function createServer(pool, { confirmEmail = true } = {}) {
         if (!f) return send(res, 400, { message: "Invalid signature" });
         return send(res, 200, f.data, { "content-type": f.type });
       }
+      // An authenticated download (storage-js download()): the caller's storage policies decide.
+      if (req.method === "GET" && (m = p.match(/^object\/(?:authenticated\/)?([^/]+)\/(.+)$/)) && !["public", "sign", "list"].includes(m[1])) {
+        const readable = await asRole(claims, (c) => c.query("select 1 from storage.objects where bucket_id = $1 and name = $2", [m[1], m[2]]).then((r) => r.rowCount === 1));
+        const f = files.get(`${m[1]}/${m[2]}`);
+        if (!readable || !f) return send(res, 400, { statusCode: "404", error: "not_found", message: "Object not found" });
+        return send(res, 200, f.data, { "content-type": f.type });
+      }
       if (req.method === "POST" && p === "object/copy") {
         const { bucketId, sourceKey, destinationKey } = json(raw);
         const readable = await asRole(claims, (c) => c.query("select 1 from storage.objects where bucket_id = $1 and name = $2", [bucketId, sourceKey]).then((r) => r.rowCount === 1));
@@ -545,7 +568,8 @@ function createServer(pool, { confirmEmail = true } = {}) {
         }
         if (b.rows[0].allowed_mime_types && !b.rows[0].allowed_mime_types.includes(type)) return send(res, 415, { statusCode: "415", error: "invalid_mime_type", message: `mime type ${type} is not supported` });
         if (b.rows[0].file_size_limit && raw.length > b.rows[0].file_size_limit) return send(res, 413, { statusCode: "413", error: "Payload too large", message: "The object exceeded the maximum allowed size" });
-        await asRole(claims, (c) => c.query("insert into storage.objects (bucket_id, name, owner) values ($1, $2, $3)", [bucket, name, claims.sub ?? null]));
+        // Like Supabase Storage, the object row records the stored size and type.
+        await asRole(claims, (c) => c.query("insert into storage.objects (bucket_id, name, owner, metadata) values ($1, $2, $3, $4)", [bucket, name, claims.sub ?? null, JSON.stringify({ size: raw.length, mimetype: type })]));
         files.set(`${bucket}/${name}`, { type, data: raw });
         return send(res, 200, { Key: `${bucket}/${name}`, Id: crypto.randomUUID() });
       }
