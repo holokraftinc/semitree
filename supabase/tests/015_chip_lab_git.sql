@@ -71,6 +71,35 @@ update public.chip_lab_git_audit set created_at = now() - interval '2 hours' whe
 select tests.ok(public.chip_lab_git_rate_ok('00000000-0000-4000-8000-000000000a15', 'commit'), 'the limits reset after an hour');
 delete from public.chip_lab_git_audit where action in ('commit', 'history');
 
+-- The Edge Function's bookkeeping functions.
+select public.chip_lab_git_save_connection('00000000-0000-4000-8000-000000000a15', 1001, 'asha-dev',
+  '[{"installation_id": 77, "account_login": "asha-dev", "account_type": "User", "repository_selection": "selected", "repo_ids": [501, 502]}]');
+select tests.ok((select repo_ids = '{501,502}' and status = 'active' from public.chip_lab_github_installations where installation_id = 77), 'connecting stores the repositories the GitHub user proved access to');
+select tests.ok((select (public.chip_lab_git_context('00000000-0000-4000-8000-000000000a15', tests.get('d')::uuid) -> 'link' ->> 'repo_full_name') = 'asha-dev/alu-core'), 'the context has the design''s link');
+select tests.ok((select (public.chip_lab_git_context('00000000-0000-4000-8000-000000000b15', tests.get('d')::uuid) ->> 'design')::boolean = false
+  and (public.chip_lab_git_context('00000000-0000-4000-8000-000000000b15', tests.get('d')::uuid) -> 'link') = 'null'::jsonb), 'another user''s context has neither the design nor its link');
+select tests.refused($$select public.chip_lab_git_save_link('00000000-0000-4000-8000-000000000a15', tests.get('d')::uuid, '{"installation_id": 77, "repo_id": 999, "repo_full_name": "someone/secret", "private": true, "default_branch": "main", "branch": "main"}')$$,
+  'a repository outside the user''s installation can''t be linked');
+select tests.refused($$select public.chip_lab_git_save_link('00000000-0000-4000-8000-000000000b15', tests.get('d')::uuid, '{"installation_id": 77, "repo_id": 501, "repo_full_name": "asha-dev/alu-core", "private": true, "default_branch": "main", "branch": "main"}')$$,
+  'nobody can link a repository to someone else''s design');
+select public.chip_lab_git_update_link('00000000-0000-4000-8000-000000000a15', tests.get('d')::uuid, jsonb_build_object('base_commit', repeat('b', 40), 'base_blobs', '{"src/alu.sv": "1111111111111111111111111111111111111111"}'::jsonb));
+select tests.ok((select base_commit = repeat('b', 40) and synced_at is not null from public.chip_lab_repo_links), 'syncing stores the new base commit and time');
+select public.chip_lab_git_repos_removed(77, '{501}');
+select tests.ok((select status = 'revoked' from public.chip_lab_repo_links) and (select repo_ids = '{502}' from public.chip_lab_github_installations where installation_id = 77), 'removing the repository from the installation revokes the link');
+select tests.refused($$select public.chip_lab_git_update_link('00000000-0000-4000-8000-000000000a15', tests.get('d')::uuid, '{"branch": "dev"}')$$, 'a revoked link can''t be used');
+select public.chip_lab_git_save_connection('00000000-0000-4000-8000-000000000a15', 1001, 'asha-dev',
+  '[{"installation_id": 77, "account_login": "asha-dev", "account_type": "User", "repository_selection": "selected", "repo_ids": [501, 502]}]');
+select tests.ok((select status = 'active' from public.chip_lab_repo_links), 'granting access again (reconnecting) restores it');
+select public.chip_lab_git_set_installation(77, 'suspended');
+select tests.ok((select status = 'revoked' from public.chip_lab_repo_links), 'suspending the installation revokes the link');
+select public.chip_lab_git_set_installation(77, 'active');
+select tests.ok((select status = 'active' from public.chip_lab_repo_links), 'unsuspending restores it');
+select public.chip_lab_git_log('00000000-0000-4000-8000-000000000a15', tests.get('d')::uuid, 'history', 'asha-dev/alu-core', 'main', 'nope', false, repeat('x', 400));
+select tests.ok((select commit_sha is null and char_length(detail) = 300 from public.chip_lab_git_audit where action = 'history'), 'audit rows are trimmed and keep only real commit ids');
+select public.chip_lab_git_log('00000000-0000-4000-8000-000000000b15', tests.get('d')::uuid, 'history', null, null, null, true, null);
+select tests.ok((select design_id is null from public.chip_lab_git_audit where user_id = '00000000-0000-4000-8000-000000000b15'), 'an audit row never points at someone else''s design');
+delete from public.chip_lab_git_audit where action in ('history', 'connect');
+
 -- ---------------------------------------------------------------- Asha reads her own rows; runs keep their revision
 reset role;
 set local role authenticated;
@@ -98,6 +127,17 @@ select tests.ok((select count(*) from public.chip_lab_git_audit where action = '
 select public.chip_lab_forget_github();
 select tests.ok((select count(*) from public.chip_lab_github_installations) + (select count(*) from public.chip_lab_github_accounts) = 0, 'disconnecting GitHub forgets the account and installations');
 select tests.ok((select count(*) from public.chip_lab_git_audit where action = 'disconnect-github') = 1, 'and is audited');
+
+reset role;
+set local role service_role;
+insert into public.chip_lab_github_accounts (user_id, github_user_id, login) values ('00000000-0000-4000-8000-000000000b15', 2002, 'ravi-dev');
+select public.chip_lab_git_forget_github_user(2002);
+select tests.ok((select count(*) from public.chip_lab_github_accounts where github_user_id = 2002) = 0 and (select count(*) from public.chip_lab_git_audit where action = 'github-revoked') = 1,
+  'revoking the App on GitHub forgets that GitHub user');
+reset role;
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-000000000a15", "role": "authenticated"}';
+select tests.refused($$select public.chip_lab_git_context('00000000-0000-4000-8000-000000000a15', null)$$, 'students can''t call the Edge Function''s functions');
 
 set local role anon;
 set local request.jwt.claims to '{"role": "anon"}';

@@ -42,3 +42,8 @@ client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 redirect_uri = ""
 skip_nonce_check = false
+
+# Chip Lab's GitHub link: GitHub's sign-in callback and webhooks carry no Supabase session, so the function checks
+# the caller itself (Supabase Auth for students, a signature for webhooks). See docs/CHIP_LAB_GIT.md.
+[functions.chip-lab-git]
+verify_jwt = false

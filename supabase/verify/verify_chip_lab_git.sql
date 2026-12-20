@@ -16,4 +16,10 @@ select 'students can unlink and disconnect through functions', case when has_fun
 union all
 select 'runs keep their source repository, branch and commit', case when (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'chip_lab_runs' and column_name in ('git_repo', 'git_branch', 'git_commit', 'git_dirty')) = 4 then 'OK' else 'FAIL' end
 union all
-select 'data export includes the GitHub tables', case when pg_get_functiondef('public.export_my_data()'::regprocedure) like '%chip_lab_repo_links%' then 'OK' else 'FAIL' end;
+select 'data export includes the GitHub tables', case when pg_get_functiondef('public.export_my_data()'::regprocedure) like '%chip_lab_repo_links%' then 'OK' else 'FAIL' end
+union all
+select 'the Edge Function''s bookkeeping functions are for the service role only', case when has_function_privilege('service_role', 'public.chip_lab_git_context(uuid,uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'public.chip_lab_git_context(uuid,uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'public.chip_lab_git_save_link(uuid,uuid,jsonb)', 'execute')
+  and not has_function_privilege('authenticated', 'public.chip_lab_git_save_connection(uuid,bigint,text,jsonb)', 'execute')
+  and not has_function_privilege('anon', 'public.chip_lab_git_update_link(uuid,uuid,jsonb)', 'execute') then 'OK' else 'FAIL' end;
