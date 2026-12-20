@@ -65,6 +65,7 @@
     "dompurify": "3.5.1",
     "elkjs": "0.12.2",
     "next": "15.5.29",
+    "pdfjs-dist": "6.5.438",
     "react": "19.0.0",
     "react-dom": "19.0.0",
     "three": "0.187.0",

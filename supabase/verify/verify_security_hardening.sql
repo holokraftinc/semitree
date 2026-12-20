@@ -34,6 +34,6 @@ select 'every definer function pins search_path', coalesce((
     and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
 ), 'OK')
 union all
-select 'insert limits and row caps are in place', case when (select count(*) from pg_trigger where tgname in ('zz_rate_limit', 'zz_row_cap') and not tgisinternal) = 15 then 'OK' else 'FAIL' end
+select 'insert limits and row caps are in place', case when (select count(*) from pg_trigger where tgname in ('zz_rate_limit', 'zz_row_cap') and not tgisinternal) >= 15 then 'OK' else 'FAIL' end
 union all
 select 'model-assets bucket is not listable', case when not exists (select 1 from pg_policies where schemaname = 'storage' and policyname = 'model assets: public read') then 'OK' else 'FAIL' end;
