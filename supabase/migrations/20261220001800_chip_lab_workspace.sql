@@ -9,6 +9,17 @@
 --
 -- Additive only: no existing row, policy or function result changes for designs that fit the old limits.
 
+-- Needs migrations 15 (Chip Lab designs) and 16 (security hardening, which adds private.add_rate_limit) first.
+do $$
+begin
+  if to_regclass('public.chip_lab_designs') is null or to_regclass('public.chip_lab_design_versions') is null then
+    raise exception 'Run 20261213001500_chip_lab_projects.sql (Chip Lab designs) before this file.';
+  end if;
+  if to_regprocedure('private.add_rate_limit(regprocedure, text, integer, integer, text)') is null then
+    raise exception 'Run 20261214001600_security_hardening.sql before this file.';
+  end if;
+end $$;
+
 -- ------------------------------------------------------------------ 1. larger projects
 create or replace function public.chip_lab_files_ok(p_files jsonb) returns boolean
 language sql immutable
