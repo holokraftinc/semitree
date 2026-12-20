@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils/cn";
 import { ConfirmDialog } from "../projects/DesignDialogs";
 import type { SaveOutcome } from "../projects/DesignStorage";
 import { gitBlobSha } from "../../../../supabase/functions/_shared/git/crypto.ts";
-import { DEFAULT_MAPPING, SKIP_LABEL, isBranchName, mappingError, type FolderMap, type SkipReason } from "../../../../supabase/functions/_shared/git/paths.ts";
+import { DEFAULT_MAPPING, GIT_LIMITS, SKIP_LABEL, isBranchName, mappingError, type FolderMap, type SkipReason } from "../../../../supabase/functions/_shared/git/paths.ts";
 import {
   forgetGitHub,
   gitCall,
@@ -99,7 +99,10 @@ export function GitPanel(props: GitPanelProps) {
   const [confirm, setConfirm] = useState<null | "unlink" | "disconnect" | { branch: string }>(null);
   const baseTexts = useRef(new Map<string, string | null>());
 
+  /** The latest link, for steps that finish after other awaits (a switch followed by a pull). */
+  const linkRef = useRef<GitLink | null>(null);
   const setLink = useCallback((l: GitLink | null) => {
+    linkRef.current = l;
     setLinkState(l);
     propsRef.current.onLink(l);
   }, []);
@@ -248,6 +251,15 @@ export function GitPanel(props: GitPanelProps) {
       return setMsg({ tone: "warning", text: "The design changed while the pull was open, so nothing was applied. Pull again." });
     }
     const result = applyResolutions(plan, res);
+    const count = Object.keys(result).length;
+    const chars = Object.values(result).reduce((n, t) => n + t.length, 0);
+    if (count > GIT_LIMITS.maxFiles || chars > GIT_LIMITS.maxProjectChars) {
+      setPull(null);
+      return setMsg({
+        tone: "danger",
+        text: `Pulling would give this design ${count} files (${chars.toLocaleString()} characters); a design holds at most ${GIT_LIMITS.maxFiles} files and ${GIT_LIMITS.maxProjectChars.toLocaleString()} characters. Nothing was changed. Map fewer folders in the Repository tab, or remove files from the design.`,
+      });
+    }
     const changed = JSON.stringify(Object.entries(result).sort()) !== JSON.stringify(Object.entries(start).sort());
     setBusy("Saving the pulled files…");
     if (changed) {
@@ -265,7 +277,7 @@ export function GitPanel(props: GitPanelProps) {
     setBusy(null);
     setPull(null);
     if (!r.ok) return fail(r, "The files were pulled and saved, but the sync point couldn't be recorded. ");
-    const l = link ?? (await loadStatus())?.link ?? null;
+    const l = linkRef.current ?? (await loadStatus())?.link ?? null;
     if (l) setLink({ ...l, baseCommit: r.data.baseCommit, baseBlobs: r.data.baseBlobs, syncedAt: new Date().toISOString() });
     else await loadStatus();
     const parts = [plan.updated.length && `${plan.updated.length} updated`, plan.added.length && `${plan.added.length} added`, plan.removed.length && `${plan.removed.length} removed`, plan.merged.length && `${plan.merged.length} merged line by line`, plan.conflicts.length && `${plan.conflicts.length} conflict${plan.conflicts.length === 1 ? "" : "s"} resolved`].filter(Boolean);
