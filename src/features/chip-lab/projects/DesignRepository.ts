@@ -11,6 +11,7 @@ import type { Database, Json, Tables } from "@/lib/supabase/database.types";
 import { newClientId, starterFiles, type Hdl } from "@/lib/chip-lab/designs";
 import { isShareToken } from "../sharing/share-token";
 import { parseSimulationSummary, type SimulationSummary } from "./DesignStorage";
+import { deleteDesignLogs } from "../workspace/run-history";
 
 type Client = SupabaseClient<Database>;
 export type DesignRow = Tables<"chip_lab_designs">;
@@ -112,6 +113,8 @@ export async function duplicateDesign(db: Client, id: string, name?: string) {
 }
 
 export async function deleteDesign(db: Client, id: string) {
+  // Run logs live in Storage, which doesn't cascade: remove them first (best effort; the rows go with the design).
+  await deleteDesignLogs(db, id).catch(() => {});
   return db.from("chip_lab_designs").delete().eq("id", id);
 }
 

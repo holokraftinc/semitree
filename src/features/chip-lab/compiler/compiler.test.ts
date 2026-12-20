@@ -158,12 +158,23 @@ describe("validateRequest", () => {
   const ok = { files: [{ name: "and_gate.v", text: "module m; endmodule" }], generation: "2012" as const };
   it("accepts a normal request", () => expect(validateRequest(ok)).toBeNull());
   it("refuses unsafe file names", () => {
-    for (const name of ["../x.v", "/etc/passwd", "a/b.v", ".hidden", ""]) expect(validateRequest({ ...ok, files: [{ name, text: "" }] })).not.toBeNull();
+    for (const name of ["../x.v", "/etc/passwd", "a/../b.v", "a/./b.v", "a//b.v", "a/.hidden", ".hidden", "", "x".repeat(129)]) expect(validateRequest({ ...ok, files: [{ name, text: "" }] })).not.toBeNull();
+  });
+  it("accepts project paths in folders (HDL workspace), and refuses a file that is also a folder", () => {
+    expect(validateRequest({ ...ok, files: [{ name: "rtl/core/alu.v", text: "" }], headers: [{ name: "inc/defs.vh", text: "" }], includeDirs: ["inc"] })).toBeNull();
+    expect(validateRequest({ ...ok, files: [{ name: "rtl", text: "" }, { name: "rtl/a.v", text: "" }] })).toMatch(/both a file and a folder/);
+  });
+  it("refuses unsafe macros, parameters and include folders", () => {
+    expect(validateRequest({ ...ok, defines: { "A B": "1" } })).toMatch(/macro name/);
+    expect(validateRequest({ ...ok, defines: { A: "1\nD:EVIL=1" } })).toMatch(/one line/);
+    expect(validateRequest({ ...ok, parameters: { "a.b.c": "1" } })).toMatch(/parameter name/);
+    expect(validateRequest({ ...ok, parameters: { N: "1 2" } })).toMatch(/one word/);
+    expect(validateRequest({ ...ok, includeDirs: ["../etc"] })).toMatch(/folder name/);
   });
   it("refuses oversized source", () => {
-    expect(validateRequest({ ...ok, files: [{ name: "a.v", text: "x".repeat(200_001) }] })).toMatch(/too long/);
-    const big = "x".repeat(150_000);
-    expect(validateRequest({ ...ok, files: ["a.v", "b.v", "c.v"].map((name) => ({ name, text: big })) })).toMatch(/together/);
+    expect(validateRequest({ ...ok, files: [{ name: "a.v", text: "x".repeat(500_001) }] })).toMatch(/too long/);
+    const big = "x".repeat(400_000);
+    expect(validateRequest({ ...ok, files: ["a.v", "b.v", "c.v", "d.v"].map((name) => ({ name, text: big })) })).toMatch(/together/);
   });
   it("refuses a bad top module name", () => expect(validateRequest({ ...ok, top: "x; rm -rf" })).not.toBeNull());
 });

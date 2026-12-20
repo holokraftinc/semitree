@@ -51,16 +51,29 @@ const PROGRAM = `${INTERNAL}/program.vvp`;
 
 /** Plain file names only: no folders, no "..", nothing the in-memory filesystem could treat specially. */
 export const SAFE_FILE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/;
+/**
+ * A project path: up to 8 folders of plain names, then a plain file name, 128 characters at most (the account's
+ * limit). Every segment starts with a letter, digit or _, so ".", ".." and hidden files are impossible.
+ */
+export const SAFE_PATH = /^(?:[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}\/){0,8}[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/;
 const SAFE_TOP = /^[A-Za-z_][A-Za-z0-9_$]{0,127}$/;
+const SAFE_MACRO = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+const SAFE_PARAM = /^(?:[A-Za-z_][A-Za-z0-9_$]{0,63}\.)?[A-Za-z_][A-Za-z0-9_$]{0,63}$/;
+/** Macro and parameter values: one line of printable text, no characters the flag files could misread. */
+const SAFE_VALUE = /^[^\n\r\u0000]{0,200}$/;
+
+export const isSafePath = (p: unknown): p is string => typeof p === "string" && p.length <= 128 && SAFE_PATH.test(p) && !p.split("/").some((s) => s === ".." || s === ".");
 
 /** Checks a request; returns why it is refused, or null. */
 export function validateRequest(req: CompileRequest): string | null {
   if (!Array.isArray(req.files) || req.files.length === 0) return "There is no code to compile.";
-  if (req.files.length > COMPILE_LIMITS.maxFiles) return `A compile can include at most ${COMPILE_LIMITS.maxFiles} files.`;
+  const headers = req.headers ?? [];
+  if (!Array.isArray(headers)) return "Include files must be a list.";
+  if (req.files.length + headers.length > COMPILE_LIMITS.maxFiles) return `A compile can include at most ${COMPILE_LIMITS.maxFiles} files.`;
   const names = new Set<string>();
   let total = 0;
-  for (const f of req.files) {
-    if (typeof f.name !== "string" || !SAFE_FILE_NAME.test(f.name) || f.name.includes("..")) return `"${String(f.name)}" is not a file name the compiler accepts (letters, digits, _ . - only).`;
+  for (const f of [...req.files, ...headers]) {
+    if (!isSafePath(f.name)) return `"${String(f.name)}" is not a file name the compiler accepts (letters, digits, _ . - and folders only).`;
     if (names.has(f.name)) return `Two files are both called ${f.name}.`;
     names.add(f.name);
     if (typeof f.text !== "string") return `${f.name} has no text.`;
@@ -68,9 +81,30 @@ export function validateRequest(req: CompileRequest): string | null {
     if (f.text.includes("\u0000")) return `${f.name} contains a NUL character, so it isn't a text file.`;
     total += f.text.length;
   }
+  // A folder and a file can't share a name ("rtl" the file and "rtl/alu.v").
+  for (const n of names) {
+    const parts = n.split("/");
+    for (let i = 1; i < parts.length; i++) if (names.has(parts.slice(0, i).join("/"))) return `${parts.slice(0, i).join("/")} is both a file and a folder.`;
+  }
   if (total > COMPILE_LIMITS.maxTotalChars) return `The files are too long to compile together (${COMPILE_LIMITS.maxTotalChars.toLocaleString("en")} characters at most).`;
   if (req.top !== undefined && !SAFE_TOP.test(req.top)) return `"${req.top}" is not a valid module name.`;
   if (req.generation !== "2005" && req.generation !== "2012") return "Unknown Verilog generation.";
+  for (const d of req.includeDirs ?? []) {
+    if (d !== "" && !isSafePath(d)) return `"${String(d)}" is not a folder name the compiler accepts.`;
+  }
+  if ((req.includeDirs ?? []).length > 16) return "At most 16 include folders.";
+  const defs = Object.entries(req.defines ?? {});
+  if (defs.length > 64) return "At most 64 macros.";
+  for (const [k, v] of defs) {
+    if (!SAFE_MACRO.test(k)) return `"${k}" is not a valid macro name.`;
+    if (typeof v !== "string" || !SAFE_VALUE.test(v)) return `The value of macro ${k} must be one line of text (200 characters at most).`;
+  }
+  const params = Object.entries(req.parameters ?? {});
+  if (params.length > 64) return "At most 64 parameter overrides.";
+  for (const [k, v] of params) {
+    if (!SAFE_PARAM.test(k)) return `"${k}" is not a valid parameter name (use PARAM or module.PARAM).`;
+    if (typeof v !== "string" || !/^[^\s\u0000]{1,100}$/.test(v)) return `The value of parameter ${k} must be one word, such as 8 or 4'b1010.`;
+  }
   return null;
 }
 
@@ -121,6 +155,20 @@ function ivlConfig(req: CompileRequest): string {
     "functor:cprop",
     "functor:nodangle",
     ...(req.top ? [`root:${req.top}`] : []),
+    // Parameter overrides (iverilog -P): applied to the root module(s) during elaboration.
+    ...Object.entries(req.parameters ?? {}).map(([k, v]) => `defparam:${k.includes(".") ? k : req.top ? `${req.top}.${k}` : k}=${v}`),
+    "",
+  ].join("\n");
+}
+
+/** The preprocessor's flag file (what iverilog's driver writes for -I and -D). */
+export function ppFlags(req: CompileRequest): string {
+  return [
+    // `include "x.vh" looks next to the including file first, then in the include folders, then the project root.
+    "relative include:true",
+    ...(req.includeDirs ?? []).map((d) => `I:${d === "" ? "." : d}`),
+    "D:__ICARUS__=1",
+    ...Object.entries(req.defines ?? {}).map(([k, v]) => `D:${k}=${v === "" ? "1" : v}`),
     "",
   ].join("\n");
 }
@@ -158,8 +206,12 @@ export async function compileWith(tools: Toolchain, req: CompileRequest, hooks: 
   const pp = await tools.ivlpp({ print: ppOut.push, printErr: ppErr.push });
   pp.FS.mkdirTree(WORK);
   pp.FS.mkdirTree(INTERNAL);
-  for (const f of req.files) pp.FS.writeFile(`${WORK}/${f.name}`, f.text);
-  pp.FS.writeFile(FLAGS, ["D:__ICARUS__=1", ""].join("\n"));
+  for (const f of [...req.files, ...(req.headers ?? [])]) {
+    const dir = f.name.includes("/") ? f.name.slice(0, f.name.lastIndexOf("/")) : "";
+    if (dir) pp.FS.mkdirTree(`${WORK}/${dir}`);
+    pp.FS.writeFile(`${WORK}/${f.name}`, f.text);
+  }
+  pp.FS.writeFile(FLAGS, ppFlags(req));
   pp.FS.chdir(WORK);
   const ppCode = runMain(pp, ["-F", FLAGS, "-L", "-o", PREPROCESSED, ...req.files.map((f) => f.name)]);
   const ppHasOutput = pp.FS.analyzePath(PREPROCESSED).exists;

@@ -10,7 +10,7 @@
  *   run id. The raw VCD stays in the worker until downloadVcd() asks for it.
  */
 import { COMPILER_BASE_PATH } from "../compiler/compiler-types";
-import { validateRequest } from "../compiler/compile-core";
+import { validateSimRequest } from "./simulate-core";
 import { SIM_LIMITS } from "./simulation-limits";
 import { limitNote } from "./runtime-notes";
 import type { SimPhase, SimulationRequest, SimulationResult, SimWorkerRequest, SimWorkerResponse, WaveData } from "./simulation-types";
@@ -91,11 +91,12 @@ export class SimulationService {
   }
 
   /** Compiles and simulates in the worker. Always resolves. */
-  run(request: SimulationRequest, onPhase?: (p: RunPhase) => void): Promise<RunOutput> {
+  run(request: SimulationRequest, onPhase?: (p: RunPhase) => void, runOptions: { runTimeoutMs?: number } = {}): Promise<RunOutput> {
+    const runTimeoutMs = Math.min(SIM_LIMITS.maxRunTimeoutMs, Math.max(1000, runOptions.runTimeoutMs ?? this.opts.runTimeoutMs));
     const started = Date.now();
     const elapsed = () => Date.now() - started;
     if (this.running) return Promise.resolve({ runId: this.runId, result: emptyResult("rejected", "A simulation is already running.", 0) });
-    const refused = validateRequest(request);
+    const refused = validateSimRequest(request);
     if (refused) return Promise.resolve({ runId: this.runId, result: emptyResult("rejected", refused, 0) });
 
     const id = this.nextId++;
@@ -138,7 +139,7 @@ export class SimulationService {
         if (msg.type === "progress") {
           onPhase?.(msg.phase);
           // The run clock starts once the toolchain is downloaded and compiled.
-          if (msg.phase === "preprocessing") arm(this.opts.runTimeoutMs, "run");
+          if (msg.phase === "preprocessing") arm(runTimeoutMs, "run");
           return;
         }
         if (msg.type === "result") {

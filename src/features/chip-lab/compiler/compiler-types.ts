@@ -14,10 +14,11 @@ export const COMPILER_NAME = "Icarus Verilog";
 /** Limits. A request over a limit is refused before the compiler starts. */
 export const COMPILE_LIMITS = {
   /** Characters in one file. Matches the editor's Open limit and the account's per-file limit. */
-  maxFileChars: 200_000,
-  /** Characters across all files of one compile. */
-  maxTotalChars: 400_000,
-  maxFiles: 8,
+  maxFileChars: 500_000,
+  /** Characters across all files of one compile (sources and include files). */
+  maxTotalChars: 1_500_000,
+  /** Files in one compile, sources and include files together. Matches the account's per-project limit. */
+  maxFiles: 64,
   /** Wall-clock time for preprocessing + compiling, after the compiler has loaded. */
   compileTimeoutMs: 20_000,
   /** Time to download and start the compiler (first compile on a slow phone connection). */
@@ -30,13 +31,25 @@ export const COMPILE_LIMITS = {
 export type VerilogGeneration = "2005" | "2012";
 
 export interface SourceFile {
-  /** File name as shown to the learner and as the compiler reports it, such as "and_gate.v". */
+  /**
+   * File path as shown to the learner and as the compiler reports it, such as "and_gate.v" or "rtl/alu.sv"
+   * (folders allowed since Chip Lab Phase 1 of the HDL workspace).
+   */
   name: string;
   text: string;
 }
 
 export interface CompileRequest {
+  /** Files compiled, in this order. */
   files: SourceFile[];
+  /** Files only reachable through `include (headers such as defs.vh): written beside the sources, never compiled on their own. */
+  headers?: SourceFile[];
+  /** Folders searched by `include, relative to the project root (the including file's own folder is searched first). */
+  includeDirs?: string[];
+  /** `define macros set before the first file, name -> value ("" for a plain flag). */
+  defines?: Record<string, string>;
+  /** Parameter overrides of the top-level module(s), "module.PARAM" or "PARAM" -> value. */
+  parameters?: Record<string, string>;
   /** Root (top-level) module to elaborate. Without one, Icarus picks every module nothing instantiates. */
   top?: string;
   generation: VerilogGeneration;
