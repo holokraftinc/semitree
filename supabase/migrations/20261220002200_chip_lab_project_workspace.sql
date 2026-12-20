@@ -539,7 +539,9 @@ begin
                'design_version', (select max(x.version_number) from public.chip_lab_design_versions x where x.design_id = d.id and x.design_revision = r.design_revision),
                'files_sha256', r.files_sha256, 'git_repo', r.git_repo, 'git_branch', r.git_branch, 'git_commit', r.git_commit, 'git_dirty', r.git_dirty,
                'errors', r.errors, 'warnings', r.warnings, 'created_at', r.created_at, 'has_waveform', r.wave_path is not null,
-               'checks', r.summary -> 'checks',
+               -- The testbench's own PASS:/FAIL: check counts, when the run recorded them.
+               'checks', case when jsonb_typeof(r.summary -> 'verdict' -> 'passed') = 'number'
+                              then jsonb_build_object('passed', r.summary -> 'verdict' -> 'passed', 'failed', r.summary -> 'verdict' -> 'failed') end,
                'assertions', (select jsonb_build_object(
                                 'sites', count(*), 'passed', count(*) filter (where a.status = 'passed'), 'failed', count(*) filter (where a.status = 'failed'),
                                 'not_executed', count(*) filter (where a.status = 'not-executed'),

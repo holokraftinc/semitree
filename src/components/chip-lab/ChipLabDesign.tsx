@@ -12,7 +12,6 @@ import { HDL_LABEL, MAX_SOURCE_CHARS, moduleName, type Hdl } from "@/lib/chip-la
 import { PRODUCT } from "@/features/chip-lab/branding";
 import {
   createDesign,
-  deleteDesign,
   duplicateDesign,
   getDesign,
   listDesigns,
@@ -49,6 +48,7 @@ import { draftKey } from "./editor/editor-storage";
 import type { EditorController, EditorFiles, EditorSaveOutcome } from "./editor/editor-types";
 import { ChipLabHeader } from "./ChipLabWorkspace";
 import { WorkspaceLoader } from "@/features/chip-lab/workspace/WorkspaceLoader";
+import { trashProject } from "@/features/chip-lab/project-workspace/project-data";
 import { projectFingerprint, workspaceDraftKey } from "@/features/chip-lab/workspace/workspace-storage";
 import type { WorkspaceController } from "@/features/chip-lab/workspace/workspace-types";
 
@@ -497,6 +497,11 @@ export function ChipLabDesign() {
               {inWorkspace ? "Simple view" : "Workspace view"}
             </Button>
           )}
+          {!isCircuit && (
+            <ButtonLink href={`${ROUTES.chipLabProject}?id=${row.id}`} size="sm" variant="outline" className="shrink-0" data-testid="design-project-page" title="Specifications, design files, results, traceability and exports">
+              Project page
+            </ButtonLink>
+          )}
           <Button size="sm" variant="ghost" className="shrink-0" onClick={() => setDialog("delete")} data-testid="design-delete">
             Delete
           </Button>
@@ -535,6 +540,11 @@ export function ChipLabDesign() {
               </Button>
             </div>
             <p className="mt-2 text-xs">Whichever you choose, the copy you don&apos;t keep stays in the version history (or, for &ldquo;Load the other version&rdquo;, in each tab&apos;s Undo).</p>
+          </Alert>
+        )}
+        {row.deleted_at && (
+          <Alert variant="warning" data-testid="design-trashed">
+            This design is in the trash. Restore it from its <a className="underline" href={`${ROUTES.chipLabProject}?id=${row.id}`}>project page</a> or the Chip Lab home page before you work on it; changes made here may be lost when it is deleted forever.
           </Alert>
         )}
         {msg && (
@@ -685,18 +695,18 @@ export function ChipLabDesign() {
       )}
       <ConfirmDialog
         open={dialog === "delete"}
-        title="Delete this design?"
-        body={<>&ldquo;{row.name}&rdquo;, its version history and any share links for it will be deleted. Share links stop working at once. This can&apos;t be undone.</>}
-        confirmLabel="Delete"
+        title="Move this design to the trash?"
+        body={<>&ldquo;{row.name}&rdquo; goes to the trash with everything in it. Its share links stop working while it is there. You can restore it, or delete it forever, from the trash on the Chip Lab home page.</>}
+        confirmLabel="Move to trash"
         danger
         testId="delete-dialog"
         onClose={() => setDialog(null)}
         onConfirm={async () => {
           if (!db) return;
-          const { error } = await deleteDesign(db, row.id);
+          const error = await trashProject(db, row.id, true);
           if (error) {
             setDialog(null);
-            return setMsg({ ok: false, text: "The design couldn't be deleted. Please try again." });
+            return setMsg({ ok: false, text: "The design couldn't be moved to the trash. Please try again." });
           }
           await controllerRef.current?.dropDraft();
           await wsRef.current?.dropDraft();

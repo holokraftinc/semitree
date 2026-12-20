@@ -60,6 +60,13 @@ const ITEMS: { part: string; software: string; licence: string; href: string; li
     link: "Licence text and source",
   },
   {
+    part: "Specifications (reading text from uploaded PDF files)",
+    software: "PDF.js (npm package pdfjs-dist 6.5.438), by Mozilla and contributors.",
+    licence: "Apache License 2.0",
+    href: "/chip-lab/pdf-text/",
+    link: "Licence text and source",
+  },
+  {
     part: "Template layout pictures",
     software:
       "Pictures drawn from layouts made offline with LibreLane, OpenROAD, Yosys, Magic, KLayout and Netgen (not redistributed), containing SkyWater Sky130 standard-cell geometry. Copyright 2020 The SkyWater PDK Authors.",

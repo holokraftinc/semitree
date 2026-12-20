@@ -8,15 +8,17 @@ import { Button, ButtonLink, buttonClasses } from "@/components/ui/Button";
 import { useAuth } from "@/components/auth/context";
 import { ROUTES } from "@/lib/auth/routes";
 import { HDL_LABEL } from "@/lib/chip-lab/designs";
-import { deleteDesign, duplicateDesign, renameDesign, type DesignListRow } from "./DesignRepository";
+import { duplicateDesign, renameDesign, type DesignListRow } from "./DesignRepository";
+import { trashProject } from "../project-workspace/project-data";
 import { ConfirmDialog, RenameDialog } from "./DesignDialogs";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 
 export const designHref = (id: string) => `${ROUTES.chipLabDesign}?id=${id}`;
+export const projectPageHref = (id: string) => `${ROUTES.chipLabProject}?id=${id}`;
 
 /**
- * The learner's saved designs with Open, Rename, Duplicate and Delete. Used on the Chip Lab home page and in the
+ * The learner's saved designs with Open, Project, Rename, Duplicate and Delete (to the trash). Used on the Chip Lab home page and in the
  * design page's Open dialog (`compact`). Every action is checked by the database; the list only shows its answer.
  */
 export function DesignList({
@@ -102,6 +104,9 @@ export function DesignList({
               )}
               {!compact && (
                 <>
+                  <ButtonLink href={projectPageHref(r.id)} variant="ghost" size="sm" data-testid="design-project">
+                    Project
+                  </ButtonLink>
                   <Button variant="ghost" size="sm" onClick={() => setRenaming(r)} data-testid="design-rename">
                     Rename
                   </Button>
@@ -136,21 +141,21 @@ export function DesignList({
       />
       <ConfirmDialog
         open={!!deleting}
-        title="Delete this design?"
+        title="Move this design to the trash?"
         body={
           <>
-            &ldquo;{deleting?.name}&rdquo;, its version history and any share links for it will be deleted. Share links stop working at once. This can&apos;t be undone.
+            &ldquo;{deleting?.name}&rdquo; goes to the trash with everything in it (files, versions, specifications, results). Its share links stop working while it is there. You can restore it from the trash, or delete it forever there. A linked GitHub repository is never changed.
           </>
         }
-        confirmLabel="Delete"
+        confirmLabel="Move to trash"
         danger
         testId="delete-dialog"
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!db || !deleting) return;
-          const { error } = await deleteDesign(db, deleting.id);
+          const error = await trashProject(db, deleting.id, true);
           setDeleting(null);
-          setMsg(error ? { ok: false, text: "The design couldn't be deleted. Please try again." } : { ok: true, text: "Design deleted." });
+          setMsg(error ? { ok: false, text: "The design couldn't be moved to the trash. Please try again." } : { ok: true, text: "Moved to the trash. You can restore it from the trash below." });
           onChanged();
         }}
       />

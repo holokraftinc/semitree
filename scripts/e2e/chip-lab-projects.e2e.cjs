@@ -564,14 +564,20 @@ function readZip(buf) {
   });
 
   // ------------------------------------------------------------------ delete
-  await run("delete a design from its page: it, its history and its links are gone", async () => {
+  // Since the project workspace (migration 22), deleting moves a design to the trash; it is gone from the list but its
+  // history stays until "Delete forever" (tested in the project workspace e2e and db test 016).
+  await run("delete a design from its page: it moves to the trash and leaves the list, history kept until delete forever", async () => {
     const [dup] = await sql("select id from public.chip_lab_designs where name = 'AND gate for Ravi'");
+    const before = (await versions(dup.id)).length;
     await openDesign(page, dup.id);
     await page.click("[data-testid=design-delete]");
     await page.click("[data-testid=delete-dialog-confirm]");
     await page.waitForURL((u) => u.pathname === "/chip-lab/", { timeout: 15000 });
-    assert(!(await designRow(dup.id)), "row still there");
-    assert((await versions(dup.id)).length === 0, "history still there");
+    const [row] = await sql("select deleted_at from public.chip_lab_designs where id = $1", [dup.id]);
+    assert(row && row.deleted_at, "not in the trash");
+    assert((await versions(dup.id)).length === before, "history changed");
+    await page.waitForSelector("[data-testid=design-row]", { timeout: 15000 });
+    assert(!(await page.locator(`[data-testid=design-row][data-design-id="${dup.id}"]`).count()), "still listed with the saved designs");
   });
 
   await ctx.close();

@@ -32,6 +32,7 @@ export const ROUTES = {
   chipLab: "/chip-lab/",
   chipLabSignIn: "/chip-lab/sign-in/",
   chipLabDesign: "/chip-lab/design/",
+  chipLabProject: "/chip-lab/project/",
   /** A design shared by link (#t=<token>). The one Chip Lab page that works without signing in. */
   chipLabShared: "/chip-lab/shared/",
   /** Third-party licences and source offers for the Chip Lab engines. Public. */
