@@ -19,7 +19,23 @@ export const PROJECT_FILE = "chiplab.project.json";
 /** Same limits as the account (migration 18) and the compiler. */
 export const MAX_PROJECT_FILES = 64;
 export const MAX_FILE_CHARS = 500_000;
+/**
+ * A saved project's files together, in bytes of UTF-8 text. The database refuses a `files` value over 1 MiB as
+ * written (migration 18 checks pg_column_size before compression), so this leaves room for file names and settings
+ * (supabase/tests/017 saves a 1,000,000-byte, 64-file project and refuses a larger one). Until Phase 6 the browser
+ * allowed 1,500,000 characters, which the database could refuse.
+ */
+export const MAX_PROJECT_BYTES = 1_000_000;
+/** @deprecated The old character limit, larger than the database allows; use MAX_PROJECT_BYTES. Kept for reference. */
 export const MAX_PROJECT_CHARS = 1_500_000;
+
+const utf8 = new TextEncoder();
+/** Bytes of UTF-8 text in a project's files (what MAX_PROJECT_BYTES limits). */
+export function projectBytes(files: Record<string, string>): number {
+  let n = 0;
+  for (const t of Object.values(files)) n += utf8.encode(t).length;
+  return n;
+}
 
 export type FileLanguage = "verilog" | "systemverilog" | "vhdl" | "markdown" | "json" | "text";
 export type FileRole = "source" | "testbench" | "include" | "spec" | "config" | "other";

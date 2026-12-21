@@ -44,7 +44,8 @@ import {
   isHdl,
   languageOf,
   MAX_FILE_CHARS,
-  MAX_PROJECT_CHARS,
+  MAX_PROJECT_BYTES,
+  projectBytes,
   MAX_PROJECT_FILES,
   NEW_FILE_TYPES,
   newFileText,
@@ -575,15 +576,15 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       }
       if (mode === "auto" && (sameFileMap(files, savedRef.current) || statusRef.current.kind === "conflict")) return "skipped";
       const big = Object.entries(files).find(([, t]) => t.length > MAX_FILE_CHARS);
-      const total = Object.values(files).reduce((n, t) => n + t.length, 0);
-      if (big || total > MAX_PROJECT_CHARS || Object.keys(files).length > MAX_PROJECT_FILES) {
+      const total = projectBytes(files);
+      if (big || total > MAX_PROJECT_BYTES || Object.keys(files).length > MAX_PROJECT_FILES) {
         if (mode === "manual")
           setNotice({
             variant: "danger",
             text: big
               ? `${big[0]} is too long to save (${MAX_FILE_CHARS.toLocaleString()} characters at most per file).`
-              : total > MAX_PROJECT_CHARS
-                ? `The project is too large to save (${MAX_PROJECT_CHARS.toLocaleString()} characters at most in all).`
+              : total > MAX_PROJECT_BYTES
+                ? `The project is too large to save: its files hold ${total.toLocaleString()} bytes of text, and a project can hold ${MAX_PROJECT_BYTES.toLocaleString()} (about 1 MB). Move large files, such as generated output, out of the project.`
                 : `A project can have ${MAX_PROJECT_FILES} files at most.`,
           });
         return "error";
@@ -1289,7 +1290,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         <div className="min-w-0 space-y-3">
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
             <div className="flex items-stretch border-b border-border">
-              <div className="flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:thin]" role="tablist" aria-label="Open files">
+              {/* A group of buttons, not a tablist: each open file also has its own close button, which a tablist can't hold. */}
+              <div className="flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:thin]" role="group" aria-label="Open files">
                 {tabs.map((p) => {
                   const b = fileBadge(p);
                   const isA = p === active;
@@ -1297,8 +1299,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
                     <div key={p} className={cn("group flex shrink-0 items-center border-r border-border", isA ? "bg-background" : "bg-muted/30")}>
                       <button
                         type="button"
-                        role="tab"
-                        aria-selected={isA}
+                        aria-current={isA ? "true" : undefined}
                         className={cn("flex items-center gap-1.5 py-2 pl-3 pr-1 text-xs", isA ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground")}
                         onClick={() => openFile(p)}
                         title={p}

@@ -15,5 +15,7 @@ export const metadata: Metadata = {
  */
 export default function ChipLabLayout({ children }: { children: React.ReactNode }) {
   if (!CHIP_LAB_ENABLED) notFound();
-  return <>{children}</>;
+  // .chip-lab (globals.css) darkens two colour tokens inside Chip Lab only, so small grey and amber text passes WCAG AA
+  // contrast on tinted backgrounds. display: contents keeps the wrapper out of the layout.
+  return <div className="chip-lab contents">{children}</div>;
 }

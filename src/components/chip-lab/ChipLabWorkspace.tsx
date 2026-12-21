@@ -201,7 +201,7 @@ export function ChipLabHome() {
           </h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             Open a saved design above, or{" "}
-            <a href="#new-design" className="text-brand hover:underline" data-testid="tools-new-design">
+            <a href="#new-design" className="text-brand underline underline-offset-2" data-testid="tools-new-design">
               start a new one
             </a>
             , and these tools run right in your browser. Your designs are saved privately to your account, with a version history; you choose what to share, if anything.

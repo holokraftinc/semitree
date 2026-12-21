@@ -104,8 +104,9 @@ export function WorkspaceOutput(p: WorkspaceOutputProps) {
 
   return (
     <section className="rounded-xl border border-border bg-card shadow-card" aria-label="Output" data-testid="workspace-output">
-      <div className="flex flex-wrap items-center gap-1 border-b border-border px-2 pt-1.5" role="tablist" aria-label="Output panels">
-        {tabs.map((t) => (
+      <div className="flex flex-wrap items-center gap-1 border-b border-border px-2 pt-1.5">
+        <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Output panels">
+          {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
@@ -117,7 +118,8 @@ export function WorkspaceOutput(p: WorkspaceOutputProps) {
           >
             {t.label}
           </button>
-        ))}
+          ))}
+        </div>
         <span className="ml-auto truncate px-2 pb-1 text-xs" role="status" aria-live="polite" data-testid="ws-status">
           {p.phaseText ? <span className="text-brand">{p.phaseText}</span> : p.lastStatus ? <span className={toneCls[p.lastStatus.tone]}>{p.lastStatus.text}</span> : <span className="text-muted-foreground">Ready</span>}
         </span>

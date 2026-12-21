@@ -113,8 +113,9 @@ Each compile and simulation (including refused, cancelled and failed ones) is re
 ## Saving
 
 The workspace saves the whole `files` map, so deleted and renamed files stay deleted. Limits: 64 files,
-500,000 characters per file and 1,500,000 in all (the database also caps a stored project at 1 MB after
-compression). Saving, autosave (4 s after typing stops), conflicts between tabs and devices, versions and share links
+500,000 characters per file and 1,000,000 bytes of text in all (Phase 6: was 1,500,000 characters, but the
+database's 1 MiB check on `files` measures the value before compression, so a project that large could be refused;
+`supabase/tests/017_chip_lab_size_limits.sql` pins the boundary). Saving, autosave (4 s after typing stops), conflicts between tabs and devices, versions and share links
 work as in Phase 7. Browser drafts go in their own IndexedDB database, `semitree-chip-lab-workspace`, keyed by user
 and design. Switching between the workspace and the simple view saves unsaved work first, because each view keeps
 its own draft.
