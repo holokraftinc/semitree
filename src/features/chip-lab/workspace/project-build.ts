@@ -10,7 +10,7 @@
 import type { CompileRequest, CompileResult, Diagnostic, SourceFile, VerilogGeneration } from "../compiler/compiler-types";
 import { stripComments } from "../compiler/error-explainer";
 import type { SimulationRequest, SimulationResult } from "../simulation/simulation-types";
-import { isHeader, isHdl, isSystemVerilog, roleOf, simLimitSeconds, type ProjectConfig } from "./project-files";
+import { baseName, folderOf, isHeader, isHdl, isSystemVerilog, isUnder, projectTypeOf, roleOf, simLimitSeconds, type ProjectConfig } from "./project-files";
 
 export interface ProjectModule {
   name: string;
@@ -21,10 +21,49 @@ export interface ProjectModule {
   kind: "module" | "package" | "interface" | "program";
 }
 
-/** Modules, packages, interfaces and programs declared in a file (comments ignored). */
-export function declarations(path: string, text: string): ProjectModule[] {
-  const out: ProjectModule[] = [];
+/** What a file declares, and every name it uses the way an instance is written ("name inst (" or "name #("). */
+interface FileFacts {
+  text: string;
+  decls: ProjectModule[];
+  /** Name -> first line it is used on. Names of functions, macros and so on can be here too: look names up, don't list them. */
+  uses: Map<string, number>;
+}
+
+/** Reading a file's facts takes a pass over its text, and the workspace asks again after every edit elsewhere. */
+const factsByPath = new Map<string, FileFacts>();
+const FACTS_KEPT = 256;
+
+function factsOf(path: string, text: string): FileFacts {
+  const hit = factsByPath.get(path);
+  if (hit && hit.text === text) return hit;
   const code = stripComments(text);
+  const facts: FileFacts = { text, decls: readDeclarations(path, code), uses: readUses(code) };
+  if (factsByPath.size >= FACTS_KEPT) factsByPath.clear();
+  factsByPath.set(path, facts);
+  return facts;
+}
+
+function readUses(code: string): Map<string, number> {
+  const out = new Map<string, number>();
+  const re = /\b([A-Za-z_][A-Za-z0-9_$]*)\s*(?=#\s*\(|\s[A-Za-z_][A-Za-z0-9_$]*\s*(?:\[[^\];]*\]\s*)?\()/g;
+  let line = 1;
+  let at = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(code))) {
+    if (out.has(m[1])) continue;
+    // "module counter #(" declares counter; it doesn't use it.
+    if (/\b(module|macromodule|interface|program)\s+(?:automatic\s+|static\s+)?$/.test(code.slice(Math.max(0, m.index - 40), m.index))) continue;
+    for (; at < m.index; at++) if (code.charCodeAt(at) === 10) line++;
+    out.set(m[1], line);
+  }
+  return out;
+}
+
+/** Modules, packages, interfaces and programs declared in a file (comments ignored). */
+export const declarations = (path: string, text: string): ProjectModule[] => factsOf(path, text).decls;
+
+function readDeclarations(path: string, code: string): ProjectModule[] {
+  const out: ProjectModule[] = [];
   const re = /\b(module|macromodule|package|interface|program)\s+(?:automatic\s+|static\s+)?([A-Za-z_][A-Za-z0-9_$]*)\s*([^;]*?);/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(code))) {
@@ -56,13 +95,38 @@ export function allDeclarations(files: Record<string, string>): ProjectModule[] 
 /** Testbench files, by the naming rule. */
 export const testbenchFiles = (files: Record<string, string>) => hdlFiles(files).filter((p) => roleOf(p) === "testbench");
 
-/** The design top: settings, then the design row's, then the first module of a source (non-testbench) file. */
-export function designTop(p: ProjectView): string | undefined {
-  const mods = allDeclarations(p.files).filter((m) => m.kind === "module");
-  if (p.config.top && mods.some((m) => m.name === p.config.top)) return p.config.top;
+/** Source files Compile and Run use: every non-testbench .v/.sv file that isn't left out in the settings. */
+export const sourceFiles = (p: Pick<ProjectView, "files" | "config">) => hdlFiles(p.files).filter((f) => !isHeader(f) && roleOf(f) === "source" && !p.config.exclude.includes(f));
+
+/** Design modules no other design module instantiates: the possible tops, in file order. */
+export function rootModules(p: ProjectView): ProjectModule[] {
+  const src = sourceFiles(p);
+  const mods = src.flatMap((f) => declarations(f, p.files[f])).filter((m) => m.kind === "module");
+  const used = new Set<string>();
+  for (const f of src) for (const name of factsOf(f, p.files[f]).uses.keys()) used.add(name);
+  return mods.filter((m) => !used.has(m.name));
+}
+
+/** The design top the files suggest when none is chosen: a module nothing else instantiates. */
+export function automaticTop(p: ProjectView): string | undefined {
+  const roots = rootModules(p);
+  // The design row's top (from its template, or from when it was made) if it is still a root.
+  if (p.rowTop && roots.some((m) => m.name === p.rowTop)) return p.rowTop;
+  if (roots.length) return roots[0].name;
+  const mods = allDeclarations(p.files).filter((m) => m.kind === "module" && !p.config.exclude.includes(m.file));
   if (p.rowTop && mods.some((m) => m.name === p.rowTop)) return p.rowTop;
   return mods.find((m) => roleOf(m.file) === "source")?.name ?? mods[0]?.name;
 }
+
+/**
+ * The design top. A name chosen in the settings is always the answer, even when no file declares it any more: the
+ * compile then fails and says so. It is never swapped for another module, which would report success for a design
+ * the learner didn't ask about.
+ */
+export const designTop = (p: ProjectView): string | undefined => p.config.top || automaticTop(p);
+
+/** Whether a name is declared as a module in the files Compile uses. A guess from the text; only a compile proves it. */
+export const isDeclaredModule = (p: ProjectView, name: string) => sourceFiles(p).some((f) => declarations(f, p.files[f]).some((m) => m.kind === "module" && m.name === name));
 
 /** The testbench to simulate: the chosen file (if it still exists), else the first testbench file. */
 export function selectedTestbench(p: ProjectView): string | undefined {
@@ -70,12 +134,12 @@ export function selectedTestbench(p: ProjectView): string | undefined {
   return p.config.testbench && tbs.includes(p.config.testbench) ? p.config.testbench : tbs[0];
 }
 
-/** The top module for simulation: the chosen one, else the testbench file's first port-less module, else its first. */
+/** The top module for simulation: the chosen one (even if it is gone, as for the design top), else the testbench file's first port-less module, else its first. */
 export function testbenchTop(p: ProjectView): string | undefined {
+  if (p.config.testbenchTop) return p.config.testbenchTop;
   const tb = selectedTestbench(p);
-  const all = allDeclarations(p.files).filter((m) => m.kind === "module" || m.kind === "program");
-  if (p.config.testbenchTop && all.some((m) => m.name === p.config.testbenchTop)) return p.config.testbenchTop;
   if (!tb) return undefined;
+  const all = allDeclarations(p.files).filter((m) => m.kind === "module" || m.kind === "program");
   const mods = all.filter((m) => m.file === tb);
   return (mods.find((m) => m.portless) ?? mods[0])?.name;
 }
@@ -106,8 +170,133 @@ export interface BuiltProjectRequest {
   problem?: string;
 }
 
+// ---------------------------------------------------------------------------------------------- project checks
+
+/** `include lines of a file, as written (the text between the quotes). */
+export function includesOf(text: string): { name: string; line: number }[] {
+  const out: { name: string; line: number }[] = [];
+  if (!text.includes("`include")) return out;
+  text.split("\n").forEach((l, i) => {
+    const m = /^\s*`include\s+"([^"]+)"/.exec(l);
+    if (m) out.push({ name: m[1], line: i + 1 });
+  });
+  return out;
+}
+
+const joinPath = (dir: string, name: string): string | null => {
+  const out: string[] = [];
+  for (const s of `${dir ? `${dir}/` : ""}${name}`.split("/")) {
+    if (s === "" || s === ".") continue;
+    if (s === "..") {
+      if (!out.length) return null;
+      out.pop();
+    } else out.push(s);
+  }
+  return out.join("/");
+};
+
+/** The project file an `include finds, searching in the compiler's order, or null. */
+export function resolveInclude(files: Record<string, string>, from: string, name: string, includeDirs: string[]): string | null {
+  for (const d of [folderOf(from), ...includeDirs, ""]) {
+    const p = joinPath(d, name);
+    if (p && p in files) return p;
+  }
+  return null;
+}
+
+const unresolved = (files: Record<string, string>, dirs: string[]) => {
+  const out: { file: string; name: string }[] = [];
+  for (const f of hdlFiles(files)) for (const i of includesOf(files[f])) if (!resolveInclude(files, f, i.name, dirs)) out.push({ file: f, name: i.name });
+  return out;
+};
+
 /**
- * Both compile every Verilog/SystemVerilog source plus the selected testbench file. Other testbench files are
+ * Include folders to add so a move or rename doesn't break an `include that worked before it. Only includes the
+ * move broke are looked at, and a folder is added only when exactly one place in the project has the file.
+ */
+export function includeDirsAfterMove(before: { files: Record<string, string>; dirs: string[] }, after: { files: Record<string, string>; dirs: string[] }): string[] {
+  const was = unresolved(before.files, before.dirs).length;
+  const now = unresolved(after.files, after.dirs);
+  if (now.length <= was) return [];
+  const add: string[] = [];
+  for (const u of now) {
+    const hits = Object.keys(after.files).filter((p) => p.endsWith(`/${u.name}`));
+    if (hits.length !== 1) continue;
+    const dir = hits[0].slice(0, -u.name.length - 1);
+    if (!after.dirs.includes(dir) && !add.includes(dir) && after.dirs.length + add.length < 16) add.push(dir);
+  }
+  return unresolved(after.files, [...after.dirs, ...add]).length < now.length ? add : [];
+}
+
+export interface ProjectCheck {
+  id: "top-missing" | "testbench-top-missing" | "duplicate-module" | "ambiguous-include" | "type-mismatch" | "missing-setting" | "several-tops";
+  level: "error" | "warning" | "info";
+  text: string;
+}
+
+/** Module, package or interface names declared more than once among the files compiled together. */
+export function duplicateDeclarations(files: Record<string, string>, compiled: string[]): { name: string; kind: string; places: ProjectModule[] }[] {
+  const by = new Map<string, ProjectModule[]>();
+  for (const f of compiled) for (const d of declarations(f, files[f])) by.set(d.name, [...(by.get(d.name) ?? []), d]);
+  return [...by].filter(([, v]) => v.length > 1).map(([name, places]) => ({ name, kind: places[0].kind, places }));
+}
+
+/** What looks wrong with the project's set-up, found by reading the files. A compile still has the last word. */
+export function projectChecks(p: ProjectView, compiled: string[]): ProjectCheck[] {
+  const out: ProjectCheck[] = [];
+  const c = p.config;
+  if (c.top && !isDeclaredModule(p, c.top)) out.push({ id: "top-missing", level: "error", text: `The top module is set to ${c.top}, but no source file declares a module with that name. Pick another top module, or Automatic.` });
+  const all = allDeclarations(p.files);
+  if (c.testbenchTop && !all.some((m) => m.name === c.testbenchTop)) out.push({ id: "testbench-top-missing", level: "error", text: `The testbench top is set to ${c.testbenchTop}, but no file declares it.` });
+  for (const d of duplicateDeclarations(p.files, compiled))
+    out.push({ id: "duplicate-module", level: "error", text: `The ${d.kind} ${d.name} is declared ${d.places.length} times: ${d.places.map((x) => `${x.file}:${x.line}`).join(", ")}. Rename one, or leave one of the files out of the compile.` });
+  const headers = new Map<string, string[]>();
+  for (const f of Object.keys(p.files)) if (isHeader(f)) headers.set(baseName(f), [...(headers.get(baseName(f)) ?? []), f]);
+  for (const [name, at] of headers) {
+    if (at.length < 2) continue;
+    const users = hdlFiles(p.files).filter((f) => includesOf(p.files[f]).some((i) => i.name === name));
+    if (users.length) out.push({ id: "ambiguous-include", level: "warning", text: `${at.length} include files are called ${name} (${at.join(", ")}). ${users[0]} gets ${resolveInclude(p.files, users[0], name, c.includeDirs) ?? "none of them"}.` });
+  }
+  const known = new Set(Object.keys(p.files).map(folderOf).flatMap((f) => f.split("/").map((_, i, a) => a.slice(0, i + 1).join("/"))));
+  for (const d of c.includeDirs) if (d && !known.has(d) && !c.folders.includes(d)) out.push({ id: "missing-setting", level: "warning", text: `The include folder ${d} isn't in the project.` });
+  if (c.testbench && !(c.testbench in p.files)) out.push({ id: "missing-setting", level: "warning", text: `The chosen testbench ${c.testbench} isn't in the project, so the first testbench is used.` });
+  if (!c.top) {
+    const roots = rootModules(p);
+    if (roots.length > 1) out.push({ id: "several-tops", level: "info", text: `${roots.length} modules could be the top (${roots.slice(0, 5).map((m) => m.name).join(", ")}${roots.length > 5 ? ", …" : ""}). ${automaticTop(p)} is used until you pick one.` });
+  }
+  if (c.projectType) {
+    const found = projectTypeOf({ ...c, projectType: "" }, Object.keys(p.files).filter((f) => !c.exclude.includes(f)), p.language);
+    if (c.projectType === "verilog" && found !== "verilog") out.push({ id: "type-mismatch", level: "info", text: "This is a Verilog project, but it has SystemVerilog files (.sv or .svh). They are compiled as SystemVerilog." });
+  }
+  return out;
+}
+
+/** What still depends on a file or folder that is about to be deleted, in plain words. Empty: nothing found. */
+export function deleteWarnings(p: ProjectView, path: string, kind: "file" | "folder"): string[] {
+  const out: string[] = [];
+  const c = p.config;
+  const gone = Object.keys(p.files).filter((f) => isUnder(f, path, kind));
+  const left = Object.keys(p.files).filter((f) => !gone.includes(f) && isHdl(f));
+  const names = gone.filter((f) => isHdl(f) && !isHeader(f)).flatMap((f) => declarations(f, p.files[f]));
+  const stillThere = new Set(left.filter((f) => !isHeader(f)).flatMap((f) => declarations(f, p.files[f]).map((d) => d.name)));
+  if (c.top && names.some((m) => m.name === c.top) && !stillThere.has(c.top)) out.push(`It declares ${c.top}, the project's top module.`);
+  if (c.testbench && gone.includes(c.testbench)) out.push(`${c.testbench} is the testbench chosen in the settings.`);
+  if (kind === "folder") for (const d of c.includeDirs) if (isUnder(d, path, kind)) out.push(`${d} is one of the project's include folders.`);
+  for (const m of names) {
+    if (stillThere.has(m.name)) continue;
+    const users = left.filter((f) => factsOf(f, p.files[f]).uses.has(m.name) || (m.kind === "package" && new RegExp(`\\b${m.name.replace(/\$/g, "\\$")}\\s*::`).test(p.files[f])));
+    if (users.length) out.push(`${users.slice(0, 3).join(", ")}${users.length > 3 ? ` and ${users.length - 3} more` : ""} use${users.length === 1 ? "s" : ""} ${m.name}.`);
+  }
+  for (const f of left)
+    for (const i of includesOf(p.files[f])) {
+      const at = resolveInclude(p.files, f, i.name, c.includeDirs);
+      if (at && gone.includes(at)) out.push(`${f} includes ${at} (line ${i.line}).`);
+    }
+  return [...new Set(out)];
+}
+
+/**
+ * Both compile every Verilog/SystemVerilog source (except any left out in the settings) plus the selected testbench file. Other testbench files are
  * left out, so two testbenches can both define a module called tb (they would clash if compiled together).
  * compile:  elaborated from the design top (the testbench is parsed, so its syntax is checked too).
  * simulate: elaborated from the testbench top, then run.
@@ -115,7 +304,7 @@ export interface BuiltProjectRequest {
  */
 export function buildProjectRequest(p: ProjectView, target: RunTarget): BuiltProjectRequest {
   const hdl = hdlFiles(p.files);
-  const sources = hdl.filter((f) => !isHeader(f) && roleOf(f) === "source");
+  const sources = sourceFiles(p);
   const tb = selectedTestbench(p);
   const chosen = [...sources, ...(tb ? [tb] : [])];
   const compiled = compileOrder(p.files, chosen);

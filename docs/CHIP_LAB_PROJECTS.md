@@ -28,7 +28,7 @@ changed: the designs are still loaded once with `listDesigns`. `scripts/e2e/chip
 | Rename | Design page and home list | Name and description. |
 | Delete | Design page and home list | Deletes the design, its history and its share links (links stop working at once). Asks first. |
 | History | Design page | Newest 30 versions; look at any version read-only, download it as a ZIP, or restore it. |
-| Export | Design page | Design `.v`, Testbench `.v`, or both (plus a README) as a ZIP. Exports what is in the editor now. |
+| Export | Design page | Design `.v`, Testbench `.v`, or the whole project (every file and folder, plus a README) as a ZIP. Exports what is in the editor now. |
 | Share | Design page | Unlisted read-only link, with chosen parts, optional name, optional expiry. Turn off any time. |
 
 The editor's Phase 2 "Open" button (load a file from the device into a tab) is still there, renamed **Open file** so

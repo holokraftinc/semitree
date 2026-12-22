@@ -10,6 +10,8 @@
  *   .v  Verilog source          .vh  Verilog include (header)
  *   .sv SystemVerilog source    .svh SystemVerilog include (header)
  *   .md / .txt  specification or notes
+ *   .json       data or configuration
+ *   .tcl        a tool script, kept as text only: Chip Lab never runs it
  * A Verilog or SystemVerilog source whose name follows the testbench naming rule (foo_tb.v, tb_foo.sv,
  * testbench.v; the same rule the classic editor and the database use) is a testbench.
  */
@@ -37,7 +39,7 @@ export function projectBytes(files: Record<string, string>): number {
   return n;
 }
 
-export type FileLanguage = "verilog" | "systemverilog" | "vhdl" | "markdown" | "json" | "text";
+export type FileLanguage = "verilog" | "systemverilog" | "vhdl" | "markdown" | "json" | "tcl" | "text";
 export type FileRole = "source" | "testbench" | "include" | "spec" | "config" | "other";
 
 export const LANGUAGE_LABEL: Record<FileLanguage, string> = {
@@ -46,6 +48,7 @@ export const LANGUAGE_LABEL: Record<FileLanguage, string> = {
   vhdl: "VHDL",
   markdown: "Markdown",
   json: "JSON",
+  tcl: "Tcl script (kept as text, never run)",
   text: "Text",
 };
 
@@ -66,6 +69,8 @@ export const NEW_FILE_TYPES: { ext: string; label: string }[] = [
   { ext: "svh", label: "SystemVerilog include (.svh)" },
   { ext: "md", label: "Specification (.md)" },
   { ext: "txt", label: "Notes (.txt)" },
+  { ext: "json", label: "Data or configuration (.json)" },
+  { ext: "tcl", label: "Tcl script, kept as text (.tcl)" },
 ];
 
 const ext = (path: string) => {
@@ -90,6 +95,8 @@ export function languageOf(path: string): FileLanguage {
       return "markdown";
     case "json":
       return "json";
+    case "tcl":
+      return "tcl";
     default:
       return "text";
   }
@@ -121,12 +128,26 @@ export function roleOf(path: string): FileRole {
 
 export type Generation = "auto" | "2005" | "2012";
 
+/** What a project is written in. "mixed" holds both .v and .sv sources, compiled together as SystemVerilog. */
+export type ProjectType = "verilog" | "systemverilog" | "mixed";
+
+export const PROJECT_TYPES: { value: ProjectType; label: string }[] = [
+  { value: "verilog", label: "Verilog Design" },
+  { value: "systemverilog", label: "SystemVerilog Design" },
+  { value: "mixed", label: "Mixed Verilog and SystemVerilog Design" },
+];
+
 /** The project's settings, kept in chiplab.project.json. Every field has a safe default. */
 export interface ProjectConfig {
   version: 1;
+  /** The project type chosen when it was made. Empty (older designs): worked out from the files. */
+  projectType: ProjectType | "";
   /** Folders kept even when empty (folders with files need no entry). */
   folders: string[];
-  /** Top-level design module, for Compile. Empty: the design row's top_module, else the first module found. */
+  /**
+   * Top-level design module, for Compile. A name set here is always the one compiled, even if no file declares it
+   * (the compiler then says so). Empty: worked out from the files, see designTop().
+   */
   top: string;
   /** Testbench file to simulate (a path). Empty: the first testbench file. */
   testbench: string;
@@ -134,6 +155,8 @@ export interface ProjectConfig {
   testbenchTop: string;
   /** Language standard: auto (SystemVerilog-2012 when any .sv/.svh file is compiled, else Verilog-2005). */
   generation: Generation;
+  /** Source files left out of Compile and Run (paths), e.g. an older version of a module kept for reference. */
+  exclude: string[];
   /** Folders searched by `include, besides the including file's own folder and the project root. */
   includeDirs: string[];
   /** `define macros set before the first file. */
@@ -152,11 +175,13 @@ export interface ProjectConfig {
 
 export const DEFAULT_CONFIG: ProjectConfig = {
   version: 1,
+  projectType: "",
   folders: [],
   top: "",
   testbench: "",
   testbenchTop: "",
   generation: "auto",
+  exclude: [],
   includeDirs: [],
   defines: {},
   parameters: {},
@@ -195,11 +220,13 @@ export function parseConfig(text: string | undefined | null): ProjectConfig {
   const tmo = typeof r.runTimeoutSec === "number" && Number.isFinite(r.runTimeoutSec) ? Math.round(r.runTimeoutSec) : DEFAULT_CONFIG.runTimeoutSec;
   return {
     version: 1,
+    projectType: r.projectType === "verilog" || r.projectType === "systemverilog" || r.projectType === "mixed" ? r.projectType : "",
     folders: strList(r.folders).filter(isSafePath),
     top: str(r.top, 128),
     testbench: str(r.testbench, 128),
     testbenchTop: str(r.testbenchTop, 128),
     generation: r.generation === "2005" || r.generation === "2012" ? r.generation : "auto",
+    exclude: strList(r.exclude),
     includeDirs: strList(r.includeDirs, 16),
     defines: strMap(r.defines),
     parameters: strMap(r.parameters),
@@ -300,6 +327,58 @@ export function renamePath(files: Record<string, string>, folders: string[], fro
   return { files: out, folders: kind === "folder" && !nextFolders.includes(to) ? [...nextFolders, to] : nextFolders };
 }
 
+export const baseName = (path: string) => path.split("/").pop() ?? path;
+export const folderOf = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
+
+/** Is `path` the file `target`, or inside the folder `target`? */
+export const isUnder = (path: string, target: string, kind: "file" | "folder") => (kind === "file" ? path === target : path === target || path.startsWith(`${target}/`));
+
+/** A free path near this one, keeping the folder and extension: rtl/alu.v -> rtl/alu_copy.v, rtl/alu_copy2.v. */
+export function freePath(path: string, taken: Iterable<string>, suffix = "copy"): string {
+  const used = new Set([...taken].map((p) => p.toLowerCase()));
+  const dir = folderOf(path);
+  const base = baseName(path);
+  const dot = base.lastIndexOf(".");
+  const tail = dot > 0 ? base.slice(dot) : "";
+  const stem = dot > 0 ? base.slice(0, dot) : base;
+  for (let n = 1; ; n++) {
+    const end = `_${suffix}${n > 1 ? n : ""}${tail}`;
+    const room = 128 - (dir ? dir.length + 1 : 0) - end.length;
+    const p = `${dir ? `${dir}/` : ""}${stem.slice(0, Math.max(1, room))}${end}`;
+    if (!used.has(p.toLowerCase())) return p;
+  }
+}
+
+/** The project type: the one chosen, else what the files (then the design row's language) say. */
+export function projectTypeOf(config: ProjectConfig, files: string[], language?: string | null): ProjectType {
+  if (config.projectType) return config.projectType;
+  const hdl = files.filter(isHdl);
+  const sv = hdl.some(isSystemVerilog);
+  const v = hdl.some((p) => !isSystemVerilog(p));
+  if (sv && v) return "mixed";
+  if (sv) return "systemverilog";
+  if (v) return "verilog";
+  return language === "systemverilog" ? "systemverilog" : "verilog";
+}
+
+/** Follows a rename or move of a file or folder through the settings that name paths. */
+export function movedConfig(c: ProjectConfig, from: string, to: string, kind: "file" | "folder", folders: string[]): ProjectConfig {
+  const m = (p: string) => (p && isUnder(p, from, kind) ? `${to}${p.slice(from.length)}` : p);
+  return { ...c, folders, testbench: m(c.testbench), exclude: c.exclude.map(m), includeDirs: kind === "folder" ? c.includeDirs.map(m) : c.includeDirs };
+}
+
+/** The settings once a file or folder is deleted: nothing left pointing at a path that is gone. */
+export function configAfterDelete(c: ProjectConfig, path: string, kind: "file" | "folder"): ProjectConfig {
+  const gone = (p: string) => !!p && isUnder(p, path, kind);
+  return {
+    ...c,
+    folders: c.folders.filter((f) => !gone(f)),
+    exclude: c.exclude.filter((p) => !gone(p)),
+    includeDirs: kind === "folder" ? c.includeDirs.filter((d) => !gone(d)) : c.includeDirs,
+    ...(gone(c.testbench) ? { testbench: "", testbenchTop: "" } : {}),
+  };
+}
+
 /** A starting text for a new file of this path. */
 export function newFileText(path: string): string {
   const base = (path.split("/").pop() ?? "new").replace(/\.[^.]*$/, "");
@@ -320,7 +399,12 @@ export function newFileText(path: string): string {
     }
     case "md":
       return `# ${base}\n\n## Purpose\n\n## Interface\n\n| Signal | Direction | Width | Description |\n| --- | --- | --- | --- |\n\n## Behaviour\n`;
+    case "json":
+      return "{}\n";
     default:
       return "";
   }
 }
+
+/** The folders a blank project starts with: sources, headers, testbenches, configuration and documents. */
+export const STARTER_FOLDERS = ["config", "docs", "include", "rtl", "tb"];

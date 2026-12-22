@@ -39,6 +39,11 @@ export interface HdlWorkspaceProps {
   /** The files as saved in the account. */
   saved: Record<string, string>;
   savedAt: string | null;
+  createdAt: string | null;
+  /** The owner as shown in the settings panel. */
+  owner: string;
+  /** Looks for a newer copy in the account. "updated": it was loaded. "conflict": there is one, but edits here aren't saved. */
+  onRefresh: () => Promise<"same" | "updated" | "conflict" | "error">;
   /** The design's current revision (recorded with each run). */
   getRevision: () => number;
   onSave: (files: Record<string, string>, mode: "manual" | "auto") => Promise<EditorSaveOutcome>;

@@ -4,9 +4,9 @@
  * The workspace's left panel: the project's files as a folder tree, each with its language and role, plus the
  * generated results (compile and simulation runs, kept in the account).
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils/cn";
-import { buildTree, languageOf, roleOf, ROLE_LABEL, type TreeNode } from "./project-files";
+import { buildTree, isHdl, isHeader, languageOf, roleOf, ROLE_LABEL, type TreeNode } from "./project-files";
 import type { RunListRow } from "./run-history";
 
 const LANG_BADGE: Record<string, { text: string; cls: string }> = {
@@ -15,6 +15,7 @@ const LANG_BADGE: Record<string, { text: string; cls: string }> = {
   vhdl: { text: "VHD", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-300" },
   markdown: { text: "MD", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" },
   json: { text: "{}", cls: "bg-muted text-muted-foreground" },
+  tcl: { text: "TCL", cls: "bg-orange-500/15 text-orange-700 dark:text-orange-300" },
   text: { text: "TXT", cls: "bg-muted text-muted-foreground" },
 };
 
@@ -29,7 +30,9 @@ export function fileBadge(path: string) {
 const when = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
 export interface ProjectExplorerProps {
+  projectName: string;
   paths: string[];
+  /** Every folder, including those that exist only because a file is in them. */
   folders: string[];
   active: string | null;
   dirty: Set<string>;
@@ -41,6 +44,16 @@ export interface ProjectExplorerProps {
   onNewFolder: (parent: string) => void;
   onRename: (path: string, kind: "file" | "folder") => void;
   onDelete: (path: string, kind: "file" | "folder") => void;
+  /** Upload files or a ZIP into a folder ("" = no folder chosen). */
+  onUpload: (folder: string) => void;
+  onMove: (path: string, kind: "file" | "folder") => void;
+  onDuplicate: (path: string) => void;
+  onDownload: (path: string, kind: "file" | "folder") => void;
+  /** Checks the account for a newer copy of the project. */
+  onRefresh: () => void;
+  /** Source files left out of Compile and Run. */
+  excluded: string[];
+  onToggleExcluded: (path: string) => void;
   onOpenRun: (run: RunListRow) => void;
   /** Phase 2: the testbenches section. */
   testbenches: string[];
@@ -52,10 +65,28 @@ export interface ProjectExplorerProps {
   onTestbenchHistory: (path: string) => void;
 }
 
-export function ProjectExplorer({ paths, folders, active, dirty, problems, runs, onOpen, onNewFile, onNewFolder, onRename, onDelete, onOpenRun, ...tb }: ProjectExplorerProps) {
-  const tree = useMemo(() => buildTree(paths, folders), [paths, folders]);
+const small = "rounded px-1.5 py-0.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+export function ProjectExplorer({ projectName, paths, folders, active, dirty, problems, runs, onOpen, onNewFile, onNewFolder, onRename, onDelete, onUpload, onMove, onDuplicate, onDownload, onRefresh, excluded, onToggleExcluded, onOpenRun, ...tb }: ProjectExplorerProps) {
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const found = useMemo(() => (q ? paths.filter((p) => p.toLowerCase().includes(q)) : paths), [paths, q]);
+  const tree = useMemo(() => buildTree(found, q ? [] : folders), [found, folders, q]);
   const [closed, setClosed] = useState<Set<string>>(new Set());
-  const [selected, setSelected] = useState<{ path: string; kind: "file" | "folder" } | null>(null);
+  const [picked, setSelected] = useState<{ path: string; kind: "file" | "folder" } | null>(null);
+  // A selection whose file or folder has since been renamed, moved or deleted counts as none.
+  const selected = picked && (picked.kind === "file" ? paths.includes(picked.path) : folders.includes(picked.path)) ? picked : null;
+  // A file that was just added, moved or opened is never hidden in a closed folder.
+  const seen = useRef(new Set(paths));
+  useEffect(() => {
+    const show = paths.filter((p) => !seen.current.has(p));
+    seen.current = new Set(paths);
+    if (active) show.push(active);
+    setClosed((s) => {
+      const n = new Set([...s].filter((d) => !show.some((p) => p.startsWith(`${d}/`))));
+      return n.size === s.size ? s : n;
+    });
+  }, [paths, active]);
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
     for (const p of paths) {
@@ -78,7 +109,7 @@ export function ProjectExplorer({ paths, folders, active, dirty, problems, runs,
   const row = (n: TreeNode, depth: number): React.ReactNode => {
     const pad = { paddingLeft: `${0.5 + depth * 0.85}rem` };
     if (n.kind === "folder") {
-      const open = !closed.has(n.path);
+      const open = !!q || !closed.has(n.path);
       const isSel = selected?.path === n.path && selected.kind === "folder";
       return (
         <li key={`d:${n.path}`}>
@@ -126,7 +157,8 @@ export function ProjectExplorer({ paths, folders, active, dirty, problems, runs,
           aria-current={isActive ? "true" : undefined}
         >
           <span className={cn("inline-flex h-4 min-w-[1.75rem] items-center justify-center rounded px-1 font-mono text-[10px] font-semibold", b.cls)}>{b.text}</span>
-          <span className="truncate">{n.name}</span>
+          <span className={cn("truncate", excluded.includes(n.path) && "text-muted-foreground line-through")}>{n.name}</span>
+          {excluded.includes(n.path) && <span className="shrink-0 rounded bg-muted px-1 text-[10px] text-muted-foreground">left out</span>}
           {roleOf(n.path) === "testbench" && <span className="shrink-0 rounded bg-muted px-1 text-[10px] text-muted-foreground">TB</span>}
           <span className="ml-auto flex shrink-0 items-center gap-1">
             {prob && <span aria-label={prob === "error" ? "has errors" : "has warnings"} className={cn("h-2 w-2 rounded-full", prob === "error" ? "bg-danger" : "bg-warning")} />}
@@ -143,45 +175,94 @@ export function ProjectExplorer({ paths, folders, active, dirty, problems, runs,
 
   return (
     <div className="flex h-full flex-col gap-3" data-testid="project-explorer">
-      <div className="flex items-center justify-between gap-1">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Project files</h2>
-        <div className="flex gap-1">
-          <button type="button" className="rounded px-1.5 py-0.5 text-xs hover:bg-muted" onClick={() => onNewFile(selFolder)} data-testid="explorer-new-file" title="New file">
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-1">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Project files</h2>
+          <div className="flex text-xs">
+            <button
+              type="button"
+              className={small}
+              onClick={() => setClosed(closed.size ? new Set() : new Set(folders))}
+              disabled={!folders.length}
+              data-testid="explorer-toggle-all"
+              title={closed.size ? "Open every folder" : "Close every folder"}
+              aria-label={closed.size ? "Open every folder" : "Close every folder"}
+            >
+              {closed.size ? "⊞" : "⊟"}
+            </button>
+            <button type="button" className={small} onClick={onRefresh} data-testid="explorer-refresh" title="Check your account for a newer copy" aria-label="Refresh">
+              ↻
+            </button>
+          </div>
+        </div>
+        <div className="-mx-1 flex flex-wrap text-xs">
+          <button type="button" className={small} onClick={() => onNewFile(selFolder)} data-testid="explorer-new-file" title="New file">
             + File
           </button>
-          <button type="button" className="rounded px-1.5 py-0.5 text-xs hover:bg-muted" onClick={() => onNewFolder(selFolder)} data-testid="explorer-new-folder" title="New folder">
+          <button type="button" className={small} onClick={() => onNewFolder(selFolder)} data-testid="explorer-new-folder" title="New folder">
             + Folder
           </button>
+          <button type="button" className={small} onClick={() => onUpload(selFolder)} data-testid="explorer-upload" title="Upload files or a ZIP">
+            ↑ Upload
+          </button>
         </div>
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Find a file"
+          aria-label="Find a file by name"
+          className="w-full rounded-md border border-border bg-background px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+          data-testid="explorer-search"
+        />
       </div>
-      <ul className="-mx-1 min-h-[6rem] flex-1 overflow-auto" aria-label="Project files">
-        {tree.length ? tree.map((n) => row(n, 0)) : <li className="px-2 text-sm text-muted-foreground">No files yet.</li>}
-      </ul>
+      <div className="-mx-1 max-h-[24rem] min-h-[14rem] flex-1 overflow-auto">
+        <button
+          type="button"
+          className={cn("flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-sm font-semibold hover:bg-muted/60", !selected && "bg-muted/60")}
+          onClick={() => setSelected(null)}
+          title="Project root: new files and uploads go here unless a folder is selected"
+          data-testid="explorer-root"
+        >
+          <span className="truncate">{projectName}</span>
+        </button>
+        <ul aria-label="Project files">{tree.length ? tree.map((n) => row(n, 0)) : <li className="px-2 text-sm text-muted-foreground">{q ? "No file matches." : "No files yet."}</li>}</ul>
+      </div>
       {selected && (
-        <div className="flex flex-wrap items-center gap-1 border-t border-border pt-2 text-xs">
-          <span className="mr-auto truncate text-muted-foreground" title={selected.path}>
+        <div className="space-y-1 border-t border-border pt-2 text-xs" data-testid="explorer-actions">
+          <p className="truncate text-muted-foreground" title={selected.path}>
             {selected.path}
-          </span>
-          <button type="button" className="rounded px-1.5 py-0.5 hover:bg-muted" onClick={() => onRename(selected.path, selected.kind)} data-testid="explorer-rename">
-            Rename
-          </button>
-          <button
-            type="button"
-            className="rounded px-1.5 py-0.5 text-danger hover:bg-danger/10"
-            onClick={() => {
-              onDelete(selected.path, selected.kind);
-              setSelected(null);
-            }}
-            data-testid="explorer-delete"
-          >
-            Delete
-          </button>
+          </p>
+          <div className="-mx-1 flex flex-wrap">
+            <button type="button" className={small} onClick={() => onRename(selected.path, selected.kind)} data-testid="explorer-rename">
+              Rename
+            </button>
+            <button type="button" className={small} onClick={() => onMove(selected.path, selected.kind)} data-testid="explorer-move">
+              Move
+            </button>
+            {selected.kind === "file" && (
+              <button type="button" className={small} onClick={() => onDuplicate(selected.path)} data-testid="explorer-duplicate">
+                Duplicate
+              </button>
+            )}
+            <button type="button" className={small} onClick={() => onDownload(selected.path, selected.kind)} data-testid="explorer-download" title={selected.kind === "folder" ? "Download this folder as a ZIP" : "Download this file"}>
+              Download
+            </button>
+            {selected.kind === "file" && isHdl(selected.path) && !isHeader(selected.path) && roleOf(selected.path) === "source" && (
+              <button type="button" className={small} onClick={() => onToggleExcluded(selected.path)} data-testid="explorer-exclude" title="Whether Compile and Run testbench use this file">
+                {excluded.includes(selected.path) ? "Use in compile" : "Leave out of compile"}
+              </button>
+            )}
+            <button type="button" className={cn(small, "text-danger hover:bg-danger/10")} onClick={() => onDelete(selected.path, selected.kind)} data-testid="explorer-delete">
+              Delete
+            </button>
+          </div>
         </div>
       )}
       <p className="text-[11px] leading-snug text-muted-foreground" data-testid="explorer-counts">
-        {(["source", "testbench", "include", "spec"] as const)
+        {(["source", "testbench", "include", "spec", "other"] as const)
           .filter((r) => counts[r])
-          .map((r) => `${counts[r]} ${ROLE_LABEL[r].toLowerCase()}${counts[r] === 1 ? "" : "s"}`)
+          .map((r) => (r === "other" ? `${counts[r]} other` : `${counts[r]} ${ROLE_LABEL[r].toLowerCase()}${counts[r] === 1 ? "" : "s"}`))
           .join(" · ") || "Empty project"}
       </p>
       <div className="border-t border-border pt-2" data-testid="testbench-panel">
