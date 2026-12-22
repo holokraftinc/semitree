@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils/cn";
 import { LANGUAGE_LABEL, languageOf, PROJECT_TYPES, ROLE_LABEL, roleOf, type ProjectConfig, type ProjectType } from "./project-files";
+import { CompilerProfile, LanguageSupport, SourceSelection } from "../engine/CompileConfigFields";
 import type { ProjectCheck, ProjectModule } from "./project-build";
 
 export interface WorkspaceInspectorProps {
@@ -32,6 +33,10 @@ export interface WorkspaceInspectorProps {
   config: ProjectConfig;
   onConfig: (next: ProjectConfig) => void;
   modules: ProjectModule[];
+  /** Every design source, including the ones left out. */
+  sources: string[];
+  /** Why Compile would refuse these settings, or null. */
+  invalid: string | null;
   testbenches: string[];
   /** What Compile and Run would use now (after automatic choices). */
   resolved: { top?: string; testbench?: string; testbenchTop?: string; generation: "2005" | "2012" };
@@ -217,6 +222,11 @@ export function WorkspaceInspector(p: WorkspaceInspectorProps) {
       </Section>
 
       <Section title="Compile settings" testId="inspector-compile">
+        {p.invalid && (
+          <p className="rounded border-l-2 border-danger bg-muted/40 px-2 py-1 text-xs" role="status" data-testid="ws-config-invalid">
+            Compile can&apos;t run with these settings: {p.invalid}
+          </p>
+        )}
         <div>
           <label htmlFor="ws-top" className={label}>
             Top module
@@ -273,6 +283,9 @@ export function WorkspaceInspector(p: WorkspaceInspectorProps) {
           </label>
           <ListField id="ws-params" value={mapText(c.parameters)} onCommit={(s) => set({ parameters: parseMap(s) })} placeholder="N=16" testId="ws-parameters" />
         </div>
+        <SourceSelection sources={p.sources} exclude={c.exclude} onExclude={(exclude) => set({ exclude })} />
+        <CompilerProfile value={c.warnings} onChange={(warnings) => set({ warnings })} />
+        <LanguageSupport />
       </Section>
 
       <Section title="Simulation settings" testId="inspector-sim">

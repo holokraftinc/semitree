@@ -57,7 +57,13 @@ const SHOTS = process.env.SHOTS_DIR;
 async function shot(page, name) {
   if (!SHOTS) return;
   fs.mkdirSync(SHOTS, { recursive: true });
+  // The studio's own full-window view, so the results are in the picture.
+  const full = page.locator("[data-testid=studio-full]");
+  const toggle = (await full.count()) && (page.viewportSize()?.width ?? 0) > 1000 && !/phone/.test(name);
+  if (toggle) await full.click();
+  await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: false });
+  if (toggle) await full.click();
 }
 
 
@@ -192,11 +198,17 @@ async function shot(page, name) {
     await page.click(`[data-testid=cr-tab-${t}]`);
   };
   const text = (page, id) => page.innerText(`[data-testid=${id}]`);
-  const cursorLine = (page) =>
-    page.evaluate(() => {
-      const v = document.querySelector("[data-testid=ws-editor] .cm-content").cmTile.view;
-      return v.state.doc.lineAt(v.state.selection.main.head).number;
-    });
+  /** Waits until the editor shows this file with the cursor on this line. */
+  const atLine = (page, p, l) =>
+    page.waitForFunction(
+      ([p, l]) => {
+        const h = document.querySelector("[data-testid=ws-editor]");
+        const v = h.querySelector(".cm-content").cmTile.view;
+        return h.dataset.path === p && v.state.doc.lineAt(v.state.selection.main.head).number === l;
+      },
+      [p, l],
+      { timeout: 5000 },
+    );
   const lastRun = async (id) => (await runsOf(id)).at(-1);
 
   console.log(`Chip Lab compilation engine e2e against ${BASE}`);
@@ -227,8 +239,8 @@ async function shot(page, name) {
       return `${c} / ${e}`;
     });
 
-  const A = "module first(input a, output y);\n    assign y = a & missing_one;\n    assign y = other_missing;\nendmodule\n";
-  const B = "module second(input a, output y);\n    wire w;\n    sub u (.a(a), .y(w));\n    assign y = w & nope;\nendmodule\n";
+  const A = "module first(input wire a, output wire y);\n    assign y = a & missing_one;\n    assign y = other_missing;\nendmodule\n";
+  const B = "module second(input wire a, output wire y);\n    wire w;\n    assign w = a;\n    assign y = w & nope;\nendmodule\n";
   await run("errors: grouped by file with the source line, filtered, and opened with a click or next and previous", async () => {
     id = await openProject(page, "Errors", { "rtl/first.v": `\`default_nettype none\n${A}`, "rtl/second.v": B, "rtl/top.v": "module top(input wire a, output wire y, z);\n    first f (a, y);\n    second s (a, z);\nendmodule\n" }, { top: "top" });
     await compile(page);
@@ -241,11 +253,7 @@ async function shot(page, name) {
     const spot = await page.$$eval("[data-testid=cr-diagnostic]", (els) => els.map((e) => [e.dataset.path, Number(e.dataset.line)]).filter((x) => x[0] && x[1]));
     for (let i = 0; i < spot.length; i++) {
       await page.click("[data-testid=cr-next]");
-      await page.waitForFunction(([p, l]) => {
-        const h = document.querySelector("[data-testid=ws-editor]");
-        const v = h.querySelector(".cm-content").cmTile.view;
-        return h.dataset.path === p && v.state.doc.lineAt(v.state.selection.main.head).number === l;
-      }, spot[i], { timeout: 5000 });
+      await atLine(page, ...spot[i]);
     }
     await page.click("[data-testid=cr-previous]");
     assert((await text(page, "cr-position")) === `${spot.length - 1} of ${spot.length}`, await text(page, "cr-position"));
@@ -256,7 +264,7 @@ async function shot(page, name) {
     const n = await page.locator("[data-testid=cr-diagnostic]").count();
     assert(n >= 1 && n < total, `text filter shows ${n} of ${total}`);
     await page.locator("[data-testid=cr-open]").first().click();
-    assert((await activePath(page)) === "rtl/first.v" && (await cursorLine(page)) === 3, `${await activePath(page)}:${await cursorLine(page)}`);
+    await atLine(page, "rtl/first.v", 3);
     return `${total} errors in ${groups.length} files`;
   });
 
@@ -272,6 +280,7 @@ async function shot(page, name) {
     assert(!(await page.isVisible("[data-testid=cr-stale]")), "still stale after compiling again");
     await setText(page, `${await editorText(page)}\n// again\n`);
     await page.waitForSelector("[data-testid=cr-stale]", { timeout: 5000 });
+    assert(/older code/.test(await text(page, "ws-status")), "the status line still speaks as if it were current");
     await shot(page, "03-older-code");
     const rows = await runsOf(id);
     assert(rows.length === 2 && rows[0].files_sha256 === before.files_sha256 && rows[1].files_sha256 !== before.files_sha256, "hashes");
@@ -311,6 +320,8 @@ async function shot(page, name) {
     await page.locator("[data-testid=ws-defines]").blur();
     await page.click("[data-testid=ws-compile]");
     await page.waitForSelector("[data-testid=ws-compile-class][data-class=rejected]");
+    await tab(page, "summary");
+    assert(await page.isVisible("[data-testid=ws-config-invalid]"), "the settings panel doesn't say so");
     assert(/not a valid macro name/.test(await text(page, "cr-summary")), await text(page, "cr-summary"));
     assert((await runsOf(id)).length === 3, "a refused job was stored as a run");
   });
@@ -344,7 +355,7 @@ async function shot(page, name) {
     assert(found.some((x) => x.startsWith("incomplete-assignment")) && found.includes("width-mismatch:5"), found.join());
     assert((await page.getAttribute("[data-testid=ws-compile-class]", "data-class")) === "success", "the analysis changed the compile result");
     await page.locator("[data-testid=cr-finding][data-rule=width-mismatch] [data-testid=cr-open]").first().click();
-    assert((await cursorLine(page)) === 5, `line ${await cursorLine(page)}`);
+    await atLine(page, "rtl/top.sv", 5);
     await shot(page, "07-analysis");
     await page.click("[data-testid=cr-rules]");
     await page.uncheck("[data-testid=cr-rule-width-mismatch]");
@@ -378,8 +389,9 @@ async function shot(page, name) {
     await returnTo(p, email);
     await openProject(p, "Phone", FIXTURES.find((f) => f.id === "F").files);
     await p.click("[data-testid=ws-compile-mobile]");
+    await p.waitForFunction(() => /\d error/.test(document.querySelector("[data-testid=ws-status]").innerText), null, { timeout: 60000 });
     await p.click("[data-testid=output-tab-compile]");
-    await p.waitForSelector("[data-testid=ws-compile-class]", { timeout: 60000 });
+    await p.waitForSelector("[data-testid=ws-compile-class]");
     await p.click("[data-testid=cr-tab-errors]");
     await p.locator("[data-testid=cr-diagnostic]").first().scrollIntoViewIfNeeded();
     const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

@@ -106,7 +106,7 @@ export function CompilationResults(p: CompilationResultsProps) {
       )}
       {p.shown?.stale && (
         <p className="rounded-md bg-warning/10 px-2 py-1 text-xs text-warning" role="status" data-testid="cr-stale">
-          The project has changed since this compile, so this result is about the older code. Compile again to check what you have now.
+          The code or the settings have changed since this compile, so this result is about the older ones. Compile again to check what you have now.
         </p>
       )}
       <div className="flex flex-wrap gap-1 border-b border-border" role="tablist" aria-label="Compilation results">

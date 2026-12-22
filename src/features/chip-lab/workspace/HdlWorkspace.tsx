@@ -119,6 +119,11 @@ import { CursorText, Divider, FileSize, OutlinePanel, PanelTabs, PreferencesPane
 import { StudioToolbar, type TopState } from "./StudioToolbar";
 import { DEFAULT_PREFERENCES, loadOpenTabs, loadPreferences, PANEL_LIMITS, saveOpenTabs, savePreferences, type LeftView, type RightView, type StudioPreferences } from "./studio-preferences";
 import { WorkspaceInspector } from "./WorkspaceInspector";
+import { browserCompiler } from "../engine/browser-compiler";
+import { compileProject, sameJob } from "../engine/compile-project";
+import { PHASE_LABEL, STAGE_LABEL } from "../engine/engine-types";
+import { compileSettings, compileSummary } from "../engine/run-record";
+import { useAnalysis } from "../engine/useAnalysis";
 import { WorkspaceOutput, type CompileShown, type OutputTab, type SimShown } from "./WorkspaceOutput";
 
 /** SHA-256 of every Verilog/SystemVerilog file in the project (to tell which runs used the code as it is now). */
@@ -128,7 +133,16 @@ const projectSha = (files: Record<string, string>) => filesSha256(hdlFiles(files
 
 let compilerP: Promise<CompilerService> | null = null;
 let simulatorP: Promise<SimulationService> | null = null;
-const getCompiler = () => (compilerP ??= import("../compiler/compiler-service").then((m) => new m.CompilerService()));
+/** A download that failed is tried again the next time. */
+const getCompiler = () =>
+  (compilerP ??= import("../compiler/compiler-service").then(
+    (m) => new m.CompilerService(),
+    (e) => {
+      compilerP = null;
+      throw e;
+    },
+  ));
+const compilerAdapter = browserCompiler(getCompiler);
 const getSimulator = () => (simulatorP ??= import("../simulation/simulation-service").then((m) => new m.SimulationService()));
 
 const PHASE_TEXT: Record<string, string> = {
@@ -267,6 +281,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const [phase, setPhase] = useState<string | null>(null);
   const runningRef = useRef<null | "compile" | "simulate">(null);
   const [compileShown, setCompileShown] = useState<CompileShown | null>(null);
+  const analysis = useAnalysis();
   const [simShown, setSimShown] = useState<SimShown | null>(null);
   const [, setWave] = useState<WaveData | null>(null);
   // Phase 3: the waveform open in the Waveforms tab (kept in the waveform worker) and the coverage shown.
@@ -282,7 +297,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     setOutTab(t);
     if (!prefsRef.current.consoleOpen) setPrefsRef.current({ consoleOpen: true });
   }, []);
-  const [lastStatus, setLastStatus] = useState<{ text: string; tone: "ok" | "bad" | "warn" | "info" } | null>(null);
+  const [lastStatus, setLastStatus] = useState<{ text: string; tone: "ok" | "bad" | "warn" | "info"; compile?: true } | null>(null);
   const [runs, setRuns] = useState<RunListRow[] | null>(null);
   const [openRun, setOpenRun] = useState<{ run: RunListRow; text: string | null | "loading"; assertions: AssertionResult[] | null } | null>(null);
   const [historyFilter, setHistoryFilter] = useState("");
@@ -887,6 +902,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const built = useMemo(() => buildProjectRequest(pv, "compile"), [snapshot, config]); // eslint-disable-line react-hooks/exhaustive-deps
   const resolved = { top: designTop(pv), testbench: resolvedTb, testbenchTop: testbenchTop(pv), generation: generationFor(pv, built.compiled) };
   const folders = useMemo(() => allFolders(paths, config.folders), [paths, config.folders]);
+  const compileStale = useMemo(() => !!compileShown && !sameJob(compileShown.request, built.request), [compileShown, built]);
+  const allSources = useMemo(() => sourceFiles({ files: snapshot, config: { ...config, exclude: [] } }), [snapshot, config]);
   const checks = useMemo(() => projectChecks(pv, built.compiled), [snapshot, config, built]); // eslint-disable-line react-hooks/exhaustive-deps
   /** The files and top of the last compile that succeeded: the only proof that a module really works as the top. */
   const [elaborated, setElaborated] = useState<{ top: string; at: Date; files: Record<string, string> } | null>(null);
@@ -1039,66 +1056,60 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     await Promise.all([refreshRuns(), refreshCoverage()]);
   };
 
-  const compile = useCallback(async () => {
+  const compile = useCallback(async (opts: { config?: ProjectConfig; note?: string } = {}) => {
     if (runningRef.current || !viewRef.current) return;
+    runningRef.current = "compile";
     const files = currentFiles();
     const gitP = gitRunInfo(files);
-    const cfg = configRef.current;
+    const cfg = opts.config ?? configRef.current;
     const view: ProjectView = { files, config: cfg, rowTop: propsRef.current.rowTop, language: propsRef.current.language };
-    const b = buildProjectRequest(view, "compile");
-    if (b.problem) {
-      setLastStatus({ text: b.problem, tone: "warn" });
-      setOutNotice(b.problem);
-      showOutput("problems");
-      return;
-    }
-    runningRef.current = "compile";
-    setPhase(PHASE_TEXT.loading);
     setOutNotice(null);
     const at = new Date();
-    const svc = await getCompiler();
-    const r = await svc.compile(b.request, { onPhase: (ph) => setPhase(ph === "idle" ? null : (PHASE_TEXT[ph] ?? null)) });
-    runningRef.current = null;
-    setPhase(null);
-    const cls = classifyCompile(r);
-    const diags = projectDiagnostics(r, files);
-    applyMarks(diags, []);
-    setProblems(diags);
-    setSupport([]);
-    setCompileShown({ result: r, cls, diags, compiled: b.compiled, top: b.request.top, at });
-    setElaborated(cls === "success" && b.request.top ? { top: b.request.top, at, files } : null);
-    const { errors, warnings } = countBySeverity(diags);
-    setLastStatus({
-      text: `${COMPILE_CLASS_TEXT[cls]}${errors ? ` · ${errors} error${errors === 1 ? "" : "s"}` : ""}${warnings ? ` · ${warnings} warning${warnings === 1 ? "" : "s"}` : ""}`,
-      tone: cls === "success" ? (warnings ? "warn" : "ok") : cls === "cancelled" ? "info" : "bad",
+    const { result: r, request } = await compileProject(compilerAdapter, { jobId: crypto.randomUUID(), projectId: designId, project: view }, (ph) => setPhase(PHASE_LABEL[ph])).finally(() => {
+      runningRef.current = null;
+      setPhase(null);
     });
-    showOutput(cls === "success" && !warnings ? "compile" : diags.length ? "problems" : "compile");
-    const log = runLogText({ kind: "compile", project: propsRef.current.projectName, when: at, engine: PRODUCT.compiler, engineVersion: COMPILER_VERSION, request: b.request, compile: r, compileClass: cls });
+    const { errorCount: errors, warningCount: warnings } = r;
+    applyMarks(r.diagnostics, []);
+    setProblems(r.diagnostics);
+    setSupport([]);
+    setCompileShown({ result: r, request, at });
+    setElaborated(r.outcome === "success" && r.top ? { top: r.top, at, files } : null);
+    // Refused before the compiler started: nothing was compiled, so there is no run to record.
+    if (r.outcome === "rejected") {
+      setLastStatus({ text: r.message ?? COMPILE_CLASS_TEXT.rejected, tone: "warn" });
+      setOutNotice(r.message);
+      showOutput("compile");
+      return;
+    }
+    setLastStatus({
+      text: `${COMPILE_CLASS_TEXT[r.outcome]}${errors ? ` · ${errors} error${errors === 1 ? "" : "s"}` : ""}${warnings ? ` · ${warnings} warning${warnings === 1 ? "" : "s"}` : ""}`,
+      tone: r.outcome === "success" ? (warnings ? "warn" : "ok") : r.outcome === "cancelled" ? "info" : "bad",
+      compile: true,
+    });
+    showOutput(r.outcome === "success" && !warnings ? "compile" : r.diagnostics.length ? "problems" : "compile");
+    const note = [`Compilation: ${STAGE_LABEL[r.compilation]} · Elaboration: ${STAGE_LABEL[r.elaboration]}`, opts.note ?? ""].filter(Boolean).join("\n");
+    const log = runLogText({ kind: "compile", project: propsRef.current.projectName, when: at, engine: r.compiler.label, engineVersion: r.compiler.version, request, compile: r.raw, compileClass: r.outcome, note });
     await record(
       {
         kind: "compile",
-        engine: PRODUCT.compiler,
-        engine_version: COMPILER_VERSION,
-        status: cls,
+        engine: r.compiler.label,
+        engine_version: r.compiler.version,
+        status: r.outcome,
         verdict: null,
-        top_module: b.request.top ?? null,
-        exit_code: r.exitCode,
-        duration_ms: Math.round(r.durationMs),
+        top_module: r.top,
+        exit_code: r.raw.exitCode,
+        duration_ms: r.durationMs,
         errors,
         warnings,
-        summary: {
-          projectSha: await projectSha(files),
-          stage: r.stage,
-          message: r.message?.slice(0, 500) ?? null,
-          compiled: b.compiled,
-          diagnostics: diags.slice(0, 20).map((d) => ({ severity: d.severity, path: d.path, line: d.line, message: d.message.slice(0, 300) })),
-        },
-        config: runConfig(cfg, b.request),
-        files_sha256: await filesSha256([...b.request.files, ...(b.request.headers ?? [])]),
+        summary: { projectSha: await projectSha(files), ...compileSummary(r) },
+        config: { ...runConfig(cfg, request), ...compileSettings(request, cfg.exclude) },
+        files_sha256: r.sourceHash,
         ...(await gitP),
         design_revision: propsRef.current.getRevision(),
       },
       log,
+      r.jobId,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentFiles, applyMarks]);
@@ -1281,9 +1292,9 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     const map = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string>) : {});
     const secs = typeof c.maxSimSeconds === "number" ? c.maxSimSeconds : null;
     const cur = configRef.current;
-    if (run.kind === "compile") return void compile();
+    const isCompile = run.kind === "compile";
     const tb = run.testbench ?? (typeof c.testbench === "string" ? c.testbench : "");
-    if (tb && !(tb in textsRef.current)) {
+    if (!isCompile && tb && !(tb in textsRef.current)) {
       setOutNotice(`${tb} isn't in the project any more, so that run can't be repeated.`);
       return;
     }
@@ -1300,7 +1311,10 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       simTimeLimit: secs ? { value: +(secs * 1e6).toPrecision(6), unit: "us" } : null,
       runTimeoutSec: typeof c.runTimeoutSec === "number" ? c.runTimeoutSec : cur.runTimeoutSec,
     };
-    void simulate({ config: cfg, note: `Rerun of the run from ${new Date(run.created_at).toISOString()} with its settings.` });
+    const note = `Rerun of the run from ${new Date(run.created_at).toISOString()} with its settings.`;
+    if (!isCompile) return void simulate({ config: cfg, note });
+    const warnings = c.warnings === "minimal" || c.warnings === "standard" || c.warnings === "detailed" ? c.warnings : cur.warnings;
+    void compile({ config: { ...cfg, top: run.top_module ?? "", warnings, exclude: Array.isArray(c.exclude) ? strs(c.exclude) : cur.exclude }, note });
   };
 
   /** Selects a testbench and runs it. */
@@ -1312,7 +1326,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   };
 
   const stop = useCallback(() => {
-    if (runningRef.current === "compile") void getCompiler().then((s) => s.cancel());
+    if (runningRef.current === "compile") compilerAdapter.cancel();
     if (runningRef.current === "simulate") void getSimulator().then((s) => s.cancel());
   }, []);
 
@@ -1859,11 +1873,26 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             tab={outTab}
             onTab={showOutput}
             phaseText={phase}
-            lastStatus={lastStatus}
+            lastStatus={lastStatus?.compile && compileStale ? { text: `${lastStatus.text} (older code)`, tone: "info" } : lastStatus}
             problems={problems}
             support={support}
             files={filesNow}
-            compile={compileShown}
+            compile={compileShown ? { ...compileShown, stale: compileStale } : null}
+            analysis={{
+              result: analysis.run?.result ?? null,
+              at: analysis.run?.at ?? null,
+              top: analysis.run?.request.top ?? null,
+              stale: !!analysis.run && !sameJob(analysis.run.request, built.request),
+              phase: analysis.phase,
+              blocked: built.problem ?? (built.request.top ? null : "Choose a top module in the project settings first."),
+            }}
+            rulesOff={config.analysisOff}
+            onRule={(id, on) => setConfig({ ...configRef.current, analysisOff: on ? configRef.current.analysisOff.filter((x) => x !== id) : [...configRef.current.analysisOff, id] })}
+            onAnalyse={() => {
+              const now: ProjectView = { files: currentFiles(), config: configRef.current, rowTop: props.rowTop, language: props.language };
+              void analysis.start(buildProjectRequest(now, "compile").request);
+            }}
+            onStopAnalysis={analysis.stop}
             sim={simShown}
             waveSrc={waveSrc}
             waveState={waveState}
@@ -1913,6 +1942,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             config={config}
             onConfig={setConfig}
             modules={modules}
+            sources={allSources}
+            invalid={built.problem ?? compilerAdapter.validate(built.request)}
             testbenches={tbs}
             resolved={resolved}
           />

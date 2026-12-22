@@ -7,13 +7,16 @@
 import { PRODUCT } from "../branding";
 import { validateRequest } from "../compiler/compile-core";
 import type { CompilerService } from "../compiler/compiler-service";
-import { COMPILE_LIMITS, COMPILER_VERSION } from "../compiler/compiler-types";
+import { COMPILE_LIMITS, COMPILER_VERSION, type CompileResult } from "../compiler/compiler-types";
 import type { CompilePhase, CompilerAdapter } from "./engine-types";
 
 const PHASES: Record<string, CompilePhase> = { loading: "loading", preprocessing: "compiling", compiling: "compiling", elaborating: "elaborating" };
 
 /** `service` is given lazily, so the compiler isn't downloaded until the first compile. */
 export function browserCompiler(service: () => Promise<Pick<CompilerService, "compile" | "cancel">>): CompilerAdapter {
+  /** Stop was pressed before the compiler itself was there to be stopped. */
+  let stopped = false;
+  const ended = (outcome: "cancelled" | "crashed", message: string): CompileResult => ({ outcome, stage: "load", exitCode: null, stdout: "", stderr: "", diagnostics: [], message, durationMs: 0, compiler: PRODUCT.compiler });
   return {
     id: "icarus-wasm",
     label: PRODUCT.compiler,
@@ -23,11 +26,20 @@ export function browserCompiler(service: () => Promise<Pick<CompilerService, "co
     limits: { maxFiles: COMPILE_LIMITS.maxFiles, maxTotalChars: COMPILE_LIMITS.maxTotalChars, timeoutMs: COMPILE_LIMITS.compileTimeoutMs },
     validate: validateRequest,
     async compile(job, onPhase) {
-      const svc = await service();
-      return svc.compile(job, { onPhase: (p) => p in PHASES && onPhase?.(PHASES[p]) });
+      onPhase?.("loading");
+      try {
+        const svc = await service();
+        if (stopped) return ended("cancelled", "Compile cancelled. Nothing was compiled.");
+        return await svc.compile(job, { onPhase: (p) => p in PHASES && onPhase?.(PHASES[p]) });
+      } catch {
+        return ended("crashed", "The compiler couldn't be loaded. Check the connection and try again.");
+      } finally {
+        stopped = false;
+      }
     },
     cancel() {
-      void service().then((s) => s.cancel());
+      stopped = true;
+      void service().then((s) => s.cancel(), () => {});
     },
   };
 }
