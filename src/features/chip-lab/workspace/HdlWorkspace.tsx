@@ -1229,8 +1229,11 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
    */
   const relocate = (from: string, to: string, type: "file" | "folder"): string | null => {
     if (from === to) return null;
-    // Sync the active file's text before moving things around.
-    if (activeRef.current && viewRef.current) textsRef.current[activeRef.current] = viewRef.current.state.doc.toString();
+    // Sync the active file before moving things around: its text, and its editor state (which is put back below).
+    if (activeRef.current && viewRef.current) {
+      textsRef.current[activeRef.current] = viewRef.current.state.doc.toString();
+      statesRef.current.set(activeRef.current, viewRef.current.state);
+    }
     const before = textsRef.current;
     const r = renamePath(before, configRef.current.folders, from, to, type);
     if (typeof r === "string") return r;
