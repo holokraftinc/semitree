@@ -22,6 +22,8 @@ export interface WorkspaceController {
   /** Saves now, as the Save button would. */
   save(): Promise<EditorSaveOutcome | "skipped">;
   readonly dirty: boolean;
+  /** A save is on its way to the account. */
+  readonly saving: boolean;
 }
 
 export interface HdlWorkspaceProps {

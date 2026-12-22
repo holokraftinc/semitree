@@ -77,6 +77,7 @@ would need the sandboxed server simulator recommended in the Phase 0 audit, whic
 | Trash, restore, delete forever (verification reports kept by default) | ✅ |
 | Share a frozen read-only copy by link (revocable, optional expiry) | ✅ |
 | Multi-file projects: types, folders, upload, ZIP import with preview, ZIP export, move, duplicate, delete warnings, top module, project checks | ✅ see `CHIP_LAB_MULTI_FILE_PROJECTS.md` |
+| RTL Studio: toolbar, resizable panels, Verilog and SystemVerilog modes, suggestions, 12 snippets, outline, go to declaration, find uses, search in all files, preferences | ✅ see `CHIP_LAB_RTL_STUDIO.md`, with what it does not support |
 | Specifications: written or uploaded PDF / Markdown / text / Word (.docx), versions, history, diff, links | ✅ Text only from PDF/DOCX (no OCR, no images) |
 | Documents and outputs (PDF, MD, TXT, LOG, RPT, VCD, SDC, XDC, CSV, JSON, DOCX, PNG, JPEG, ZIP, GZ) in private storage | ✅ never executed |
 | Exports: compilation, simulation, verification, coverage, trace reports as PDF / CSV / JSON / text; metadata JSON; files ZIP | ✅ |

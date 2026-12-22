@@ -25,6 +25,7 @@ export const chipLabHighlight = HighlightStyle.define([
   // $display, $finish and other system tasks.
   { tag: [t.meta, t.atom, t.bool], color: "rgb(var(--warning))" },
   { tag: [t.typeName, t.className], color: "rgb(var(--info))" },
+  { tag: t.operator, color: "rgb(var(--accent))" },
   { tag: t.invalid, color: "rgb(var(--danger))" },
 ]);
 
@@ -53,6 +54,7 @@ const VERILOG_BLOCKS: Record<string, string[]> = {
   program: ["endprogram"],
   covergroup: ["endgroup"],
 };
+const opens = (words: string[], i: number) => !!VERILOG_BLOCKS[words[i]] && !opensNothing(words[i - 1] === "virtual" && i > 1 ? words[i - 2] : (words[i - 1] ?? ""), words[i]) && !(words[i] === "interface" && words[i - 1] === "virtual");
 const CLOSERS = new Set(Object.values(VERILOG_BLOCKS).flat());
 
 /** How far a fold scan looks ahead; keeps typing fast in very long files. */
@@ -113,8 +115,8 @@ export function verilogFoldRange(state: EditorState, lineStart: number): { from:
   const head = codeWords(first.text, inBlock);
   // Net depth of the opener line itself; only fold when it leaves a block open.
   let depth = 0;
-  for (const w of head.words) {
-    if (VERILOG_BLOCKS[w]) depth++;
+  for (const [i, w] of head.words.entries()) {
+    if (opens(head.words, i)) depth++;
     else if (CLOSERS.has(w)) depth = Math.max(0, depth - 1);
   }
   if (depth <= 0) return null;
@@ -124,8 +126,8 @@ export function verilogFoldRange(state: EditorState, lineStart: number): { from:
     const line = state.doc.line(n);
     const r = codeWords(line.text, inBlock);
     inBlock = r.inBlock;
-    for (const w of r.words) {
-      if (VERILOG_BLOCKS[w]) depth++;
+    for (const [i, w] of r.words.entries()) {
+      if (opens(r.words, i)) depth++;
       else if (CLOSERS.has(w) && --depth === 0) {
         const to = state.doc.line(n - 1).to;
         return to > first.to ? { from: first.to, to } : null;
@@ -152,16 +154,59 @@ function indentFoldRange(state: EditorState, lineStart: number): { from: number;
   return { from: first.to, to: state.doc.line(end).to };
 }
 
+type Mode = StreamParser<unknown>;
+interface BlockState {
+  context: { prev: unknown };
+  /** The word before the current one. */
+  before?: string;
+}
+
 /**
- * Verilog-2005 only: the same stream mode, but words that are keywords only in SystemVerilog (logic, always_ff,
+ * A block word that opens nothing here: "assert property (…)", "disable fork;", "virtual interface bus_if vif;",
+ * "typedef class item;", "extern function …;". The mode would indent (and the fold scan would fold) from these to
+ * an end that never comes.
+ */
+const opensNothing = (before: string, word: string) =>
+  (word === "property" && /^(assert|assume|cover|restrict)$/.test(before)) ||
+  (word === "fork" && /^(disable|wait)$/.test(before)) ||
+  (word === "interface" && before === "virtual") ||
+  (word === "class" && before === "typedef") ||
+  ((word === "function" || word === "task") && /^(extern|import|export|pure)$/.test(before));
+
+/** SystemVerilog: the stream mode, with operators told apart from system tasks and the cases above handled. */
+const systemVerilog: Mode = {
+  ...(verilog as Mode),
+  name: "systemverilog",
+  token(stream, state) {
+    const st = state as BlockState;
+    const context = st.context;
+    const style = (verilog as Mode).token(stream, state);
+    const word = stream.current();
+    if (style === "keyword") {
+      if (st.context !== context && opensNothing(st.before ?? "", word)) st.context = context;
+      // "pure virtual function", "extern virtual task": the qualifier still counts.
+      if (!(word === "virtual" && /^(pure|extern)$/.test(st.before ?? ""))) st.before = word;
+    } else if (style && style !== "comment") st.before = "";
+    // The mode doesn't know < and > as operators.
+    if (!style && (word === "<" || word === ">")) {
+      stream.eatWhile(/[<>=]/);
+      return "operator";
+    }
+    // The mode gives operators and system tasks ($display) the same style.
+    return style === "meta" && !word.startsWith("$") ? "operator" : style;
+  },
+};
+
+/**
+ * Verilog-2005 only: the same, but words that are keywords only in SystemVerilog (logic, always_ff,
  * class, ...) are coloured as ordinary names. A .v file then looks like what the compiler will accept as Verilog,
  * and a .sv file shows the full SystemVerilog keyword set.
  */
-const verilog2005: StreamParser<unknown> = {
-  ...(verilog as StreamParser<unknown>),
+const verilog2005: Mode = {
+  ...systemVerilog,
   name: "verilog-2005",
   token(stream, state) {
-    const style = (verilog as StreamParser<unknown>).token(stream, state);
+    const style = systemVerilog.token(stream, state);
     if (style === "keyword" && SV_ONLY_KEYWORDS.has(stream.current())) return "variableName";
     return style;
   },
@@ -173,7 +218,7 @@ export type ChipLabEditorMode = EditorLanguage | "verilog-2005" | "markdown" | "
 /** Everything language-specific, as one CodeMirror extension. */
 export function chipLabLanguage(lang: ChipLabEditorMode): Extension {
   if (lang === "markdown" || lang === "text") return [syntaxHighlighting(chipLabHighlight)];
-  const mode = (lang === "vhdl" ? vhdl : lang === "verilog-2005" ? verilog2005 : verilog) as StreamParser<unknown>;
+  const mode = lang === "vhdl" ? (vhdl as Mode) : lang === "verilog-2005" ? verilog2005 : systemVerilog;
   return [
     StreamLanguage.define(mode),
     syntaxHighlighting(chipLabHighlight),
