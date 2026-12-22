@@ -95,6 +95,7 @@ export function SimulationStudio(p: SimulationStudioProps) {
   const [view, setView] = useState<"console" | "history">("console");
   const [naming, setNaming] = useState<{ kind: "new" | "copy" | "rename"; from: SimConfig } | null>(null);
   const [removing, setRemoving] = useState<SimConfig | null>(null);
+  const configRef = useRef<HTMLHeadingElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
   const run = (s: SimConfig) => {
     setView("console");
@@ -120,7 +121,7 @@ export function SimulationStudio(p: SimulationStudioProps) {
           {p.switcher}
           <div className="flex min-w-0 flex-wrap items-center gap-2">{p.save}</div>
           <div className="ml-auto flex flex-wrap items-center gap-1.5">
-            <select className={cn(select, "max-w-[14rem]")} aria-label="Simulation configuration" value={sim.id} disabled={p.busy} onChange={(e) => pick(e.target.value)} data-testid="sim-config-select">
+            <select className={cn(select, "max-w-[14rem]")} aria-label="Selected simulation configuration" value={sim.id} disabled={p.busy} onChange={(e) => pick(e.target.value)} data-testid="sim-config-select">
               {allConfigs.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -132,6 +133,9 @@ export function SimulationStudio(p: SimulationStudioProps) {
             </Button>
             <Button size="sm" variant={running ? "danger" : "outline"} disabled={!running || p.live?.phase === "saving"} onClick={p.onCancel} data-testid="sim-cancel">
               Cancel Simulation
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => { configRef.current?.scrollIntoView({ block: "center" }); configRef.current?.focus({ preventScroll: true }); }} data-testid="sim-show-config">
+              Simulation configuration
             </Button>
             <Button size="sm" variant={view === "history" ? "secondary" : "outline"} aria-pressed={view === "history"} onClick={() => setView((v) => (v === "history" ? "console" : "history"))} data-testid="sim-previous">
               Previous Runs
@@ -333,7 +337,7 @@ export function SimulationStudio(p: SimulationStudioProps) {
         </section>
 
         <section className={box} aria-labelledby="sim-config-title">
-          <h2 id="sim-config-title" className="mb-2 text-sm font-semibold">
+          <h2 id="sim-config-title" ref={configRef} tabIndex={-1} className="mb-2 rounded text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-ring">
             Simulation configuration
           </h2>
           <SimulationConfigPanel

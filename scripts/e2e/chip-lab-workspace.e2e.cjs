@@ -265,7 +265,7 @@ async function shot(page, name) {
     const s = await simulate(page);
     assert(s.outcome === "completed" && s.verdict === "PASS", JSON.stringify(s));
     const runs = await runsOf(multiId);
-    assert(runs[runs.length - 1].config.generation === "auto", "config");
+    assert(runs[runs.length - 1].config.generation === "2012", "the run doesn't say which standard it used");
     await save(page);
     const row = await designRow(multiId);
     assert(Object.keys(row.files).sort().join() === "rtl/counter.sv,tb/counter_tb.sv", Object.keys(row.files).join());
@@ -380,7 +380,7 @@ async function shot(page, name) {
     await page.fill("[data-testid=ws-timeout]", "60");
     await page.click("[data-testid=ws-simulate]");
     await page.waitForSelector("[data-testid=ws-stop]");
-    await page.waitForFunction(() => /Simulating/.test(document.querySelector("[data-testid=ws-status]")?.textContent ?? ""), null, { timeout: 30000 });
+    await page.waitForFunction(() => /Running the simulation/.test(document.querySelector("[data-testid=ws-status]")?.textContent ?? ""), null, { timeout: 30000 });
     // The page still responds while the simulator runs in its worker.
     await page.click("[data-testid=output-tab-history]");
     await page.click("[data-testid=ws-stop]");

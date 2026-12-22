@@ -118,6 +118,7 @@ one container per job, no network, CPU/memory/time limits. It is **not built**.
 | Workspace, files, languages, limits | `docs/CHIP_LAB_WORKSPACE.md` |
 | Compilation engine, analysis, language support | `docs/CHIP_LAB_COMPILATION_ENGINE.md`, `CHIP_LAB_LANGUAGE_SUPPORT.md` |
 | Compiler / simulator / synthesis / diagram | `docs/CHIP_LAB_COMPILER.md`, `CHIP_LAB_SIMULATOR.md`, `CHIP_LAB_SYNTHESIS.md`, `CHIP_LAB_DIAGRAM.md` |
+| Simulation Studio: configurations, results, history, engine adapter | `docs/CHIP_LAB_SIMULATION_STUDIO.md`, `CHIP_LAB_TESTBENCH_FEATURES.md` |
 | Testbenches and assertions | `docs/CHIP_LAB_VERIFICATION.md` |
 | Waveforms and coverage | `docs/CHIP_LAB_WAVEFORMS_COVERAGE.md` |
 | GitHub | `docs/CHIP_LAB_GIT.md` |

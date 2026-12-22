@@ -1328,7 +1328,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     const failed = "That file couldn't be downloaded. Check your connection and try again.";
     if (what === "report") {
       const { summary, config: settings, ...row } = run;
-      saveToDevice(`${base}.json`, `${JSON.stringify({ format: "semitree.simulation-report", version: 1, projectId: designId, project: propsRef.current.projectName, ...row, summary, configuration: settings }, null, 2)}\n`, "application/json");
+      saveToDevice(`${base}.json`, `${JSON.stringify({ format: "semitree.simulation-report", version: 1, projectId: designId, project: propsRef.current.projectName, simulation: readSimulation(run), run: { ...row, summary, configuration: settings } }, null, 2)}\n`, "application/json");
       return null;
     }
     if (what === "log") {
