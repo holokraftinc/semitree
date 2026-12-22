@@ -105,7 +105,7 @@ export default function Page() {
         <li className="rounded-xl border border-border bg-card p-4">
           <h2 className="font-semibold">Semitree Code Editor</h2>
           <p className="mt-1 text-muted-foreground">
-            CodeMirror 6 (@codemirror/state, view, commands, language, search, legacy-modes), Lezer (@lezer/common, @lezer/highlight, @lezer/lr), style-mod, w3c-keyname and crelt, by Marijn
+            CodeMirror 6 (@codemirror/state, view, commands, language, search, autocomplete, legacy-modes), Lezer (@lezer/common, @lezer/highlight, @lezer/lr), style-mod, w3c-keyname and crelt, by Marijn
             Haverbeke and others, unmodified.
           </p>
           <p className="mt-1">

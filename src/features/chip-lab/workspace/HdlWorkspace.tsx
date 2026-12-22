@@ -2,13 +2,14 @@
 
 /**
  * The Chip Lab HDL workspace: a desktop-style, four-panel environment for multi-file Verilog and SystemVerilog
- * projects (Phase 1 of the design and verification environment).
+ * projects, shown to learners as RTL Studio (../studio holds its parts; docs/CHIP_LAB_RTL_STUDIO.md describes it).
  *
- *   left    project explorer (files and folders by role, generated results)
+ *   top     toolbar (project, save status, open file, language, top module, Compile, Run testbench, panels)
+ *   left    project explorer (files and folders by role, generated results) and search across files
  *   centre  tabbed editor (one CodeMirror state per file: text, cursor, undo history and error marks are kept
  *           per file; .v/.vh use a Verilog-2005 mode, .sv/.svh a SystemVerilog mode)
  *   bottom  problems, compile output, simulation output, waveform, run history
- *   right   project and file details, compile and simulation settings, Compile / Run testbench / Stop
+ *   right   project and file details, compile and simulation settings; outline; editor preferences
  *
  * Compiling and simulating run in Web Workers (WebAssembly), never on a server and never through a shell, so the
  * page stays responsive and a run can be stopped at any point (the worker is terminated). Each run is recorded in
@@ -16,10 +17,11 @@
  *
  * Load it through WorkspaceLoader (next/dynamic) so CodeMirror and this code download only on a design page.
  */
-import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from "@codemirror/commands";
-import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit } from "@codemirror/language";
+import { defaultKeymap, history, historyKeymap, indentLess, indentMore, toggleComment } from "@codemirror/commands";
+import { bracketMatching, foldGutter, foldKeymap, indentOnInput } from "@codemirror/language";
 import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from "@codemirror/search";
-import { EditorState, Prec, type Extension } from "@codemirror/state";
+import { snippet } from "@codemirror/autocomplete";
+import { EditorState, Prec, type Extension, type Text } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, type ViewUpdate } from "@codemirror/view";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
@@ -106,6 +108,17 @@ import { GitPanel } from "../git/GitPanel";
 import { readLink, type GitLink } from "../git/git-client";
 import { localChanges } from "../git/git-state";
 import { WorkspaceInspector } from "./WorkspaceInspector";
+import { hdlCompletions } from "../studio/completion";
+import { MOD, prefsCompartment, prefsExtensions, studioExtensions } from "../studio/editor-setup";
+import { snippetTemplate, type HdlSnippet } from "../studio/hdl-snippets";
+import { definitionAt, hitAt, referencesAt, type Place, type Project, type SearchOptions } from "../studio/navigation";
+import { OutlinePanel } from "../studio/OutlinePanel";
+import { PreferencesPanel } from "../studio/PreferencesPanel";
+import { SearchPanel, type PlaceList } from "../studio/SearchPanel";
+import { Splitter } from "../studio/Splitter";
+import { createCursorStore, CursorText, indentText, StudioToolbar } from "../studio/StudioBars";
+import { QuickOpen, SnippetDialog, TemplateFilesDialog } from "../studio/StudioDialogs";
+import { LIMITS, loadLayout, loadPrefs, loadTabs, saveLayout, savePrefs, saveTabs, type StudioLayout, type StudioPrefs } from "../studio/studio-prefs";
 import { WorkspaceOutput, type CompileShown, type OutputTab, type SimShown } from "./WorkspaceOutput";
 
 /** SHA-256 of every Verilog/SystemVerilog file in the project (to tell which runs used the code as it is now). */
@@ -167,9 +180,31 @@ const timeText = (ms: number) => new Date(ms).toLocaleString(undefined, { dateSt
 
 const NO_FILES: Record<string, string> = {};
 
+/** A document's text, made once per version of the document (long files are read by several things after an edit). */
+const docTexts = new WeakMap<Text, string>();
+const docText = (doc: Text): string => {
+  let t = docTexts.get(doc);
+  if (t === undefined) docTexts.set(doc, (t = doc.toString()));
+  return t;
+};
+
+/** After typing stops for this long: compare with the saved copy, write the draft, refresh outlines and checks. */
+const SETTLE_MS = 250;
+/** Look for a newer copy in the account when the page is looked at again, and every so often while it is. */
+const NEWER_EVERY_MS = 60_000;
+const NEWER_GAP_MS = 15_000;
+
+type LeftTab = "files" | "search";
+type RightTab = "project" | "outline" | "preferences";
+
 type Notice = { variant: "info" | "success" | "warning" | "danger"; text: string; discard?: boolean } | null;
 type FileDialog =
   | { kind: "move"; path: string; type: "file" | "folder" }
+  | { kind: "template"; folder: string }
+  | { kind: "snippets" }
+  | { kind: "quick-open" }
+  /** Closing a tab whose changes aren't saved. */
+  | { kind: "close-tab"; path: string }
   | { kind: "upload"; folder: string; files: Record<string, string> }
   /** A link was followed with changes that couldn't be saved first. */
   | { kind: "leave"; link: HTMLAnchorElement }
@@ -205,8 +240,33 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   statusRef.current = status;
   /** The last save didn't reach the account (cleared by the next one that does). */
   const [saveFailed, setSaveFailed] = useState(false);
+  const saveFailedRef = useRef(saveFailed);
+  saveFailedRef.current = saveFailed;
   const [notice, setNotice] = useState<Notice>(null);
-  const [cursor, setCursor] = useState({ line: 1, col: 1, lines: 1, chars: 0 });
+  const [cursorStore] = useState(createCursorStore);
+  /** Goes up once typing pauses: the outline, checks and searches read the files again then, not on every key. */
+  const [editTick, setEditTick] = useState(0);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dirtyNowRef = useRef(new Set<string>());
+
+  // RTL Studio: preferences, layout, search and navigation.
+  const [prefs, setPrefs] = useState<StudioPrefs>(loadPrefs);
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
+  const [layout, setLayoutState] = useState<StudioLayout>(() => loadLayout(window.innerWidth));
+  const [wide, setWide] = useState(() => window.matchMedia("(min-width: 1024px)").matches);
+  const [coarse] = useState(() => window.matchMedia("(pointer: coarse)").matches);
+  const [full, setFull] = useState(false);
+  const [leftTab, setLeftTab] = useState<LeftTab>("files");
+  const [rightTab, setRightTab] = useState<RightTab>("project");
+  const [findText, setFindText] = useState("");
+  const [searchOptions, setSearchOptions] = useState<SearchOptions>({ matchCase: false, wholeWord: false });
+  const [searchFocus, setSearchFocus] = useState(0);
+  const [places, setPlaces] = useState<PlaceList | null>(null);
+  /** A short answer from navigation ("No declaration of x was found"), shown in the status bar. */
+  const [navNote, setNavNote] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const [formatPlan, setFormatPlan] = useState<FormatPlan | null>(null);
   const [dialog, setDialog] = useState<FileDialog>(null);
   const [panel, setPanel] = useState<null | "files" | "settings">(null);
@@ -251,7 +311,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const manualQueuedRef = useRef(false);
   /** Set once leaving is settled: the learner chose to, or the page has put the unsaved work somewhere else. */
   const leavingRef = useRef(false);
-  const actionsRef = useRef({ save: () => {}, compile: () => {}, simulate: () => {}, next: (() => {}) as (d: 1 | -1) => void, format: () => {} });
+  const actionsRef = useRef({ save: () => {}, compile: () => {}, simulate: () => {}, next: (() => {}) as (d: 1 | -1) => void, format: () => {}, follow: (() => false) as (pos: number) => boolean });
 
   // ------------------------------------------------------------------------------------------- files
 
@@ -259,9 +319,13 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const currentFiles = useCallback((): Record<string, string> => {
     const out = { ...textsRef.current };
     const a = activeRef.current;
-    if (a && viewRef.current && a in out) out[a] = viewRef.current.state.doc.toString();
+    if (a && viewRef.current && a in out) out[a] = docText(viewRef.current.state.doc);
     return out;
   }, []);
+
+  const [completions] = useState(() =>
+    hdlCompletions(() => (activeRef.current ? { path: activeRef.current, project: { files: currentFiles(), includeDirs: configRef.current.includeDirs } } : null)),
+  );
 
   const makeState = useCallback((path: string, doc: string) => {
     let st = EditorState.create({
@@ -274,8 +338,6 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         history(),
         drawSelection(),
         indentOnInput(),
-        indentUnit.of("    "),
-        EditorState.tabSize.of(4),
         bracketMatching(),
         highlightActiveLine(),
         highlightSelectionMatches(),
@@ -285,13 +347,14 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         compilerDiagnostics,
         EditorView.contentAttributes.of({ autocapitalize: "off", autocorrect: "off", spellcheck: "false", "aria-label": `${path} source` }),
         extraRef.current,
+        prefsCompartment.of(prefsExtensions(prefsRef.current, completions)),
         keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, ...foldKeymap, { key: "Tab", run: indentMore }, { key: "Shift-Tab", run: indentLess }]),
       ],
     });
     const marks = marksRef.current[path];
     if (marks?.length) st = st.update({ effects: setLineMarks.of(marks) }).state;
     return st;
-  }, []);
+  }, [completions]);
 
   /** Recomputes which files differ from the saved copy, schedules the browser draft and autosave. */
   const afterEdit = useCallback(() => {
@@ -300,6 +363,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     const d = new Set<string>();
     for (const p of Object.keys(files)) if (base[p] !== files[p]) d.add(p);
     const removed = Object.keys(base).some((p) => !(p in files));
+    dirtyNowRef.current = d;
     setDirtySet((prev) => (prev.size === d.size && [...d].every((p) => prev.has(p)) ? prev : d));
     const dirty = d.size > 0 || removed;
     dirtyAllRef.current = dirty;
@@ -319,11 +383,37 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const afterEditRef = useRef(afterEdit);
   afterEditRef.current = afterEdit;
 
-  const refreshCursor = useCallback((st: EditorState) => {
-    const head = st.selection.main.head;
-    const line = st.doc.lineAt(head);
-    setCursor({ line: line.number, col: head - line.from + 1, lines: st.doc.lines, chars: st.doc.length });
+  /** Does now what was waiting for typing to pause. */
+  const settle = useCallback(() => {
+    if (settleTimer.current === null) return;
+    clearTimeout(settleTimer.current);
+    settleTimer.current = null;
+    afterEditRef.current();
+    setEditTick((n) => n + 1);
   }, []);
+
+  /** On every change of the open file. Kept small: everything that reads whole files waits for a pause (settle). */
+  const onDocChange = useCallback(() => {
+    const a = activeRef.current;
+    dirtyAllRef.current = true;
+    if (a && !dirtyNowRef.current.has(a)) {
+      dirtyNowRef.current = new Set(dirtyNowRef.current).add(a);
+      setDirtySet(dirtyNowRef.current);
+    }
+    setStatus((s) => (s.kind === "saving" || s.kind === "conflict" || s.kind === "draft" || s.kind === "unsaved" ? s : { kind: "unsaved" }));
+    if (autosaveOnRef.current && statusRef.current.kind !== "conflict") autosaverRef.current?.touch();
+    if (settleTimer.current !== null) clearTimeout(settleTimer.current);
+    settleTimer.current = setTimeout(settle, SETTLE_MS);
+  }, [settle]);
+
+  const refreshCursor = useCallback(
+    (st: EditorState) => {
+      const main = st.selection.main;
+      const line = st.doc.lineAt(main.head);
+      cursorStore.set({ line: line.number, col: main.head - line.from + 1, lines: st.doc.lines, selected: main.to - main.from, cursors: st.selection.ranges.length });
+    },
+    [cursorStore],
+  );
 
   /** Shows a file in the editor (the previous file's state is kept). */
   const switchTo = useCallback(
@@ -332,9 +422,10 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       if (!view) return;
       const prev = activeRef.current;
       if (prev && prev in textsRef.current) {
-        textsRef.current[prev] = view.state.doc.toString();
+        textsRef.current[prev] = docText(view.state.doc);
         statesRef.current.set(prev, view.state);
       }
+      setNavNote(null);
       activeRef.current = path;
       setActive(path);
       setFormatPlan(null);
@@ -368,6 +459,28 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     },
     [switchTo],
   );
+
+  /** Closes a tab. Unsaved changes are saved first (autosave on), or asked about. */
+  const requestClose = async (path: string) => {
+    settle();
+    if (!dirtyNowRef.current.has(path)) return closeTab(path);
+    if (autosaveOnRef.current && statusRef.current.kind !== "conflict" && !savingRef.current && (await persistRef.current("auto")) === "saved" && !dirtyNowRef.current.has(path)) return closeTab(path);
+    setDialog({ kind: "close-tab", path });
+  };
+
+  /** Puts one file back to the copy saved in the account (an ordinary edit: Undo brings the changes back). */
+  const revertFile = (path: string) => {
+    const text = savedRef.current[path];
+    if (text === undefined) return;
+    const view = viewRef.current;
+    if (path === activeRef.current && view) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+    else {
+      textsRef.current[path] = text;
+      const st = statesRef.current.get(path);
+      if (st) statesRef.current.set(path, st.update({ changes: { from: 0, to: st.doc.length, insert: text } }).state);
+    }
+    afterEditRef.current();
+  };
 
   const closeTab = (path: string) => {
     const i = tabsRef.current.indexOf(path);
@@ -440,12 +553,12 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       onError: () => setStatus({ kind: "error", message: "Browser storage refused the draft." }),
     });
     saverRef.current = saver;
-    const autosaver = createAutosaver({ run: () => persistRef.current("auto") });
+    const autosaver = createAutosaver({ run: () => persistRef.current("auto"), delay: () => prefsRef.current.autosaveDelay * 1000 });
     autosaverRef.current = autosaver;
 
     extraRef.current = [
       EditorView.updateListener.of((u: ViewUpdate) => {
-        if (u.docChanged) afterEditRef.current();
+        if (u.docChanged) onDocChange();
         if (u.docChanged || u.selectionSet) refreshCursor(u.state);
       }),
       Prec.highest(
@@ -455,9 +568,11 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
           { key: "Mod-Enter", preventDefault: true, run: () => (actionsRef.current.simulate(), true) },
           { key: "F8", preventDefault: true, run: () => (actionsRef.current.next(1), true) },
           { key: "Shift-F8", preventDefault: true, run: () => (actionsRef.current.next(-1), true) },
+          { key: "Mod-/", run: toggleComment },
           { key: "Shift-Alt-f", preventDefault: true, run: () => (actionsRef.current.format(), true) },
         ]),
       ),
+      studioExtensions((pos) => actionsRef.current.follow(pos)),
     ];
     emptyStateRef.current = EditorState.create({ doc: "", extensions: [chipLabEditorTheme, EditorState.readOnly.of(true), EditorView.editable.of(false)] });
 
@@ -470,9 +585,10 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       }
       if (cancelled || !hostRef.current) return;
       viewRef.current = new EditorView({ state: emptyStateRef.current!, parent: hostRef.current });
+      const last = loadTabs(storageKey);
       const useDraft = !!draft && !sameFileMap(draft.files, savedRef.current);
       if (useDraft && draft) {
-        replaceAll(draft.files, false, draft.open, draft.active);
+        replaceAll(draft.files, false, last?.open ?? draft.open, last ? last.active : draft.active);
         const newer = !!(savedAt && draft.baseUpdatedAt && new Date(savedAt) > new Date(draft.baseUpdatedAt));
         setStatus({ kind: "draft", at: draft.updatedAt });
         setNotice({
@@ -484,12 +600,17 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         });
       } else {
         if (draft) void deleteWorkspaceDraft(storageKey).catch(() => {});
-        replaceAll(savedRef.current, true);
+        replaceAll(savedRef.current, true, last?.open, last?.active);
         setStatus({ kind: "saved" });
       }
+      tabsLoadedRef.current = true;
+      saveTabs(storageKey, { open: tabsRef.current, active: activeRef.current });
     })();
 
-    const flush = () => void saver.flush();
+    const flush = () => {
+      settle();
+      void saver.flush();
+    };
     const onHide = () => document.visibilityState === "hidden" && flush();
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", onHide);
@@ -497,7 +618,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       cancelled = true;
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", onHide);
-      void saver.flush();
+      flush();
       autosaver.dispose();
       viewRef.current?.destroy();
       viewRef.current = null;
@@ -507,6 +628,81 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     // Created once per design; later prop changes are read through refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey]);
+
+  // The files open here come back with the project on this device.
+  const tabsLoadedRef = useRef(false);
+  useEffect(() => {
+    if (tabsLoadedRef.current) saveTabs(storageKey, { open: tabs, active });
+  }, [storageKey, tabs, active]);
+
+  // Preferences apply to every open file at once, without touching its text or Undo history.
+  const changePrefs = useCallback(
+    (next: StudioPrefs) => {
+      setPrefs(next);
+      savePrefs(next);
+      const effects = prefsCompartment.reconfigure(prefsExtensions(next, completions));
+      for (const [p, st] of statesRef.current) if (p !== activeRef.current) statesRef.current.set(p, st.update({ effects }).state);
+      if (activeRef.current) viewRef.current?.dispatch({ effects });
+    },
+    [completions],
+  );
+  useEffect(() => viewRef.current?.requestMeasure(), [prefs.fontSize, prefs.theme, layout, full, wide]);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const on = () => setWide(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  useEffect(() => {
+    if (!full) return;
+    const before = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => void (document.body.style.overflow = before);
+  }, [full]);
+
+  const setLayout = useCallback(
+    (patch: Partial<StudioLayout>) =>
+      setLayoutState((l) => {
+        const next = { ...l, ...patch };
+        saveLayout(next);
+        return next;
+      }),
+    [],
+  );
+
+  // A copy saved in another tab or on another device: loaded if nothing here is unsaved, otherwise the learner chooses.
+  const checkingRef = useRef<Promise<void> | null>(null);
+  const checkNewer = useCallback(() => {
+    if (checkingRef.current || savingRef.current || !tabsLoadedRef.current || runningRef.current || statusRef.current.kind === "conflict" || saveFailedRef.current) return;
+    checkingRef.current = (async () => {
+      if (await propsRef.current.hasNewer()) {
+        settle();
+        const r = await propsRef.current.onRefresh();
+        if (r === "conflict") {
+          autosaverRef.current?.cancel();
+          setStatus({ kind: "conflict" });
+        }
+      }
+    })()
+      .catch(() => {})
+      .finally(() => void (checkingRef.current = null));
+  }, [settle]);
+  useEffect(() => {
+    let last = Date.now();
+    const look = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < NEWER_GAP_MS) return;
+      last = Date.now();
+      checkNewer();
+    };
+    const t = setInterval(look, NEWER_EVERY_MS);
+    window.addEventListener("focus", look);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("focus", look);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [checkNewer]);
 
   useEffect(() => {
     if (!autosave) autosaverRef.current?.cancel();
@@ -608,6 +804,9 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const persist = useCallback(
     async (mode: "manual" | "auto"): Promise<SaveOutcome | "skipped"> => {
       if (!viewRef.current) return "skipped";
+      // A look for a newer copy is under way: let it finish, so our own save isn't taken for someone else's.
+      if (checkingRef.current) await checkingRef.current;
+      settle();
       const files = currentFiles();
       if (savingRef.current) {
         if (mode === "manual") manualQueuedRef.current = true;
@@ -657,7 +856,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       }
       return outcome;
     },
-    [currentFiles, storageKey, savedAt],
+    [currentFiles, storageKey, savedAt, settle],
   );
   persistRef.current = persist;
 
@@ -756,7 +955,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     void dirtySet;
     return currentFiles();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paths, config, dirtySet, status.kind, active]);
+  }, [paths, config, dirtySet, status.kind, active, editTick]);
   const pv: ProjectView = { files: snapshot, config, rowTop: props.rowTop, language: props.language };
   const modules = useMemo(() => allDeclarations(snapshot), [snapshot]);
   const tbs = useMemo(() => testbenchFiles(snapshot), [snapshot]);
@@ -800,6 +999,70 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     [openFile],
   );
 
+  /** Opens a file and selects a stretch of it. */
+  const goTo = useCallback(
+    (path: string, at: number, end: number) => {
+      if (!(path in textsRef.current)) return;
+      openFile(path, false);
+      setPanel(null);
+      const view = viewRef.current;
+      if (!view || activeRef.current !== path) return;
+      const max = view.state.doc.length;
+      view.dispatch({ selection: { anchor: Math.min(at, max), head: Math.min(end, max) }, effects: EditorView.scrollIntoView(Math.min(at, max), { y: "center" }), userEvent: "select" });
+      view.focus();
+    },
+    [openFile],
+  );
+
+  const showLeft = useCallback(
+    (tab: LeftTab) => {
+      setLeftTab(tab);
+      if (wide) setLayout({ leftOpen: true });
+      else setPanel("files");
+    },
+    [wide, setLayout],
+  );
+  const showPlaces = useCallback(
+    (title: string, list: Place[], note?: string) => {
+      const files = currentFiles();
+      setPlaces({ title, note, hits: list.map((x) => hitAt(x.path, files[x.path] ?? "", x.at, x.end)) });
+      showLeft("search");
+    },
+    [currentFiles, showLeft],
+  );
+  const navProject = useCallback((): Project => ({ files: currentFiles(), includeDirs: configRef.current.includeDirs }), [currentFiles]);
+
+  /** Go to the declaration of the name at `pos`. One place: go there. Several: list them. None: say why. */
+  const follow = useCallback(
+    (pos: number): boolean => {
+      const path = activeRef.current;
+      if (!path) return false;
+      const d = definitionAt(navProject(), path, pos);
+      setNavNote(null);
+      if (!d.found.length) {
+        setNavNote(d.why ?? null);
+        return false;
+      }
+      if (d.found.length > 1) showPlaces(`${d.name} is declared in ${d.found.length} places`, d.found);
+      else {
+        const [f] = d.found;
+        if (f.path === path && pos >= f.at && pos <= f.end) setNavNote(`This is where ${d.name} is declared. Shift+F12 lists its uses.`);
+        else goTo(f.path, f.at, f.end);
+      }
+      return true;
+    },
+    [navProject, goTo, showPlaces],
+  );
+  const followCursor = () => viewRef.current && follow(viewRef.current.state.selection.main.head);
+  const findUses = () => {
+    const path = activeRef.current;
+    if (!path || !viewRef.current) return;
+    const r = referencesAt(navProject(), path, viewRef.current.state.selection.main.head);
+    if (!r.places.length) return setNavNote(r.why ?? "No uses were found.");
+    setNavNote(null);
+    showPlaces(`Uses of ${r.name}`, r.places, r.places.length >= 500 ? "Only the first 500 are shown." : undefined);
+  };
+
   const runConfig = (c: ProjectConfig, req: { top?: string }) => ({
     top: req.top ?? null,
     testbench: c.testbench || null,
@@ -837,6 +1100,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       setOutTab("problems");
       return;
     }
+    setLayout({ consoleOpen: true });
     runningRef.current = "compile";
     setPhase(PHASE_TEXT.loading);
     setOutNotice(null);
@@ -901,6 +1165,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       setOutTab("simulation");
       return;
     }
+    setLayout({ consoleOpen: true });
     const at = new Date();
     const runUuid = crypto.randomUUID();
     const tb = selectedTestbench(view) ?? null;
@@ -1130,12 +1395,71 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     if (typeof fresh === "object") view.dispatch({ changes: fresh.changes, userEvent: "input.format", scrollIntoView: true });
   };
 
-  actionsRef.current = { save: () => void persist("manual"), compile: () => void compile(), simulate: () => void simulate(), next: nextProblem, format };
+  actionsRef.current = { save: () => void persist("manual"), compile: () => void compile(), simulate: () => void simulate(), next: nextProblem, format, follow };
+
+  /** Search in all files, starting from the selected text if there is some. */
+  const openSearch = () => {
+    const view = viewRef.current;
+    const sel = view && view.hasFocus ? view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to) : "";
+    if (sel && !sel.includes("\n") && sel.length < 200) setFindText(sel);
+    setPlaces(null);
+    showLeft("search");
+    setSearchFocus((n) => n + 1);
+  };
+
+  /** F6: from panel to panel, in the order they are on the page. */
+  const nextPane = (dir: 1 | -1) => {
+    const panes = [...(rootRef.current?.querySelectorAll<HTMLElement>("[data-studio-pane]") ?? [])].filter((x) => x.offsetParent !== null);
+    const at = panes.findIndex((x) => x.contains(document.activeElement));
+    const pane = panes[(at + dir + panes.length) % panes.length];
+    if (pane?.dataset.studioPane === "editor" && activeRef.current) viewRef.current?.focus();
+    else pane?.querySelector<HTMLElement>("button:not(:disabled), input, select, textarea, [tabindex='0']")?.focus();
+  };
+
+  const insertSnippet = (sn: HdlSnippet) => {
+    setDialog(null);
+    const view = viewRef.current;
+    if (!view || !activeRef.current) return;
+    // After the dialog has closed and given the focus back.
+    requestAnimationFrame(() => {
+      const { from, to } = view.state.selection.main;
+      snippet(snippetTemplate(sn.body))(view, null, from, to);
+      view.focus();
+    });
+  };
+
+  const addTemplateFiles = (add: Record<string, string>): string | null => {
+    const now = Object.keys(textsRef.current);
+    if (now.length + Object.keys(add).length > MAX_PROJECT_FILES) return `A project can have ${MAX_PROJECT_FILES} files at most.`;
+    Object.assign(textsRef.current, add);
+    setPaths(Object.keys(textsRef.current).sort());
+    setDialog(null);
+    for (const p of Object.keys(add).reverse()) openFile(p, false);
+    afterEditRef.current();
+    return null;
+  };
 
   const onRootKey = (e: React.KeyboardEvent) => {
     if (e.defaultPrevented) return;
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
+    if (mod && !e.altKey && (k === "p" || (e.shiftKey && k === "f"))) {
+      e.preventDefault();
+      if (k === "p") setDialog({ kind: "quick-open" });
+      else openSearch();
+      return;
+    }
+    if (e.key === "F12") {
+      e.preventDefault();
+      if (e.shiftKey) findUses();
+      else followCursor();
+      return;
+    }
+    if (e.key === "F6") {
+      e.preventDefault();
+      nextPane(e.shiftKey ? -1 : 1);
+      return;
+    }
     const act = mod && k === "s" ? "save" : mod && k === "b" ? "compile" : mod && e.key === "Enter" ? "simulate" : e.key === "F8" ? (e.shiftKey ? "prev" : "next") : null;
     if (!act) return;
     e.preventDefault();
@@ -1310,6 +1634,10 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
 
   const refresh = async () => {
     const r = await props.onRefresh();
+    if (r === "conflict") {
+      autosaverRef.current?.cancel();
+      setStatus({ kind: "conflict" });
+    }
     if (r === "same") setNotice({ variant: "info", text: dirtyAllRef.current ? "Your account has no newer copy. Your latest changes here aren't saved yet." : "This is the latest copy in your account." });
     else if (r === "error") setNotice({ variant: "warning", text: "Couldn't reach your account to check for a newer copy. Check your connection and try again." });
   };
@@ -1348,6 +1676,21 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
 
   // ------------------------------------------------------------------------------------------- render
 
+  const live = (name: string) => (v: number) => frameRef.current?.style.setProperty(name, `${v}px`);
+  const leftOpen = wide ? layout.leftOpen : panel === "files";
+  const rightOpen = wide ? layout.rightOpen : panel === "settings";
+  const toggleLeft = () => (wide ? setLayout({ leftOpen: !layout.leftOpen }) : setPanel(panel === "files" ? null : "files"));
+  const toggleRight = (tab: RightTab) => {
+    const close = rightOpen && (rightTab === tab || (tab === "project" && rightTab === "outline"));
+    setRightTab(tab);
+    if (wide) setLayout({ rightOpen: !close });
+    else setPanel(close ? null : "settings");
+  };
+  const topState = !resolved.top ? "none" : !modules.some((m) => m.kind === "module" && m.name === resolved.top) ? "missing" : elaborated?.top === resolved.top ? (sameFileMap(elaborated.files, snapshot) ? "compiled" : "stale") : "found";
+  // The waveform and coverage views need more height than messages do.
+  const tall = outTab === "waveform" || outTab === "coverage";
+  const activeText = active ? (snapshot[active] ?? "") : "";
+
   const running = phase !== null;
   const activeMode = active ? editorModeFor(active) : null;
   const dirtyAny = dirtySet.size > 0 || dirtyAllRef.current || !!props.externalDirty;
@@ -1355,37 +1698,34 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const visiblePaths = paths.filter((p) => p !== PROJECT_FILE);
   const warnings = dialog?.kind === "delete" ? deleteWarnings(pv, dialog.path, dialog.type) : [];
   const failed = saveFailed && (status.kind === "unsaved" || status.kind === "draft");
+  /** The files a learner sees (without the settings file), for search and Go to. */
+  const snapshotShown = useMemo(() => Object.fromEntries(Object.entries(snapshot).filter(([p]) => p !== PROJECT_FILE)), [snapshot]);
   const totalChars = Object.values(snapshot).reduce((n, t) => n + t.length, 0);
 
   return (
-    <div className="space-y-3" onKeyDown={onRootKey} data-testid="hdl-workspace" data-ready={status.kind !== "loading" ? "true" : "false"}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={() => void persist("manual")} disabled={status.kind === "saving" || (!dirtyAny && status.kind === "saved")} data-testid="ws-save" title="Save to your account (Ctrl+S)">
-          Save
-        </Button>
-        <span className={cn("text-xs", status.kind === "conflict" || status.kind === "error" || failed ? "text-danger" : status.kind === "saved" ? "text-muted-foreground" : "text-warning")} data-testid="ws-save-status" data-kind={status.kind} data-failed={failed ? "true" : undefined} role="status">
-          {failed ? `Couldn't save to your account · draft kept in this browser${autosave ? " · trying again" : ", press Save to try again"}` : statusText(status, props.savedText)}
-        </span>
-        {CHIP_LAB_GIT_ENABLED && (
-          <Button size="sm" variant={gitOpen ? "secondary" : "outline"} onClick={() => setGitOpen((o) => !o)} aria-expanded={gitOpen} data-testid="ws-git-toggle" title="Source control (GitHub)">
-            Source control
-            {gitLink && (
-              <span className={cn("font-mono text-[11px]", gitLink.status === "active" ? "text-muted-foreground" : "text-danger")} data-testid="ws-git-branch">
-                {gitLink.status === "active" ? gitLink.branch : "access withdrawn"}
-              </span>
-            )}
-          </Button>
-        )}
-        <div className="ml-auto flex gap-1.5 lg:hidden">
-          <Button size="sm" variant={panel === "files" ? "secondary" : "outline"} onClick={() => setPanel((p) => (p === "files" ? null : "files"))} data-testid="ws-toggle-files" aria-expanded={panel === "files"}>
-            Files
-          </Button>
-          <Button size="sm" variant={panel === "settings" ? "secondary" : "outline"} onClick={() => setPanel((p) => (p === "settings" ? null : "settings"))} data-testid="ws-toggle-settings" aria-expanded={panel === "settings"}>
-            Settings & run
-          </Button>
-        </div>
-      </div>
-
+    <div
+      ref={rootRef}
+      className={cn("chip-lab flex flex-col gap-3 text-foreground", prefs.theme !== "system" && `studio-${prefs.theme}`, full && "fixed inset-0 z-[60] gap-0 overflow-auto bg-background")}
+      onKeyDown={onRootKey}
+      data-testid="hdl-workspace"
+      data-ready={status.kind !== "loading" ? "true" : "false"}
+      data-full={full}
+    >
+      {full && status.kind === "conflict" && (
+        <Alert variant="warning" data-testid="studio-conflict">
+          This project was changed on another device or tab, so your changes aren&apos;t saved yet.{" "}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => {
+              setFull(false);
+              requestAnimationFrame(() => document.querySelector("[data-testid=design-conflict]")?.scrollIntoView({ block: "center" }));
+            }}
+          >
+            Choose what to keep
+          </button>
+        </Alert>
+      )}
       {notice && (
         <Alert variant={notice.variant} data-testid="ws-notice">
           <span>{notice.text}</span>
@@ -1404,6 +1744,9 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
               Discard draft
             </button>
           )}
+          <button type="button" className="ml-2 underline" onClick={() => setNotice(null)} data-testid="ws-notice-close">
+            Dismiss
+          </button>
         </Alert>
       )}
 
@@ -1425,11 +1768,78 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         </section>
       )}
 
-      <div className="grid gap-3 lg:grid-cols-[15rem_minmax(0,1fr)_17rem]">
-        <aside className={cn("rounded-xl border border-border bg-card p-3 shadow-card lg:block lg:max-h-[calc(55vh+3.5rem)] lg:overflow-auto", panel === "files" ? "block" : "hidden")} aria-label="Project explorer">
+      <div
+        ref={frameRef}
+        className={cn("flex min-w-0 flex-col overflow-hidden border border-border bg-card", full ? "min-h-[32rem] flex-1" : "h-[calc(100dvh-5rem)] min-h-[44rem] rounded-xl shadow-card lg:min-h-[40rem]")}
+        style={{ ["--studio-left" as string]: `${layout.left}px`, ["--studio-right" as string]: `${layout.right}px`, ["--studio-console" as string]: `${layout.console}px`, ["--chip-editor-font" as string]: `${coarse ? Math.max(16, prefs.fontSize) : prefs.fontSize}px` }}
+        data-testid="studio-frame"
+      >
+        <StudioToolbar
+          projectName={props.projectName}
+          saveLabel={failed ? `Couldn't save to your account · draft kept in this browser${autosave ? " · trying again" : ", press Save to try again"}` : statusText(status, props.savedText)}
+          saveTone={status.kind === "conflict" || status.kind === "error" || failed ? "bad" : status.kind === "saved" ? "ok" : "warn"}
+          saveKind={status.kind}
+          saveFailed={failed}
+          canSave={status.kind !== "saving" && (dirtyAny || status.kind !== "saved")}
+          onSave={() => void persist("manual")}
+          active={active}
+          modeLabel={activeMode ? MODE_LABEL[activeMode] : null}
+          top={{ name: resolved.top, auto: !config.top, state: topState }}
+          onTop={() => {
+            setRightTab("outline");
+            if (wide) setLayout({ rightOpen: true });
+            else setPanel("settings");
+          }}
+          running={running}
+          onCompile={() => void compile()}
+          onSimulate={() => void simulate()}
+          onStop={stop}
+          git={
+            CHIP_LAB_GIT_ENABLED && (
+              <Button size="sm" variant={gitOpen ? "secondary" : "outline"} onClick={() => setGitOpen((o) => !o)} aria-expanded={gitOpen} data-testid="ws-git-toggle" title="Source control (GitHub)">
+                Source control
+                {gitLink && (
+                  <span className={cn("font-mono text-[11px]", gitLink.status === "active" ? "text-muted-foreground" : "text-danger")} data-testid="ws-git-branch">
+                    {gitLink.status === "active" ? gitLink.branch : "access withdrawn"}
+                  </span>
+                )}
+              </Button>
+            )
+          }
+          filesOpen={leftOpen}
+          onFiles={toggleLeft}
+          consoleOpen={layout.consoleOpen}
+          onConsole={() => setLayout({ consoleOpen: !layout.consoleOpen })}
+          settingsOpen={rightOpen && rightTab !== "preferences"}
+          onSettings={() => toggleRight("project")}
+          prefsOpen={rightOpen && rightTab === "preferences"}
+          onPrefs={() => toggleRight("preferences")}
+          full={full}
+          onFull={() => setFull((f) => !f)}
+          onQuickOpen={() => setDialog({ kind: "quick-open" })}
+          mod={MOD}
+        />
+        <div className="relative flex min-h-0 flex-1">
+        <aside
+          className={cn("flex min-h-0 w-[min(20rem,88%)] shrink-0 flex-col bg-card max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-20 max-lg:border-r max-lg:border-border max-lg:shadow-xl lg:w-[var(--studio-left)]", !leftOpen && "hidden")}
+          aria-label="Project explorer"
+          data-studio-pane="files"
+        >
+          <PanelTabs
+            label="Left panel"
+            tabs={[
+              ["files", "Files"],
+              ["search", "Search"],
+            ]}
+            value={leftTab}
+            onChange={setLeftTab}
+            onClose={toggleLeft}
+          />
+          <div className={cn("min-h-0 flex-1 overflow-auto p-3", leftTab !== "files" && "hidden")}>
           <ProjectExplorer
             projectName={props.projectName}
             onUpload={(folder) => openDialog({ kind: "upload", folder, files: currentFiles() })}
+            onAddTemplate={(folder) => openDialog({ kind: "template", folder })}
             onMove={(path, type) => openDialog({ kind: "move", path, type })}
             onDuplicate={duplicateFile}
             onDownload={download}
@@ -1457,20 +1867,46 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             onTestbenchHistory={(p) => {
               setHistoryFilter(p);
               setOutTab("history");
+              setLayout({ consoleOpen: true });
             }}
           />
+          </div>
+          {leftTab === "search" && (
+            <div className="min-h-0 flex-1 p-3">
+              <SearchPanel
+                files={leftOpen ? snapshotShown : NO_FILES}
+                query={findText}
+                onQuery={setFindText}
+                options={searchOptions}
+                onOptions={setSearchOptions}
+                places={places}
+                onClearPlaces={() => setPlaces(null)}
+                onJump={(h) => goTo(h.path, h.at, h.end)}
+                focusTick={searchFocus}
+              />
+            </div>
+          )}
         </aside>
+        {wide && leftOpen && <Splitter axis="x" value={layout.left} range={LIMITS.left} label="Width of the files panel" onLive={live("--studio-left")} onCommit={(left) => setLayout({ left })} testId="studio-split-left" />}
 
-        <div className="min-w-0 space-y-3">
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
-            <div className="flex items-stretch border-b border-border">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="flex min-h-[11rem] flex-1 flex-col overflow-hidden" data-studio-pane="editor">
+            <div className="flex shrink-0 items-stretch border-b border-border">
               {/* A group of buttons, not a tablist: each open file also has its own close button, which a tablist can't hold. */}
               <div ref={tabStripRef} className="flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:thin]" role="group" aria-label="Open files">
                 {tabs.map((p) => {
                   const b = fileBadge(p);
                   const isA = p === active;
                   return (
-                    <div key={p} data-active-tab={isA} className={cn("group flex shrink-0 items-center border-r border-border", isA ? "bg-background" : "bg-muted/30")}>
+                    <div
+                      key={p}
+                      data-active-tab={isA}
+                      onAuxClick={(e) => {
+                        if (e.button !== 1) return;
+                        e.preventDefault();
+                        void requestClose(p);
+                      }}
+                      className={cn("group flex shrink-0 items-center border-r border-border", isA ? "bg-background" : "bg-muted/30")}>
                       <button
                         type="button"
                         aria-current={isA ? "true" : undefined}
@@ -1488,7 +1924,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
                           </span>
                         )}
                       </button>
-                      <button type="button" className="mr-1 rounded px-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Close ${p}`} onClick={() => closeTab(p)} data-testid="ws-tab-close">
+                      <button type="button" className="mr-1 rounded px-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Close ${p}`} onClick={() => void requestClose(p)} data-testid="ws-tab-close" data-path={p}>
                         ×
                       </button>
                     </div>
@@ -1496,6 +1932,15 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
                 })}
               </div>
               <div className="flex shrink-0 items-center gap-0.5 px-1.5">
+                <button type="button" className="hidden rounded px-2 py-1 text-xs hover:bg-muted disabled:opacity-40 sm:block" disabled={!active || !isHdl(active)} onClick={() => setDialog({ kind: "snippets" })} data-testid="studio-snippets-open" title="Insert a ready-made piece of code">
+                  Snippets
+                </button>
+                <button type="button" className="hidden rounded px-2 py-1 text-xs hover:bg-muted disabled:opacity-40 xl:block" disabled={!active || !isHdl(active)} onClick={followCursor} data-testid="studio-declaration" title="Go to where the name at the cursor is declared (F12)">
+                  Declaration
+                </button>
+                <button type="button" className="hidden rounded px-2 py-1 text-xs hover:bg-muted disabled:opacity-40 xl:block" disabled={!active || !isHdl(active)} onClick={findUses} data-testid="studio-uses" title="Find every use of the name at the cursor (Shift+F12)">
+                  Uses
+                </button>
                 <button type="button" className="rounded px-2 py-1 text-xs hover:bg-muted disabled:opacity-40" disabled={!active} onClick={() => viewRef.current && openSearchPanel(viewRef.current)} data-testid="ws-find" title="Find and replace (Ctrl+F)">
                   Find
                 </button>
@@ -1521,11 +1966,24 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
                 </Button>
               </div>
             )}
-            <div className="relative">
-              <div ref={hostRef} className="h-[55vh] min-h-[18rem] overflow-hidden text-sm [&_.cm-editor]:h-full" data-testid="ws-editor" data-path={active ?? ""} data-mode={activeMode ?? ""} />
+            <div className="relative min-h-0 flex-1">
+              <div ref={hostRef} className="absolute inset-0 overflow-hidden text-sm [&_.cm-editor]:h-full" data-testid="ws-editor" data-path={active ?? ""} data-mode={activeMode ?? ""} />
               {!active && status.kind !== "loading" && (
-                <div className="absolute inset-0 flex items-center justify-center bg-card text-sm text-muted-foreground" data-testid="ws-no-file">
-                  Open a file from the project explorer, or create one with + File.
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-card p-4 text-center text-sm text-muted-foreground" data-testid="ws-no-file">
+                  <p>{visiblePaths.length ? "No file is open. Pick one from the project files." : "This project has no files yet."}</p>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {visiblePaths.length > 0 && (
+                      <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "quick-open" })}>
+                        Go to a file
+                      </Button>
+                    )}
+                    <Button size="sm" variant="outline" onClick={() => openDialog({ kind: "new-file", folder: folders.includes("rtl") ? "rtl" : "" })} data-testid="studio-empty-new">
+                      New file
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => openDialog({ kind: "template", folder: folders.includes("rtl") ? "rtl" : "" })}>
+                      Start from a template
+                    </Button>
+                  </div>
                 </div>
               )}
             </div>
@@ -1536,18 +1994,29 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
                   {MODE_LABEL[activeMode]}
                 </span>
               )}
-              {active && (
-                <span>
-                  Ln {cursor.line}, Col {cursor.col} · {cursor.lines.toLocaleString()} lines
+              {active && <CursorText store={cursorStore} />}
+              {active && <span data-testid="studio-indent">{indentText(prefs)}</span>}
+              {navNote && (
+                <span className="text-warning" role="status" data-testid="studio-nav-note">
+                  {navNote}
                 </span>
               )}
               <span className="ml-auto">{running ? phase : `Standard: ${resolved.generation === "2012" ? "SystemVerilog-2012" : "Verilog-2005"}`}</span>
             </div>
           </div>
 
+          {layout.consoleOpen && (
+            <Splitter axis="y" invert value={layout.console} range={LIMITS.console} label="Height of the console" onLive={live("--studio-console")} onCommit={(c) => setLayout({ console: c })} testId="studio-split-console" />
+          )}
+          <div className="shrink-0 overflow-hidden border-t border-border" style={layout.consoleOpen ? { height: tall ? "max(var(--studio-console), 62%)" : "var(--studio-console)", maxHeight: "calc(100% - 11.5rem)" } : undefined}>
           <WorkspaceOutput
+            open={layout.consoleOpen}
+            onToggle={() => setLayout({ consoleOpen: !layout.consoleOpen })}
             tab={outTab}
-            onTab={setOutTab}
+            onTab={(t) => {
+              setOutTab(t);
+              setLayout({ consoleOpen: true });
+            }}
             phaseText={phase}
             lastStatus={lastStatus}
             problems={problems}
@@ -1577,9 +2046,30 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             historyFilter={historyFilter}
             onHistoryFilter={setHistoryFilter}
           />
+          </div>
         </div>
 
-        <aside className={cn("order-first rounded-xl border border-border bg-card p-3 shadow-card lg:order-none lg:block lg:max-h-[calc(55vh+3.5rem)] lg:overflow-auto", panel === "settings" ? "block" : "hidden")} aria-label="Project settings">
+        {wide && rightOpen && <Splitter axis="x" invert value={layout.right} range={LIMITS.right} label="Width of the details panel" onLive={live("--studio-right")} onCommit={(right) => setLayout({ right })} testId="studio-split-right" />}
+        <aside
+          className={cn("flex min-h-0 w-[min(22rem,92%)] shrink-0 flex-col bg-card max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-20 max-lg:border-l max-lg:border-border max-lg:shadow-xl lg:w-[var(--studio-right)]", !rightOpen && "hidden")}
+          aria-label="Project settings"
+          data-studio-pane="details"
+        >
+          <PanelTabs
+            label="Right panel"
+            tabs={[
+              ["project", "Project"],
+              ["outline", "Outline"],
+              ["preferences", "Preferences"],
+            ]}
+            value={rightTab}
+            onChange={setRightTab}
+            onClose={() => (wide ? setLayout({ rightOpen: false }) : setPanel(null))}
+          />
+          <div className="min-h-0 flex-1 overflow-auto p-3">
+          {rightTab === "outline" && rightOpen && <OutlinePanel files={snapshot} active={active} top={resolved.top} onJump={goTo} />}
+          {rightTab === "preferences" && <PreferencesPanel prefs={prefs} onChange={changePrefs} autosave={autosave} />}
+          <div className={cn(rightTab !== "project" && "hidden")}>
           <WorkspaceInspector
             projectName={props.projectName}
             description={props.description}
@@ -1594,22 +2084,21 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             checks={checks}
             elaborated={elaborated ? { top: elaborated.top, at: elaborated.at, stale: !sameFileMap(elaborated.files, snapshot) } : null}
             totalChars={totalChars}
-            active={active ? { path: active, lines: cursor.lines, chars: cursor.chars, dirty: dirtySet.has(active) } : null}
+            active={active ? { path: active, lines: activeText.split("\n").length, chars: activeText.length, dirty: dirtySet.has(active) } : null}
             config={config}
             onConfig={setConfig}
             modules={modules}
             testbenches={tbs}
             resolved={resolved}
-            running={running}
-            onCompile={() => void compile()}
-            onSimulate={() => void simulate()}
-            onStop={stop}
           />
+          </div>
+          </div>
         </aside>
+        </div>
       </div>
 
       {/* Compile / Run are also reachable on small screens without opening the settings panel. */}
-      <div className="flex gap-2 lg:hidden">
+      <div className="flex gap-2 md:hidden">
         <Button size="sm" className="flex-1" disabled={running} onClick={() => void compile()} data-testid="ws-compile-mobile">
           Compile
         </Button>
@@ -1716,6 +2205,68 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         folder={dialog?.kind === "upload" ? dialog.folder : ""}
         onImport={importFiles}
       />
+      <QuickOpen
+        open={dialog?.kind === "quick-open"}
+        onClose={() => setDialog(null)}
+        files={snapshotShown}
+        onGo={(path, at, end) => {
+          setDialog(null);
+          // After the dialog has closed and given the focus back.
+          requestAnimationFrame(() => (at === null ? openFile(path) : goTo(path, at, end)));
+        }}
+      />
+      <SnippetDialog open={dialog?.kind === "snippets"} onClose={() => setDialog(null)} lang={activeMode === "systemverilog" ? "systemverilog" : "verilog"} onInsert={insertSnippet} />
+      <TemplateFilesDialog open={dialog?.kind === "template"} onClose={() => setDialog(null)} paths={paths} folders={folders} folder={dialog?.kind === "template" ? dialog.folder : ""} onAdd={addTemplateFiles} />
+      <Dialog open={dialog?.kind === "close-tab"} onClose={() => setDialog(null)} title="Close with unsaved changes?" testId="studio-close-dialog">
+        {dialog?.kind === "close-tab" && (
+          <>
+            <p className="text-sm text-muted-foreground">
+              <span className="font-mono text-foreground">{dialog.path}</span> has changes that aren&apos;t saved to your account.
+              {savedRef.current[dialog.path] === undefined && " It has never been saved."}
+            </p>
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <Button variant="ghost" onClick={() => setDialog(null)} data-testid="studio-close-cancel">
+                Cancel
+              </Button>
+              {savedRef.current[dialog.path] !== undefined && (
+                <Button
+                  variant="outline"
+                  className="text-danger"
+                  onClick={() => {
+                    revertFile(dialog.path);
+                    closeTab(dialog.path);
+                    setDialog(null);
+                  }}
+                  data-testid="studio-close-discard"
+                >
+                  Discard changes
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                onClick={() => {
+                  closeTab(dialog.path);
+                  setDialog(null);
+                }}
+                title="The file closes; its changes stay in the project, unsaved"
+                data-testid="studio-close-keep"
+              >
+                Close, keep the changes
+              </Button>
+              <Button
+                onClick={() => {
+                  const { path } = dialog;
+                  setDialog(null);
+                  void persist("manual").then((o) => o === "saved" && closeTab(path));
+                }}
+                data-testid="studio-close-save"
+              >
+                Save and close
+              </Button>
+            </div>
+          </>
+        )}
+      </Dialog>
       <Dialog open={dialog?.kind === "leave"} onClose={() => setDialog(null)} title="Leave with unsaved changes?" testId="ws-leave-dialog">
         <p className="text-sm text-muted-foreground">
           {autosave ? "Your latest changes couldn't be saved to your account." : "Your latest changes aren't saved to your account (autosave is off)."} They are kept as a draft in this browser and come back when you open the project here again, but not on
@@ -1755,3 +2306,19 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   );
 }
 
+function PanelTabs<T extends string>({ label, tabs, value, onChange, onClose }: { label: string; tabs: [T, string][]; value: T; onChange: (t: T) => void; onClose: () => void }) {
+  return (
+    <div className="flex shrink-0 items-center gap-0.5 border-b border-border px-2 pt-1">
+      <div className="flex min-w-0 gap-0.5" role="group" aria-label={label}>
+        {tabs.map(([id, text]) => (
+          <button key={id} type="button" aria-pressed={value === id} className={cn("rounded-t-md px-2 py-1.5 text-xs font-medium", value === id ? "border-b-2 border-brand text-foreground" : "text-muted-foreground hover:text-foreground")} onClick={() => onChange(id)} data-testid={`studio-panel-${id}`}>
+            {text}
+          </button>
+        ))}
+      </div>
+      <button type="button" className="ml-auto rounded px-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onClose} aria-label="Close this panel" title="Close this panel">
+        ×
+      </button>
+    </div>
+  );
+}

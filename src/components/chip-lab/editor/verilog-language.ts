@@ -14,17 +14,21 @@ import { tags as t } from "@lezer/highlight";
 import type { EditorLanguage } from "./editor-types";
 import { SV_ONLY_KEYWORDS } from "@/features/chip-lab/workspace/sv-support";
 
-/** Token colours. Each maps to a site token; nothing here is a new palette. */
+/** Token colours, from the site's tokens (plus --code-number and --code-operator, set in globals.css). */
 export const chipLabHighlight = HighlightStyle.define([
   { tag: [t.keyword, t.modifier, t.controlKeyword, t.operatorKeyword], color: "rgb(var(--brand))", fontWeight: "600" },
   { tag: [t.comment, t.lineComment, t.blockComment], color: "rgb(var(--muted-foreground))", fontStyle: "italic" },
-  { tag: [t.number, t.integer, t.float], color: "rgb(var(--info))" },
+  { tag: [t.number, t.integer, t.float], color: "rgb(var(--code-number, var(--info)))" },
   { tag: [t.string, t.special(t.string)], color: "rgb(var(--success))" },
-  // `define macros, `timescale and other compiler directives.
-  { tag: [t.definition(t.variableName), t.macroName, t.processingInstruction], color: "rgb(var(--warning))" },
-  // $display, $finish and other system tasks.
-  { tag: [t.meta, t.atom, t.bool], color: "rgb(var(--warning))" },
-  { tag: [t.typeName, t.className], color: "rgb(var(--info))" },
+  { tag: t.operator, color: "rgb(var(--code-operator, var(--foreground)))" },
+  // wire, reg, logic, int and the other data types.
+  { tag: [t.typeName], color: "rgb(var(--info))", fontWeight: "500" },
+  // The module named at the start of an instance.
+  { tag: [t.className], color: "rgb(var(--info))" },
+  // The name being declared: module counter, interface bus_if, function parity.
+  { tag: [t.definition(t.variableName)], color: "rgb(var(--foreground))", fontWeight: "700" },
+  // `define macros, `timescale and other compiler directives; $display, $finish and other system tasks.
+  { tag: [t.macroName, t.processingInstruction, t.standard(t.variableName), t.meta, t.atom, t.bool], color: "rgb(var(--warning))" },
   { tag: t.invalid, color: "rgb(var(--danger))" },
 ]);
 
@@ -152,20 +156,88 @@ function indentFoldRange(state: EditorState, lineStart: number): { from: number;
   return { from: first.to, to: state.doc.line(end).to };
 }
 
-/**
- * Verilog-2005 only: the same stream mode, but words that are keywords only in SystemVerilog (logic, always_ff,
- * class, ...) are coloured as ordinary names. A .v file then looks like what the compiler will accept as Verilog,
- * and a .sv file shows the full SystemVerilog keyword set.
- */
-const verilog2005: StreamParser<unknown> = {
-  ...(verilog as StreamParser<unknown>),
-  name: "verilog-2005",
-  token(stream, state) {
-    const style = (verilog as StreamParser<unknown>).token(stream, state);
-    if (style === "keyword" && SV_ONLY_KEYWORDS.has(stream.current())) return "variableName";
-    return style;
-  },
+const words = (s: string) => new Set(s.split(" "));
+const DATA_TYPES = words("wire reg integer real realtime time tri tri0 tri1 triand trior trireg wand wor supply0 supply1 signed unsigned genvar event");
+const SV_DATA_TYPES = words("logic bit byte int shortint longint shortreal string chandle void uwire var enum struct union");
+/** Words followed by the name they declare. */
+const NAMING = words("module macromodule interface package program class primitive checker covergroup property sequence modport");
+/** Block words that don't open a block after one of these: `wait fork;`, `virtual interface bus_if b;`, `assert property (…)`. */
+const NOT_A_BLOCK: Record<string, Set<string>> = {
+  fork: words("wait disable"),
+  interface: words("virtual"),
+  class: words("typedef interface"),
+  property: words("assert assume cover restrict"),
+  sequence: words("cover"),
+  function: words("pure extern with"),
+  task: words("pure extern"),
 };
+/** An instance at the start of a line: `alu u_alu (`, `alu #(`. */
+const INSTANCE = /^[A-Za-z_][\w$]*(\s*#\s*\(|\s+[A-Za-z_][\w$]*\s*(\[[^\]]*\]\s*)?\()/;
+
+interface HdlState {
+  base: { context: unknown; tokenize: unknown; [k: string]: unknown };
+  /** The word before this one, and the one before that. */
+  prev: string;
+  /** The next name is one being declared. */
+  naming: boolean;
+}
+const base = verilog as StreamParser<HdlState["base"]>;
+
+/**
+ * The Verilog and SystemVerilog modes. Both use the stream mode's tokeniser and block indentation, and refine them:
+ * data types, operators, declared names, instances, macros and system tasks each get their own token, and words that
+ * look like a block but don't open one (`wait fork`, `virtual interface`, `assert property`) don't change the indentation.
+ *
+ * "verilog-2005": words that are keywords only in SystemVerilog (logic, always_ff, class, ...) are ordinary names, for
+ * colouring and for indentation. A .v file then looks like what the compiler will accept as Verilog.
+ */
+function hdlMode(name: string, verilog2005: boolean): StreamParser<HdlState> {
+  return {
+    ...(base as unknown as StreamParser<HdlState>),
+    name,
+    startState: (unit) => ({ base: base.startState!(unit), prev: "", naming: false }),
+    copyState: (s) => ({ ...s, base: { ...s.base } }),
+    indent: (s, after, cx) => base.indent!(s.base, after, cx),
+    token(stream, s) {
+      const lineStart = !stream.string.slice(0, stream.pos).trim();
+      const context = s.base.context;
+      const instance = lineStart && !!stream.match(INSTANCE, false);
+      const style = base.token(stream, s.base);
+      const word = stream.current();
+      if (style === "comment" || style === "string" || style === "number" || !word.trim()) return style;
+      if (style === "keyword") {
+        const svOnly = SV_ONLY_KEYWORDS.has(word) || SV_DATA_TYPES.has(word);
+        const plainName = verilog2005 && svOnly;
+        if (plainName || NOT_A_BLOCK[word]?.has(s.prev)) s.base.context = context;
+        if (plainName) {
+          const named = s.naming;
+          s.naming = false;
+          s.prev = word;
+          return named ? "variableName.definition" : "variableName";
+        }
+        const prev = s.prev;
+        s.prev = word;
+        s.naming = NAMING.has(word) && !NOT_A_BLOCK[word]?.has(prev);
+        return DATA_TYPES.has(word) || SV_DATA_TYPES.has(word) ? "typeName" : "keyword";
+      }
+      if (style === "variable") {
+        const named = s.naming;
+        s.naming = false;
+        s.prev = word;
+        return named ? "variableName.definition" : instance ? "className" : "variableName";
+      }
+      s.naming = false;
+      s.prev = "";
+      if (style === "def") return word[0] === "`" ? "macroName" : word === "#" ? "operator" : "number"; // `X, #, #10
+      if (style === "meta") return word[0] === "$" ? "variableName.standard" : "operator";
+      return style;
+    },
+  };
+}
+const verilogClassic = StreamLanguage.define(hdlMode("verilog", false));
+const verilog2005 = StreamLanguage.define(hdlMode("verilog-2005", true));
+const systemVerilog = StreamLanguage.define(hdlMode("systemverilog", false));
+const vhdlLanguage = StreamLanguage.define(vhdl as StreamParser<unknown>);
 
 /** Which language an editor shows: the classic editor's three, plus the workspace's per-file modes. */
 export type ChipLabEditorMode = EditorLanguage | "verilog-2005" | "markdown" | "text";
@@ -173,9 +245,8 @@ export type ChipLabEditorMode = EditorLanguage | "verilog-2005" | "markdown" | "
 /** Everything language-specific, as one CodeMirror extension. */
 export function chipLabLanguage(lang: ChipLabEditorMode): Extension {
   if (lang === "markdown" || lang === "text") return [syntaxHighlighting(chipLabHighlight)];
-  const mode = (lang === "vhdl" ? vhdl : lang === "verilog-2005" ? verilog2005 : verilog) as StreamParser<unknown>;
   return [
-    StreamLanguage.define(mode),
+    lang === "vhdl" ? vhdlLanguage : lang === "verilog-2005" ? verilog2005 : lang === "systemverilog" ? systemVerilog : verilogClassic,
     syntaxHighlighting(chipLabHighlight),
     foldService.of(lang === "vhdl" ? indentFoldRange : verilogFoldRange),
   ];

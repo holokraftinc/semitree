@@ -1,5 +1,5 @@
 import { EditorState } from "@codemirror/state";
-import { indentUnit } from "@codemirror/language";
+import { ensureSyntaxTree, indentUnit } from "@codemirror/language";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isTestbenchPath, mergeDesignFiles, sameFiles, splitDesignFiles } from "./design-files";
 import { createDraftSaver, draftKey, parseDraft } from "./editor-storage";
@@ -143,4 +143,27 @@ describe("starters and symbols", () => {
     expect(starterFile("design", "vhdl", "alu")).toMatch(/entity alu is/);
   });
   it("has the brief's symbols in order", () => expect(SYMBOLS.join(" ")).toBe("; [ ] { } <= = & | ~ ^ ( )"));
+});
+
+describe("Verilog and SystemVerilog modes", () => {
+  /** Each word of a line of code with the class of token it got. */
+  const kinds = (doc: string, lang: "verilog-2005" | "systemverilog") => {
+    const st = EditorState.create({ doc, extensions: [chipLabLanguage(lang)] });
+    const out: Record<string, string> = {};
+    ensureSyntaxTree(st, doc.length, 5000)!.iterate({ enter: (n) => void (n.name !== "Document" && (out[doc.slice(n.from, n.to)] = n.name)) });
+    return out;
+  };
+  it("colours keywords, types, numbers, strings, comments, operators, macros and system tasks apart", () => {
+    const k = kinds('module top; wire [3:0] a = 4\'b10x1 & `MAX; // note\n alu u_alu (a);\n initial $display("hi");\nendmodule', "verilog-2005");
+    expect(k).toMatchObject({ module: "keyword", top: "variableName.definition", wire: "typeName", "4'b10x1": "number", "&": "operator", "`MAX": "macroName", "// note": "comment", alu: "className", $display: "variableName.standard", '"hi"': "string" });
+  });
+  it("logic, always_ff and class are keywords in .sv and ordinary names in .v", () => {
+    const src = "logic x; always_ff y; class z;";
+    expect(kinds(src, "systemverilog")).toMatchObject({ logic: "typeName", always_ff: "keyword", class: "keyword", z: "variableName.definition" });
+    expect(kinds(src, "verilog-2005")).toMatchObject({ logic: "variableName", always_ff: "variableName", class: "variableName" });
+  });
+  it("words that only look like a block don't change SystemVerilog indentation", () => {
+    const src = ["module m;", "    virtual interface bus_if vif;", "    initial begin", "        wait fork;", "        disable fork;", "        a = 1;", "    end", "    assert property (@(posedge clk) a);", "    logic b;", "endmodule", ""].join("\n");
+    expect(planFormat(EditorState.create({ doc: src, extensions: [chipLabLanguage("systemverilog"), indentUnit.of("    "), EditorState.tabSize.of(4)] }))).toBe("tidy");
+  });
 });

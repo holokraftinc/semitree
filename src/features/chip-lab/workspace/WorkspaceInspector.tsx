@@ -5,7 +5,6 @@
  * are kept in the project's chiplab.project.json, so versions, duplicates, shares and exports carry them.
  */
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
 import { LANGUAGE_LABEL, languageOf, PROJECT_TYPES, ROLE_LABEL, roleOf, type ProjectConfig, type ProjectType } from "./project-files";
 import type { ProjectCheck, ProjectModule } from "./project-build";
@@ -36,10 +35,6 @@ export interface WorkspaceInspectorProps {
   testbenches: string[];
   /** What Compile and Run would use now (after automatic choices). */
   resolved: { top?: string; testbench?: string; testbenchTop?: string; generation: "2005" | "2012" };
-  running: boolean;
-  onCompile: () => void;
-  onSimulate: () => void;
-  onStop: () => void;
 }
 
 const field = "w-full rounded-md border border-border bg-background px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
@@ -150,20 +145,6 @@ export function WorkspaceInspector(p: WorkspaceInspectorProps) {
 
   return (
     <div className="space-y-3 text-sm" data-testid="workspace-inspector">
-      <div className="flex gap-2">
-        <Button size="sm" className="flex-1" disabled={p.running} onClick={p.onCompile} data-testid="ws-compile" title="Compile the project (Ctrl+B)">
-          Compile
-        </Button>
-        <Button size="sm" variant="outline" className="flex-1" disabled={p.running} onClick={p.onSimulate} data-testid="ws-simulate" title="Compile and run the testbench (Ctrl+Enter)">
-          Run testbench
-        </Button>
-        {p.running && (
-          <Button size="sm" variant="danger" onClick={p.onStop} data-testid="ws-stop">
-            Stop
-          </Button>
-        )}
-      </div>
-
       <Section title="Project" testId="inspector-project">
         <p className="font-medium" data-testid="inspector-project-name">
           {p.projectName}
@@ -380,9 +361,6 @@ export function WorkspaceInspector(p: WorkspaceInspectorProps) {
           />
         </div>
       </Section>
-      <p className="text-[11px] leading-snug text-muted-foreground">
-        Shortcuts: Ctrl+S save · Ctrl+B compile · Ctrl+Enter run testbench · F8 next problem · Ctrl+F find and replace · Shift+Alt+F format
-      </p>
     </div>
   );
 }

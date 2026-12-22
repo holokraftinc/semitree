@@ -44,6 +44,8 @@ export interface HdlWorkspaceProps {
   owner: string;
   /** Looks for a newer copy in the account. "updated": it was loaded. "conflict": there is one, but edits here aren't saved. */
   onRefresh: () => Promise<"same" | "updated" | "conflict" | "error">;
+  /** Whether the account has a newer copy than the one open here. Reads only the revision number. */
+  hasNewer: () => Promise<boolean>;
   /** The design's current revision (recorded with each run). */
   getRevision: () => number;
   onSave: (files: Record<string, string>, mode: "manual" | "auto") => Promise<EditorSaveOutcome>;

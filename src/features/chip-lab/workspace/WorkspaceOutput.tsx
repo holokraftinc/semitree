@@ -54,6 +54,9 @@ export interface SimShown {
 
 export interface WorkspaceOutputProps {
   tab: OutputTab;
+  /** The console is showing its contents (false: only its tab bar). */
+  open: boolean;
+  onToggle: () => void;
   onTab: (t: OutputTab) => void;
   phaseText: string | null;
   lastStatus: { text: string; tone: "ok" | "bad" | "warn" | "info" } | null;
@@ -103,8 +106,8 @@ export function WorkspaceOutput(p: WorkspaceOutputProps) {
   ];
 
   return (
-    <section className="rounded-xl border border-border bg-card shadow-card" aria-label="Output" data-testid="workspace-output">
-      <div className="flex flex-wrap items-center gap-1 border-b border-border px-2 pt-1.5">
+    <section className="flex h-full min-h-0 flex-col bg-card" aria-label="Console" data-testid="workspace-output" data-studio-pane="console">
+      <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border px-2 pt-1">
         <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Output panels">
           {tabs.map((t) => (
           <button
@@ -123,8 +126,11 @@ export function WorkspaceOutput(p: WorkspaceOutputProps) {
         <span className="ml-auto truncate px-2 pb-1 text-xs" role="status" aria-live="polite" data-testid="ws-status">
           {p.phaseText ? <span className="text-brand">{p.phaseText}</span> : p.lastStatus ? <span className={toneCls[p.lastStatus.tone]}>{p.lastStatus.text}</span> : <span className="text-muted-foreground">Ready</span>}
         </span>
+        <button type="button" className="mb-1 rounded px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" onClick={p.onToggle} aria-expanded={p.open} data-testid="studio-console-toggle">
+          {p.open ? "Hide" : "Show"}
+        </button>
       </div>
-      <div className={cn("overflow-auto p-3 text-sm", p.tab === "waveform" || p.tab === "coverage" ? "max-h-none" : "max-h-[22rem]")} role="tabpanel">
+      <div className={cn("min-h-0 flex-1 overflow-auto p-3 text-sm", !p.open && "hidden")} role="tabpanel">
         {p.notice && <p className="mb-2 rounded-md bg-warning/10 px-2 py-1 text-xs text-warning" data-testid="ws-output-notice">{p.notice}</p>}
         {p.tab === "problems" && <Problems {...p} />}
         {p.tab === "compile" && <CompileOut c={p.compile} />}

@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { ROUTES } from "@/lib/auth/routes";
+import { cn } from "@/lib/utils/cn";
 import { HDL_LABEL, MAX_SOURCE_CHARS, moduleName, type Hdl } from "@/lib/chip-lab/designs";
 import { PRODUCT } from "@/features/chip-lab/branding";
 import {
@@ -308,6 +309,13 @@ export function ChipLabDesign() {
     return (await reloadFromAccount("Loaded the newer copy from your account.")) ? "updated" : "error";
   }, [db, reloadFromAccount]);
 
+  /** Has another tab or device saved this design since the copy open here? */
+  const hasNewer = useCallback(async () => {
+    if (!db || !rowRef.current) return false;
+    const { data } = await db.from("chip_lab_designs").select("revision").eq("id", rowRef.current.id).maybeSingle();
+    return !!data && data.revision > revisionRef.current;
+  }, [db]);
+
   if (row === undefined)
     return (
       <>
@@ -478,7 +486,8 @@ export function ChipLabDesign() {
   return (
     <>
       <ChipLabHeader />
-      <Container className="space-y-4 py-6 sm:py-8">
+      {/* The studio uses the width of the screen; the rest of the site keeps its reading width. */}
+      <div className={cn("mx-auto w-full space-y-4 px-4 py-6 sm:px-6", inWorkspace ? "max-w-[120rem]" : "max-w-content sm:py-8")}>
         <div className="space-y-1">
           <h1 className="text-xl font-bold tracking-tight sm:text-2xl" data-testid="design-title">
             {row.name}
@@ -629,6 +638,7 @@ export function ChipLabDesign() {
               createdAt={row.created_at}
               owner={profile?.username ? `You (@${profile.username})` : "You"}
               onRefresh={refreshProject}
+              hasNewer={hasNewer}
               getRevision={() => revisionRef.current}
               onSave={saveProject}
               autosave={autosave && !conflict}
@@ -657,7 +667,7 @@ export function ChipLabDesign() {
             />
           )
         )}
-      </Container>
+      </div>
 
       <RenameDialog
         open={dialog === "rename"}

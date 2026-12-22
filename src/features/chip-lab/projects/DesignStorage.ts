@@ -40,14 +40,15 @@ export interface Autosaver {
  */
 export function createAutosaver(opts: {
   run: () => Promise<SaveOutcome | "skipped">;
-  delay?: number;
+  /** Milliseconds, or a function read at each edit (the learner can change the pause). */
+  delay?: number | (() => number);
   maxWait?: number;
   retry?: number;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (t: unknown) => void;
 }): Autosaver {
-  const delay = opts.delay ?? AUTOSAVE_DELAY_MS;
+  const delayNow = () => (typeof opts.delay === "function" ? opts.delay() : (opts.delay ?? AUTOSAVE_DELAY_MS));
   const maxWait = opts.maxWait ?? AUTOSAVE_MAX_WAIT_MS;
   const retryBase = opts.retry ?? AUTOSAVE_RETRY_MS;
   const now = opts.now ?? Date.now;
@@ -95,7 +96,7 @@ export function createAutosaver(opts: {
     }
     if (again) {
       again = false;
-      arm(delay);
+      arm(delayNow());
     }
   }
 
@@ -108,7 +109,7 @@ export function createAutosaver(opts: {
       }
       const t = now();
       firstEditAt ??= t;
-      arm(Math.max(0, Math.min(delay, firstEditAt + maxWait - t)));
+      arm(Math.max(0, Math.min(delayNow(), firstEditAt + maxWait - t)));
     },
     cancel() {
       if (timer !== null) clearT(timer);

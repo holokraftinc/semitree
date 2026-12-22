@@ -2,7 +2,7 @@
   "name": "semitree",
   "version": "0.1.0",
   "private": true,
-  "description": "Semitree \u2014 semiconductor learning, quizzes, Chip Lab and career opportunities.",
+  "description": "Semitree — semiconductor learning, quizzes, Chip Lab and career opportunities.",
   "scripts": {
     "predev": "node scripts/copy-three-decoders.mjs && node scripts/chip-lab/copy-yosys-assets.mjs",
     "dev": "next dev",
@@ -54,6 +54,7 @@
     "perf:chip-lab": "node scripts/perf/chip-lab-perf.cjs"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "6.20.4",
     "@codemirror/commands": "6.11.2",
     "@codemirror/language": "6.13.1",
     "@codemirror/legacy-modes": "6.5.5",

@@ -10,12 +10,12 @@ import { buildTree, isHdl, isHeader, languageOf, roleOf, ROLE_LABEL, type TreeNo
 import type { RunListRow } from "./run-history";
 
 const LANG_BADGE: Record<string, { text: string; cls: string }> = {
-  verilog: { text: "V", cls: "bg-sky-500/15 text-sky-700 dark:text-sky-300" },
-  systemverilog: { text: "SV", cls: "bg-violet-500/15 text-violet-700 dark:text-violet-300" },
-  vhdl: { text: "VHD", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-300" },
-  markdown: { text: "MD", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" },
+  verilog: { text: "V", cls: "bg-info/10 text-info" },
+  systemverilog: { text: "SV", cls: "bg-[rgb(var(--code-number)/0.12)] text-[rgb(var(--code-number))]" },
+  vhdl: { text: "VHD", cls: "bg-warning/10 text-warning" },
+  markdown: { text: "MD", cls: "bg-success/10 text-success" },
   json: { text: "{}", cls: "bg-muted text-muted-foreground" },
-  tcl: { text: "TCL", cls: "bg-orange-500/15 text-orange-700 dark:text-orange-300" },
+  tcl: { text: "TCL", cls: "bg-warning/10 text-warning" },
   text: { text: "TXT", cls: "bg-muted text-muted-foreground" },
 };
 
@@ -46,6 +46,8 @@ export interface ProjectExplorerProps {
   onDelete: (path: string, kind: "file" | "folder") => void;
   /** Upload files or a ZIP into a folder ("" = no folder chosen). */
   onUpload: (folder: string) => void;
+  /** New files from a starter template. */
+  onAddTemplate: (folder: string) => void;
   onMove: (path: string, kind: "file" | "folder") => void;
   onDuplicate: (path: string) => void;
   onDownload: (path: string, kind: "file" | "folder") => void;
@@ -67,7 +69,7 @@ export interface ProjectExplorerProps {
 
 const small = "rounded px-1.5 py-0.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-export function ProjectExplorer({ projectName, paths, folders, active, dirty, problems, runs, onOpen, onNewFile, onNewFolder, onRename, onDelete, onUpload, onMove, onDuplicate, onDownload, onRefresh, excluded, onToggleExcluded, onOpenRun, ...tb }: ProjectExplorerProps) {
+export function ProjectExplorer({ projectName, paths, folders, active, dirty, problems, runs, onOpen, onNewFile, onNewFolder, onRename, onDelete, onUpload, onAddTemplate, onMove, onDuplicate, onDownload, onRefresh, excluded, onToggleExcluded, onOpenRun, ...tb }: ProjectExplorerProps) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const found = useMemo(() => (q ? paths.filter((p) => p.toLowerCase().includes(q)) : paths), [paths, q]);
@@ -105,6 +107,26 @@ export function ProjectExplorer({ projectName, paths, folders, active, dirty, pr
     });
 
   const selFolder = selected?.kind === "folder" ? selected.path : selected ? (selected.path.includes("/") ? selected.path.slice(0, selected.path.lastIndexOf("/")) : "") : "";
+
+  /** Arrow keys move through the tree; Left and Right close and open a folder; F2 renames, Delete asks to delete. */
+  const onTreeKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
+    const at = items.indexOf(e.target as HTMLButtonElement);
+    if (at < 0) return;
+    const now = items[at];
+    const path = now.dataset.path;
+    const kind = now.dataset.testid === "explorer-folder" ? "folder" : "file";
+    const step = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[e.key];
+    if (step !== undefined) items[Math.min(items.length - 1, Math.max(0, step))].focus();
+    else if (e.key === "ArrowRight" && kind === "folder" && path && closed.has(path)) toggle(path);
+    else if (e.key === "ArrowLeft" && path) {
+      if (kind === "folder" && !closed.has(path)) toggle(path);
+      else items.find((b) => b.dataset.testid === "explorer-folder" && b.dataset.path === path.slice(0, path.lastIndexOf("/")))?.focus();
+    } else if (e.key === "F2" && path) onRename(path, kind);
+    else if (e.key === "Delete" && path) onDelete(path, kind);
+    else return;
+    e.preventDefault();
+  };
 
   const row = (n: TreeNode, depth: number): React.ReactNode => {
     const pad = { paddingLeft: `${0.5 + depth * 0.85}rem` };
@@ -174,7 +196,7 @@ export function ProjectExplorer({ projectName, paths, folders, active, dirty, pr
   };
 
   return (
-    <div className="flex h-full flex-col gap-3" data-testid="project-explorer">
+    <div className="flex min-h-full flex-col gap-3" data-testid="project-explorer">
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-1">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Project files</h2>
@@ -205,6 +227,9 @@ export function ProjectExplorer({ projectName, paths, folders, active, dirty, pr
           <button type="button" className={small} onClick={() => onUpload(selFolder)} data-testid="explorer-upload" title="Upload files or a ZIP">
             ↑ Upload
           </button>
+          <button type="button" className={small} onClick={() => onAddTemplate(selFolder)} data-testid="explorer-template" title="New files from a starter template">
+            + Template
+          </button>
         </div>
         <input
           type="search"
@@ -216,7 +241,7 @@ export function ProjectExplorer({ projectName, paths, folders, active, dirty, pr
           data-testid="explorer-search"
         />
       </div>
-      <div className="-mx-1 max-h-[24rem] min-h-[14rem] flex-1 overflow-auto">
+      <div className="-mx-1 max-h-[60vh] min-h-[11rem] flex-1 overflow-auto" onKeyDown={onTreeKey}>
         <button
           type="button"
           className={cn("flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-sm font-semibold hover:bg-muted/60", !selected && "bg-muted/60")}

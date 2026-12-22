@@ -51,6 +51,9 @@
 .chip-lab {
   --muted-foreground: 71 85 105; /* slate-600 */
   --warning: 146 64 14; /* amber-800 */
+  /* Code editor only */
+  --code-number: 126 34 206; /* purple-700 */
+  --code-operator: 71 85 105; /* slate-600 */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -81,7 +84,54 @@
   .chip-lab {
     --muted-foreground: 148 163 184; /* slate-400, as the rest of the site */
     --warning: 251 191 36; /* amber-400 */
+    --code-number: 216 180 254; /* purple-300 */
+    --code-operator: 148 163 184; /* slate-400 */
   }
+}
+
+/* RTL Studio's own colour choice (Preferences > Colours), when it isn't "Same as this device". The values are the light
+   and dark tokens above. */
+.studio-light {
+  color-scheme: light;
+  --background: 255 255 255;
+  --foreground: 15 23 42; /* slate-900 */
+  --muted: 241 245 249; /* slate-100 */
+  --muted-foreground: 71 85 105;
+  --card: 255 255 255;
+  --card-foreground: 15 23 42;
+  --border: 226 232 240; /* slate-200 */
+  --input: 226 232 240;
+  --brand: 15 118 110; /* teal-700 — AA on white */
+  --brand-foreground: 255 255 255;
+  --accent: 15 118 110;
+  --ring: 20 184 166; /* teal-500 */
+  --success: 4 120 87; /* emerald-700 */
+  --warning: 146 64 14;
+  --danger: 185 28 28; /* red-700 */
+  --info: 29 78 216; /* blue-700 */
+  --code-number: 126 34 206;
+  --code-operator: 71 85 105;
+}
+.studio-dark {
+  color-scheme: dark;
+  --background: 15 23 42; /* slate-900 */
+  --foreground: 226 232 240; /* slate-200 */
+  --muted: 30 41 59; /* slate-800 */
+  --muted-foreground: 148 163 184; /* slate-400 */
+  --card: 30 41 59; /* slate-800 */
+  --card-foreground: 226 232 240;
+  --border: 51 65 85; /* slate-700 */
+  --input: 51 65 85;
+  --brand: 45 212 191; /* teal-400 */
+  --brand-foreground: 15 23 42;
+  --accent: 94 234 212; /* teal-300 */
+  --ring: 45 212 191;
+  --success: 52 211 153; /* emerald-400 */
+  --warning: 251 191 36; /* amber-400 */
+  --danger: 248 113 113; /* red-400 */
+  --info: 96 165 250; /* blue-400 */
+  --code-number: 216 180 254;
+  --code-operator: 148 163 184;
 }
 
 html {
