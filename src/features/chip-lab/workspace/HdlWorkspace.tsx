@@ -1465,7 +1465,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
    */
   const relocate = (from: string, to: string, type: "file" | "folder"): string | null => {
     if (from === to) return null;
-    // Sync the active file's text before moving things around.
+    // Sync the active file before moving things around: its text, and its editor state (which is put back below).
     if (activeRef.current && viewRef.current) {
       textsRef.current[activeRef.current] = viewRef.current.state.doc.toString();
       statesRef.current.set(activeRef.current, viewRef.current.state);

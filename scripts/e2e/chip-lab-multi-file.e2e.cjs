@@ -620,6 +620,36 @@ async function shot(page, name) {
     assert(/Only in the copy/.test(copy.files["docs/notes.md"]) && !/Only in the copy/.test((await designRow(id)).files["docs/notes.md"]), "wrong contents");
   });
 
+  await run("renaming or moving a file or folder keeps what was just typed in the open file", async () => {
+    await openDesign(page, id);
+    await openFile(page, "docs/notes.md");
+    const typeAtEnd = async (text) => {
+      await page.click("[data-testid=ws-editor] .cm-content");
+      await page.keyboard.press(`${mod}+End`);
+      await page.keyboard.type(text);
+    };
+    await typeAtEnd("typed before a folder rename");
+    await select(page, "docs", "folder");
+    await page.click("[data-testid=explorer-rename]");
+    await page.fill("[data-testid=ws-dialog-name]", "notes");
+    await page.click("[data-testid=ws-dialog-ok]");
+    await page.waitForSelector('[data-testid=ws-editor][data-path="notes/notes.md"]');
+    assert(/before a folder rename/.test(await editorText(page)), "the open file went back to its old text");
+    await typeAtEnd(" and before another folder's rename");
+    await page.click("[data-testid=explorer-new-folder]");
+    await page.fill("[data-testid=ws-dialog-name]", "spare");
+    await page.click("[data-testid=ws-dialog-ok]");
+    await page.waitForSelector('[data-testid=explorer-folder][data-path="spare"]');
+    await select(page, "spare", "folder");
+    await page.click("[data-testid=explorer-rename]");
+    await page.fill("[data-testid=ws-dialog-name]", "extra");
+    await page.click("[data-testid=ws-dialog-ok]");
+    await page.waitForSelector('[data-testid=explorer-folder][data-path="extra"]');
+    assert(/another folder's rename/.test(await editorText(page)), "renaming something else reverted the open file");
+    await save(page);
+    assert(/another folder's rename/.test((await designRow(id)).files["notes/notes.md"]), "saved without it");
+  });
+
   await run("project page: uploading a name that is in use asks before replacing", async () => {
     await page.goto(`${BASE}/chip-lab/project/?id=${id}`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector("[data-testid=project-workspace]", { timeout: 20000 });
