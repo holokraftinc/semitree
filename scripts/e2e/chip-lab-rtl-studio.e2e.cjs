@@ -58,8 +58,9 @@ async function shot(page, name) {
   // The studio's toolbar just under the site's header.
   await page.evaluate(() => {
     const t = document.querySelector("[data-testid=studio-toolbar]");
-    if (t) window.scrollTo(0, t.getBoundingClientRect().top + window.scrollY - 76);
+    if (t) window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - 76, behavior: "instant" });
   });
+  await page.waitForTimeout(250); // for the scrolled page to be drawn
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: false });
 }
 
