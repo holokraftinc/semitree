@@ -174,7 +174,7 @@ export function ProjectExplorer({ projectName, paths, folders, active, dirty, pr
   };
 
   return (
-    <div className="flex h-full flex-col gap-3" data-testid="project-explorer">
+    <div className="flex min-h-full flex-col gap-3 lg:h-full" data-testid="project-explorer">
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-1">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Project files</h2>
@@ -216,7 +216,7 @@ export function ProjectExplorer({ projectName, paths, folders, active, dirty, pr
           data-testid="explorer-search"
         />
       </div>
-      <div className="-mx-1 max-h-[24rem] min-h-[14rem] flex-1 overflow-auto">
+      <div className="-mx-1 max-h-[24rem] min-h-[12rem] flex-1 overflow-auto lg:max-h-none">
         <button
           type="button"
           className={cn("flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-sm font-semibold hover:bg-muted/60", !selected && "bg-muted/60")}

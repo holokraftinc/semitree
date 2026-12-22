@@ -53,6 +53,9 @@ export interface SimShown {
 }
 
 export interface WorkspaceOutputProps {
+  /** On a desktop the console can be closed down to its tabs. */
+  open: boolean;
+  onToggle: () => void;
   tab: OutputTab;
   onTab: (t: OutputTab) => void;
   phaseText: string | null;
@@ -103,8 +106,8 @@ export function WorkspaceOutput(p: WorkspaceOutputProps) {
   ];
 
   return (
-    <section className="rounded-xl border border-border bg-card shadow-card" aria-label="Output" data-testid="workspace-output">
-      <div className="flex flex-wrap items-center gap-1 border-b border-border px-2 pt-1.5">
+    <section className={cn("rounded-xl border border-border bg-card shadow-card lg:flex lg:shrink-0 lg:flex-col lg:overflow-hidden", p.open && "lg:h-[var(--studio-console)]")} aria-label="Engineering console" data-testid="workspace-output">
+      <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border px-2 pt-1.5">
         <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Output panels">
           {tabs.map((t) => (
           <button
@@ -123,8 +126,11 @@ export function WorkspaceOutput(p: WorkspaceOutputProps) {
         <span className="ml-auto truncate px-2 pb-1 text-xs" role="status" aria-live="polite" data-testid="ws-status">
           {p.phaseText ? <span className="text-brand">{p.phaseText}</span> : p.lastStatus ? <span className={toneCls[p.lastStatus.tone]}>{p.lastStatus.text}</span> : <span className="text-muted-foreground">Ready</span>}
         </span>
+        <button type="button" className="hidden rounded px-1.5 pb-1 text-xs text-muted-foreground hover:text-foreground lg:block" onClick={p.onToggle} aria-expanded={p.open} aria-label="Engineering console" title={p.open ? "Close the console" : "Open the console"} data-testid="console-toggle">
+          {p.open ? "▾" : "▴"}
+        </button>
       </div>
-      <div className={cn("overflow-auto p-3 text-sm", p.tab === "waveform" || p.tab === "coverage" ? "max-h-none" : "max-h-[22rem]")} role="tabpanel">
+      <div className={cn("overflow-auto p-3 text-sm lg:max-h-none lg:min-h-0 lg:flex-1", p.tab === "waveform" || p.tab === "coverage" ? "max-h-none" : "max-h-[22rem]", !p.open && "lg:hidden")} role="tabpanel">
         {p.notice && <p className="mb-2 rounded-md bg-warning/10 px-2 py-1 text-xs text-warning" data-testid="ws-output-notice">{p.notice}</p>}
         {p.tab === "problems" && <Problems {...p} />}
         {p.tab === "compile" && <CompileOut c={p.compile} />}

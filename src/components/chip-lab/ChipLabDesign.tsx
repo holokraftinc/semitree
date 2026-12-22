@@ -6,6 +6,7 @@ import { useAuth } from "@/components/auth/context";
 import { useQueryParam } from "@/components/auth/pages/shared";
 import { Alert } from "@/components/ui/Alert";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { cn } from "@/lib/utils/cn";
 import { Container } from "@/components/ui/Container";
 import { ROUTES } from "@/lib/auth/routes";
 import { HDL_LABEL, MAX_SOURCE_CHARS, moduleName, type Hdl } from "@/lib/chip-lab/designs";
@@ -282,9 +283,9 @@ export function ChipLabDesign() {
 
   /** Re-reads the design and puts its saved files in the editor (undoable). */
   const reloadFromAccount = useCallback(
-    async (message: string) => {
+    async (message: string, fresh?: DesignRow) => {
       if (!db || !rowRef.current) return false;
-      const { data } = await getDesign(db, rowRef.current.id);
+      const data = fresh ?? (await getDesign(db, rowRef.current.id)).data;
       if (!data) return false;
       revisionRef.current = data.revision;
       setRow(data);
@@ -300,12 +301,14 @@ export function ChipLabDesign() {
     if (!db || !rowRef.current) return "error";
     const { data } = await getDesign(db, rowRef.current.id);
     if (!data) return "error";
-    if (data.revision === revisionRef.current) return "same";
+    // "<": this page saved while the answer was on its way. A save still under way will settle it with its own check.
+    if (data.revision <= revisionRef.current || wsRef.current?.saving) return "same";
     if (wsRef.current?.dirty) {
       setConflict({ revision: data.revision, updated_at: data.updated_at, version_number: data.version_number });
       return "conflict";
     }
-    return (await reloadFromAccount("Loaded the newer copy from your account.")) ? "updated" : "error";
+    // The copy just read, at once: a second read would leave time for an edit that loading it would drop.
+    return (await reloadFromAccount("Loaded the newer copy from your account.", data)) ? "updated" : "error";
   }, [db, reloadFromAccount]);
 
   if (row === undefined)
@@ -478,7 +481,8 @@ export function ChipLabDesign() {
   return (
     <>
       <ChipLabHeader />
-      <Container className="space-y-4 py-6 sm:py-8">
+      {/* The workspace has side panels: it may use a wide screen. */}
+      <Container className={cn("space-y-4 py-6 sm:py-8", inWorkspace && "!max-w-[120rem]")}>
         <div className="space-y-1">
           <h1 className="text-xl font-bold tracking-tight sm:text-2xl" data-testid="design-title">
             {row.name}
