@@ -252,12 +252,16 @@ export async function compileWith(tools: Toolchain, req: CompileRequest, hooks: 
   if (ppWarnings) for (const l of ppWarnings.replace(/\n$/, "").split("\n")) err.push(l);
   let elaborating = false;
   let functors = false;
+  let listsRoots = false;
   const print = (line: string) => {
     if (line === "ELABORATING DESIGN") {
       elaborating = true;
       hooks.onProgress?.("elaborating");
     } else if (line === "RUNNING FUNCTORS") functors = true;
-    if (!VERBOSE_OUT.test(line)) out.push(line);
+    // With no top chosen, the modules it picked are listed on the line after this heading.
+    const roots = listsRoots && line.startsWith("   ");
+    listsRoots = line === "LOCATING TOP-LEVEL MODULES";
+    if (!roots && !VERBOSE_OUT.test(line)) out.push(line);
   };
   const printErr = (line: string) => {
     if (!VERBOSE_ERR.test(line)) err.push(line);

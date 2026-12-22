@@ -194,6 +194,11 @@ describe("compiling a project", () => {
     expect(r.configuration).not.toHaveProperty("files");
   }, 60_000);
 
+  it("with no top chosen, the compiler's own progress lines aren't reported as messages", async () => {
+    const r = await compileWith(tools, { files: [{ name: "a.v", text: "module one; endmodule\nmodule two; endmodule\n" }], generation: "2005" });
+    expect(r).toMatchObject({ outcome: "success", stdout: "", stderr: "", diagnostics: [] });
+  }, 60_000);
+
   it("the source hash and sameJob follow every file, header and setting", async () => {
     const a = await compile(D.files, D.config);
     const b = await compile({ ...D.files, "include/bus_defs.vh": D.files["include/bus_defs.vh"].replace("8", "9") }, D.config);
