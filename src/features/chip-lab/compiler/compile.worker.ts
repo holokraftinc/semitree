@@ -29,7 +29,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     await loader.preload(baseUrl, ["ivlpp", "ivl"]);
     const result = await compileWith(tools, request, {
       onProgress: (phase) => {
-        stage = phase === "compiling" ? "compile" : phase === "preprocessing" ? "preprocess" : "load";
+        stage = phase === "compiling" || phase === "elaborating" ? "compile" : phase === "preprocessing" ? "preprocess" : "load";
         post({ type: "progress", id, phase });
       },
     });

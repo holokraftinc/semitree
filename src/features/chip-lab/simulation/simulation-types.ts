@@ -138,7 +138,7 @@ export type SimWorkerRequest =
   /** Ask for the raw VCD of the last run (for Download). */
   | { type: "vcd"; id: number };
 
-export type SimPhase = "loading" | "preprocessing" | "compiling" | "simulating" | "parsing";
+export type SimPhase = "loading" | "preprocessing" | "compiling" | "elaborating" | "simulating" | "parsing";
 
 export type SimWorkerResponse =
   | { type: "progress"; id: number; phase: SimPhase }

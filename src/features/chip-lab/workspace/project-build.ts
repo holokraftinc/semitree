@@ -62,6 +62,9 @@ function readUses(code: string): Map<string, number> {
 /** Modules, packages, interfaces and programs declared in a file (comments ignored). */
 export const declarations = (path: string, text: string): ProjectModule[] => factsOf(path, text).decls;
 
+/** Names a file uses the way an instance is written, with the first line of each. Look names up; don't list them. */
+export const moduleUses = (path: string, text: string): ReadonlyMap<string, number> => factsOf(path, text).uses;
+
 function readDeclarations(path: string, code: string): ProjectModule[] {
   const out: ProjectModule[] = [];
   const re = /\b(module|macromodule|package|interface|program)\s+(?:automatic\s+|static\s+)?([A-Za-z_][A-Za-z0-9_$]*)\s*([^;]*?);/g;
@@ -151,14 +154,106 @@ export function generationFor(p: ProjectView, paths: string[]): VerilogGeneratio
   return paths.some(isSystemVerilog) || Object.keys(p.files).some((f) => isHeader(f) && isSystemVerilog(f)) ? "2012" : "2005";
 }
 
-/**
- * Compile order: files that declare packages first (a package must be compiled before code that imports it), then
- * design sources, then testbenches; alphabetical within each group so a run is repeatable.
- */
-export function compileOrder(files: Record<string, string>, paths: string[]): string[] {
-  const rank = (p: string) => (declarations(p, files[p]).some((d) => d.kind === "package") ? 0 : roleOf(p) === "testbench" ? 2 : 1);
-  return [...paths].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, "en"));
+/** Names a file gives to, and takes from, the files compiled after or before it (packages, macros, shared types). */
+export interface OrderFacts {
+  /** `define names, typedefs and constants declared outside any module or package. */
+  gives: Set<string>;
+  /** Packages it imports or refers to with "name::", and the first line of each. */
+  packages: Map<string, number>;
+  macrosUsed: Set<string>;
+  words: Set<string>;
 }
+
+const DIRECTIVES = new Set("define undef include ifdef ifndef elsif else endif timescale default_nettype resetall celldefine endcelldefine line pragma begin_keywords end_keywords undefineall unconnected_drive nounconnected_drive __FILE__ __LINE__".split(" "));
+const orderCache = new Map<string, { text: string; facts: OrderFacts }>();
+
+export function orderFacts(path: string, text: string): OrderFacts {
+  const hit = orderCache.get(path);
+  if (hit && hit.text === text) return hit.facts;
+  const code = stripComments(text);
+  const facts: OrderFacts = { gives: new Set(), packages: new Map(), macrosUsed: new Set(), words: new Set() };
+  for (const m of code.matchAll(/`define\s+([A-Za-z_]\w*)/g)) facts.gives.add(`\`${m[1]}`);
+  for (const m of code.matchAll(/`([A-Za-z_]\w*)/g)) if (!DIRECTIVES.has(m[1])) facts.macrosUsed.add(m[1]);
+  let line = 1;
+  let at = 0;
+  for (const m of code.matchAll(/\b([A-Za-z_]\w*)\s*::/g)) {
+    for (; at < m.index; at++) if (code.charCodeAt(at) === 10) line++;
+    if (!facts.packages.has(m[1])) facts.packages.set(m[1], line);
+  }
+  const outside = code.replace(/\b(module|macromodule|package|interface|program)\b[\s\S]*?\bend\1\b/g, " ").replace(/\bmacromodule\b[\s\S]*?\bendmodule\b/g, " ");
+  for (const m of outside.matchAll(/\btypedef\b[^;{]*\{[^}]*\}\s*([A-Za-z_]\w*)\s*;|\btypedef\b[^;{]*?([A-Za-z_]\w*)\s*;|\b(?:localparam|parameter)\b[^;=]*?([A-Za-z_]\w*)\s*=/g)) facts.gives.add((m[1] ?? m[2] ?? m[3])!);
+  for (const m of code.matchAll(/[A-Za-z_]\w*/g)) facts.words.add(m[0]);
+  if (orderCache.size >= FACTS_KEPT) orderCache.clear();
+  orderCache.set(path, { text, facts });
+  return facts;
+}
+
+export interface OrderedFiles {
+  order: string[];
+  /** Files that must come after others, and why, e.g. { file: "top.sv", after: "pkg.sv", because: "package types_pkg" }. */
+  reasons: { file: string; after: string; because: string }[];
+  /** Files that need each other, so no order satisfies them all. */
+  cycle: string[];
+}
+
+/**
+ * The order files are given to the compiler, which reads them as one text from first to last. Modules can be used
+ * before they are declared, so they don't matter here. Three things must come first, and decide the order:
+ * packages, `define macros (used too early, a macro is silently empty), and types or constants declared outside any
+ * module. Files no rule separates keep a fixed order: packages, design files, testbenches, each by name, so a run is
+ * repeatable.
+ */
+export function orderFiles(files: Record<string, string>, paths: string[], opts: { includeDirs?: string[]; defines?: Record<string, string> } = {}): OrderedFiles {
+  const rank = (p: string) => (declarations(p, files[p]).some((d) => d.kind === "package") ? 0 : roleOf(p) === "testbench" ? 2 : 1);
+  const base = [...paths].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, "en"));
+  /** A file and every include file it pulls in. */
+  const withIncludes = (p: string): OrderFacts[] => {
+    const seen = new Set<string>();
+    const walk = (f: string) => {
+      if (seen.has(f)) return;
+      seen.add(f);
+      for (const i of includesOf(files[f])) {
+        const at = resolveInclude(files, f, i.name, opts.includeDirs ?? []);
+        if (at) walk(at);
+      }
+    };
+    walk(p);
+    return [...seen].map((f) => orderFacts(f, files[f]));
+  };
+  const facts = new Map(base.map((p) => [p, withIncludes(p)]));
+  const packageIn = new Map<string, string>();
+  const givenBy = new Map<string, string>();
+  for (const p of base) {
+    for (const d of declarations(p, files[p])) if (d.kind === "package" && !packageIn.has(d.name)) packageIn.set(d.name, p);
+    for (const f of facts.get(p)!) for (const g of f.gives) if (!givenBy.has(g)) givenBy.set(g, p);
+  }
+  const needs = new Map<string, Map<string, string>>();
+  for (const p of base) {
+    const need = new Map<string, string>();
+    const own = new Set(facts.get(p)!.flatMap((f) => [...f.gives]));
+    const add = (from: string | undefined, because: string) => from && from !== p && !need.has(from) && need.set(from, because);
+    for (const f of facts.get(p)!) {
+      for (const name of f.packages.keys()) add(packageIn.get(name), `package ${name}`);
+      for (const name of f.macrosUsed) if (!own.has(`\`${name}`) && !(name in (opts.defines ?? {}))) add(givenBy.get(`\`${name}`), `macro ${name}`);
+      for (const [name, from] of givenBy) if (!name.startsWith("`") && !own.has(name) && f.words.has(name)) add(from, `${name}`);
+    }
+    needs.set(p, need);
+  }
+  const order: string[] = [];
+  const cycle: string[] = [];
+  const left = new Set(base);
+  while (left.size) {
+    const ready = [...left].find((p) => [...needs.get(p)!.keys()].every((n) => !left.has(n)));
+    const next = ready ?? [...left][0];
+    if (!ready) cycle.push(next);
+    order.push(next);
+    left.delete(next);
+  }
+  const reasons = order.flatMap((file) => [...needs.get(file)!].map(([after, because]) => ({ file, after, because })));
+  return { order, reasons, cycle };
+}
+
+export const compileOrder = (files: Record<string, string>, paths: string[], opts?: { includeDirs?: string[]; defines?: Record<string, string> }): string[] => orderFiles(files, paths, opts).order;
 
 export type RunTarget = "compile" | "simulate";
 
@@ -307,7 +402,7 @@ export function buildProjectRequest(p: ProjectView, target: RunTarget): BuiltPro
   const sources = sourceFiles(p);
   const tb = selectedTestbench(p);
   const chosen = [...sources, ...(tb ? [tb] : [])];
-  const compiled = compileOrder(p.files, chosen);
+  const compiled = compileOrder(p.files, chosen, p.config);
   const headers: SourceFile[] = hdl.filter(isHeader).map((f) => ({ name: f, text: p.files[f] }));
   const top = target === "compile" ? designTop(p) : testbenchTop(p);
   const generation = generationFor(p, compiled);
@@ -320,6 +415,7 @@ export function buildProjectRequest(p: ProjectView, target: RunTarget): BuiltPro
     parameters: target === "compile" ? p.config.parameters : p.config.simParameters,
     top,
     generation,
+    warnings: p.config.warnings,
   };
   let problem: string | undefined;
   if (compiled.length === 0) problem = "There are no Verilog or SystemVerilog source files to compile. Add a .v or .sv file.";
@@ -353,31 +449,32 @@ export const COMPILE_CLASS_TEXT: Record<CompileClass, string> = {
   "syntax-error": "Syntax error",
   "elaboration-error": "Elaboration error",
   failed: "Compile failed",
-  unsupported: "Not supported by the browser engine",
+  unsupported: "Uses a language feature Chip Lab doesn't support",
   rejected: "Not compiled",
   cancelled: "Cancelled",
   timeout: "Stopped: time limit",
   crashed: "The compiler stopped unexpectedly",
 };
 
-const ELAB = /error\(s\) during elaboration|Elaboration failed|These modules were missing|Unable to find the root module|Unknown module type/i;
 const SYNTAX = /syntax error|I give up\.|Invalid module item|error in .*(item|expression|declaration|statement)|Malformed/i;
 
 /**
- * Which kind of failure a compile was, from what Icarus printed:
- *   preprocessing stage failed                -> preprocess-error (missing include file, bad macro)
- *   "syntax error" / "I give up." / parser    -> syntax-error (Icarus stops before elaborating)
- *   "error(s) during elaboration" and friends -> elaboration-error (parsed fine, but the design doesn't hold
- *                                                together: unknown module, missing port, undeclared name)
+ * Which kind of failure a compile was. How far it got comes from the compiler's own stage announcements
+ * (CompileResult.stages), not from the wording of its messages:
+ *   preprocessing failed                     -> preprocess-error (missing include file, bad macro)
+ *   parsing failed, only "sorry:" messages   -> unsupported (a language feature this compiler doesn't have)
+ *   parsing failed                           -> syntax-error, or failed for errors that aren't about syntax
+ *                                               (such as a module declared twice)
+ *   parsed, elaboration failed               -> elaboration-error (unknown module, missing port, undeclared name)
  */
 export function classifyCompile(r: CompileResult): CompileClass {
   if (r.outcome === "success") return "success";
   if (r.outcome !== "failed") return r.outcome;
   if (r.stage === "preprocess") return "preprocess-error";
-  const out = `${r.stderr}\n${r.stdout}`;
-  if (SYNTAX.test(out) && !/during elaboration/i.test(out)) return "syntax-error";
-  if (ELAB.test(out) || r.diagnostics.some((d) => d.severity === "error")) return "elaboration-error";
-  return "failed";
+  const bad = r.diagnostics.filter((d) => d.severity === "error" || d.severity === "sorry");
+  if (bad.length && bad.every((d) => d.severity === "sorry")) return "unsupported";
+  if (r.stages?.parsed) return r.stages.elaborated ? "failed" : "elaboration-error";
+  return SYNTAX.test(`${r.stderr}\n${r.stdout}`) ? "syntax-error" : "failed";
 }
 
 export interface ProjectDiagnostic extends Diagnostic {

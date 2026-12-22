@@ -4,15 +4,19 @@
  *   1. Check the request against COMPILE_LIMITS and file-name rules.
  *   2. ivlpp (preprocessor): reads the files from an in-memory filesystem (/work), writes one preprocessed file with
  *      `line markers (-L), so later messages name the learner's own files and lines.
- *   3. ivl (compiler): parses and elaborates the selected top-level module, writes a vvp program.
+ *   3. ivl (compiler): parses, then elaborates the selected top-level module, then writes a vvp program. It runs with
+ *      -v, so it announces each of those stages as it starts; that is how the result knows whether a failure was in
+ *      compiling (reading the code) or in elaboration (putting the design together).
  *
- * Success needs both stages to exit 0, no error message, and the program file to exist. Anything else is a failure,
+ * Success needs both stages to exit 0, no error message, and the program file to exist. A "sorry:" note beside exit
+ * code 0 and a written program is a limit the compiler worked around, reported as a warning (it used to be counted as
+ * a failure, which rejected valid code such as `always_comb y = d[0];`). Anything else is a failure,
  * and the compiler's output is passed on unchanged.
  *
  * Each stage gets a fresh module instance (Emscripten programs keep global state after main returns). The compiled
  * WebAssembly code is reused between compiles through `instantiateWasm`, so only the first compile pays for it.
  */
-import { COMPILE_LIMITS, COMPILER_NAME, type CompileRequest, type CompileResult, type CompileStage, type WorkerProgress } from "./compiler-types";
+import { COMPILE_LIMITS, COMPILER_NAME, type CompileRequest, type CompileResult, type CompileStage, type WarningLevel, type WorkerProgress } from "./compiler-types";
 import { parseDiagnostics } from "./diagnostic-parser";
 
 /** The part of an Emscripten module (MODULARIZE + EXPORT_ES6, callMain + FS exported) that the pipeline uses. */
@@ -88,6 +92,7 @@ export function validateRequest(req: CompileRequest): string | null {
   }
   if (total > COMPILE_LIMITS.maxTotalChars) return `The files are too long to compile together (${COMPILE_LIMITS.maxTotalChars.toLocaleString("en")} characters at most).`;
   if (req.top !== undefined && !SAFE_TOP.test(req.top)) return `"${req.top}" is not a valid module name.`;
+  if (req.warnings !== undefined && !(req.warnings in WARNING_CLASSES)) return "Unknown warning level.";
   if (req.generation !== "2005" && req.generation !== "2012") return "Unknown Verilog generation.";
   for (const d of req.includeDirs ?? []) {
     if (d !== "" && !isSafePath(d)) return `"${String(d)}" is not a folder name the compiler accepts.`;
@@ -137,6 +142,16 @@ function runMain(mod: EmscriptenModule, args: string[]): number {
   }
 }
 
+/** ivl's warning letters for each level (see WarningLevel). "standard" is what Chip Lab has always used. */
+export const WARNING_CLASSES: Record<WarningLevel, string> = { minimal: "", standard: "nuidpsa", detailed: "nuidpsavlft" };
+
+/**
+ * ivl -v writes its progress among its messages. These are the lines it prints for itself; everything else is kept as
+ * compiler output. Checked in compile-core.test.ts: a clean compile shows no output at all.
+ */
+const VERBOSE_OUT = /^(Using language generation:|PARSING INPUT$|LOCATING TOP-LEVEL MODULES$|ELABORATING DESIGN$|RUNNING FUNCTORS$|CALCULATING ISLANDS$|CODE GENERATION$|STATISTICS$|lex_string:| \.\.\. )/;
+const VERBOSE_ERR = /^( \.\.\. done, |\s*-F \S+ \.\.\.$)/;
+
 function ivlConfig(req: CompileRequest): string {
   const modules = ["system.vpi", "v2005_math.vpi", ...(req.generation === "2012" ? ["v2009.vpi"] : [])];
   return [
@@ -146,8 +161,8 @@ function ivlConfig(req: CompileRequest): string {
     "flag:DLL=vvp.tgt",
     `generation:${req.generation}`,
     "generation:no-specify",
-    // Same warnings as -Wall, without the timescale one: the starter design has no `timescale and its testbench does.
-    "warnings:nuidpsa",
+    // "standard" leaves out the timescale warning: the starter design has no `timescale and its testbench does.
+    `warnings:${WARNING_CLASSES[req.warnings ?? "standard"]}`,
     "ignore_missing_modules:false",
     `out:${PROGRAM}`,
     "iwidth:32",
@@ -223,6 +238,7 @@ export async function compileWith(tools: Toolchain, req: CompileRequest, hooks: 
       stdout,
       stderr,
       diagnostics: parseDiagnostics(`${stderr}${stdout}`, true),
+      stages: { parsed: false, elaborated: null },
       message: ppCode === 0 ? "The preprocessor produced no output." : undefined,
     });
   }
@@ -234,27 +250,51 @@ export async function compileWith(tools: Toolchain, req: CompileRequest, hooks: 
   const out = new Capture();
   const err = new Capture();
   if (ppWarnings) for (const l of ppWarnings.replace(/\n$/, "").split("\n")) err.push(l);
-  const ivl = await tools.ivl({ print: out.push, printErr: err.push });
+  let elaborating = false;
+  let functors = false;
+  const print = (line: string) => {
+    if (line === "ELABORATING DESIGN") {
+      elaborating = true;
+      hooks.onProgress?.("elaborating");
+    } else if (line === "RUNNING FUNCTORS") functors = true;
+    if (!VERBOSE_OUT.test(line)) out.push(line);
+  };
+  const printErr = (line: string) => {
+    if (!VERBOSE_ERR.test(line)) err.push(line);
+  };
+  const ivl = await tools.ivl({ print, printErr });
   ivl.FS.mkdirTree(WORK);
   ivl.FS.mkdirTree(INTERNAL);
   ivl.FS.writeFile(PREPROCESSED, preprocessed);
   ivl.FS.writeFile(CONFIG, ivlConfig(req));
   ivl.FS.chdir(WORK);
-  const code = runMain(ivl, [`-C${CONFIG}`, "--", PREPROCESSED]);
+  const code = runMain(ivl, ["-v", `-C${CONFIG}`, "--", PREPROCESSED]);
   const stdout = out.text();
   const stderr = err.text();
   const failedExit = code !== 0;
   const diagnostics = parseDiagnostics(`${stderr}${stdout}`, failedExit);
-  const reportedError = diagnostics.some((d) => d.severity === "error" || d.severity === "sorry");
+  const reportedError = diagnostics.some((d) => d.severity === "error");
   const wrote = ivl.FS.analyzePath(PROGRAM).exists;
-  if (failedExit || reportedError || !wrote) {
+  const ok = !failedExit && !reportedError && wrote;
+  const stages = { parsed: elaborating, elaborated: elaborating ? functors || ok : null };
+  if (!ok) {
     return result("failed", "compile", {
       exitCode: code,
       stdout,
       stderr,
       diagnostics,
+      stages,
       message: !failedExit && !reportedError ? "The compiler exited without writing a compiled program, so this is not a success." : undefined,
     });
   }
-  return result("success", "compile", { exitCode: code, stdout, stderr, diagnostics, ...(hooks.keepProgram ? { program: ivl.FS.readFile(PROGRAM) } : {}) });
+  const program = ivl.FS.readFile(PROGRAM);
+  return result("success", "compile", {
+    exitCode: code,
+    stdout,
+    stderr,
+    stages,
+    programBytes: program.length,
+    diagnostics: diagnostics.map((d) => (d.severity === "sorry" ? { ...d, severity: "warning" as const, limitation: true } : d)),
+    ...(hooks.keepProgram ? { program } : {}),
+  });
 }

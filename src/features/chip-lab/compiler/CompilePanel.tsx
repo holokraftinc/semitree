@@ -38,6 +38,7 @@ const PHASE_TEXT: Record<Exclude<CompilePhase, "idle">, string> = {
   loading: "Loading the compiler…",
   preprocessing: "Preprocessing…",
   compiling: "Compiling…",
+  elaborating: "Elaborating…",
 };
 
 let sharedService: Promise<CompilerService> | null = null;

@@ -98,3 +98,51 @@ describe.skipIf(!built)("real Icarus Verilog compile (WebAssembly)", () => {
     expect(r.stderr).toMatch(/root module "nothere"/);
   }, 60_000);
 });
+
+describe.skipIf(!built)("compile stages, limits and warning levels (real compiler)", () => {
+  const sv = (text: string, extra: Partial<CompileRequest> = {}): CompileRequest => ({ files: [{ name: "design.sv", text }], top: "top", generation: "2012", ...extra });
+
+  it("a clean compile shows no output: the compiler's stage announcements are read, not shown", async () => {
+    const phases: string[] = [];
+    const r = await compileWith(tools, req(HALF, "half_adder"), { onProgress: (p) => phases.push(p) });
+    expect(r.stderr + r.stdout).toBe("");
+    expect(phases).toEqual(["preprocessing", "compiling", "elaborating"]);
+    expect(r.stages).toEqual({ parsed: true, elaborated: true });
+    expect(r.programBytes).toBeGreaterThan(100);
+  }, 60_000);
+
+  it("valid code the compiler handles in a simplified way (sorry, exit 0) is a success with a warning", async () => {
+    const r = await compileWith(tools, sv("module top(input logic [3:0] d, output logic y);\n  always_comb y = d[0];\nendmodule\n"));
+    expect(r).toMatchObject({ outcome: "success", exitCode: 0 });
+    expect(r.diagnostics).toHaveLength(1);
+    expect(r.diagnostics[0]).toMatchObject({ severity: "warning", limitation: true, line: 2 });
+    expect(r.diagnostics[0].raw).toContain("sorry:");
+    expect(explain(r.diagnostics[0], undefined)!.title).toMatch(/simplified/);
+  }, 60_000);
+
+  it("knows whether a failure was in parsing or in elaboration", async () => {
+    const stages = async (text: string, extra: Partial<CompileRequest> = {}) => (await compileWith(tools, sv(text, extra))).stages;
+    expect(await stages("module top; wire a wire b; endmodule\n")).toEqual({ parsed: false, elaborated: null });
+    expect(await stages("module top; wire a; wire a; endmodule\n")).toEqual({ parsed: false, elaborated: null });
+    expect(await stages("module top; nope u(); endmodule\n")).toEqual({ parsed: true, elaborated: false });
+    expect(await stages("module a; endmodule\n")).toEqual({ parsed: true, elaborated: false });
+    expect(await stages('`include "none.vh"\nmodule top; endmodule\n')).toEqual({ parsed: false, elaborated: null });
+  }, 60_000);
+
+  it("a message with no place in the code gets no invented file or line", async () => {
+    const r = await compileWith(tools, sv("module top #(parameter W = 4); endmodule\n", { parameters: { NOPE: "3" } }));
+    expect(r.stages).toEqual({ parsed: true, elaborated: false });
+    expect(r.diagnostics[0]).toMatchObject({ severity: "error", file: null, line: null, column: null });
+    expect(explain(r.diagnostics[0], undefined)!.kind).toBe("unknown-parameter");
+  }, 60_000);
+
+  it("warning levels change which warnings the compiler reports, never errors", async () => {
+    const text = "module s(input [3:0] a); endmodule\nmodule top(input [3:0] a, output logic y);\n  s u(.a(imp));\n  always @* y = a[2];\nendmodule\n";
+    const n = async (warnings: CompileRequest["warnings"]) => (await compileWith(tools, sv(text, { warnings }))).diagnostics.map((d) => d.message);
+    const [minimal, standard, detailed] = [await n("minimal"), await n("standard"), await n("detailed")];
+    expect(minimal.some((m) => /implicit definition/.test(m))).toBe(false);
+    expect(standard.some((m) => /implicit definition/.test(m))).toBe(true);
+    expect(standard.some((m) => /sensitive to all bits/.test(m))).toBe(false);
+    expect(detailed.some((m) => /sensitive to all bits/.test(m))).toBe(true);
+  }, 60_000);
+});

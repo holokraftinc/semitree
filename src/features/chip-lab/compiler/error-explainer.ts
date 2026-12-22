@@ -20,6 +20,8 @@ export type ExplanationKind =
   | "no-top"
   | "include-not-found"
   | "unsupported"
+  | "unknown-parameter"
+  | "duplicate-declaration"
   | "invalid-syntax"
   | "no-delay-loop";
 
@@ -220,6 +222,30 @@ export function explain(d: Diagnostic, source: string | undefined, all: Diagnost
       title: `Can't find ${r[1]}`,
       text: "`include copies another file in, but that file isn't part of this compile.",
       fix: "Remove the `include line, or paste what it should include into this file.",
+    };
+  }
+  if (d.limitation) {
+    return {
+      kind: "unsupported",
+      title: "Handled in a simplified way",
+      text: "Your code is valid and it compiled. The Semitree RTL Compiler handles this construct more simply than the language describes, and says how in its message.",
+      fix: "Usually nothing. If the message matters for your design, write that part another way.",
+    };
+  }
+  if ((r = /parameter [`']?([\w$.]+)[`'] not found in [`']?([\w$.]+)[`']/.exec(m))) {
+    return {
+      kind: "unknown-parameter",
+      title: `${r[2]} has no parameter called "${r[1]}"`,
+      text: `A value was given for parameter ${r[1]}, in the code or in the compile settings, but ${r[2]} doesn't declare it.`,
+      fix: "Check the spelling, and use a name declared with parameter (a localparam can't be changed from outside).",
+    };
+  }
+  if ((r = /^'?([\w$]+)'? has already been declared in this scope|^Module ([\w$]+) was already declared here/.exec(m))) {
+    return {
+      kind: "duplicate-declaration",
+      title: `"${r[1] ?? r[2]}" is declared twice`,
+      text: "The same name is declared more than once in the same place. Two files with the same module count as the same place, because the whole project is compiled together.",
+      fix: "Rename or remove one of them, or leave one of the files out of the compile.",
     };
   }
   if (d.severity === "sorry") {

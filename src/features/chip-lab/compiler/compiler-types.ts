@@ -53,7 +53,19 @@ export interface CompileRequest {
   /** Root (top-level) module to elaborate. Without one, Icarus picks every module nothing instantiates. */
   top?: string;
   generation: VerilogGeneration;
+  /** Which optional warnings the compiler reports (default "standard"). Errors are always reported. */
+  warnings?: WarningLevel;
 }
+
+/**
+ * Optional compiler warnings, by the compiler's own warning classes (-W letters, checked against the shipped build):
+ *   standard  implicit nets (i) and dimensions (d), unconnected ports (p), out-of-range selects (s), old forms (n),
+ *             use before declaration (u), whole-array sensitivity (a)
+ *   detailed  the above, plus whole-vector sensitivity (v), possible endless loops (l), floating nets (f) and
+ *             missing timescales (t)
+ *   minimal   only what the compiler always reports (port width mismatches, undefined macros)
+ */
+export type WarningLevel = "minimal" | "standard" | "detailed";
 
 export type Severity = "error" | "warning" | "sorry" | "info";
 
@@ -70,6 +82,11 @@ export interface Diagnostic {
   message: string;
   /** The compiler's original line(s): the main line, then any continuation lines that belong to it. */
   raw: string;
+  /**
+   * Set on a warning that is really a limit of the compiler, not a mistake in the code: the design compiled, but the
+   * compiler treats this construct in a simplified way ("sorry:" in its own words, with exit code 0).
+   */
+  limitation?: boolean;
   /** Continuation lines ("file:line:      : …") that add detail to this message, without their prefix. */
   notes: string[];
 }
@@ -88,12 +105,27 @@ export type CompileOutcome =
   /** The worker or the WebAssembly module failed (out of memory, load error, crash). */
   | "crashed";
 
+/**
+ * How far the compiler got, read from its own stage announcements (it runs with -v), never guessed from messages.
+ * null: the stage was not reached.
+ */
+export interface CompileStages {
+  /** Every source file was read without a syntax or declaration error. */
+  parsed: boolean | null;
+  /** The hierarchy was built from the top module: every module, port, parameter and name was resolved. */
+  elaborated: boolean | null;
+}
+
 export interface CompileResult {
   outcome: CompileOutcome;
   /** The stage that produced the outcome. */
   stage: CompileStage;
   /** Exit code of the last stage that ran, when one ran. */
   exitCode: number | null;
+  /** Absent when the compiler never ran (rejected, cancelled, timed out, crashed). */
+  stages?: CompileStages;
+  /** Size of the compiled program, on success. */
+  programBytes?: number;
   stdout: string;
   stderr: string;
   diagnostics: Diagnostic[];
@@ -108,7 +140,7 @@ export interface CompileResult {
 /** Messages between the page and compile.worker.ts. */
 export type WorkerRequest = { type: "compile"; id: number; request: CompileRequest; baseUrl: string };
 
-export type WorkerProgress = "loading" | "preprocessing" | "compiling";
+export type WorkerProgress = "loading" | "preprocessing" | "compiling" | "elaborating";
 
 export type WorkerResponse =
   | { type: "progress"; id: number; phase: WorkerProgress }

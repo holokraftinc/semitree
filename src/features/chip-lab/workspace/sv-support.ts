@@ -76,6 +76,24 @@ const RULES: Rule[] = [
     level: "block",
   },
   {
+    re: /\bclocking\b/,
+    construct: "clocking block",
+    message: `Clocking blocks aren't supported by ${ENGINE}. Drive and sample signals with @(posedge clk) instead.`,
+    level: "block",
+  },
+  {
+    re: /'\{\s*(default|[A-Za-z_]\w*)\s*:(?!:)/,
+    construct: "named assignment pattern",
+    message: `Assignment patterns with names or default ('{field: value}, '{default: 0}) aren't supported by ${ENGINE}. Give the values in order, '{a, b}, or assign the parts one by one.`,
+    level: "block",
+  },
+  {
+    re: /^\s*bind\s+[A-Za-z_]\w*/,
+    construct: "bind",
+    message: `bind isn't supported by ${ENGINE}. Instantiate the module where you need it.`,
+    level: "block",
+  },
+  {
     re: /\b(virtual|pure\s+virtual)\s+(function|task)\b/,
     construct: "virtual method",
     message: `Virtual methods in classes compile in ${ENGINE} but can give wrong results (the base class's method may run instead), so this file isn't simulated here. Plain classes, queues and dynamic arrays are supported.`,

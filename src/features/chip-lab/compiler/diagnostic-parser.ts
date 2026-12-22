@@ -45,7 +45,14 @@ export function parseDiagnostics(output: string, failed: boolean): Diagnostic[] 
   for (const line of lines) {
     if (!line.trim()) continue;
     const prev = out[out.length - 1];
-    const loc = LOCATED.exec(line);
+    // ":0: error: parameter `X` not found": the message is about a setting, not a place in the code.
+    const nowhere = /^:0:\s*(.*)$/.exec(line);
+    const loc = nowhere ? null : LOCATED.exec(line);
+    if (nowhere) {
+      const sev = SEVERITY.exec(nowhere[1]);
+      out.push({ severity: sev ? severityOf(sev[1]) : failed ? "error" : "info", file: null, line: null, column: null, message: (sev ? sev[2] : nowhere[1]).trim(), raw: line, notes: [] });
+      continue;
+    }
     if (loc) {
       const [, file, lineNo, col, rest] = loc;
       const cont = CONTINUATION.exec(rest);
@@ -59,7 +66,7 @@ export function parseDiagnostics(output: string, failed: boolean): Diagnostic[] 
       out.push({
         severity: sev ? severityOf(sev[1]) : /syntax error/i.test(rest) ? "error" : failed ? "error" : "info",
         file,
-        line: Number(lineNo),
+        line: Number(lineNo) || null,
         column: col ? Number(col) : null,
         message: message || rest.trim(),
         raw: line,

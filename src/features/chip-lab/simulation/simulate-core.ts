@@ -110,7 +110,7 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
   const compiled = await compileWith(tools, req, {
     keepProgram: true,
     now,
-    onProgress: (p) => hooks.onProgress?.(p === "compiling" ? "compiling" : p === "preprocessing" ? "preprocessing" : "loading"),
+    onProgress: (p) => hooks.onProgress?.(p),
   });
   const program = compiled.program;
   const compile: CompileResult = { ...compiled };
