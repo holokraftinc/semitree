@@ -7,6 +7,7 @@ const BANNED_TERMS = [
   { term: "open source", re: /\bopen[\s-]?source\b/i },
   { term: "Yosys", re: /\byosys(hq)?\b/i },
   { term: "YoWASP", re: /\byowasp\b/i },
+  { term: "slang", re: /\b(read_)?slang\b/i },
   { term: "Icarus", re: /\bicarus\b/i },
   { term: "iverilog", re: /\biverilog\b/i },
   { term: "ivlpp / ivl", re: /\bivl(pp)?\b/i },

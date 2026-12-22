@@ -149,6 +149,7 @@ const INTERNAL: Record<string, RegExp[]> = {
   "src/features/chip-lab/simulation/simulation-limits.ts": [/^_emscripten_resize_heap$/],
   "src/features/chip-lab/synthesis/synthesis-types.ts": [/^Yosys$/, /^, YoWASP $/, /^\/chip-lab\/yosys\/$/],
   "src/features/chip-lab/synthesis/wasm-cache.ts": [/^semitree-yosys-$/, /^application\/wasm$/, /^\.wasm$/],
+  "src/features/chip-lab/engine/analysis/analysis-core.ts": [/^read_slang$/], // a command of the engine
   "src/features/chip-lab/engine/browser-compiler.ts": [/^icarus-wasm$/], // the adapter's id, kept with each run
   "src/features/chip-lab/diagram/diagram-layout.ts": [/^elk\.[\w.]+$/],
   "src/features/chip-lab/templates/template-content.generated.ts": [/^Yosys \d[^\n]*YoWASP [\d.]+$/, /^Icarus Verilog s[\w-]+$/, /^LibreLane [^\n]+$/, /^SkyWater Sky130 PDK, [^\n]+$/],

@@ -18,7 +18,7 @@ would need the sandboxed server simulator recommended in the Phase 0 audit, whic
 
 | Construct | Status | How it is handled |
 |---|---|---|
-| `logic`, `always_ff`, `always_comb`, packages, `import`, interfaces, `typedef`, `enum`, `struct`, typed parameters | ✅ Supported | Phase 0 probes and the workspace tests |
+| `logic`, `always_ff`, `always_comb`, packages, `import`, interfaces, `typedef`, `enum`, `struct packed`, typed parameters | ✅ Supported | Phase 0 probes and the workspace tests |
 | Immediate assertions `assert (c) else …` in `always` / `initial` | ✅ Supported, counted per assertion | Pass/fail counts stored per run |
 | Plain classes, queues, dynamic arrays, strings | ✅ Supported | Assertions inside a class are "not countable", never passed |
 | Concurrent assertions (`assert/assume/cover property`, `sequence`, `property`, `|->`) | ❌ Server engine | Run refused before it starts, each listed as *not supported* |
@@ -29,6 +29,23 @@ would need the sandboxed server simulator recommended in the Phase 0 audit, whic
 | `mailbox`, `semaphore` | ❌ Server engine | Refused |
 | Virtual methods in classes | ❌ | Refused: the engine compiles them but can return **wrong results silently** |
 | `$system`, host file access | ❌ by design | `$system` is refused by the engine; file tasks see only the run's in-memory files |
+
+The full list, with a test behind every line, is in [CHIP_LAB_LANGUAGE_SUPPORT.md](CHIP_LAB_LANGUAGE_SUPPORT.md) and in
+the studio under Compile settings.
+
+## Compilation and analysis
+
+See [CHIP_LAB_COMPILATION_ENGINE.md](CHIP_LAB_COMPILATION_ENGINE.md).
+
+| Feature | Status |
+|---|---|
+| Compilation and elaboration reported separately, "ready for simulation" only when both succeed | ✅ |
+| Dependency order (packages, macros, shared types), missing includes, duplicate declarations | ✅ |
+| Source selection, include folders, macros, parameters, compiler profile | ✅ |
+| Errors and warnings by file, with the source line, filters, next / previous | ✅ No column numbers: the compiler gives none |
+| RTL analysis: latches, widths, several drivers, loops, unused signals and more | ✅ Separate button and results; not formal verification |
+| Choice of target simulator | ❌ There is only one |
+| Results marked as older once the code or settings change | ✅ |
 
 ## Verification results
 

@@ -39,6 +39,7 @@ export const BANNED_TERMS: { term: string; re: RegExp }[] = [
   { term: "open source", re: /\bopen[\s-]?source\b/i },
   { term: "Yosys", re: /\byosys(hq)?\b/i },
   { term: "YoWASP", re: /\byowasp\b/i },
+  { term: "slang", re: /\b(read_)?slang\b/i },
   { term: "Icarus", re: /\bicarus\b/i },
   { term: "iverilog", re: /\biverilog\b/i },
   { term: "ivlpp / ivl", re: /\bivl(pp)?\b/i },
@@ -85,6 +86,7 @@ const REWRITES: [RegExp, string][] = [
   [/\bvvp\b/g, PRODUCT.simulator],
   [/\byosys-abc\b/gi, "gate mapper"],
   [/\bYoWASP\b/gi, PRODUCT.synthesis],
+  [/\b(?:read_)?slang\b/gi, "source reader"],
   [/\byosys(?:hq)?\b/gi, PRODUCT.synthesis],
   // The synthesis engine's gate-mapping step names its helper in the log.
   [/\bABC RESULTS:/g, "Mapping results:"],
