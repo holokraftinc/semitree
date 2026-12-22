@@ -14,6 +14,9 @@ import { noRunVerdict } from "./test-result";
 
 declare const self: DedicatedWorkerGlobalScope;
 
+const OUTPUT_LINES_AT_ONCE = 500;
+const OUTPUT_GROUP = 200;
+
 const loader = createToolLoader();
 let lastVcd: { name: string; bytes: Uint8Array } | null = null;
 
@@ -49,10 +52,24 @@ self.onmessage = async (event: MessageEvent<SimWorkerRequest>) => {
   try {
     post({ type: "progress", id, phase: "loading" });
     await loader.preload(baseUrl, ["ivlpp", "ivl", "vvp"]);
-    const { result, wave, vcd } = await simulateWith(tools, request, { onProgress: (phase) => post({ type: "progress", id, phase }) });
+    // The first lines are sent one by one, so they arrive even if the run then hangs; after that, in groups.
+    let sent = 0;
+    let waiting: { stream: "stdout" | "stderr"; text: string }[] = [];
+    const flush = () => {
+      if (waiting.length) post({ type: "output", id, lines: waiting });
+      waiting = [];
+    };
+    const { result, wave, vcd } = await simulateWith(tools, request, {
+      onProgress: (phase) => post({ type: "progress", id, phase }),
+      onOutput: (stream, text) => {
+        waiting.push({ stream, text });
+        if (++sent <= OUTPUT_LINES_AT_ONCE || waiting.length >= OUTPUT_GROUP) flush();
+      },
+    });
+    flush();
     lastVcd = vcd;
-    const sent = request.waveToPage === false ? null : wave;
-    post({ type: "result", id, result, wave: sent }, transferables(sent));
+    const pageWave = request.waveToPage === false ? null : wave;
+    post({ type: "result", id, result, wave: pageWave }, transferables(pageWave));
   } catch (e) {
     loader.reset();
     post({

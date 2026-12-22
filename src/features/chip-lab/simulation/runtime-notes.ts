@@ -21,7 +21,7 @@ export function limitNote(limit: LimitKind, timeoutMs: number = SIM_LIMITS.runTi
       return {
         level: "warning",
         title: "Stopped at the simulated-time limit",
-        text: `The simulation reached ${SIM_LIMITS.maxSimSteps.toLocaleString("en")} time steps without finishing. A free-running clock (always #5 clk = ~clk) keeps a simulation going forever.`,
+        text: `The simulation reached its simulated-time limit (${SIM_LIMITS.maxSimSteps.toLocaleString("en")} time steps at most) without finishing. A free-running clock (always #5 clk = ~clk) keeps a simulation going forever.`,
         raw: undefined,
       };
     case "events":
