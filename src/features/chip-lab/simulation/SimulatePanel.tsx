@@ -42,6 +42,7 @@ const PHASE_TEXT: Record<Exclude<RunPhase, "idle">, string> = {
   loading: "Loading the simulator…",
   preprocessing: "Preprocessing…",
   compiling: "Compiling…",
+  elaborating: "Elaborating…",
   simulating: "Simulating…",
   parsing: "Reading the waveform…",
 };

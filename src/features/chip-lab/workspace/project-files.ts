@@ -16,6 +16,7 @@
  * testbench.v; the same rule the classic editor and the database use) is a testbench.
  */
 import { isSafePath } from "../compiler/compile-core";
+import type { WarningLevel } from "../compiler/compiler-types";
 
 export const PROJECT_FILE = "chiplab.project.json";
 /** Same limits as the account (migration 18) and the compiler. */
@@ -155,6 +156,10 @@ export interface ProjectConfig {
   testbenchTop: string;
   /** Language standard: auto (SystemVerilog-2012 when any .sv/.svh file is compiled, else Verilog-2005). */
   generation: Generation;
+  /** Which optional warnings Compile reports. */
+  warnings: WarningLevel;
+  /** RTL analysis rules switched off for this project (rule ids). */
+  analysisOff: string[];
   /** Source files left out of Compile and Run (paths), e.g. an older version of a module kept for reference. */
   exclude: string[];
   /** Folders searched by `include, besides the including file's own folder and the project root. */
@@ -181,6 +186,8 @@ export const DEFAULT_CONFIG: ProjectConfig = {
   testbench: "",
   testbenchTop: "",
   generation: "auto",
+  warnings: "standard",
+  analysisOff: [],
   exclude: [],
   includeDirs: [],
   defines: {},
@@ -226,6 +233,8 @@ export function parseConfig(text: string | undefined | null): ProjectConfig {
     testbench: str(r.testbench, 128),
     testbenchTop: str(r.testbenchTop, 128),
     generation: r.generation === "2005" || r.generation === "2012" ? r.generation : "auto",
+    warnings: r.warnings === "minimal" || r.warnings === "detailed" ? r.warnings : "standard",
+    analysisOff: strList(r.analysisOff, 32),
     exclude: strList(r.exclude),
     includeDirs: strList(r.includeDirs, 16),
     defines: strMap(r.defines),

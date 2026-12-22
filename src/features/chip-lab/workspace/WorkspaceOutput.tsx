@@ -10,14 +10,16 @@
  */
 import { lazy, Suspense, useState } from "react";
 import { cn } from "@/lib/utils/cn";
-import type { CompileResult } from "../compiler/compiler-types";
 import { explain } from "../compiler/error-explainer";
 import type { SimulationResult } from "../simulation/simulation-types";
-import { COMPILE_CLASS_TEXT, simulationStatusText, type CompileClass, type ProjectDiagnostic } from "./project-build";
+import { COMPILE_CLASS_TEXT, simulationStatusText, type ProjectDiagnostic } from "./project-build";
 import type { SupportIssue } from "./sv-support";
 import type { RunCoverageRow, RunListRow } from "./run-history";
 import type { CoverageResult } from "./coverage";
 import type { WaveSource } from "./wave-client";
+import { CompilationResults, type CompilationResultsProps, type CompilationShown } from "../engine/CompilationResults";
+import type { EngineDiagnostic } from "../engine/engine-types";
+import { parseCompileRecord } from "../engine/run-record";
 import { CoveragePanel } from "./CoveragePanel";
 import { runLabel } from "./ProjectExplorer";
 import { ASSERTION_STATUS_TEXT, type AssertionResult } from "./assertions";
@@ -28,14 +30,7 @@ const WaveExplorer = lazy(() => import("./WaveExplorer"));
 
 export type OutputTab = "problems" | "compile" | "simulation" | "report" | "waveform" | "coverage" | "history";
 
-export interface CompileShown {
-  result: CompileResult;
-  cls: CompileClass;
-  diags: ProjectDiagnostic[];
-  compiled: string[];
-  top?: string;
-  at: Date;
-}
+export type CompileShown = Omit<CompilationShown, "stale">;
 
 export interface SimShown {
   /** Null when the run was refused before it started (unsupported constructs). */
@@ -52,7 +47,7 @@ export interface SimShown {
   testbench: string | null;
 }
 
-export interface WorkspaceOutputProps {
+export interface WorkspaceOutputProps extends Pick<CompilationResultsProps, "analysis" | "rulesOff" | "onRule" | "onAnalyse" | "onStopAnalysis"> {
   /** On a desktop the console can be closed down to its tabs. */
   open: boolean;
   onToggle: () => void;
@@ -60,10 +55,11 @@ export interface WorkspaceOutputProps {
   onTab: (t: OutputTab) => void;
   phaseText: string | null;
   lastStatus: { text: string; tone: "ok" | "bad" | "warn" | "info" } | null;
-  problems: ProjectDiagnostic[];
+  /** Of the last compile or run. A compile also says when a message is Chip Lab's own note. */
+  problems: (ProjectDiagnostic & Partial<Pick<EngineDiagnostic, "source">>)[];
   support: SupportIssue[];
   files: () => Record<string, string>;
-  compile: CompileShown | null;
+  compile: CompilationShown | null;
   sim: SimShown | null;
   /** Phase 3: the waveform open in the Waveforms tab, and which run it belongs to. */
   waveSrc: WaveSource | null;
@@ -97,7 +93,7 @@ export function WorkspaceOutput(p: WorkspaceOutputProps) {
   const warnings = p.problems.filter((d) => d.severity === "warning").length + p.support.filter((s) => s.level === "warn").length;
   const tabs: { id: OutputTab; label: string }[] = [
     { id: "problems", label: `Problems${errors + warnings ? ` (${errors + warnings})` : ""}` },
-    { id: "compile", label: "Compile output" },
+    { id: "compile", label: "Compilation results" },
     { id: "simulation", label: "Simulation output" },
     { id: "report", label: "Report" },
     { id: "waveform", label: "Waveforms" },
@@ -133,7 +129,7 @@ export function WorkspaceOutput(p: WorkspaceOutputProps) {
       <div className={cn("overflow-auto p-3 text-sm lg:max-h-none lg:min-h-0 lg:flex-1", p.tab === "waveform" || p.tab === "coverage" ? "max-h-none" : "max-h-[22rem]", !p.open && "lg:hidden")} role="tabpanel">
         {p.notice && <p className="mb-2 rounded-md bg-warning/10 px-2 py-1 text-xs text-warning" data-testid="ws-output-notice">{p.notice}</p>}
         {p.tab === "problems" && <Problems {...p} />}
-        {p.tab === "compile" && <CompileOut c={p.compile} />}
+        {p.tab === "compile" && <CompilationResults shown={p.compile} analysis={p.analysis} rulesOff={p.rulesOff} onRule={p.onRule} onAnalyse={p.onAnalyse} onStopAnalysis={p.onStopAnalysis} onJump={p.onJump} />}
         {p.tab === "simulation" && <SimOut s={p.sim} onJump={p.onJump} />}
         {p.tab === "waveform" && <Waves {...p} />}
         {p.tab === "coverage" && <CoveragePanel current={p.coverage} history={p.covHistory} runs={p.runs} loadRunCoverage={p.loadRunCoverage} />}
@@ -210,7 +206,7 @@ function Problems({ problems, support, files, onJump }: WorkspaceOutputProps) {
         </li>
       ))}
       {all.map((d, i) => {
-        const ex = explain(d, d.path ? files()[d.path] : undefined, all);
+        const ex = d.source === "compatibility" ? null : explain(d, d.path ? files()[d.path] : undefined, all);
         return (
           <li key={i} className="text-xs" data-testid="ws-problem" data-severity={d.severity} data-path={d.path ?? ""} data-line={d.line ?? ""}>
             <button type="button" disabled={!d.path || !d.line} className="text-left enabled:hover:underline" onClick={() => d.path && d.line && onJump(d.path, d.line)}>
@@ -232,37 +228,6 @@ function Problems({ problems, support, files, onJump }: WorkspaceOutputProps) {
         );
       })}
     </ul>
-  );
-}
-
-function CompileOut({ c }: { c: CompileShown | null }) {
-  if (!c) return <p className="text-xs text-muted-foreground">Press Compile to check the whole project.</p>;
-  const r = c.result;
-  return (
-    <div className="space-y-2" data-testid="ws-compile-output">
-      <p className="text-sm">
-        <span className={cn("font-semibold", c.cls === "success" ? "text-success" : c.cls === "cancelled" ? "text-muted-foreground" : "text-danger")} data-testid="ws-compile-class" data-class={c.cls}>
-          {COMPILE_CLASS_TEXT[c.cls]}
-        </span>
-        <span className="text-xs text-muted-foreground">
-          {" "}
-          · top {c.top ?? "automatic"} · stage {r.stage} · exit code {r.exitCode ?? "–"} · {Math.round(r.durationMs)} ms · {when(c.at)}
-        </span>
-      </p>
-      {c.cls === "success" && <p className="text-xs text-muted-foreground">Compiling checks the code; it doesn&apos;t run it. Run the testbench to see what the design does.</p>}
-      {r.message && <p className="text-xs">{r.message}</p>}
-      <p className="text-xs text-muted-foreground">Files: {c.compiled.join(", ") || "none"}</p>
-      <h3 className="text-xs font-semibold">Compiler messages (stderr)</h3>
-      <pre className={pre} data-testid="ws-compile-stderr">
-        {r.stderr.trim() || "(none)"}
-      </pre>
-      {r.stdout.trim() && (
-        <>
-          <h3 className="text-xs font-semibold">stdout</h3>
-          <pre className={pre}>{r.stdout}</pre>
-        </>
-      )}
-    </div>
   );
 }
 
@@ -330,7 +295,7 @@ function SimOut({ s, onJump }: { s: SimShown | null; onJump: (p: string, l: numb
         </ul>
       )}
       {r.outcome === "compile-failed" ? (
-        <p className="text-xs">The project didn&apos;t compile, so nothing was simulated. See Problems and Compile output.</p>
+        <p className="text-xs">The project didn&apos;t compile, so nothing was simulated. See Problems.</p>
       ) : (
         <>
           <h3 className="text-xs font-semibold">stdout</h3>
@@ -541,6 +506,48 @@ function gitLabel(r: Pick<RunListRow, "git_branch" | "git_commit" | "git_dirty">
   return `${r.git_branch ?? "?"} @ ${r.git_commit.slice(0, 7)}${r.git_dirty ? " + uncommitted changes" : ""}`;
 }
 
+/** What was recorded when this compile ran. Read from the history, so later edits don't change it. */
+function CompileRecordView({ run }: { run: RunListRow }) {
+  const c = parseCompileRecord(run.summary);
+  if (!c) return null;
+  const rows: [string, string | null][] = [
+    ["Compilation", c.compilation],
+    ["Elaboration", c.elaboration],
+    ["Top module", run.top_module],
+    ["Language", c.language],
+    ["Files compiled", c.files.join(", ")],
+    ["Compiler version", run.engine_version],
+    ["Started", c.startedAt && when(c.startedAt)],
+    ["Ended", c.endedAt && when(c.endedAt)],
+    ["Source fingerprint", run.files_sha256],
+  ];
+  return (
+    <div className="space-y-1 text-xs" data-testid="ws-history-compile">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-0.5">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd className="break-words">{v || "–"}</dd>
+          </div>
+        ))}
+      </dl>
+      {c.diagnostics.length > 0 && (
+        <ul className="space-y-0.5">
+          {c.diagnostics.map((d, i) => (
+            <li key={i}>
+              <span className={cn("font-semibold", sevCls(d.severity))}>{d.severity === "sorry" ? "not supported" : d.severity}</span>{" "}
+              <span className="font-mono">
+                {d.path ? `${d.path}${d.line ? `:${d.line}` : ""} ` : ""}
+                {d.message}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function History({ runs, openRun, onOpenRun, onDeleteRun, onRerun, onOpenWave, currentSha, testbenches, historyFilter, onHistoryFilter }: WorkspaceOutputProps) {
   const [picked, setPicked] = useState<string[]>([]);
   if (runs === null) return <p className="text-xs text-muted-foreground">Loading run history…</p>;
@@ -611,6 +618,7 @@ function History({ runs, openRun, onOpenRun, onDeleteRun, onRerun, onOpenWave, c
                 </span>
               </div>
               {report && <ReportView report={report} assertions={openRun.assertions ?? []} />}
+              {openRun.run.kind === "compile" && <CompileRecordView run={openRun.run} />}
               <h4 className="text-xs font-semibold">Log</h4>
               <pre className={cn(pre, "max-h-72")} data-testid="ws-history-log">
                 {openRun.text === "loading" ? "Loading the log…" : openRun.text ?? "This run's log isn't available."}

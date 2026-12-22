@@ -1,5 +1,8 @@
 # Chip Lab Phase 3: Verilog compilation
 
+This page is about the compiler program: its build, licence and worker. How a project is prepared, compiled and reported
+is in [CHIP_LAB_COMPILATION_ENGINE.md](CHIP_LAB_COMPILATION_ENGINE.md).
+
 The Chip Lab compiles the learner's Verilog with **Icarus Verilog**, compiled to WebAssembly and run in a dedicated
 Web Worker in the browser. Semitree is a static export on GitHub Pages: there is no server runtime, so no Verilog is
 ever run on a Semitree server (there is none to run it on).
