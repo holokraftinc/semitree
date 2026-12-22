@@ -31,7 +31,8 @@ import { planFormat, type FormatPlan } from "@/components/chip-lab/editor/format
 import { chipLabLanguage, type ChipLabEditorMode } from "@/components/chip-lab/editor/verilog-language";
 import { Dialog } from "../projects/Dialog";
 import { ConfirmDialog } from "../projects/DesignDialogs";
-import { createAutosaver, type Autosaver, type SaveOutcome } from "../projects/DesignStorage";
+import { createAutosaver, downloadName, saveToDevice, zipBaseName, type Autosaver, type SaveOutcome } from "../projects/DesignStorage";
+import { makeZip } from "../projects/zip";
 import { PRODUCT } from "../branding";
 import { COMPILER_VERSION } from "../compiler/compiler-types";
 import type { CompilerService } from "../compiler/compiler-service";
@@ -41,17 +42,24 @@ import type { SimulationService } from "../simulation/simulation-service";
 import type { SimulationResult, WaveData } from "../simulation/simulation-types";
 import {
   allFolders,
+  baseName,
+  configAfterDelete,
+  folderOf,
+  freePath,
   isHdl,
+  isUnder,
   languageOf,
   MAX_FILE_CHARS,
   MAX_PROJECT_BYTES,
   projectBytes,
   MAX_PROJECT_FILES,
+  movedConfig,
   NEW_FILE_TYPES,
   newFileText,
   parseConfig,
   pathProblem,
   PROJECT_FILE,
+  projectTypeOf,
   renamePath,
   roleOf,
   serializeConfig,
@@ -63,14 +71,18 @@ import {
   buildProjectRequest,
   classifyCompile,
   COMPILE_CLASS_TEXT,
+  deleteWarnings,
   designTop,
   filesSha256,
   generationFor,
   hdlFiles,
+  includeDirsAfterMove,
+  projectChecks,
   projectDiagnostics,
   runLogText,
   selectedTestbench,
   simulationStatusText,
+  sourceFiles,
   testbenchFiles,
   testbenchTop,
   type CompileClass,
@@ -85,6 +97,8 @@ import { deleteRun, listDesignCoverage, listRunAssertions, listRunCoverage, list
 import { assertionCoverage, coverageFromRows, type CoverageResult } from "./coverage";
 import { openWave, type OpenedWave, type WaveSource } from "./wave-client";
 import { createWorkspaceDraftSaver, deleteWorkspaceDraft, loadWorkspaceDraft, sameFileMap, writeWorkspaceDraft, type WorkspaceDraft } from "./workspace-storage";
+import { ImportDialog } from "./ImportDialog";
+import type { AppliedImport } from "./project-import";
 import type { HdlWorkspaceProps, WorkspaceController } from "./workspace-types";
 import { fileBadge, ProjectExplorer } from "./ProjectExplorer";
 import { CHIP_LAB_GIT_ENABLED } from "@/lib/features";
@@ -151,14 +165,22 @@ const statusText = (s: SaveStatus, savedText?: string): string => {
 
 const timeText = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
+const NO_FILES: Record<string, string> = {};
+
 type Notice = { variant: "info" | "success" | "warning" | "danger"; text: string; discard?: boolean } | null;
-type FileDialog = { kind: "new-file"; folder: string } | { kind: "new-folder"; parent: string } | { kind: "rename"; path: string; type: "file" | "folder" } | { kind: "delete"; path: string; type: "file" | "folder" } | null;
+type FileDialog =
+  | { kind: "move"; path: string; type: "file" | "folder" }
+  | { kind: "upload"; folder: string; files: Record<string, string> }
+  /** A link was followed with changes that couldn't be saved first. */
+  | { kind: "leave"; link: HTMLAnchorElement }
+  | { kind: "new-file"; folder: string } | { kind: "new-folder"; parent: string } | { kind: "rename"; path: string; type: "file" | "folder" } | { kind: "delete"; path: string; type: "file" | "folder" } | null;
 
 export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const { db, userId, designId, storageKey, saved, savedAt, autosave, controllerRef } = props;
 
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const tabStripRef = useRef<HTMLDivElement>(null);
   /** Editor state per opened file. The active file's live state is the view's. */
   const statesRef = useRef(new Map<string, EditorState>());
   /** Text of every file; for the active file the view is authoritative (synced on tab switch). */
@@ -181,6 +203,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const [status, setStatus] = useState<SaveStatus>({ kind: "loading" });
   const statusRef = useRef(status);
   statusRef.current = status;
+  /** The last save didn't reach the account (cleared by the next one that does). */
+  const [saveFailed, setSaveFailed] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [cursor, setCursor] = useState({ line: 1, col: 1, lines: 1, chars: 0 });
   const [formatPlan, setFormatPlan] = useState<FormatPlan | null>(null);
@@ -225,6 +249,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const autosaverRef = useRef<Autosaver | null>(null);
   const savingRef = useRef(false);
   const manualQueuedRef = useRef(false);
+  /** Set once leaving is settled: the learner chose to, or the page has put the unsaved work somewhere else. */
+  const leavingRef = useRef(false);
   const actionsRef = useRef({ save: () => {}, compile: () => {}, simulate: () => {}, next: (() => {}) as (d: 1 | -1) => void, format: () => {} });
 
   // ------------------------------------------------------------------------------------------- files
@@ -351,6 +377,17 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     if (activeRef.current === path) switchTo(next[Math.min(i, next.length - 1)] ?? null);
   };
 
+  // Keep the active file's tab in view when there are more tabs than fit.
+  useEffect(() => {
+    const strip = tabStripRef.current;
+    const tab = strip?.querySelector<HTMLElement>("[data-active-tab=true]");
+    if (!strip || !tab) return;
+    // Only the strip scrolls (scrollIntoView could move the page too).
+    const [s, t] = [strip.getBoundingClientRect(), tab.getBoundingClientRect()];
+    if (t.left < s.left) strip.scrollLeft -= s.left - t.left;
+    else if (t.right > s.right) strip.scrollLeft += t.right - s.right;
+  }, [active, tabs]);
+
   /** Writes new settings into chiplab.project.json (an ordinary, saveable change). */
   const setConfig = useCallback(
     (next: ProjectConfig) => {
@@ -366,6 +403,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const replaceAll = useCallback(
     (files: Record<string, string>, asSaved: boolean, openTabs?: string[], activePath?: string | null) => {
       const view = viewRef.current;
+      // The file being looked at stays in front if the new copy still has it.
+      const front = activePath ?? activeRef.current;
       statesRef.current.clear();
       marksRef.current = {};
       textsRef.current = { ...files };
@@ -385,7 +424,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         if (!t.length) t = ps.filter((p) => p !== PROJECT_FILE).slice(0, 1);
       }
       setTabsBoth(t);
-      if (view) switchTo(activePath && t.includes(activePath) ? activePath : (t[0] ?? null));
+      if (view) switchTo(front && t.includes(front) ? front : (t[0] ?? null));
       afterEditRef.current();
     },
     [switchTo],
@@ -595,6 +634,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       const res = await onSaveRef.current(files, mode).catch((): EditorSaveOutcome => "error");
       const outcome: SaveOutcome = res === true ? "saved" : res === false ? "error" : res;
       savingRef.current = false;
+      setSaveFailed(outcome === "error");
       if (outcome === "saved") {
         savedRef.current = files;
         saverRef.current?.cancel();
@@ -643,6 +683,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         afterEditRef.current();
       },
       dropDraft: async () => {
+        // The page has put this work somewhere else (a copy, the other view) and is about to leave: don't ask.
+        leavingRef.current = true;
         saverRef.current?.cancel();
         autosaverRef.current?.cancel();
         await deleteWorkspaceDraft(storageKey).catch(() => {});
@@ -657,6 +699,54 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       if (controllerRef.current === ctl) controllerRef.current = null;
     };
   }, [controllerRef, currentFiles, replaceAll, storageKey]);
+
+  // ------------------------------------------------------------------------------------------- leaving with unsaved work
+
+  /** Autosaves what is unsaved, waiting for a save already under way. False if it couldn't within a few seconds. */
+  const saveBeforeLeaving = useCallback(async (): Promise<boolean> => {
+    const pause = (ms: number) => new Promise<"late">((res) => setTimeout(() => res("late"), ms));
+    const end = Date.now() + 8000;
+    while (dirtyAllRef.current && Date.now() < end) {
+      if (savingRef.current) await pause(100);
+      else if ((await Promise.race([persistRef.current("auto"), pause(end - Date.now())])) !== "saved") break;
+    }
+    return !dirtyAllRef.current;
+  }, []);
+
+  useEffect(() => {
+    // Closing or reloading the tab: the browser asks first. The draft is written either way (see pagehide above).
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!dirtyAllRef.current || leavingRef.current) return;
+      void saverRef.current?.flush();
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    // Following a link inside the site: save first, and ask only if that fails or autosave is off.
+    const onClick = (e: MouseEvent) => {
+      if (!dirtyAllRef.current || leavingRef.current || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!a || a.target === "_blank" || a.hasAttribute("download") || !/^https?:$/.test(a.protocol)) return;
+      if (a.origin === location.origin && a.pathname === location.pathname && a.search === location.search) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void (async () => {
+        if (autosaveOnRef.current && (await saveBeforeLeaving())) a.click();
+        else setDialog({ kind: "leave", link: a });
+      })();
+    };
+    // Back online: don't wait for the next retry.
+    const onOnline = () => {
+      if (dirtyAllRef.current && autosaveOnRef.current && statusRef.current.kind !== "conflict") void persistRef.current("auto");
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("online", onOnline);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [saveBeforeLeaving]);
 
   // ------------------------------------------------------------------------------------------- project view
 
@@ -674,6 +764,9 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const built = useMemo(() => buildProjectRequest(pv, "compile"), [snapshot, config]); // eslint-disable-line react-hooks/exhaustive-deps
   const resolved = { top: designTop(pv), testbench: resolvedTb, testbenchTop: testbenchTop(pv), generation: generationFor(pv, built.compiled) };
   const folders = useMemo(() => allFolders(paths, config.folders), [paths, config.folders]);
+  const checks = useMemo(() => projectChecks(pv, built.compiled), [snapshot, config, built]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** The files and top of the last compile that succeeded: the only proof that a module really works as the top. */
+  const [elaborated, setElaborated] = useState<{ top: string; at: Date; files: Record<string, string> } | null>(null);
 
   // ------------------------------------------------------------------------------------------- results
 
@@ -758,6 +851,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     setProblems(diags);
     setSupport([]);
     setCompileShown({ result: r, cls, diags, compiled: b.compiled, top: b.request.top, at });
+    setElaborated(cls === "success" && b.request.top ? { top: b.request.top, at, files } : null);
     const { errors, warnings } = countBySeverity(diags);
     setLastStatus({
       text: `${COMPILE_CLASS_TEXT[cls]}${errors ? ` · ${errors} error${errors === 1 ? "" : "s"}` : ""}${warnings ? ` · ${warnings} warning${warnings === 1 ? "" : "s"}` : ""}`,
@@ -1075,12 +1169,13 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     tbTemplateRef.current = false;
     if (d?.kind === "new-file") {
       setNameInput("");
-      setExtInput("v");
+      setExtInput(projectTypeOf(configRef.current, Object.keys(textsRef.current), propsRef.current.language) === "verilog" ? "v" : "sv");
       setFolderInput(d.folder);
     } else if (d?.kind === "new-folder") {
       setNameInput("");
       setFolderInput(d.parent);
     } else if (d?.kind === "rename") setNameInput(d.path);
+    else if (d?.kind === "move") setFolderInput(folderOf(d.path));
     setDialog(d);
   };
 
@@ -1114,39 +1209,109 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       setConfig({ ...configRef.current, folders: [...configRef.current.folders, path] });
       setDialog(null);
     } else if (dialog.kind === "rename") {
-      const to = nameInput.trim();
-      const from = dialog.path;
-      // Sync the active file's text before moving things around.
-      if (activeRef.current && viewRef.current) textsRef.current[activeRef.current] = viewRef.current.state.doc.toString();
-      const r = renamePath(textsRef.current, configRef.current.folders, from, to, dialog.type);
-      if (typeof r === "string") return setDialogError(r);
-      const moved = (p: string) => (dialog.type === "file" ? (p === from ? to : null) : p.startsWith(`${from}/`) ? `${to}${p.slice(from.length)}` : null);
-      const states = new Map<string, EditorState>();
-      for (const [p, st] of statesRef.current) {
-        const np = moved(p);
-        if (!np) states.set(p, st);
-        else if (editorModeFor(np) === editorModeFor(p)) states.set(np, st);
-        else states.set(np, makeState(np, st.doc.toString()));
-      }
-      statesRef.current = states;
-      textsRef.current = r.files;
-      const cfg = configRef.current;
-      const nextCfg: ProjectConfig = { ...cfg, folders: r.folders, testbench: moved(cfg.testbench) ?? cfg.testbench, includeDirs: cfg.includeDirs.map((d) => (d === from || d.startsWith(`${from}/`) ? `${to}${d.slice(from.length)}` : d)) };
-      if (JSON.stringify(nextCfg) !== JSON.stringify(cfg)) {
-        textsRef.current[PROJECT_FILE] = serializeConfig(nextCfg);
-        setConfigState(nextCfg);
-      }
-      const nextTabs = tabsRef.current.map((p) => moved(p) ?? p);
-      setTabsBoth(nextTabs);
-      const a = activeRef.current;
-      const na = a ? (moved(a) ?? a) : null;
-      activeRef.current = na;
-      setActive(na);
-      if (na && viewRef.current) viewRef.current.setState(statesRef.current.get(na) ?? makeState(na, textsRef.current[na]));
-      setPaths(Object.keys(textsRef.current).sort());
+      const problem = relocate(dialog.path, nameInput.trim(), dialog.type);
+      if (problem) return setDialogError(problem);
       setDialog(null);
-      afterEditRef.current();
+    } else if (dialog.kind === "move") {
+      const problem = relocate(dialog.path, folderInput ? `${folderInput}/${baseName(dialog.path)}` : baseName(dialog.path), dialog.type);
+      if (problem) return setDialogError(problem);
+      setDialog(null);
     }
+  };
+
+  /** Folders that exist only through their files disappear with the last one; keep the one just emptied. */
+  const keepFolder = (cfg: ProjectConfig, folder: string): ProjectConfig =>
+    folder && !allFolders(Object.keys(textsRef.current), cfg.folders).includes(folder) ? { ...cfg, folders: [...cfg.folders, folder] } : cfg;
+
+  /**
+   * Renames or moves a file or folder. Open tabs, undo history, settings and `include lookups follow it. Returns why
+   * it can't be done, or null.
+   */
+  const relocate = (from: string, to: string, type: "file" | "folder"): string | null => {
+    if (from === to) return null;
+    // Sync the active file's text before moving things around.
+    if (activeRef.current && viewRef.current) textsRef.current[activeRef.current] = viewRef.current.state.doc.toString();
+    const before = textsRef.current;
+    const r = renamePath(before, configRef.current.folders, from, to, type);
+    if (typeof r === "string") return r;
+    const moved = (p: string) => (isUnder(p, from, type) ? `${to}${p.slice(from.length)}` : null);
+    const states = new Map<string, EditorState>();
+    for (const [p, st] of statesRef.current) {
+      const np = moved(p);
+      if (!np) states.set(p, st);
+      else if (editorModeFor(np) === editorModeFor(p)) states.set(np, st);
+      else states.set(np, makeState(np, st.doc.toString()));
+    }
+    statesRef.current = states;
+    textsRef.current = r.files;
+    const cfg = configRef.current;
+    let nextCfg = keepFolder(movedConfig(cfg, from, to, type, r.folders), folderOf(from));
+    const dirs = includeDirsAfterMove({ files: before, dirs: cfg.includeDirs }, { files: r.files, dirs: nextCfg.includeDirs });
+    if (dirs.length) nextCfg = { ...nextCfg, includeDirs: [...nextCfg.includeDirs, ...dirs] };
+    if (JSON.stringify(nextCfg) !== JSON.stringify(cfg)) {
+      textsRef.current[PROJECT_FILE] = serializeConfig(nextCfg);
+      setConfigState(nextCfg);
+    }
+    setTabsBoth(tabsRef.current.map((p) => moved(p) ?? p));
+    const a = activeRef.current;
+    const na = a ? (moved(a) ?? a) : null;
+    activeRef.current = na;
+    setActive(na);
+    if (na && viewRef.current) viewRef.current.setState(statesRef.current.get(na) ?? makeState(na, textsRef.current[na]));
+    setPaths(Object.keys(textsRef.current).sort());
+    if (dirs.length) setNotice({ variant: "info", text: `${dirs.join(", ")} ${dirs.length === 1 ? "is" : "are"} now in the include folders, so files that use \`include still find what you moved.` });
+    afterEditRef.current();
+    return null;
+  };
+
+  const duplicateFile = (path: string) => {
+    const files = currentFiles();
+    if (Object.keys(files).length >= MAX_PROJECT_FILES) return setNotice({ variant: "warning", text: `A project can have ${MAX_PROJECT_FILES} files at most.` });
+    const copy = freePath(path, [...Object.keys(files), ...folders]);
+    textsRef.current[copy] = files[path];
+    setPaths(Object.keys(textsRef.current).sort());
+    openFile(copy);
+    afterEditRef.current();
+  };
+
+  const download = (path: string, type: "file" | "folder") => {
+    const files = currentFiles();
+    if (type === "file") return saveToDevice(downloadName(path, "file.txt"), files[path] ?? "");
+    const inside = Object.keys(files).filter((p) => isUnder(p, path, "folder"));
+    if (!inside.length) return setNotice({ variant: "info", text: `${path} has no files to download.` });
+    const cut = folderOf(path).length ? folderOf(path).length + 1 : 0;
+    saveToDevice(`${zipBaseName(baseName(path))}.zip`, makeZip(inside.sort().map((p) => ({ name: p.slice(cut), text: files[p] }))), "application/zip");
+  };
+
+  /** Puts previewed uploads into the project, as unsaved changes. Replaced files keep their Undo history. */
+  const importFiles = (result: AppliedImport): string | null => {
+    const now = currentFiles();
+    for (const p of [...result.added, ...result.replaced]) {
+      const text = result.files[p];
+      textsRef.current[p] = text;
+      if (p === activeRef.current && viewRef.current) viewRef.current.dispatch({ changes: { from: 0, to: viewRef.current.state.doc.length, insert: text } });
+      else {
+        const st = statesRef.current.get(p);
+        if (st) statesRef.current.set(p, st.update({ changes: { from: 0, to: st.doc.length, insert: text } }).state);
+      }
+    }
+    setPaths(Object.keys(textsRef.current).sort());
+    setDialog(null);
+    const n = result.added.length;
+    const m = result.replaced.length;
+    setNotice({
+      variant: "success",
+      text: `${[n ? `Added ${n} file${n === 1 ? "" : "s"}` : "", m ? `${n ? "replaced" : "Replaced"} ${m} (Undo in each brings the old text back)` : ""].filter(Boolean).join(" and ")}.`,
+    });
+    if (!Object.keys(now).some((p) => p !== PROJECT_FILE) || !activeRef.current) openFile([...result.added, ...result.replaced].find(isHdl) ?? result.added[0] ?? result.replaced[0], false);
+    afterEditRef.current();
+    return null;
+  };
+
+  const refresh = async () => {
+    const r = await props.onRefresh();
+    if (r === "same") setNotice({ variant: "info", text: dirtyAllRef.current ? "Your account has no newer copy. Your latest changes here aren't saved yet." : "This is the latest copy in your account." });
+    else if (r === "error") setNotice({ variant: "warning", text: "Couldn't reach your account to check for a newer copy. Check your connection and try again." });
   };
 
   /** "+ Testbench": the new-file dialog with a testbench for the design top filled in. */
@@ -1173,10 +1338,9 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     } else setTabsBoth(tabsRef.current.filter((p) => !gone(p)));
     for (const p of Object.keys(textsRef.current)) if (gone(p)) delete textsRef.current[p];
     for (const p of [...statesRef.current.keys()]) if (gone(p)) statesRef.current.delete(p);
-    if (type === "folder") {
-      const cfg = configRef.current;
-      setConfig({ ...cfg, folders: cfg.folders.filter((f) => f !== path && !f.startsWith(`${path}/`)) });
-    }
+    const cfg = configRef.current;
+    const nextCfg = keepFolder(configAfterDelete(cfg, path, type), folderOf(path));
+    if (JSON.stringify(nextCfg) !== JSON.stringify(cfg)) setConfig(nextCfg);
     setPaths(Object.keys(textsRef.current).sort());
     setDialog(null);
     afterEditRef.current();
@@ -1189,6 +1353,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const dirtyAny = dirtySet.size > 0 || dirtyAllRef.current || !!props.externalDirty;
   const deleteCount = dialog?.kind === "delete" && dialog.type === "folder" ? paths.filter((p) => p.startsWith(`${dialog.path}/`)).length : 0;
   const visiblePaths = paths.filter((p) => p !== PROJECT_FILE);
+  const warnings = dialog?.kind === "delete" ? deleteWarnings(pv, dialog.path, dialog.type) : [];
+  const failed = saveFailed && (status.kind === "unsaved" || status.kind === "draft");
   const totalChars = Object.values(snapshot).reduce((n, t) => n + t.length, 0);
 
   return (
@@ -1197,8 +1363,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         <Button size="sm" onClick={() => void persist("manual")} disabled={status.kind === "saving" || (!dirtyAny && status.kind === "saved")} data-testid="ws-save" title="Save to your account (Ctrl+S)">
           Save
         </Button>
-        <span className={cn("text-xs", status.kind === "conflict" || status.kind === "error" ? "text-danger" : status.kind === "saved" ? "text-muted-foreground" : "text-warning")} data-testid="ws-save-status" data-kind={status.kind}>
-          {statusText(status, props.savedText)}
+        <span className={cn("text-xs", status.kind === "conflict" || status.kind === "error" || failed ? "text-danger" : status.kind === "saved" ? "text-muted-foreground" : "text-warning")} data-testid="ws-save-status" data-kind={status.kind} data-failed={failed ? "true" : undefined} role="status">
+          {failed ? `Couldn't save to your account · draft kept in this browser${autosave ? " · trying again" : ", press Save to try again"}` : statusText(status, props.savedText)}
         </span>
         {CHIP_LAB_GIT_ENABLED && (
           <Button size="sm" variant={gitOpen ? "secondary" : "outline"} onClick={() => setGitOpen((o) => !o)} aria-expanded={gitOpen} data-testid="ws-git-toggle" title="Source control (GitHub)">
@@ -1262,6 +1428,14 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       <div className="grid gap-3 lg:grid-cols-[15rem_minmax(0,1fr)_17rem]">
         <aside className={cn("rounded-xl border border-border bg-card p-3 shadow-card lg:block lg:max-h-[calc(55vh+3.5rem)] lg:overflow-auto", panel === "files" ? "block" : "hidden")} aria-label="Project explorer">
           <ProjectExplorer
+            projectName={props.projectName}
+            onUpload={(folder) => openDialog({ kind: "upload", folder, files: currentFiles() })}
+            onMove={(path, type) => openDialog({ kind: "move", path, type })}
+            onDuplicate={duplicateFile}
+            onDownload={download}
+            onRefresh={() => void refresh()}
+            excluded={config.exclude}
+            onToggleExcluded={(p) => setConfig({ ...configRef.current, exclude: configRef.current.exclude.includes(p) ? configRef.current.exclude.filter((x) => x !== p) : [...configRef.current.exclude, p] })}
             paths={visiblePaths}
             folders={folders}
             active={active}
@@ -1291,12 +1465,12 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
             <div className="flex items-stretch border-b border-border">
               {/* A group of buttons, not a tablist: each open file also has its own close button, which a tablist can't hold. */}
-              <div className="flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:thin]" role="group" aria-label="Open files">
+              <div ref={tabStripRef} className="flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:thin]" role="group" aria-label="Open files">
                 {tabs.map((p) => {
                   const b = fileBadge(p);
                   const isA = p === active;
                   return (
-                    <div key={p} className={cn("group flex shrink-0 items-center border-r border-border", isA ? "bg-background" : "bg-muted/30")}>
+                    <div key={p} data-active-tab={isA} className={cn("group flex shrink-0 items-center border-r border-border", isA ? "bg-background" : "bg-muted/30")}>
                       <button
                         type="button"
                         aria-current={isA ? "true" : undefined}
@@ -1411,6 +1585,14 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             description={props.description}
             versionNumber={props.versionNumber}
             fileCount={visiblePaths.length}
+            sourceCount={sourceFiles(pv).length}
+            projectType={projectTypeOf(config, paths, props.language)}
+            language={props.language === "systemverilog" ? "SystemVerilog" : props.language === "vhdl" ? "VHDL" : "Verilog"}
+            createdAt={props.createdAt}
+            modifiedAt={savedAt}
+            owner={props.owner}
+            checks={checks}
+            elaborated={elaborated ? { top: elaborated.top, at: elaborated.at, stale: !sameFileMap(elaborated.files, snapshot) } : null}
             totalChars={totalChars}
             active={active ? { path: active, lines: cursor.lines, chars: cursor.chars, dirty: dirtySet.has(active) } : null}
             config={config}
@@ -1441,7 +1623,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         )}
       </div>
 
-      <Dialog open={dialog?.kind === "new-file" || dialog?.kind === "new-folder" || dialog?.kind === "rename"} onClose={() => setDialog(null)} title={dialog?.kind === "new-file" ? "New file" : dialog?.kind === "new-folder" ? "New folder" : "Rename"} testId="ws-file-dialog">
+      <Dialog open={dialog?.kind === "new-file" || dialog?.kind === "new-folder" || dialog?.kind === "rename" || dialog?.kind === "move"} onClose={() => setDialog(null)} title={dialog?.kind === "new-file" ? "New file" : dialog?.kind === "new-folder" ? "New folder" : dialog?.kind === "move" ? `Move ${baseName(dialog.path)}` : "Rename"} testId="ws-file-dialog">
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -1449,30 +1631,32 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             submitDialog();
           }}
         >
-          {(dialog?.kind === "new-file" || dialog?.kind === "new-folder") && (
+          {(dialog?.kind === "new-file" || dialog?.kind === "new-folder" || dialog?.kind === "move") && (
             <label className="block text-sm">
-              <span className="mb-1 block text-xs font-medium text-muted-foreground">In folder</span>
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">{dialog.kind === "move" ? "To folder" : "In folder"}</span>
               <select className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm" value={folderInput} onChange={(e) => setFolderInput(e.target.value)} data-testid="ws-dialog-folder">
                 <option value="">(project root)</option>
-                {folders.map((f) => (
-                  <option key={f} value={f}>
-                    {f}
-                  </option>
-                ))}
+                {folders
+                  .filter((f) => !(dialog.kind === "move" && dialog.type === "folder" && isUnder(f, dialog.path, "folder")))
+                  .map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
               </select>
             </label>
           )}
-          <label className="block text-sm">
+          {dialog?.kind !== "move" && <label className="block text-sm">
             <span className="mb-1 block text-xs font-medium text-muted-foreground">{dialog?.kind === "rename" ? "New path" : "Name"}</span>
             <input autoFocus className="w-full rounded-md border border-border bg-background px-2 py-1.5 font-mono text-sm" value={nameInput} onChange={(e) => setNameInput(e.target.value)} spellCheck={false} data-testid="ws-dialog-name" />
-          </label>
+          </label>}
           {dialog?.kind === "new-file" && (
             <label className="block text-sm">
               <span className="mb-1 block text-xs font-medium text-muted-foreground">Type (used when the name has no extension)</span>
               <select className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm" value={extInput} onChange={(e) => setExtInput(e.target.value)} data-testid="ws-dialog-type">
                 {NEW_FILE_TYPES.map((t) => (
                   <option key={t.ext} value={t.ext}>
-                    {t.label} (.{t.ext})
+                    {t.label}
                   </option>
                 ))}
               </select>
@@ -1489,7 +1673,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
               Cancel
             </Button>
             <Button type="submit" data-testid="ws-dialog-ok">
-              {dialog?.kind === "rename" ? "Rename" : "Create"}
+              {dialog?.kind === "rename" ? "Rename" : dialog?.kind === "move" ? "Move" : "Create"}
             </Button>
           </div>
         </form>
@@ -1502,6 +1686,18 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             <>
               <span className="font-mono">{dialog.path}</span>
               {dialog.type === "folder" ? ` and the ${deleteCount} file${deleteCount === 1 ? "" : "s"} in it` : ""} will be removed from the project. Nothing changes in your account until you save, and earlier versions stay in the history.
+              {warnings.length > 0 && (
+                <Alert variant="warning" className="mt-3" data-testid="ws-delete-warnings">
+                  <p className="font-medium">Other parts of the project depend on {dialog.type === "folder" ? "it" : "this file"}:</p>
+                  <ul className="mt-1 list-disc pl-4">
+                    {warnings.slice(0, 6).map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                    {warnings.length > 6 && <li>and {warnings.length - 6} more.</li>}
+                  </ul>
+                  <p className="mt-1">Nothing else is deleted.</p>
+                </Alert>
+              )}
             </>
           ) : null
         }
@@ -1511,6 +1707,50 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         onClose={() => setDialog(null)}
         onConfirm={confirmDelete}
       />
+      <ImportDialog
+        open={dialog?.kind === "upload"}
+        onClose={() => setDialog(null)}
+        mode="into"
+        existing={dialog?.kind === "upload" ? dialog.files : NO_FILES}
+        folders={folders}
+        folder={dialog?.kind === "upload" ? dialog.folder : ""}
+        onImport={importFiles}
+      />
+      <Dialog open={dialog?.kind === "leave"} onClose={() => setDialog(null)} title="Leave with unsaved changes?" testId="ws-leave-dialog">
+        <p className="text-sm text-muted-foreground">
+          {autosave ? "Your latest changes couldn't be saved to your account." : "Your latest changes aren't saved to your account (autosave is off)."} They are kept as a draft in this browser and come back when you open the project here again, but not on
+          other devices.
+        </p>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <Button
+            variant="ghost"
+            onClick={() => {
+              if (dialog?.kind !== "leave") return;
+              const { link } = dialog;
+              setDialog(null);
+              leavingRef.current = true;
+              void (saverRef.current?.flush() ?? Promise.resolve()).then(() => link.click());
+            }}
+            data-testid="ws-leave-anyway"
+          >
+            Leave, keep the draft
+          </Button>
+          <Button variant="outline" onClick={() => setDialog(null)} data-testid="ws-leave-stay">
+            Stay
+          </Button>
+          <Button
+            onClick={() => {
+              if (dialog?.kind !== "leave") return;
+              const { link } = dialog;
+              setDialog(null);
+              void persist("manual").then((o) => o === "saved" && link.click());
+            }}
+            data-testid="ws-leave-save"
+          >
+            Save and leave
+          </Button>
+        </div>
+      </Dialog>
     </div>
   );
 }

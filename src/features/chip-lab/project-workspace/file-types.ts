@@ -43,7 +43,7 @@ export const ARTIFACT_EXTENSIONS: Record<string, string> = {
 };
 
 /** HDL and text files that go into the project's own file list (editable in the workspace). */
-export const HDL_UPLOAD_EXTENSIONS = ["v", "sv", "vh", "svh", "vhd", "vhdl", "md", "txt"];
+export const HDL_UPLOAD_EXTENSIONS = ["v", "sv", "vh", "svh", "vhd", "vhdl", "md", "txt", "json", "tcl"];
 
 export const extensionOf = (name: string): string => {
   const base = name.split(/[\\/]/).pop() ?? name;

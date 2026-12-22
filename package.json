@@ -33,6 +33,7 @@
     "e2e:chip-lab-projects": "node scripts/e2e/chip-lab-projects.e2e.cjs",
     "e2e:chip-lab-templates": "node scripts/e2e/chip-lab-templates.e2e.cjs",
     "e2e:chip-lab-workspace": "node scripts/e2e/chip-lab-workspace.e2e.cjs",
+    "e2e:chip-lab-multi-file": "node scripts/e2e/chip-lab-multi-file.e2e.cjs",
     "e2e:chip-lab-verification": "node scripts/e2e/chip-lab-verification.e2e.cjs",
     "e2e:chip-lab-waveforms": "node scripts/e2e/chip-lab-waveforms.e2e.cjs",
     "e2e:chip-lab-git": "node scripts/e2e/chip-lab-git.e2e.cjs",

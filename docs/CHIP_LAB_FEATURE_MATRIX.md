@@ -76,6 +76,7 @@ would need the sandboxed server simulator recommended in the Phase 0 audit, whic
 | Save, autosave, 30 versions, restore, conflicts between tabs | ✅ |
 | Trash, restore, delete forever (verification reports kept by default) | ✅ |
 | Share a frozen read-only copy by link (revocable, optional expiry) | ✅ |
+| Multi-file projects: types, folders, upload, ZIP import with preview, ZIP export, move, duplicate, delete warnings, top module, project checks | ✅ see `CHIP_LAB_MULTI_FILE_PROJECTS.md` |
 | Specifications: written or uploaded PDF / Markdown / text / Word (.docx), versions, history, diff, links | ✅ Text only from PDF/DOCX (no OCR, no images) |
 | Documents and outputs (PDF, MD, TXT, LOG, RPT, VCD, SDC, XDC, CSV, JSON, DOCX, PNG, JPEG, ZIP, GZ) in private storage | ✅ never executed |
 | Exports: compilation, simulation, verification, coverage, trace reports as PDF / CSV / JSON / text; metadata JSON; files ZIP | ✅ |

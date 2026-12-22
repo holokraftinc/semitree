@@ -11,8 +11,10 @@ import { Dialog } from "../projects/Dialog";
 import { designHref } from "../projects/DesignList";
 import { getVersion, saveDesign } from "../projects/DesignRepository";
 import { makeZip } from "../projects/zip";
-import { LANGUAGE_LABEL, MAX_FILE_CHARS, MAX_PROJECT_BYTES, MAX_PROJECT_FILES, projectBytes, PROJECT_FILE, ROLE_LABEL, isHeader, languageOf, parseConfig, pathProblem, renamePath, roleOf, serializeConfig } from "../workspace/project-files";
-import { ARTIFACT_EXTENSIONS, HDL_UPLOAD_EXTENSIONS, checkUpload, cleanDocPath, decodeText, docNameFor, extensionOf, sha256Hex } from "./file-types";
+import { LANGUAGE_LABEL, MAX_FILE_CHARS, MAX_PROJECT_BYTES, MAX_PROJECT_FILES, projectBytes, PROJECT_FILE, ROLE_LABEL, isHeader, configAfterDelete, languageOf, movedConfig, parseConfig, pathProblem, renamePath, roleOf, serializeConfig } from "../workspace/project-files";
+import { deleteWarnings, includeDirsAfterMove } from "../workspace/project-build";
+import { applyImport, planImport, readFiles, type ClashChoice, type ImportPlan } from "../workspace/project-import";
+import { ARTIFACT_EXTENSIONS, HDL_UPLOAD_EXTENSIONS, checkUpload, cleanDocPath, docNameFor, sha256Hex } from "./file-types";
 import { deleteArtifact, downloadDocument, registerArtifact, removeDocuments, renameArtifact, uploadDocument, type ArtifactRow, type ProjectData } from "./project-data";
 import { fileBase, saveBytes } from "./exports";
 import { loadWorkspaceDraft, sameFileMap, workspaceDraftKey } from "../workspace/workspace-storage";
@@ -40,6 +42,8 @@ export function FilesSection({ db, userId, data, readOnly, reload }: { db: Clien
   const paths = useMemo(() => Object.keys(files).sort(), [files]);
   const cfg = useMemo(() => parseConfig(files[PROJECT_FILE]), [files]);
   const [msg, setMsg] = useState<Msg>(null);
+  /** An upload with files whose names are already in the project, waiting for a decision. */
+  const [clash, setClash] = useState<{ plan: ImportPlan; problems: string[] } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<{ path: string; text: string } | null>(null);
   const [renaming, setRenaming] = useState<{ path: string; to: string; artifact?: ArtifactRow } | null>(null);
@@ -79,39 +83,21 @@ export function FilesSection({ db, userId, data, readOnly, reload }: { db: Clien
 
   const uploadHdl = async (list: FileList | null) => {
     if (!list || list.length === 0) return;
-    const next = { ...files };
-    const problems: string[] = [];
-    const added: string[] = [];
-    for (const f of Array.from(list)) {
-      const ext = extensionOf(f.name);
-      if (!HDL_UPLOAD_EXTENSIONS.includes(ext)) {
-        problems.push(`${f.name}: .${ext || "?"} isn't a design file type (accepted: ${HDL_UPLOAD_EXTENSIONS.map((e) => `.${e}`).join(", ")}). Put documents under Documents below.`);
-        continue;
-      }
-      const bytes = await readFileBytes(f);
-      const text = decodeText(bytes);
-      if (text === null) {
-        problems.push(`${f.name}: not plain UTF-8 text.`);
-        continue;
-      }
-      if (text.length > MAX_FILE_CHARS) {
-        problems.push(`${f.name}: over ${MAX_FILE_CHARS.toLocaleString("en-IN")} characters.`);
-        continue;
-      }
-      const name = f.name.replace(/[^A-Za-z0-9_.-]/g, "_").replace(/^[^A-Za-z0-9_]+/, "");
-      const dir = ext === "vh" || ext === "svh" ? "include" : /(^|_)(tb|test)/i.test(name) ? "tb" : ext === "md" || ext === "txt" ? "docs" : "rtl";
-      const path = `${dir}/${name}`;
-      const others = Object.keys(next).filter((p) => p !== path);
-      const problem = pathProblem(path, others, cfg.folders, "file");
-      if (problem && !(path in next)) {
-        problems.push(`${f.name}: ${problem}`);
-        continue;
-      }
-      next[path] = text.replace(/\r\n?/g, "\n");
-      added.push(path);
-    }
-    if (problems.length) setMsg({ ok: false, text: problems.join(" ") });
-    if (added.length) await saveFiles(next, `Uploaded ${added.join(", ")}`);
+    const plan = planImport(await readFiles(Array.from(list)), { existing: files, folders: cfg.folders, folder: null });
+    const problems = plan.rows.filter((r) => r.status === "left-out").map((r) => `${r.source}: ${r.note}`);
+    // A file that is already in the project is replaced only after asking.
+    if (plan.rows.some((r) => r.status === "clash")) return setClash({ plan, problems });
+    await addPlanned(plan, "skip", problems);
+  };
+
+  const addPlanned = async (plan: ImportPlan, choice: ClashChoice, problems: string[]) => {
+    setClash(null);
+    const r = applyImport(files, plan, choice);
+    const names = [...r.added, ...r.replaced];
+    if (r.problem) problems = [...problems, r.problem];
+    const saved = !r.problem && names.length > 0 && (await saveFiles(r.files, `Uploaded ${names.join(", ")}`));
+    // If the save itself failed, its own message stays.
+    if (problems.length && (saved || r.problem || !names.length)) setMsg({ ok: false, text: [saved ? `Uploaded ${names.join(", ")}.` : "", ...problems].filter(Boolean).join(" ") });
   };
 
   const uploadDocs = async (list: FileList | null) => {
@@ -387,8 +373,10 @@ export function FilesSection({ db, userId, data, readOnly, reload }: { db: Clien
               if (typeof r === "string") return setMsg({ ok: false, text: r });
               const moved = { ...r.files };
               // Keep the project settings pointing at the file (testbench, folders).
-              const nextCfg = { ...cfg, folders: r.folders, testbench: cfg.testbench === renaming.path ? to : cfg.testbench };
-              if (PROJECT_FILE in moved) moved[PROJECT_FILE] = serializeConfig(nextCfg);
+              let nextCfg = movedConfig(cfg, renaming.path, to, "file", r.folders);
+              const dirs = includeDirsAfterMove({ files, dirs: cfg.includeDirs }, { files: r.files, dirs: nextCfg.includeDirs });
+              if (dirs.length) nextCfg = { ...nextCfg, includeDirs: [...nextCfg.includeDirs, ...dirs] };
+              if (PROJECT_FILE in moved || dirs.length) moved[PROJECT_FILE] = serializeConfig(nextCfg);
               if (await saveFiles(moved, `Renamed ${renaming.path} to ${to}`)) setRenaming(null);
             }}
           >
@@ -403,6 +391,32 @@ export function FilesSection({ db, userId, data, readOnly, reload }: { db: Clien
         )}
       </Dialog>
 
+      <Dialog open={!!clash} onClose={() => setClash(null)} title="These names are already in the project" testId="file-clash-dialog">
+        {clash && (
+          <div className="space-y-4 text-sm">
+            <ul className="list-disc pl-5 font-mono text-xs">
+              {clash.plan.rows
+                .filter((r) => r.status === "clash")
+                .map((r) => (
+                  <li key={r.path}>{r.path}</li>
+                ))}
+            </ul>
+            <p className="text-muted-foreground">Replacing saves a new version; the current text stays in the version history.</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="ghost" onClick={() => void addPlanned(clash.plan, "skip", clash.problems)} data-testid="file-clash-skip">
+                Skip these
+              </Button>
+              <Button variant="outline" onClick={() => void addPlanned(clash.plan, "replace", clash.problems)} data-testid="file-clash-replace">
+                Replace
+              </Button>
+              <Button onClick={() => void addPlanned(clash.plan, "keep-both", clash.problems)} data-testid="file-clash-keep">
+                Keep both
+              </Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
+
       <ConfirmDialog
         open={!!deleting}
         title={deleting?.artifact ? "Delete this document?" : "Remove this file from the project?"}
@@ -410,7 +424,13 @@ export function FilesSection({ db, userId, data, readOnly, reload }: { db: Clien
           deleting?.artifact ? (
             <>{deleting.path} will be deleted from your private storage. This can&apos;t be undone.</>
           ) : (
-            <>{deleting?.path} will be removed from the current files. Earlier versions in the version history keep it, and recorded runs are not changed.</>
+            <>{deleting?.path} will be removed from the current files. Earlier versions in the version history keep it, and recorded runs are not changed.
+              {deleting && deleteWarnings({ files, config: cfg }, deleting.path, "file").map((w) => (
+                <span key={w} className="mt-1 block text-warning" data-testid="file-delete-warning">
+                  {w}
+                </span>
+              ))}
+            </>
           )
         }
         confirmLabel="Delete"
@@ -428,6 +448,7 @@ export function FilesSection({ db, userId, data, readOnly, reload }: { db: Clien
           }
           const next = { ...files };
           delete next[deleting.path];
+          if (PROJECT_FILE in next && deleting.path !== PROJECT_FILE) next[PROJECT_FILE] = serializeConfig(configAfterDelete(cfg, deleting.path, "file"));
           setDeleting(null);
           await saveFiles(next, `Removed ${deleting.path}`);
         }}

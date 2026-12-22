@@ -40,7 +40,9 @@ anything malformed falls back to the default.
 
 | Field | Meaning |
 | ----- | ------- |
-| `top` | Design top for Compile (empty: the design's saved top, else the first source module). |
+| `projectType` | Verilog, SystemVerilog or mixed (empty: from the files). |
+| `top` | Design top module, used exactly as set (empty: the module nothing else instantiates; see `CHIP_LAB_MULTI_FILE_PROJECTS.md`). |
+| `exclude` | Source files left out of Compile and Run. |
 | `testbench`, `testbenchTop` | Testbench file and top module for a run (empty: the first testbench file, and its first port-less module). |
 | `generation` | `auto`, `2005` or `2012`. |
 | `includeDirs` | Folders searched by `` `include ``, after the including file's own folder and before the project root. |

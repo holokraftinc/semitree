@@ -20,6 +20,7 @@ import {
   saveDesign,
   type DesignListRow,
   type DesignRow,
+  type SaveResult,
   type VersionListRow,
 } from "@/features/chip-lab/projects/DesignRepository";
 import {
@@ -49,7 +50,8 @@ import type { EditorController, EditorFiles, EditorSaveOutcome } from "./editor/
 import { ChipLabHeader } from "./ChipLabWorkspace";
 import { WorkspaceLoader } from "@/features/chip-lab/workspace/WorkspaceLoader";
 import { trashProject } from "@/features/chip-lab/project-workspace/project-data";
-import { projectFingerprint, workspaceDraftKey } from "@/features/chip-lab/workspace/workspace-storage";
+import { projectFingerprint, sameFileMap, workspaceDraftKey } from "@/features/chip-lab/workspace/workspace-storage";
+import { parseConfig, PROJECT_FILE } from "@/features/chip-lab/workspace/project-files";
 import type { WorkspaceController } from "@/features/chip-lab/workspace/workspace-types";
 
 type View = "workspace" | "classic";
@@ -90,6 +92,16 @@ function projectLanguages(files: unknown): string {
   return v && sv ? "Verilog and SystemVerilog" : sv ? "SystemVerilog" : v ? "Verilog" : "";
 }
 
+/** How long to wait for a save's answer before calling it failed (it is tried again). */
+const SAVE_TIMEOUT_MS = 30_000;
+const withTimeout = (p: Promise<SaveResult>, ms: number): Promise<SaveResult> => {
+  let t: ReturnType<typeof setTimeout>;
+  const late = new Promise<SaveResult>((res) => {
+    t = setTimeout(() => res({ status: "error", message: "No answer from the account in time." }), ms);
+  });
+  return Promise.race([p.catch((e): SaveResult => ({ status: "error", message: String(e) })), late]).finally(() => clearTimeout(t));
+};
+
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 
 /**
@@ -102,7 +114,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle:
  * device), the database refuses and the learner chooses what to keep.
  */
 export function ChipLabDesign() {
-  const { db, user } = useAuth();
+  const { db, user, profile } = useAuth();
   const router = useRouter();
   const id = useQueryParam("id");
   const [row, setRow] = useState<DesignRow | null | undefined>(undefined);
@@ -208,6 +220,31 @@ export function ChipLabDesign() {
     setPendingSim(summarizeSimulation(r, fp, PRODUCT.simulator));
   }, []);
 
+  /**
+   * Projects sent to the account without an answer (the connection dropped, or it took too long). The save may have
+   * landed all the same, and then the next one is refused as a conflict with the learner's own earlier copy.
+   */
+  const unansweredRef = useRef<Record<string, string>[]>([]);
+
+  /** saveDesign for a whole project: gives up waiting after a while, and recognises its own unanswered saves. */
+  const sendProject = useCallback(
+    async (designId: string, mode: "autosave" | "save", files: Record<string, string>, sim: SimulationSummary | null | undefined) => {
+      const send = () => withTimeout(saveDesign(db!, designId, revisionRef.current, mode, { files, simulationSummary: sim }), SAVE_TIMEOUT_MS);
+      let res = await send();
+      if (res.status === "conflict" && unansweredRef.current.length) {
+        const { data } = await getDesign(db!, designId);
+        if (data && unansweredRef.current.some((sent) => sameFileMap(sent, filesMap(data.files)))) {
+          revisionRef.current = data.revision;
+          res = await send();
+        }
+      }
+      if (res.status === "error") unansweredRef.current = [...unansweredRef.current.slice(-4), files];
+      else unansweredRef.current = [];
+      return res;
+    },
+    [db],
+  );
+
   /** Save from the HDL workspace: the whole project replaces the saved files (so deleted files stay deleted). */
   const saveProject = useCallback(
     async (files: Record<string, string>, mode: "manual" | "auto"): Promise<EditorSaveOutcome> => {
@@ -215,7 +252,7 @@ export function ChipLabDesign() {
       if (!db || !current) return "error";
       if (mode === "manual") setMsg(null);
       const sim = await summaryFor(files);
-      const res = await saveDesign(db, current.id, revisionRef.current, mode === "auto" ? "autosave" : "save", { files, simulationSummary: sim });
+      const res = await sendProject(current.id, mode === "auto" ? "autosave" : "save", files, sim);
       if (res.status === "saved") {
         revisionRef.current = res.revision;
         setRow({ ...current, files, revision: res.revision, updated_at: res.updated_at, version_number: res.version_number, simulation_summary: sim === undefined ? current.simulation_summary : (sim as DesignRow["simulation_summary"]) });
@@ -236,7 +273,7 @@ export function ChipLabDesign() {
         setMsg({ ok: false, text: res.status === "error" && /64 text files|files can.t be saved|check/i.test(res.message) ? `Couldn't save: ${res.message}` : "Couldn't save. Your changes are still kept as a draft in this browser. Check your connection and try again." });
       return "error";
     },
-    [db, summaryFor],
+    [db, summaryFor, sendProject],
   );
 
   const onProjectSimulation = useCallback(async (r: SimulationResult, files: Record<string, string>) => {
@@ -257,6 +294,19 @@ export function ChipLabDesign() {
     },
     [db],
   );
+
+  /** The explorer's Refresh: loads a newer copy from the account, unless that would drop unsaved edits. */
+  const refreshProject = useCallback(async (): Promise<"same" | "updated" | "conflict" | "error"> => {
+    if (!db || !rowRef.current) return "error";
+    const { data } = await getDesign(db, rowRef.current.id);
+    if (!data) return "error";
+    if (data.revision === revisionRef.current) return "same";
+    if (wsRef.current?.dirty) {
+      setConflict({ revision: data.revision, updated_at: data.updated_at, version_number: data.version_number });
+      return "conflict";
+    }
+    return (await reloadFromAccount("Loaded the newer copy from your account.")) ? "updated" : "error";
+  }, [db, reloadFromAccount]);
 
   if (row === undefined)
     return (
@@ -411,7 +461,7 @@ export function ChipLabDesign() {
     if (!files) return;
     if (kind === "zip") {
       const all = map ?? mergeDesignFiles(row.files, files);
-      saveToDevice(`${zipBaseName(row.name)}.zip`, designZip({ name: row.name, top: row.top_module, language: HDL_LABEL[row.language] ?? row.language, files: all }), "application/zip");
+      saveToDevice(`${zipBaseName(row.name)}.zip`, designZip({ name: row.name, top: (map && parseConfig(map[PROJECT_FILE]).top) || row.top_module, language: HDL_LABEL[row.language] ?? row.language, files: all }), "application/zip");
     } else saveToDevice(downloadName(files[kind].path, kind === "design" ? "design.v" : "testbench.v"), files[kind].text);
     setDialog(null);
   };
@@ -576,6 +626,9 @@ export function ChipLabDesign() {
               storageKey={workspaceDraftKey(user.id, row.id)}
               saved={workspaceSaved!}
               savedAt={row.updated_at}
+              createdAt={row.created_at}
+              owner={profile?.username ? `You (@${profile.username})` : "You"}
+              onRefresh={refreshProject}
               getRevision={() => revisionRef.current}
               onSave={saveProject}
               autosave={autosave && !conflict}
@@ -638,7 +691,7 @@ export function ChipLabDesign() {
             Testbench (.{savedFiles?.testbench.path.split(".").pop() ?? "v"})
           </Button>
           <Button onClick={() => exportFile("zip")} data-testid="export-zip">
-            Both as a ZIP
+            {inWorkspace ? "Whole project as a ZIP" : "Both as a ZIP"}
           </Button>
         </div>
       </Dialog>

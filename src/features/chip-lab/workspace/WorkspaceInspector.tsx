@@ -7,14 +7,27 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
-import { LANGUAGE_LABEL, languageOf, ROLE_LABEL, roleOf, type ProjectConfig } from "./project-files";
-import type { ProjectModule } from "./project-build";
+import { LANGUAGE_LABEL, languageOf, PROJECT_TYPES, ROLE_LABEL, roleOf, type ProjectConfig, type ProjectType } from "./project-files";
+import type { ProjectCheck, ProjectModule } from "./project-build";
 
 export interface WorkspaceInspectorProps {
   projectName: string;
   description: string;
   versionNumber: number;
   fileCount: number;
+  /** Files Compile uses (design sources, without testbenches and include files). */
+  sourceCount: number;
+  projectType: ProjectType;
+  /** The project's primary language, as shown. */
+  language: string;
+  createdAt: string | null;
+  modifiedAt: string | null;
+  /** Who owns the project, e.g. "You (@meera)". */
+  owner: string;
+  /** What looks wrong with the set-up, from reading the files. */
+  checks: ProjectCheck[];
+  /** The top the last successful compile really elaborated, and whether the code has changed since. */
+  elaborated: { top: string; at: Date; stale: boolean } | null;
   totalChars: number;
   active: { path: string; lines: number; chars: number; dirty: boolean } | null;
   config: ProjectConfig;
@@ -70,6 +83,55 @@ function ListField({ id, value, onCommit, placeholder, testId }: { id: string; v
   );
 }
 
+const MODULE_NAME = /^[A-Za-z_][A-Za-z0-9_$]{0,63}$/;
+
+/** Typing a top module's name, for one that isn't in the list yet. Committed on Enter or when it loses focus. */
+function TopNameField({ value, onCommit }: { value: string; onCommit: (s: string) => void }) {
+  const [text, setText] = useState(value);
+  const [bad, setBad] = useState(false);
+  useEffect(() => {
+    setText(value);
+    setBad(false);
+  }, [value]);
+  const commit = () => {
+    const t = text.trim();
+    if (t === value) return setBad(false);
+    if (t && !MODULE_NAME.test(t)) return setBad(true);
+    setBad(false);
+    onCommit(t);
+  };
+  return (
+    <>
+      <input
+        id="ws-top-name"
+        className={cn(field, "font-mono text-xs", bad && "border-danger")}
+        value={text}
+        placeholder="or type a module name"
+        aria-label="Top module name"
+        aria-invalid={bad}
+        spellCheck={false}
+        autoCapitalize="off"
+        maxLength={64}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || e.ctrlKey || e.metaKey) return;
+          e.preventDefault();
+          commit();
+        }}
+        data-testid="ws-top-name"
+      />
+      {bad && (
+        <p className="text-xs text-danger" role="alert">
+          A module name has letters, digits, _ and $ only, and starts with a letter or _.
+        </p>
+      )}
+    </>
+  );
+}
+
+const day = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "–");
+
 function Section({ title, children, testId }: { title: string; children: React.ReactNode; testId?: string }) {
   return (
     <section className="space-y-2 border-b border-border pb-3 last:border-0" data-testid={testId}>
@@ -82,7 +144,7 @@ function Section({ title, children, testId }: { title: string; children: React.R
 export function WorkspaceInspector(p: WorkspaceInspectorProps) {
   const c = p.config;
   const set = (patch: Partial<ProjectConfig>) => p.onConfig({ ...c, ...patch });
-  const designMods = p.modules.filter((m) => m.kind === "module" && roleOf(m.file) !== "testbench");
+  const designMods = p.modules.filter((m) => m.kind === "module" && roleOf(m.file) !== "testbench" && !c.exclude.includes(m.file));
   const tbFile = p.resolved.testbench;
   const tbMods = p.modules.filter((m) => (m.kind === "module" || m.kind === "program") && m.file === tbFile);
 
@@ -107,9 +169,47 @@ export function WorkspaceInspector(p: WorkspaceInspectorProps) {
           {p.projectName}
         </p>
         {p.description && <p className="line-clamp-3 text-xs text-muted-foreground">{p.description}</p>}
-        <p className="text-xs text-muted-foreground">
-          {p.fileCount} file{p.fileCount === 1 ? "" : "s"} · {p.totalChars.toLocaleString()} characters · saved version {p.versionNumber}
-        </p>
+        <div>
+          <label htmlFor="ws-project-type" className={label}>
+            Project type
+          </label>
+          <select id="ws-project-type" className={field} value={p.projectType} onChange={(e) => set({ projectType: e.target.value as ProjectType })} data-testid="ws-project-type">
+            {PROJECT_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs" data-testid="inspector-facts">
+          <dt className="text-muted-foreground">Language</dt>
+          <dd>{p.language}</dd>
+          <dt className="text-muted-foreground">Source files</dt>
+          <dd data-testid="inspector-source-count">
+            {p.sourceCount} of {p.fileCount} file{p.fileCount === 1 ? "" : "s"}
+          </dd>
+          <dt className="text-muted-foreground">Size</dt>
+          <dd>{p.totalChars.toLocaleString()} characters</dd>
+          <dt className="text-muted-foreground">Created</dt>
+          <dd data-testid="inspector-created">{day(p.createdAt)}</dd>
+          <dt className="text-muted-foreground">Last saved</dt>
+          <dd data-testid="inspector-modified">
+            {day(p.modifiedAt)} (version {p.versionNumber})
+          </dd>
+          <dt className="text-muted-foreground">Owner</dt>
+          <dd data-testid="inspector-owner">{p.owner}</dd>
+          <dt className="text-muted-foreground">Visibility</dt>
+          <dd>Private, except through share links you make</dd>
+        </dl>
+        {p.checks.length > 0 && (
+          <ul className="space-y-1 text-xs" aria-label="Project checks" data-testid="ws-project-checks">
+            {p.checks.map((k, i) => (
+              <li key={i} className={cn("rounded border-l-2 bg-muted/40 px-2 py-1", k.level === "error" ? "border-danger" : k.level === "warning" ? "border-warning" : "border-border")} data-testid="ws-project-check" data-check={k.id} data-level={k.level}>
+                {k.text}
+              </li>
+            ))}
+          </ul>
+        )}
       </Section>
 
       <Section title="Selected file" testId="inspector-file">
@@ -141,13 +241,28 @@ export function WorkspaceInspector(p: WorkspaceInspectorProps) {
             Top module
           </label>
           <select id="ws-top" className={field} value={c.top} onChange={(e) => set({ top: e.target.value })} data-testid="ws-top">
-            <option value="">Automatic{p.resolved.top ? ` (${p.resolved.top})` : ""}</option>
+            <option value="">Automatic{!c.top && p.resolved.top ? ` (${p.resolved.top})` : ""}</option>
+            {c.top && !designMods.some((m) => m.name === c.top) && <option value={c.top}>{c.top} (not found)</option>}
             {designMods.map((m) => (
               <option key={`${m.file}:${m.name}`} value={m.name}>
                 {m.name} — {m.file}
               </option>
             ))}
           </select>
+          <div className="mt-1">
+            <TopNameField value={c.top} onCommit={(top) => set({ top })} />
+          </div>
+          <p className="mt-1 text-[11px] leading-snug text-muted-foreground" data-testid="ws-top-state">
+            {designMods.length === 0 ? "No modules found yet." : `${designMods.length} module${designMods.length === 1 ? "" : "s"} found by reading the files.`}{" "}
+            {p.elaborated ? (
+              <span className={p.elaborated.stale ? "" : "text-success"} data-testid="ws-top-elaborated">
+                {p.elaborated.top} compiled as the top at {p.elaborated.at.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                {p.elaborated.stale ? ", before your latest changes." : "."}
+              </span>
+            ) : (
+              "None confirmed as the top yet: Compile checks it."
+            )}
+          </p>
         </div>
         <div>
           <label htmlFor="ws-generation" className={label}>
@@ -198,7 +313,8 @@ export function WorkspaceInspector(p: WorkspaceInspectorProps) {
             Testbench top module
           </label>
           <select id="ws-tbtop" className={field} value={c.testbenchTop} onChange={(e) => set({ testbenchTop: e.target.value })} data-testid="ws-testbench-top">
-            <option value="">Automatic{p.resolved.testbenchTop ? ` (${p.resolved.testbenchTop})` : ""}</option>
+            <option value="">Automatic{!c.testbenchTop && p.resolved.testbenchTop ? ` (${p.resolved.testbenchTop})` : ""}</option>
+            {c.testbenchTop && !tbMods.some((m) => m.name === c.testbenchTop) && <option value={c.testbenchTop}>{c.testbenchTop} (not found in the testbench)</option>}
             {tbMods.map((m) => (
               <option key={m.name} value={m.name}>
                 {m.name}
