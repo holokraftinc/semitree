@@ -89,11 +89,11 @@ A job refused before the compiler starts is shown with its reason but not stored
 
 | Limit | Value |
 | --- | --- |
-| Files in one compile | 64 (see `COMPILE_LIMITS`) |
-| Source text | `COMPILE_LIMITS.maxTotalChars` |
-| Compile time | `COMPILE_LIMITS.compileTimeoutMs`, then the worker is ended |
+| Files in one compile | 64 |
+| Source text | 500,000 characters a file, 1,500,000 in all |
+| Compile time | 20 seconds once the compiler has loaded, then the worker is ended |
 | Memory | The WebAssembly memory limit of the build; running out ends the worker, not the page |
-| Output kept | Cut at a fixed size, and says so |
+| Output kept | 100,000 characters a stream; a cut is said |
 | Analysis time | 60 seconds after loading |
 
 * The compiler runs in a worker with an in-memory file system made for that one run. It can't reach the network, the
