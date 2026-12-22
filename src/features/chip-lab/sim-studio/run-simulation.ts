@@ -41,6 +41,8 @@ export interface SimulationRun {
   diagnostics: ProjectDiagnostic[];
   blocked: SupportIssue[];
   warnings: SupportIssue[];
+  /** What buildSimulation() warned about in the configuration. */
+  setupWarnings: string[];
   assertions: AssertionResult[];
   report: RunReport;
   log: string;
@@ -145,7 +147,7 @@ export async function runSimulation(adapter: SimulatorAdapter, input: Simulation
   });
   const body = runLogText({ kind: "simulate", project: input.projectName, when: started, engine: adapter.label, engineVersion: adapter.version, request, compile: result.compile, compileClass, sim: refused ? null : result, note: input.note });
   const log = [recordText(record), body.trimEnd(), ...(refused ? ["", "NOT RUN:", ...errors.map((e) => `  ${e}`)] : []), "", assertionLog(assertions), ""].join("\n");
-  return { record, result, refused, compileClass, diagnostics, blocked, warnings, assertions, report, log };
+  return { record, result, refused, compileClass, diagnostics, blocked, warnings, setupWarnings: build.issues.filter((i) => i.level === "warning").map((i) => i.text), assertions, report, log };
 }
 
 /** The record as text, at the top of a run's log. */

@@ -151,3 +151,20 @@ export function readSimulation(run: RunListRow): StoredSimulation | null {
     rerunOf: null,
   };
 }
+
+/**
+ * Keeps one of the row's JSON fields under the database's 16 KB: first the longest list of messages is shortened, then
+ * the settings are left to the stored inputs.
+ */
+export function fitRow(v: Record<string, unknown>): Record<string, unknown> {
+  let out = v;
+  while (size(out) > 13_000 && isRecord(out.report) && Array.isArray(out.report.errors) && out.report.errors.length)
+    out = { ...out, report: { ...out.report, errors: out.report.errors.slice(0, Math.floor(out.report.errors.length / 2)) } };
+  if (size(out) > 13_000 && Array.isArray(out.compiled)) out = { ...out, compiled: out.compiled.slice(0, 10) };
+  if (size(out) > 13_000 && isRecord(out.simulation) && "sources" in out.simulation) {
+    const { simulation: _dropped, ...rest } = out;
+    void _dropped;
+    out = rest;
+  }
+  return out;
+}

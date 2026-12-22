@@ -20,6 +20,8 @@ const TOP_TEXT: Record<TopState["kind"], string> = {
 
 export interface StudioToolbarProps {
   projectName: string;
+  /** RTL Studio or Simulation Studio. */
+  switcher: ReactNode;
   /** Save button and status, and source control: built by the workspace, which owns that state. */
   save: ReactNode;
   git: ReactNode;
@@ -65,6 +67,7 @@ export function StudioToolbar(p: StudioToolbarProps) {
             {p.projectName}
           </p>
         </div>
+        {p.switcher}
         <div className="flex min-w-0 flex-wrap items-center gap-2">{p.save}</div>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {p.git}

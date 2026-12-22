@@ -11,8 +11,6 @@ import type { SimulationJob } from "./build-simulation";
 import { parseSimConfig, type SimConfig } from "./sim-config";
 
 export const SNAPSHOT_FORMAT = "semitree.simulation-inputs";
-/** Same as the bucket's size limit. A project's text is at most 1 MB before compression. */
-export const MAX_SNAPSHOT_BYTES = 1024 * 1024;
 const MAX_UNPACKED = 8 * 1024 * 1024;
 
 export interface SimulationSnapshot {
