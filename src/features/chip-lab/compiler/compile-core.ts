@@ -51,6 +51,7 @@ const INTERNAL = "/.semitree";
 const PREPROCESSED = `${INTERNAL}/preprocessed.v`;
 const FLAGS = `${INTERNAL}/ivlpp.flags`;
 const CONFIG = `${INTERNAL}/ivl.conf`;
+const PARAMETERS = `${INTERNAL}/parameters.v`;
 const PROGRAM = `${INTERNAL}/program.vvp`;
 
 /** Plain file names only: no folders, no "..", nothing the in-memory filesystem could treat specially. */
@@ -62,11 +63,32 @@ export const SAFE_FILE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/;
 export const SAFE_PATH = /^(?:[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}\/){0,8}[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/;
 const SAFE_TOP = /^[A-Za-z_][A-Za-z0-9_$]{0,127}$/;
 const SAFE_MACRO = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
-const SAFE_PARAM = /^(?:[A-Za-z_][A-Za-z0-9_$]{0,63}\.)?[A-Za-z_][A-Za-z0-9_$]{0,63}$/;
+/** PARAM of the top module, or a parameter of an instance inside it: dut.PARAM, dut.u_core.PARAM. */
+const SAFE_PARAM = /^(?:[A-Za-z_][A-Za-z0-9_$]{0,63}\.){0,8}[A-Za-z_][A-Za-z0-9_$]{0,63}$/;
+/** A value written into Verilog text: a number, a sized constant, a name or a string without spaces. */
+const SAFE_NESTED_VALUE = /^(?:-?[0-9A-Za-z_'.+]+|"[^"\\]*")$/;
 /** Macro and parameter values: one line of printable text, no characters the flag files could misread. */
 const SAFE_VALUE = /^[^\n\r\u0000]{0,200}$/;
 
 export const isSafePath = (p: unknown): p is string => typeof p === "string" && p.length <= 128 && SAFE_PATH.test(p) && !p.split("/").some((s) => s === ".." || s === ".");
+
+/** Whether an override names a parameter inside the top module's hierarchy ("top.PARAM" and "PARAM" are the top's own). */
+const isNested = (name: string, top: string | undefined) => {
+  const parts = name.split(".");
+  return parts.length > 2 || (parts.length === 2 && parts[0] !== top);
+};
+
+/**
+ * The engine's own parameter switch reaches only the top module's parameters, and says nothing about the others. The
+ * language has a way to reach the rest, defparam, so those go in one extra module next to the top.
+ */
+const PARAMETERS_MODULE = "__semitree_parameters";
+function nestedParameters(req: CompileRequest): string | null {
+  const nested = Object.entries(req.parameters ?? {}).filter(([k]) => isNested(k, req.top));
+  if (!nested.length) return null;
+  const path = (k: string) => (k.startsWith(`${req.top}.`) ? k : `${req.top}.${k}`);
+  return `module ${PARAMETERS_MODULE};\n${nested.map(([k, v]) => `  defparam ${path(k)} = ${v};`).join("\n")}\nendmodule\n`;
+}
 
 /** Checks a request; returns why it is refused, or null. */
 export function validateRequest(req: CompileRequest): string | null {
@@ -109,6 +131,10 @@ export function validateRequest(req: CompileRequest): string | null {
   for (const [k, v] of params) {
     if (!SAFE_PARAM.test(k)) return `"${k}" is not a valid parameter name (use PARAM or module.PARAM).`;
     if (typeof v !== "string" || !/^[^\s\u0000]{1,100}$/.test(v)) return `The value of parameter ${k} must be one word, such as 8 or 4'b1010.`;
+    if (isNested(k, req.top)) {
+      if (!req.top) return `Choose the top module first: ${k} is a parameter inside it.`;
+      if (!SAFE_NESTED_VALUE.test(v)) return `The value of parameter ${k} must be a number, such as 8 or 4'b1010, or a "string".`;
+    }
   }
   return null;
 }
@@ -170,8 +196,9 @@ function ivlConfig(req: CompileRequest): string {
     "functor:cprop",
     "functor:nodangle",
     ...(req.top ? [`root:${req.top}`] : []),
-    // Parameter overrides (iverilog -P): applied to the root module(s) during elaboration.
-    ...Object.entries(req.parameters ?? {}).map(([k, v]) => `defparam:${k.includes(".") ? k : req.top ? `${req.top}.${k}` : k}=${v}`),
+    ...(nestedParameters(req) ? [`root:${PARAMETERS_MODULE}`] : []),
+    // Parameter overrides of the top module (iverilog -P), applied during elaboration.
+    ...Object.entries(req.parameters ?? {}).filter(([k]) => !isNested(k, req.top)).map(([k, v]) => `defparam:${k.includes(".") ? k : req.top ? `${req.top}.${k}` : k}=${v}`),
     "",
   ].join("\n");
 }
@@ -226,9 +253,11 @@ export async function compileWith(tools: Toolchain, req: CompileRequest, hooks: 
     if (dir) pp.FS.mkdirTree(`${WORK}/${dir}`);
     pp.FS.writeFile(`${WORK}/${f.name}`, f.text);
   }
+  const nested = nestedParameters(req);
+  if (nested) pp.FS.writeFile(PARAMETERS, nested);
   pp.FS.writeFile(FLAGS, ppFlags(req));
   pp.FS.chdir(WORK);
-  const ppCode = runMain(pp, ["-F", FLAGS, "-L", "-o", PREPROCESSED, ...req.files.map((f) => f.name)]);
+  const ppCode = runMain(pp, ["-F", FLAGS, "-L", "-o", PREPROCESSED, ...req.files.map((f) => f.name), ...(nested ? [PARAMETERS] : [])]);
   const ppHasOutput = pp.FS.analyzePath(PREPROCESSED).exists;
   if (ppCode !== 0 || !ppHasOutput) {
     const stderr = ppErr.text();
@@ -276,11 +305,18 @@ export async function compileWith(tools: Toolchain, req: CompileRequest, hooks: 
   const stdout = out.text();
   const stderr = err.text();
   const failedExit = code !== 0;
-  const diagnostics = parseDiagnostics(`${stderr}${stdout}`, failedExit);
+  const diagnostics = parseDiagnostics(`${stderr}${stdout}`, failedExit).map((d) => {
+    if (!nested || d.file !== PARAMETERS) return d;
+    // About an override, not about a line of the learner's code. One that found nothing to set is an error: the run
+    // would silently use the old value.
+    const missing = /^Scope of (\S+) not found/.exec(d.message);
+    return { ...d, file: null, line: null, ...(missing ? { severity: "error" as const, message: `The parameter override ${missing[1]} was not applied: there is no such instance in the design.` } : {}) };
+  });
+  const unapplied = !!nested && diagnostics.some((d) => d.severity === "error" && d.message.startsWith("The parameter override"));
   const reportedError = diagnostics.some((d) => d.severity === "error");
   const wrote = ivl.FS.analyzePath(PROGRAM).exists;
   const ok = !failedExit && !reportedError && wrote;
-  const stages = { parsed: elaborating, elaborated: elaborating ? functors || ok : null };
+  const stages = { parsed: elaborating, elaborated: elaborating ? ok || (functors && !unapplied) : null };
   if (!ok) {
     return result("failed", "compile", {
       exitCode: code,

@@ -7,7 +7,6 @@
  */
 import type { SourceFile } from "../compiler/compiler-types";
 import type { SimulationRequest } from "../simulation/simulation-types";
-import { stripComments } from "../compiler/error-explainer";
 import { compileOrder, declarations, designTop, generationFor, hdlFiles, includesOf, moduleUses, resolveInclude, sourceFiles, testbenchFiles, type ProjectModule, type ProjectView } from "../workspace/project-build";
 import { isHeader, simLimitSeconds, type ProjectConfig } from "../workspace/project-files";
 import { looksLikeSecret, MAX_SEED, SEED_PLUSARG, type SimConfig } from "./sim-config";
@@ -62,7 +61,7 @@ function reachedModules(files: Record<string, string>, mods: ProjectModule[], to
   return seen;
 }
 
-const readsSeed = (texts: string[]) => texts.some((t) => new RegExp(`\\$value\\$plusargs\\s*\\(\\s*"${SEED_PLUSARG}=`).test(stripComments(t)));
+const readsSeed = (texts: string[]) => texts.some((t) => new RegExp(`\\$value\\$plusargs\\s*\\(\\s*"${SEED_PLUSARG}=`).test(t));
 const list = (names: string[]) => (names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", "));
 
 /** The design sources a configuration can choose from (everything the project doesn't leave out, for the default). */

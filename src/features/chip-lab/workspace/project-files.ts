@@ -175,7 +175,7 @@ export interface ProjectConfig {
   defines: Record<string, string>;
   /** Parameter overrides of the design top (Compile), "PARAM" or "inst.PARAM" -> value. */
   parameters: Record<string, string>;
-  /** Parameter overrides of the testbench top (Run testbench), "PARAM" or "inst.PARAM" (e.g. dut.WIDTH) -> value. */
+  /** Parameter overrides of the testbench top (Run testbench), "PARAM", or "dut.PARAM" for an instance inside it -> value. */
   simParameters: Record<string, string>;
   /** Run-time plusargs, e.g. "+SEED=5". */
   plusargs: string[];

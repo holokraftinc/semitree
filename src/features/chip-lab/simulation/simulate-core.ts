@@ -356,7 +356,7 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
         ? "A simulation limit stopped the run"
         : undefined;
   const verdict = decideVerdict({ checks, ranToEnd, stoppedBecause });
-  const notes = runtimeNotes({ stdout: raw, endReason, hadVcd: !!wave, hadChecks: checks.length > 0, limit });
+  const notes = runtimeNotes({ stdout: raw, endReason, hadVcd: !!wave || req.waveform === false, hadChecks: checks.length > 0, limit });
   if (waveError) notes.push({ level: "warning", title: "Waveform couldn't be read", text: waveError });
 
   const outcome: SimulationResult["outcome"] = crash ? "crashed" : limit ? "limit" : "completed";
