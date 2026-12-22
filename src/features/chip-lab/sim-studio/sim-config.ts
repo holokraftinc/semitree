@@ -188,7 +188,7 @@ export function movedSimulations(list: SimConfig[], m: (path: string) => string,
   return list.map((s) => ({ ...s, sources: s.sources?.map(m) ?? null, testbenches: s.testbenches.map(m), includeDirs: folder ? s.includeDirs.map(m) : s.includeDirs }));
 }
 
-const SECRETS: RegExp[] = [/\bgh[pousr]_[A-Za-z0-9]{20,}/, /\bgithub_pat_[A-Za-z0-9_]{20,}/, /\bsk-[A-Za-z0-9_-]{20,}/, /\bAKIA[0-9A-Z]{16}\b/, /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\./, /-----BEGIN [A-Z ]*PRIVATE KEY/, /\bsb_secret_[A-Za-z0-9_]+/, /\bAIza[0-9A-Za-z_-]{30,}/, /\bxox[abpr]-[A-Za-z0-9-]{10,}/];
+const SECRETS: RegExp[] = [/\bgh[pousr]_[A-Za-z0-9]{20,}/, /\bgithub_pat_[A-Za-z0-9_]{20,}/, /\bsk-[A-Za-z0-9_-]{20,}/, /\bAKIA[0-9A-Z]{16}\b/, /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\./, /-----BEGIN [A-Z ]*PRIVATE KEY/, /\bsb_[a-z]+_[A-Za-z0-9_]{10,}/, /\bAIza[0-9A-Za-z_-]{30,}/, /\bxox[abpr]-[A-Za-z0-9-]{10,}/];
 
 /** The first setting whose value has the form of a real access key, or null. Settings are saved and shared as plain text. */
 export function looksLikeSecret(s: Pick<SimConfig, "name" | "defines" | "parameters" | "plusargs">): string | null {
