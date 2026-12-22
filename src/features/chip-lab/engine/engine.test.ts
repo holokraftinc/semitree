@@ -17,6 +17,7 @@ import { browserCompiler } from "./browser-compiler";
 import { compileProject, sameJob } from "./compile-project";
 import type { CompilePhase } from "./engine-types";
 import { FIXTURES } from "./fixtures/projects";
+import { compileSummary, parseCompileRecord } from "./run-record";
 import { LANGUAGE_FEATURES, SUPPORT_LABEL } from "./language-support";
 
 const dir = resolve(__dirname, `../../../../public/chip-lab/iverilog/${COMPILER_VERSION}`);
@@ -224,6 +225,16 @@ describe("compiling a project", () => {
     expect(r).toMatchObject({ outcome: "rejected", compilation: "not-run", elaboration: "not-run", readyForSimulation: false });
     expect(r.message).toMatch(/not a valid macro name/);
     expect((await compile({ "notes.md": "" })).result).toMatchObject({ outcome: "rejected", message: expect.stringMatching(/no Verilog/) });
+  }, 60_000);
+
+  it("the history record keeps both stages and the real engine, and fits the database's limit", async () => {
+    const { result: r } = await compile(C.files, C.config);
+    expect(parseCompileRecord(JSON.parse(JSON.stringify(compileSummary(r))))).toEqual({ compilation: "Succeeded", elaboration: "Succeeded", language: "Verilog (2005)", files: r.sourceFiles, startedAt: r.startedAt, endedAt: r.endedAt, engineId: "icarus-wasm", readyForSimulation: true, diagnostics: [] });
+    const bad = { severity: "error" as const, source: "compiler" as const, code: null, file: "a.v", path: "a.v", line: 1, column: null, message: "\u0928".repeat(5000), raw: "", notes: [], context: null };
+    const big = compileSummary({ ...r, diagnostics: Array(500).fill(bad) });
+    expect(new TextEncoder().encode(JSON.stringify(big)).length).toBeLessThan(16_384);
+    expect((big.diagnostics as unknown[]).length).toBeGreaterThan(5);
+    expect(parseCompileRecord({ stage: "done" })).toBeNull();
   }, 60_000);
 
   it("stop, time limit and crash never look like a compile", async () => {
