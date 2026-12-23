@@ -12,10 +12,16 @@
  * site, add them to the build step in .github/workflows/deploy.yml):
  *   NEXT_PUBLIC_INSIGHTS_ENABLED=true
  *   NEXT_PUBLIC_NEWSLETTER_ENABLED=true
+ *
+ * Opportunities (/opportunities, careers, student opportunities, problems) is
+ * hidden the same way since 2026-12-23, temporarily. Its pages are also taken
+ * out of the build, so old URLs answer with a real 404 (scripts/prune-hidden-pages.mjs).
+ * To bring it back: NEXT_PUBLIC_OPPORTUNITIES_ENABLED=true. See docs/OPPORTUNITIES_HIDDEN.md.
  */
 
 export const INSIGHTS_ENABLED = process.env.NEXT_PUBLIC_INSIGHTS_ENABLED === "true";
 export const NEWSLETTER_ENABLED = process.env.NEXT_PUBLIC_NEWSLETTER_ENABLED === "true";
+export const OPPORTUNITIES_ENABLED = process.env.NEXT_PUBLIC_OPPORTUNITIES_ENABLED === "true";
 
 /**
  * Accounts (Supabase Auth and saving to the database) are off until the project
@@ -53,6 +59,7 @@ const CHIP_LAB_PREFIXES = ["/chip-lab"];
 const INSIGHTS_PREFIXES = ["/insights", "/articles", "/blog", "/cms"];
 // /unsubscribe stays live so anyone already subscribed can still opt out.
 const NEWSLETTER_PREFIXES = ["/newsletter"];
+const OPPORTUNITIES_PREFIXES = ["/opportunities"];
 
 function matches(href: string, prefixes: string[]): boolean {
   return prefixes.some(
@@ -130,7 +137,7 @@ export function isMicrofluidicsHref(href: string | undefined | null): boolean {
  * /manufacturing, /lab/packaging to /semiconductors/packaging,
  * /projects/supply-chain-explorer to /supply-chain,
  * /projects/manufacturing-tracker to /manufacturing and /projects/industry to
- * /opportunities. Listing them here keeps any remaining link (lesson content,
+ * /opportunities (404 while Opportunities is hidden). Listing them here keeps any remaining link (lesson content,
  * CMS posts, saved bookmarks and history) out of the UI, the sitemap and the
  * search index. /chip-lab is a different prefix and is not affected.
  */
@@ -161,6 +168,7 @@ export function isHiddenHref(href: string | undefined | null): boolean {
   if (isLabsOrProjectsHref(href)) return true;
   if (!INSIGHTS_ENABLED && matches(href, INSIGHTS_PREFIXES)) return true;
   if (!NEWSLETTER_ENABLED && matches(href, NEWSLETTER_PREFIXES)) return true;
+  if (!OPPORTUNITIES_ENABLED && matches(href, OPPORTUNITIES_PREFIXES)) return true;
   if (!CHIP_LAB_ENABLED && matches(href, CHIP_LAB_PREFIXES)) return true;
   return false;
 }

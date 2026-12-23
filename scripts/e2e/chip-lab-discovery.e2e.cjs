@@ -132,7 +132,7 @@ async function step(name, fn) {
   });
   await step("navigation: one Chip Lab item in the header, the phone menu and the footer, on every kind of page", async () => {
     const isLab = (sel) => page.locator(sel).evaluateAll((a) => a.filter((x) => new URL(x.href).pathname === "/chip-lab/").length);
-    const where = ["/", "/semiconductors/learn/", "/semiconductors/learn/mosfet/", "/manufacturing/", "/supply-chain/", "/opportunities/", "/semiconductors/tools/", "/about/", "/privacy/", "/chip-lab/"];
+    const where = ["/", "/semiconductors/learn/", "/semiconductors/learn/mosfet/", "/manufacturing/", "/supply-chain/", "/semiconductors/tools/", "/about/", "/privacy/", "/chip-lab/"];
     for (const p of where) {
       await page.setViewportSize({ width: 1440, height: 900 });
       await go(page, p);

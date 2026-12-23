@@ -43,6 +43,8 @@ jobs:
           # Chip Lab (/chip-lab, sign-in required). Switched on 2026-12-14 after the SQL in docs/CHIP_LAB_AUTH.md
           # and docs/CHIP_LAB_PROJECTS.md (22-25) was applied. Set to "false" to hide it again.
           NEXT_PUBLIC_CHIP_LAB_ENABLED: "true"
+          # Opportunities is hidden for now (2026-12-23). To bring it back, uncomment (docs/OPPORTUNITIES_HIDDEN.md).
+          # NEXT_PUBLIC_OPPORTUNITIES_ENABLED: "true"
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
       # Security (docs/SECURITY_REPORT.md): `npm run build` has already added the Content Security Policy to every page

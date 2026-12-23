@@ -72,6 +72,7 @@ export function sitemapRoutes(): SitemapRoute[] {
     // removed on 2026-12-15 and are intentionally absent; see SEO_EXCLUDED_ROUTES.
     page("/quizzes", 0.6, [`${LEARN}/quizzes`]),
     page("/semiconductors/learn/quiz", 0.5, [`${LEARN}/quizzes`]),
+    // Opportunities: dropped by isHiddenHref below while hidden (docs/OPPORTUNITIES_HIDDEN.md).
     page("/opportunities", 0.7, ["src/lib/opportunities"]),
     page("/opportunities/careers", 0.6),
     page("/opportunities/student", 0.6, ["src/lib/opportunities/student.ts"]),
@@ -167,7 +168,7 @@ export const SEO_EXCLUDED_ROUTES: Record<string, string> = {
   "/lab/manufacturing": "removed 3D Labs; forwards to /manufacturing/ (noindex)",
   "/lab/manufacturing/process": "removed 3D Labs; forwards to /manufacturing/ (noindex)",
   "/lab/packaging": "removed 3D Labs; forwards to /semiconductors/packaging/ (noindex)",
-  "/projects/industry": "removed Projects (2026-12-15); forwards to /opportunities/ (noindex)",
+  "/projects/industry": "removed Projects (2026-12-15); forwards to /opportunities/ (noindex), 404 while Opportunities is hidden",
   "/projects/supply-chain-explorer": "removed Projects; forwards to /supply-chain/ (noindex)",
   "/projects/manufacturing-tracker": "removed Projects; forwards to /manufacturing/ (noindex)",
   "/semiconductors/learn/quiz/[id]": "old address of /quizzes/<id>/; forwards there since quizzes need an account (noindex, canonical there)",

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { OPPORTUNITIES_ENABLED } from "@/lib/features";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
@@ -14,6 +16,7 @@ export const metadata: Metadata = pageMeta({
 });
 
 export default function StudentOpportunitiesPage() {
+  if (!OPPORTUNITIES_ENABLED) notFound(); // hidden for now: docs/OPPORTUNITIES_HIDDEN.md
   return (
     <Container className="space-y-8 py-10">
       <JsonLd

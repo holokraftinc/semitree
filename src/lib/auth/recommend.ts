@@ -3,6 +3,8 @@
  * level, the lessons already finished, and a catalogue of categories built at build time (see
  * recommendationCatalog in lessonIndex.ts). No data leaves the browser.
  */
+import { OPPORTUNITIES_ENABLED } from "@/lib/features";
+
 export interface CatalogLesson {
   slug: string;
   title: string;
@@ -60,7 +62,10 @@ const GOAL_PAGE: Record<string, { title: string; href: string; reason: string }>
   // The Projects and 3D Labs sections were removed on 2026-12-15; these goals now point at pages that remain.
   "build-projects": { title: "Calculators and tools", href: "/semiconductors/tools/", reason: "Work through real numbers for practical problems" },
   "interview-prep": { title: "Practice quizzes", href: "/quizzes/", reason: "You are preparing for interviews" },
-  "india-careers": { title: "Semiconductor careers in India", href: "/opportunities/careers/", reason: "You want to explore careers in India" },
+  // The careers page is part of Opportunities; while that is hidden (docs/OPPORTUNITIES_HIDDEN.md) the India careers lesson stands in.
+  "india-careers": OPPORTUNITIES_ENABLED
+    ? { title: "Semiconductor careers in India", href: "/opportunities/careers/", reason: "You want to explore careers in India" }
+    : { title: "Equipment, skills and careers in India", href: "/semiconductors/learn/india-equipment-and-skills/", reason: "You want to explore careers in India" },
   "vlsi-career": { title: "How a chip is designed", href: "/semiconductors/design/", reason: "The design flow is the core of VLSI careers" },
 };
 

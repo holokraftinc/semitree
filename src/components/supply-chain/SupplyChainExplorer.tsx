@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { MaybeLink } from "@/components/ui/MaybeLink";
+import { OPPORTUNITIES_ENABLED } from "@/lib/features";
 import type { StageView } from "@/lib/knowledge/supply-chain-explorer";
 import { cn } from "@/lib/utils/cn";
 
@@ -208,10 +209,12 @@ export function SupplyChainExplorer({ stages }: { stages: StageView[] }) {
           </div>
         </div>
 
-        <p className="mt-6 text-sm text-muted-foreground">
-          Known gaps &amp; opportunities for this stage are compiled in{" "}
-          <Link href="/opportunities" className="font-medium text-brand hover:underline">Opportunities →</Link>
-        </p>
+        {OPPORTUNITIES_ENABLED && (
+          <p className="mt-6 text-sm text-muted-foreground">
+            Known gaps &amp; opportunities for this stage are compiled in{" "}
+            <Link href="/opportunities" className="font-medium text-brand hover:underline">Opportunities →</Link>
+          </p>
+        )}
       </div>
     </div>
   );

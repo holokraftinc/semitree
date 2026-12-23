@@ -108,7 +108,7 @@ Nothing has been submitted yet; these steps are yours to do.
 5. For important pages that changed, click **Request indexing** (there is a
    daily quota). Good first picks: `/`, `/semiconductors/learn/`,
    `/semiconductors/learn/category/fundamentals/`, `/lab/`, `/projects/`,
-   `/quizzes/`, `/opportunities/careers/`, `/semiconductors/glossary/`.
+   `/quizzes/`, `/semiconductors/glossary/`.
 6. Over the next weeks watch **Pages** (indexing report). Private pages showing
    "Excluded by 'noindex' tag" is expected and correct.
 

@@ -13,11 +13,12 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts", "supabase/functions/**/*.test.ts"],
     environment: "node",
-    // Content tests check the full article/newsletter data, so run them with
+    // Content tests check the full article/newsletter/opportunities data, so run them with
     // the hidden sections switched on (see src/lib/features.ts).
     env: {
       NEXT_PUBLIC_INSIGHTS_ENABLED: "true",
       NEXT_PUBLIC_NEWSLETTER_ENABLED: "true",
+      NEXT_PUBLIC_OPPORTUNITIES_ENABLED: "true",
     },
   },
 });
