@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/context";
 import { GoogleButton, OrDivider, destinationAfterSignIn } from "@/components/auth/AuthForms";
 import { AuthCard, PageSpinner, useQueryParam } from "@/components/auth/pages/shared";
+import { DesktopAppsNotice } from "@/components/chip-lab/DesktopAppsNotice";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -167,6 +168,7 @@ export function ChipLabLogin() {
           </Link>
         </p>
         <p className="text-center text-xs text-muted-foreground">New here? Any of these creates your free account. Lessons, labs and quizzes stay open without one.</p>
+        <DesktopAppsNotice className="border-t border-border pt-5" />
       </div>
     </AuthCard>
   );

@@ -12,6 +12,10 @@ sends them to sign-in and back to the page they asked for. Which page is which: 
 | `/chip-lab/shared/#t=…` | Anyone with a working share link, read-only (noindex, no referrer). |
 | `/chip-lab/sign-in/`, `/chip-lab/licences/` | Public. |
 
+The introduction and the sign-in page also carry a short notice that Windows and macOS applications are coming soon
+(`src/components/chip-lab/DesktopAppsNotice.tsx`). It is plain text with nothing to click, and is never shown in the
+workspace.
+
 All Chip Lab pages are noindex and out of the sitemap while Chip Lab is in development. Branding and licences:
 [CHIP_LAB_BRANDING.md](CHIP_LAB_BRANDING.md). There is one account
 system: the Supabase Auth set up in Phase 7 (see [ACCOUNTS.md](ACCOUNTS.md)). Chip Lab adds sign-in methods,

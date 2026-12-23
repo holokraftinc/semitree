@@ -7,6 +7,7 @@ import { Container } from "@/components/ui/Container";
 import { PRODUCT } from "@/features/chip-lab/branding";
 import { ROUTES } from "@/lib/auth/routes";
 import { chipLabSignInUrl } from "./auth/ChipLabAuthGuard";
+import { DesktopAppsNotice } from "./DesktopAppsNotice";
 
 // The steps of the chip design flow that Chip Lab has today, in the order a learner meets them. Keep this honest:
 // only what works now (no VHDL checks, no area or timing figures, layouts are precomputed pictures of the templates).
@@ -45,6 +46,8 @@ export function ChipLabIntro() {
           <span className="text-sm text-muted-foreground">A free account keeps your designs. Lessons and quizzes stay open without one.</span>
         </div>
       </section>
+
+      <DesktopAppsNotice className="max-w-3xl" />
 
       <section aria-labelledby="flow-title">
         <h2 id="flow-title" className="text-lg font-semibold">
