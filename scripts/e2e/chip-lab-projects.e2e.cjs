@@ -560,7 +560,9 @@ function readZip(buf) {
 
   await run("the shared page is not in the sitemap and robots meta is noindex", async () => {
     const sm = fs.readFileSync(path.join(OUT, "sitemap.xml"), "utf8");
-    assert(!sm.includes("/chip-lab"), "chip-lab in sitemap");
+    // The public overview is the only Chip Lab page search engines are sent to.
+    const listed = [...sm.matchAll(/<loc>[^<]*(\/chip-lab[^<]*)<\/loc>/g)].map((m) => m[1]);
+    assert(listed.join() === "/chip-lab/", `Chip Lab pages in the sitemap: ${listed}`);
     const html = fs.readFileSync(path.join(OUT, "chip-lab/shared/index.html"), "utf8");
     assert(/<meta name="robots" content="noindex/.test(html), "noindex missing in the static HTML");
   });
