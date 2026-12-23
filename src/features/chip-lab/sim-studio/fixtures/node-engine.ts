@@ -2,26 +2,32 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { ModuleFactory } from "../../compiler/compile-core";
 import { COMPILER_VERSION } from "../../compiler/compiler-types";
+import type { ToolName } from "../../compiler/wasm-loader";
+import { enlargeStack } from "../../compiler/wasm-stack";
 import { simulateWith, type SimToolchain, type VvpFactory } from "../../simulation/simulate-core";
 import { SimulationService, type SimWorkerLike } from "../../simulation/simulation-service";
 import type { SimWorkerRequest, SimWorkerResponse } from "../../simulation/simulation-types";
 import { browserSimulator } from "../browser-simulator";
 
 const dir = resolve(__dirname, `../../../../../public/chip-lab/iverilog/${COMPILER_VERSION}`);
-const load = (name: string): ModuleFactory => async (opts) => (await import(/* @vite-ignore */ pathToFileURL(resolve(dir, `${name}.mjs`)).href)).default(opts);
-const vvpBytes = new Uint8Array(readFileSync(resolve(dir, "vvp.wasm")));
-const vvp: VvpFactory = async (opts, adjust) =>
-  (await import(/* @vite-ignore */ pathToFileURL(resolve(dir, "vvp.mjs")).href)).default({
-    ...opts,
-    instantiateWasm(imports: WebAssembly.Imports, receive: (i: WebAssembly.Instance, m: WebAssembly.Module) => void) {
-      adjust?.(imports);
-      WebAssembly.instantiate(vvpBytes, imports).then((r) => receive(r.instance, r.module));
-      return {};
-    },
-  });
-export const tools: SimToolchain = { ivlpp: load("ivlpp"), ivl: load("ivl"), vvp };
+const bytes = (name: ToolName) => new Uint8Array(readFileSync(resolve(dir, `${name}.wasm`)));
+/** As wasm-loader.ts does it in the worker, bigger stack included. */
+const load =
+  (name: ToolName, stack = true): VvpFactory =>
+  async (opts, adjust) =>
+    (await import(/* @vite-ignore */ pathToFileURL(resolve(dir, `${name}.mjs`)).href)).default({
+      ...opts,
+      instantiateWasm(imports: WebAssembly.Imports, receive: (i: WebAssembly.Instance, m: WebAssembly.Module) => void) {
+        adjust?.(imports);
+        void WebAssembly.instantiate(bytes(name), imports).then((r) => {
+          if (stack && !enlargeStack(name, r.instance)) throw new Error(`${name}: the stack couldn't be enlarged`);
+          receive(r.instance, r.module);
+        });
+        return {};
+      },
+    });
+export const tools: SimToolchain = { ivlpp: load("ivlpp"), ivl: load("ivl"), vvp: load("vvp") };
 
 /** Runs the worker's message loop in this process. Terminating it only stops its answers: use it for runs that end. */
 class InlineWorker implements SimWorkerLike {

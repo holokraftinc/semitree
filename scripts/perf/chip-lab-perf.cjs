@@ -480,6 +480,213 @@ async function shot(page, name) {
     return `${t.ms} ms; ${files.length} files in the design; message: ${msg.slice(0, 100)}`;
   });
 
+  // ---------------------------------------------------------------- Phase 5: sizes, structure, saving, long runs
+  /** Milliseconds the page's main thread has worked since the first reading (one session per page keeps the count). */
+  const cdp = new WeakMap();
+  const cpuMs = async (page) => {
+    if (!cdp.has(page)) {
+      const c = await page.context().newCDPSession(page);
+      await c.send("Performance.enable");
+      cdp.set(page, c);
+    }
+    const m = (await cdp.get(page).send("Performance.getMetrics")).metrics;
+    return m.find((x) => x.name === "TaskDuration").value * 1000;
+  };
+  /** Types n characters one by one; the time from each key to the next drawn frame. */
+  const typing = async (page, n = 40) => {
+    await page.evaluate(() => {
+      const v = document.querySelector("[data-testid=ws-editor] .cm-content").cmTile.view;
+      v.focus();
+      v.dispatch({ selection: { anchor: v.state.doc.length } });
+      window.__keys = [];
+      document.addEventListener("keydown", (window.__onKey = () => { const t = performance.now(); requestAnimationFrame(() => setTimeout(() => window.__keys.push(performance.now() - t))); }), true);
+    });
+    for (let i = 0; i < n; i++) await page.keyboard.type("/ab c"[i % 5], { delay: 40 });
+    await page.waitForTimeout(600); // what is recomputed a moment after typing stops
+    const k = await page.evaluate(() => { document.removeEventListener("keydown", window.__onKey, true); return window.__keys.sort((a, b) => a - b); });
+    return { median: Math.round(k[Math.floor(k.length / 2)]), p95: Math.round(k[Math.floor(k.length * 0.95)]), worst: Math.round(k[k.length - 1]) };
+  };
+  const chain = (n, lines) => {
+    const files = {};
+    for (let i = 0; i < n; i++) files[`rtl/blk_${i}.sv`] = block(i, lines);
+    let top = "module soc_top (input logic clk, input logic [15:0] a, output logic [15:0] y);\n";
+    for (let i = 0; i < n; i++) top += `  logic [15:0] y${i};\n  blk_${i} u${i} (.clk, .a(${i ? `y${i - 1}` : "a"}), .y(y${i}));\n`;
+    files["rtl/soc_top.sv"] = `${top}  assign y = y${n - 1};\nendmodule\n`;
+    files["tb/soc_tb.sv"] = "module soc_tb;\n  logic clk = 0; logic [15:0] a = 0, y;\n  soc_top dut (.clk, .a, .y);\n  always #5 clk = ~clk;\n  initial begin\n    repeat (20) @(posedge clk) a <= a + 1;\n    #1 if (a == 20) $display(\"PASS: 20 cycles\"); else $display(\"FAIL\");\n    $finish;\n  end\nendmodule\n";
+    return files;
+  };
+  const size = (files) => `${Object.keys(files).length} files, ${Object.values(files).reduce((n, t) => n + t.length, 0).toLocaleString("en")} characters`;
+
+  await run("project sizes: small (4 files), medium (20 files) and large (62 files); open, type, save, compile, simulate", async () => {
+    const out = [];
+    for (const [name, files] of [["small project", chain(2, 10)], ["medium project", chain(18, 100)], ["large project (typing)", chain(60, 280)]]) {
+      const id = await createDesign(page, name);
+      await seed(id, files, "tb/soc_tb.sv");
+      const open = await timed(() => openDesign(page, id));
+      note(name, "open in the editor", open.ms, "ms", size(files));
+      await openFile(page, "rtl/blk_0.sv");
+      const cls = await timed(() => compile(page));
+      assert(cls.v === "success", cls.v);
+      const s = await timed(() => tbRun(page, "tb/soc_tb.sv"));
+      assert(s.v.verdict === "PASS", JSON.stringify(s.v));
+      const c0 = await cpuMs(page);
+      const t = await typing(page);
+      const cpu = Math.round((await cpuMs(page)) - c0);
+      const sv = await timed(() => save(page));
+      note(name, "key to screen, median / 95% / worst", `${t.median} / ${t.p95} / ${t.worst}`, "ms", `40 keys; main thread busy ${cpu} ms in all, with the out-of-date check of the stored runs`);
+      note(name, "save", sv.ms, "ms");
+      note(name, "compile and elaborate, with recording", cls.ms, "ms");
+      note(name, "compile, simulate and record", s.ms, "ms");
+      note(name, "page memory (JS heap)", await heapMB(page), "MB");
+      out.push(`${name}: open ${open.ms}, key ${t.median}, save ${sv.ms}, compile ${cls.ms}, run ${s.ms} ms`);
+    }
+    return out.join("; ");
+  });
+
+  await run("structure: 1,000 modules in 50 files, a chain 60 instances deep, and 30 nested include files", async () => {
+    const files = {};
+    for (let f = 0; f < 50; f++) files[`rtl/f${f}.v`] = Array.from({ length: 20 }, (_, m) => `module m_${f * 20 + m} (input a, output y);\n  assign y = ~a;\nendmodule\n`).join("");
+    let top = "`include \"i0.vh\"\nmodule many_top (input a, output y);\n  wire [1000:0] w;\n  assign w[0] = a;\n";
+    for (let i = 0; i < 1000; i++) top += `  m_${i} u${i} (.a(w[${i}]), .y(w[${i + 1}]));\n`;
+    files["rtl/many_top.v"] = `${top}  assign y = w[1000] & \`DEPTH_OK;\nendmodule\n`;
+    const id = await createDesign(page, "Many modules");
+    // A project may have 64 files: the includes share the rest.
+    for (let i = 0; i < 10; i++) files[`include/i${i}.vh`] = i < 9 ? `\`include "i${i + 1}.vh"\n` : "`define DEPTH_OK 1'b1\n";
+    await sql("update public.chip_lab_designs set files = $2::jsonb where id = $1", [id, JSON.stringify({ ...files, "chiplab.project.json": JSON.stringify({ format: 1, top: "many_top", includeDirs: ["include"] }) })]);
+    await openDesign(page, id);
+    const c = await timed(() => compile(page));
+    assert(c.v === "success", `${c.v}: ${(await page.innerText("[data-testid=ws-compile-output]")).slice(0, 300)}`);
+    note("many modules", "compile and elaborate 1,001 modules, 10 include files deep", c.ms, "ms", size(files));
+    const deep = {};
+    for (let i = 0; i < 60; i++) deep[`rtl/d${i}.v`] = `module d${i} (input a, output y);\n  ${i < 59 ? `d${i + 1} u (.a(~a), .y(y));` : "assign y = a;"}\nendmodule\n`;
+    const id2 = await createDesign(page, "Deep tree");
+    await sql("update public.chip_lab_designs set files = $2::jsonb where id = $1", [id2, JSON.stringify({ ...deep, "chiplab.project.json": JSON.stringify({ format: 1 }) })]);
+    await openDesign(page, id2);
+    const d = await timed(() => compile(page));
+    assert(d.v === "success" && /d0/.test(await page.innerText("[data-testid=latest-compile], [data-testid=ws-top]")), d.v);
+    note("deep dependency tree", "compile and elaborate a chain 60 instances deep, top found automatically", d.ms, "ms", size(deep));
+    return `1,001 modules ${c.ms} ms, 60 deep ${d.ms} ms`;
+  });
+
+  await run("one large file (about 480,000 characters) and 40 open tabs", async () => {
+    const files = chain(40, 20);
+    files["rtl/huge.v"] = `module huge (input clk, output reg [15:0] q);\n  always @(posedge clk) begin\n    q <= 0;\n${Array.from({ length: 13000 }, (_, i) => `    if (q == 16'd${i}) q <= 16'd${i + 1};`).join("\n")}\n  end\nendmodule\n`;
+    const id = await createDesign(page, "Large file");
+    await seed(id, files);
+    await openDesign(page, id);
+    const o = await timed(() => openFile(page, "rtl/huge.v"));
+    const t = await typing(page);
+    note("one large file", "open the file", o.ms, "ms", `${files["rtl/huge.v"].length.toLocaleString("en")} characters`);
+    note("one large file", "key to screen, median / 95% / worst", `${t.median} / ${t.p95} / ${t.worst}`, "ms");
+    for (let i = 0; i < 39; i++) await openFile(page, `rtl/blk_${i}.sv`);
+    const tabs = await page.locator("[data-testid=ws-tab]").count();
+    assert(tabs >= 40, `${tabs} tabs`);
+    const sw = [];
+    for (let i = 0; i < 20; i++) sw.push((await timed(() => openFile(page, `rtl/blk_${(i * 7) % 39}.sv`))).ms);
+    sw.sort((a, b) => a - b);
+    const t2 = await typing(page);
+    note("many tabs", "switch tab, median / slowest", `${sw[10]} / ${sw[19]}`, "ms", `${tabs} open`);
+    note("many tabs", "key to screen, median / 95% / worst", `${t2.median} / ${t2.p95} / ${t2.worst}`, "ms");
+    note("many tabs", "page memory (JS heap)", await heapMB(page), "MB");
+    return `key ${t.median} ms in the large file, tab switch ${sw[10]} ms`;
+  });
+
+  await run("frequent autosave: 25 s of steady typing in a 20-file project with autosave on", async () => {
+    const id = await createDesign(page, "Autosave");
+    await seed(id, chain(18, 100));
+    await openDesign(page, id);
+    await page.check("[data-testid=design-autosave]");
+    await openFile(page, "rtl/blk_0.sv");
+    const rev = (await designRow(id)).revision;
+    const started = Date.now();
+    let keys = 0, worst = 0, text = "";
+    while (Date.now() - started < 25000) {
+      const t = await typing(page, 30);
+      worst = Math.max(worst, t.worst);
+      keys += 30;
+    }
+    await page.waitForSelector("[data-testid=ws-save-status][data-kind=saved]", { timeout: 15000 });
+    text = await editorText(page);
+    const row = await designRow(id);
+    const versions = (await sql("select count(*)::int n from public.chip_lab_design_versions where design_id = $1", [id]))[0].n;
+    assert(row.files["rtl/blk_0.sv"] === text, "the last keys weren't saved");
+    note("frequent autosave", "saves in 25 s", row.revision - rev, "", `${keys} keys; ${versions} entries in the version history; nothing lost`);
+    note("frequent autosave", "slowest key to screen", worst, "ms");
+    await page.uncheck("[data-testid=design-autosave]");
+    return `${row.revision - rev} saves, slowest key ${worst} ms`;
+  });
+
+  await run("repeated compiles: 20 in a row, and the engine's first start", async () => {
+    const c = await newContext({ storageState: await page.context().storageState() });
+    const p = await c.newPage();
+    p.setDefaultTimeout(30000);
+    const id = await createDesign(p, "Repeat compiles");
+    await seed(id, chain(18, 100));
+    await openDesign(p, id);
+    const first = await timed(() => compile(p));
+    const times = [];
+    let bad = 0;
+    for (let i = 0; i < 20; i++) {
+      const r = await timed(() => compile(p));
+      if (r.v !== "success") bad++;
+      times.push(r.ms);
+    }
+    await waitRuns(id, 21);
+    const own = (await sql("select duration_ms from public.chip_lab_runs where design_id = $1 order by created_at", [id])).map((r) => r.duration_ms);
+    times.sort((a, b) => a - b);
+    note("repeated compiles", "first compile, engine downloaded and started", first.ms, "ms", `the engine's own share ${own[0]} ms; download from this machine`);
+    note("repeated compiles", "press to stored result, median / slowest of 20", `${times[10]} / ${times[19]}`, "ms", `the engine's own share, median ${own.slice(1).sort((a, b) => a - b)[10]} ms`);
+    note("repeated compiles", "failed or timed out", bad, "of 20");
+    assert(!bad, `${bad} failed`);
+    await c.close();
+    return `first ${first.ms} ms, then ${times[10]} ms`;
+  });
+
+  await run("large logs: 2,000 compiler messages, and a testbench that prints 200,000 lines", async () => {
+    const id = await createDesign(page, "Large logs");
+    const bad = `module noisy;\n${Array.from({ length: 2000 }, (_, i) => `  wire w${i};\n  assign w${i} = missing_${i};`).join("\n")}\nendmodule\n`;
+    await seed(id, { "rtl/noisy.v": bad });
+    await openDesign(page, id);
+    const g = await frameGap(page, async () => assert((await compile(page)) !== "success", "compiled"));
+    const e = (await waitRuns(id, 1))[0];
+    note("large compiler log", "compile and show", g.ms, "ms", `${e.errors} errors; stored log ${(e.log_bytes / 1024).toFixed(0)} KB; longest pause ${g.maxGap} ms`);
+    const id2 = await createDesign(page, "Chatty testbench");
+    await seed(id2, { "rtl/inv.v": "module inv(input a, output y);\n  assign y = ~a;\nendmodule\n", "tb/inv_tb.v": "module inv_tb;\n  reg a = 0; wire y; integer i;\n  inv d(.a(a), .y(y));\n  initial begin\n    for (i = 0; i < 200000; i = i + 1) begin a = ~a; #1 $display(\"line %0d a=%b y=%b\", i, a, y); end\n    $display(\"PASS\"); $finish;\n  end\nendmodule\n" }, "tb/inv_tb.v");
+    await openDesign(page, id2);
+    let out;
+    const h = await frameGap(page, async () => { out = await tbRun(page, "tb/inv_tb.v"); });
+    const r = (await waitRuns(id2, 1))[0];
+    note("large simulation log", "simulate and show", h.ms, "ms", `ended as ${out.outcome}${r.summary?.limit ? ` (${r.summary.limit})` : ""}; stored log ${(r.log_bytes / 1024).toFixed(0)} KB; longest pause ${h.maxGap} ms`);
+    assert(g.maxGap < 1500 && h.maxGap < 1500, `pauses ${g.maxGap}/${h.maxGap} ms`);
+    return `compile ${g.ms} ms, simulate ${h.ms} ms`;
+  });
+
+  await run("long simulation: runs until its 15 s limit while the page is used, then Stop on a second one", async () => {
+    const id = await createDesign(page, "Long simulation");
+    // Real work every step, and no end.
+    await seed(id, { "rtl/lfsr.v": "module lfsr(input clk, output reg [63:0] q);\n  initial q = 1;\n  always @(posedge clk) q <= {q[62:0], q[63] ^ q[62]};\nendmodule\n", "tb/lfsr_tb.v": "module lfsr_tb;\n  reg clk = 0; wire [63:0] q; reg [63:0] acc = 0; integer i;\n  lfsr d(.clk(clk), .q(q));\n  always #1 begin clk = ~clk; for (i = 0; i < 2000; i = i + 1) acc = acc + (q ^ i); end\nendmodule\n" }, "tb/lfsr_tb.v");
+    await openDesign(page, id);
+    await openFile(page, "rtl/lfsr.v");
+    let keys;
+    const t = await timed(async () => {
+      await page.click('[data-testid=tb-row][data-path="tb/lfsr_tb.v"] [data-testid=tb-run]');
+      await page.waitForSelector("[data-testid=ws-stop]");
+      keys = await typing(page, 60);
+      await idle(page, 90000);
+    });
+    const r = (await waitRuns(id, 1))[0];
+    note("long simulation", "stopped by its limit after", t.ms, "ms", `${r.status}${r.summary?.limit ? `, ${r.summary.limit}` : ""}; the engine reports ${r.duration_ms} ms`);
+    note("long simulation", "key to screen while it ran, median / worst", `${keys.median} / ${keys.worst}`, "ms");
+    assert(["timeout", "limit"].includes(r.status), r.status);
+    await page.click('[data-testid=tb-row][data-path="tb/lfsr_tb.v"] [data-testid=tb-run]');
+    await page.waitForSelector("[data-testid=ws-stop]");
+    await page.waitForTimeout(2000);
+    const stop = await timed(async () => { await page.click("[data-testid=ws-stop]"); await idle(page); });
+    assert((await waitRuns(id, 2))[1].status === "cancelled", "not cancelled");
+    note("long simulation", "Stop to stopped", stop.ms, "ms");
+    return `limit after ${t.ms} ms, stop in ${stop.ms} ms`;
+  });
+
   await run("concurrent users: 8 students at once sign in, create a design, save and run a testbench", async () => {
     const N = 8;
     const t0 = Date.now();
@@ -515,13 +722,14 @@ async function shot(page, name) {
     assert(!errors.length, errors.slice(0, 5).join("\n"));
   });
 
+  const version = browser.version();
   await browser.close();
   server.close();
   ghServer.close();
   await mock.stop();
   const failed = results.filter((r) => !r.ok);
   console.log(`\n${results.length - failed.length}/${results.length} scenarios completed`);
-  if (process.env.PERF_JSON) fs.writeFileSync(process.env.PERF_JSON, JSON.stringify({ machine: { cpus: os2.cpus().length, model: os2.cpus()[0].model.trim(), ramGB: Math.round(os2.totalmem() / 2 ** 30), chromium: browser.version ? "" : "" }, metrics, results }, null, 2));
+  if (process.env.PERF_JSON) fs.writeFileSync(process.env.PERF_JSON, JSON.stringify({ machine: { cpus: os2.cpus().length, model: os2.cpus()[0].model.trim(), ramGB: Math.round(os2.totalmem() / 2 ** 30), chromium: version, os: `${os2.type()} ${os2.release()}`, commit: require("node:child_process").execSync("git rev-parse --short HEAD", { cwd: __dirname }).toString().trim(), date: new Date().toISOString() }, metrics, results }, null, 2));
   process.exit(failed.length ? 1 : 0);
 })().catch((e) => {
   console.error(e);
