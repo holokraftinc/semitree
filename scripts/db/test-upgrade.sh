@@ -60,6 +60,12 @@ BEFORE="$(print)"
 echo "At migration 22:"; echo "$BEFORE" | cut -d'|' -f1,2 | sed 's/^/  /'
 run "$S"/migrations/20261222002300_*.sql; same "migration 23"; verify verify_chip_lab_simulation_studio.sql
 run "$S"/migrations/20261223002400_*.sql; same "migration 24"; verify verify_chip_lab_release_hardening.sql; record "migration 24"
+# Run twice by mistake, in the SQL Editor's way (the whole file as one transaction) and in both orders.
+schema() { "${AS[@]}" "$PG_BIN/pg_dump" -h "$WORK" -p 54331 -U postgres -s postgres | grep -vE '^\\(un)?restrict'; }
+SCHEMA="$(schema)"
+for again in 20261222002300 20261223002400 20261223002400 20261222002300; do psql "$URL" -v ON_ERROR_STOP=1 -q -X -1 -f "$S"/migrations/${again}_*.sql >/dev/null 2>&1 || { echo "FAILED - $again can't be run again"; exit 1; }; done
+[[ "$(schema)" == "$SCHEMA" ]] && echo "ok - running 23 and 24 again changes nothing in the database" || { echo "FAILED - running them again changed the database"; diff <(echo "$SCHEMA") <(schema) | head -40; exit 1; }
+same "23 and 24 run again"; verify verify_chip_lab_simulation_studio.sql; verify verify_chip_lab_release_hardening.sql; record "23 and 24 run again"
 N="$(psql "$URL" -X -t -A -c "select count(*) from private.chip_lab_job_events")"
 [[ "$N" == 60 ]] && echo "ok - the 60 earlier runs are in the job log" || { echo "FAILED - job log has $N earlier runs"; exit 1; }
 if run "$S"/rollback/20261222002300_*.sql 2>/dev/null; then echo "FAILED - 23 could be undone before 24"; exit 1; else echo "ok - 23 can't be undone before 24"; fi

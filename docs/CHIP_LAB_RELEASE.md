@@ -118,7 +118,8 @@ their inputs. Without file 13 there is no monitoring, no storage limit and no co
 * **The site:** revert the merge on `main`. The older site works with the newer database.
 * **The database:** `undo/undo_13.sql`, then only if needed `undo/undo_11.sql`. Projects, versions and runs stay. The
   first loses the monitoring log. The second keeps the columns and stored inputs, and restores the older function.
-* Tested by `npm run db:test-upgrade`: both applied to older data, both undone, both applied again, with the checksums
+* Files 11 and 13 can be run again: what is already there is left as it is.
+* Tested by `npm run db:test-upgrade`: both applied to older data, run a second time, both undone, both applied again, with the checksums
   compared at each step.
 
 ## Configuration

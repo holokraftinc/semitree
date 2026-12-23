@@ -11,6 +11,7 @@
 --    table. The copy it replaces is now kept in the version history, as it already is when the website replaces one.
 --
 -- Nothing existing is changed or removed: no column, no row, no existing function or policy.
+-- It is safe to run again: what is already there is left as it is.
 -- To undo: supabase/rollback/20261223002400_chip_lab_release_hardening_rollback.sql.
 
 do $$
@@ -21,7 +22,7 @@ begin
 end $$;
 
 -- ------------------------------------------------------------------ 1. job monitoring
-create table private.chip_lab_job_events (
+create table if not exists private.chip_lab_job_events (
   run_id          uuid primary key,
   occurred_at     timestamptz not null default now(),
   user_id         uuid not null references auth.users (id) on delete cascade,
@@ -40,8 +41,8 @@ create table private.chip_lab_job_events (
   stored_bytes    bigint not null default 0,
   environment     text
 );
-create index chip_lab_job_events_time on private.chip_lab_job_events (occurred_at desc);
-create index chip_lab_job_events_user on private.chip_lab_job_events (user_id, occurred_at desc);
+create index if not exists chip_lab_job_events_time on private.chip_lab_job_events (occurred_at desc);
+create index if not exists chip_lab_job_events_user on private.chip_lab_job_events (user_id, occurred_at desc);
 revoke all on private.chip_lab_job_events from public, anon, authenticated;
 
 create or replace function private.chip_lab_log_job() returns trigger
@@ -63,14 +64,15 @@ exception when others then
   return null;
 end $$;
 revoke all on function private.chip_lab_log_job() from public, anon, authenticated;
-create trigger zz_log_job after insert on public.chip_lab_runs for each row execute function private.chip_lab_log_job();
+create or replace trigger zz_log_job after insert on public.chip_lab_runs for each row execute function private.chip_lab_log_job();
 
 -- The runs that are already there (their newest 90 days), so that the numbers don't start at nothing.
 insert into private.chip_lab_job_events (run_id, occurred_at, user_id, design_id, design_revision, kind, engine, engine_version, status, state, limit_hit,
                                          duration_ms, errors, warnings, stored_bytes, environment)
 select id, created_at, user_id, design_id, design_revision, kind, engine, engine_version, status, sim_state, left(summary ->> 'limit', 40), duration_ms, errors, warnings,
        coalesce(log_bytes, 0) + coalesce(wave_bytes, 0) + coalesce(inputs_bytes, 0), environment
-  from public.chip_lab_runs where created_at > now() - interval '90 days';
+  from public.chip_lab_runs where created_at > now() - interval '90 days'
+    on conflict (run_id) do nothing;
 
 -- How the engines are doing. "service_failures" are the platform's (the engine crashed or couldn't be loaded); a design that
 -- doesn't compile or a testbench that fails is an ordinary answer and is counted apart.
@@ -163,32 +165,43 @@ revoke all on function public.chip_lab_storage_ok(), public.chip_lab_storage_lim
 grant execute on function public.chip_lab_storage_ok(), public.chip_lab_storage_limit() to authenticated;
 
 -- Restrictive: it allows nothing by itself. The owner-only upload policies still have to agree, and other buckets pass.
-create policy "chip lab storage: within the account's limit" on storage.objects as restrictive for insert to authenticated
-  with check (bucket_id not in ('chip-lab-logs', 'chip-lab-waves', 'chip-lab-documents', 'chip-lab-sim-inputs') or (select public.chip_lab_storage_ok()));
+do $$
+begin
+  if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'chip lab storage: within the account''s limit') then
+    create policy "chip lab storage: within the account's limit" on storage.objects as restrictive for insert to authenticated
+      with check (bucket_id not in ('chip-lab-logs', 'chip-lab-waves', 'chip-lab-documents', 'chip-lab-sim-inputs') or (select public.chip_lab_storage_ok()));
+  end if;
+end $$;
 
 -- ------------------------------------------------------------------ 3. files nothing refers to
 -- Only the caller's own, only after a day (an upload comes before the record that names it), 100 at a time.
-create or replace function public.chip_lab_unused_files() returns table (bucket text, path text)
-language sql stable security definer set search_path = '' as $$
-  select o.bucket_id, o.name
-    from storage.objects o
-   where auth.uid() is not null
-     and o.bucket_id in ('chip-lab-logs', 'chip-lab-waves', 'chip-lab-documents', 'chip-lab-sim-inputs')
-     and o.name collate "C" >= auth.uid()::text || '/' and o.name collate "C" < auth.uid()::text || '0'
-     and o.created_at < now() - interval '1 day'
-     and not exists (select 1 from public.chip_lab_runs r where r.user_id = auth.uid() and o.name in (r.log_path, r.wave_path, r.inputs_path))
-     and not exists (select 1 from public.chip_lab_artifacts a where a.user_id = auth.uid() and a.storage_path = o.name)
-     and not exists (select 1 from public.chip_lab_spec_versions s where s.user_id = auth.uid() and s.file_path = o.name)
-   order by o.created_at
-   limit 100
-$$;
-revoke all on function public.chip_lab_unused_files() from public, anon;
-grant execute on function public.chip_lab_unused_files() to authenticated;
-select private.add_rate_limit('public.chip_lab_unused_files()'::regprocedure, 'user', 60, 3600, 'Too many requests in a short time. Please wait a few minutes and try again.');
+-- add_rate_limit moves the function to private and puts a limited one in its place, so this is done once.
+do $do$
+begin
+  if to_regprocedure('private.chip_lab_unused_files_impl()') is null then
+    create or replace function public.chip_lab_unused_files() returns table (bucket text, path text)
+    language sql stable security definer set search_path = '' as $$
+      select o.bucket_id, o.name
+        from storage.objects o
+       where auth.uid() is not null
+         and o.bucket_id in ('chip-lab-logs', 'chip-lab-waves', 'chip-lab-documents', 'chip-lab-sim-inputs')
+         and o.name collate "C" >= auth.uid()::text || '/' and o.name collate "C" < auth.uid()::text || '0'
+         and o.created_at < now() - interval '1 day'
+         and not exists (select 1 from public.chip_lab_runs r where r.user_id = auth.uid() and o.name in (r.log_path, r.wave_path, r.inputs_path))
+         and not exists (select 1 from public.chip_lab_artifacts a where a.user_id = auth.uid() and a.storage_path = o.name)
+         and not exists (select 1 from public.chip_lab_spec_versions s where s.user_id = auth.uid() and s.file_path = o.name)
+       order by o.created_at
+       limit 100
+    $$;
+    revoke all on function public.chip_lab_unused_files() from public, anon;
+    grant execute on function public.chip_lab_unused_files() to authenticated;
+    perform private.add_rate_limit('public.chip_lab_unused_files()'::regprocedure, 'user', 60, 3600, 'Too many requests in a short time. Please wait a few minutes and try again.');
+  end if;
+end $do$;
 
 -- ------------------------------------------------------------------ 4. direct writes keep the copy they replace
 -- The revision that a direct write made last. Its next one is the same client carrying on, not somebody else's work.
-create table private.chip_lab_direct_writes (
+create table if not exists private.chip_lab_direct_writes (
   design_id uuid primary key references public.chip_lab_designs (id) on delete cascade,
   revision  integer not null,
   kept_at   timestamptz not null default now()
@@ -217,7 +230,7 @@ end $$;
 revoke all on function private.chip_lab_keep_replaced_copy() from public, anon, authenticated;
 -- current_user is the API role only for a direct write: the save functions run as their owner and do this themselves.
 -- "zz": after the triggers that refuse an older copy and set the new revision.
-create trigger zz_keep_replaced_copy before update of files on public.chip_lab_designs
+create or replace trigger zz_keep_replaced_copy before update of files on public.chip_lab_designs
   for each row when (old.files is distinct from new.files and current_user = 'authenticated')
   execute function private.chip_lab_keep_replaced_copy();
 
