@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { availableMethods, emailError, maskPhone, normalizePhone, sendEmailCode, sendPhoneCode, verifyEmailCode, verifyPhoneCode } from "@/lib/auth/provider";
 import { ROUTES, safeNext, withNext } from "@/lib/auth/routes";
+import { trackChipLabSignInStarted } from "@/lib/chip-lab/discovery";
 import { reasonText } from "@/lib/chip-lab/session";
 
 const RESEND_AFTER_S = 60;
@@ -61,6 +62,7 @@ function CodeForm({ channel, next, onSignedIn }: { channel: "email" | "phone"; n
     if (!db || !sentTo) return;
     setBusy(true);
     setError(null);
+    trackChipLabSignInStarted(isEmail ? "email_code" : "phone_code");
     const err = isEmail ? await verifyEmailCode(db, sentTo, code) : await verifyPhoneCode(db, sentTo, code);
     if (err) {
       setBusy(false);
@@ -148,7 +150,13 @@ export function ChipLabLogin() {
   return (
     <AuthCard title="Sign in to Chip Lab" intro={<span data-testid="chip-lab-reason">{reasonText(reason)}</span>}>
       <div className="space-y-4" data-testid="chip-lab-login">
-        <GoogleButton next={next} />
+        <p className="text-sm text-muted-foreground">
+          Write, compile and simulate Verilog in your browser.{" "}
+          <Link href={ROUTES.chipLab} className="font-medium text-brand hover:underline" data-testid="chip-lab-learn-more">
+            See what Chip Lab offers
+          </Link>
+        </p>
+        <GoogleButton next={next} onStart={() => trackChipLabSignInStarted("google")} />
         {methods.includes("email-code") && (
           <>
             <OrDivider />
@@ -163,12 +171,17 @@ export function ChipLabLogin() {
         )}
         <p className="text-center text-sm text-muted-foreground">
           Prefer a password?{" "}
-          <Link href={withNext(ROUTES.signIn, next)} className="font-medium text-brand hover:underline" data-testid="chip-lab-password-link">
+          <Link href={withNext(ROUTES.signIn, next)} className="font-medium text-brand hover:underline" onClick={() => trackChipLabSignInStarted("password")} data-testid="chip-lab-password-link">
             Sign in with email and password
           </Link>
         </p>
-        <p className="text-center text-xs text-muted-foreground">New here? Any of these creates your free account. Lessons, labs and quizzes stay open without one.</p>
+        <p className="text-center text-xs text-muted-foreground">New here? Any of these creates your free account. Lessons stay open without one.</p>
         <DesktopAppsNotice className="border-t border-border pt-5" />
+        <p className="text-center text-sm">
+          <Link href="/" className="font-medium text-brand hover:underline" data-testid="back-to-semitree">
+            ← Back to Semitree
+          </Link>
+        </p>
       </div>
     </AuthCard>
   );

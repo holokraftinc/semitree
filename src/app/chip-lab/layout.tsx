@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { CHIP_LAB_ENABLED } from "@/lib/features";
 import { NOINDEX, TITLE_TEMPLATE } from "@/lib/seo";
 
+// Private by default: only the introduction (page.tsx) asks to be indexed.
 export const metadata: Metadata = {
   title: { default: "Chip Lab", template: TITLE_TEMPLATE },
   robots: NOINDEX,

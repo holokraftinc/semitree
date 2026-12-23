@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { Card } from "@/components/ui/Card";
+import { ChipLabCta } from "@/components/chip-lab/ChipLabCta";
 import { Badge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { getIaSection } from "@/lib/data/ia";
@@ -121,6 +122,8 @@ export default function ExplorePage() {
             <ButtonLink href="/semiconductors/tools" variant="primary">Open the tools →</ButtonLink>
           </div>
         </section>
+
+        <ChipLabCta placement="explore" />
 
         {/* "Other domains & specialized research" (a single Microfluidics card) was
             removed on 2026-12-13 with the Microfluidics domain. */}

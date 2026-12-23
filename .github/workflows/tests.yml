@@ -63,7 +63,7 @@ jobs:
           - "chip-lab-core-platform chip-lab-acceptance"
           - "chip-lab-rtl-studio chip-lab-multi-file"
           - "chip-lab-compilation chip-lab-simulation-studio"
-          - "chip-lab-projects chip-lab-auth security"
+          - "chip-lab-projects chip-lab-auth chip-lab-discovery security"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

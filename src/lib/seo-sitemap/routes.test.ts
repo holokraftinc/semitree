@@ -61,6 +61,8 @@ describe("sitemap routes", () => {
   it("cover every page route that is not explicitly excluded", () => {
     const unclassified = appRoutePatterns().filter((pattern) => {
       if (pattern in excluded) return false;
+      // The public Chip Lab introduction is listed only while Chip Lab is on (src/lib/chip-lab/routes.test.ts checks it).
+      if (pattern === "/chip-lab") return false;
       const re = patternRe(pattern);
       return !routes.some((r) => re.test(r.path));
     });

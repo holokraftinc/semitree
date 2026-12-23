@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Container } from "@/components/ui/Container";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
+import { ChipLabCta } from "@/components/chip-lab/ChipLabCta";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { TypeBadges } from "@/components/learn/platform/parts";
@@ -116,6 +117,8 @@ export default async function CategoryPage({ params }: { params: Promise<{ id: s
           </ol>
         </section>
       ))}
+
+      {c.id === "vlsi-design" && <ChipLabCta placement="learning_path" />}
 
       <nav className="flex flex-wrap justify-between gap-3 border-t border-border pt-6 text-sm" aria-label="Other categories">
         {prev ? (

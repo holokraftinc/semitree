@@ -47,6 +47,9 @@ export default function PrivacyPage() {
             <strong>Your approximate location, only if you allow it:</strong> country, state or region, city and time zone, worked out once from your internet connection&apos;s IP address when you agree, or entered by you. We never use GPS or ask your browser for your location, and we do not store your IP address with it.
           </li>
           <li>
+            <strong>Website use:</strong> we use Google Analytics to count page visits and a few steps on the way to Chip Lab, such as opening its introduction or pressing sign in. The Chip Lab steps we send never include your name, email address, code or designs.
+          </li>
+          <li>
             <strong>Security records:</strong> to stop abuse we keep short-lived counters and a log of unusual events (such as too many requests). These hold a one-way scrambled form of the network address, not the address itself, and are deleted after 90 days.
           </li>
         </ul>
@@ -66,7 +69,7 @@ export default function PrivacyPage() {
           Only you can see your quiz history, answers and location in the app; other students cannot. A small number of Semitree administrators can view totals for reporting, and can reach the database itself when maintaining the service.
         </p>
         <p>
-          We use these services to run Semitree: Supabase (our database and sign-in, hosted in India), GitHub Pages (the website), Google (if you sign in with Google), and an IP geolocation service (MaxMind GeoLite2), which receives your IP address only at the moment we look up your approximate location, if you allowed it.
+          We use these services to run Semitree: Supabase (our database and sign-in, hosted in India), GitHub Pages (the website), Google (website statistics, and sign-in if you use Google for it), and an IP geolocation service (MaxMind GeoLite2), which receives your IP address only at the moment we look up your approximate location, if you allowed it.
         </p>
       </Section>
 

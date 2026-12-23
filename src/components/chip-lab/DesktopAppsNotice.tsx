@@ -23,18 +23,18 @@ const PLATFORMS: { name: string; mark: ReactNode }[] = [
  * Says that Windows and macOS applications are coming. Only for the two signed-out Chip Lab screens (the introduction
  * and the sign-in page), never the workspace. Plain text on purpose: there is nothing to download or open yet.
  */
-export function DesktopAppsNotice({ className }: { className?: string }) {
+export function DesktopAppsNotice({ className, large = false }: { className?: string; /** A full section of the introduction, not a note in the sign-in card. */ large?: boolean }) {
   return (
     <section aria-labelledby="desktop-apps-title" className={cn("space-y-3", className)} data-testid="desktop-apps-notice">
       <div className="space-y-1">
-        <h2 id="desktop-apps-title" className="font-semibold tracking-tight">
-          Chip Lab is coming to your desktop
+        <h2 id="desktop-apps-title" className={large ? "text-2xl font-bold tracking-tight" : "font-semibold tracking-tight"}>
+          Chip Lab, coming to your desktop
         </h2>
-        <p className="text-sm text-muted-foreground">Your semiconductor design workspace, built for desktop. Native Windows and macOS applications are coming soon.</p>
+        <p className={large ? "max-w-2xl text-muted-foreground" : "text-sm text-muted-foreground"}>{large ? "Take your semiconductor design experience beyond the browser. " : ""}Dedicated Semitree Chip Lab applications for Windows and macOS are coming soon.</p>
       </div>
       <ul className="grid gap-3 sm:grid-cols-2">
         {PLATFORMS.map((p) => (
-          <li key={p.name} className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3">
+          <li key={p.name} className={cn("flex items-center gap-3 rounded-xl border border-border bg-card", large ? "p-6" : "px-4 py-3")}>
             {p.mark}
             <div className="space-y-1">
               <p className="text-sm font-semibold leading-none">{p.name}</p>

@@ -63,6 +63,8 @@ export function sitemapRoutes(): SitemapRoute[] {
     page("/semiconductors/ecosystem", 0.7),
     page("/semiconductors/packaging", 0.8),
     page("/semiconductors/testing", 0.8),
+    // Chip Lab: only the public introduction. Its workspace, designs, shared links and sign-in are in SEO_EXCLUDED_ROUTES.
+    page("/chip-lab", 0.9, ["src/components/chip-lab/ChipLabIntro.tsx"]),
     page("/semiconductors/tools", 0.9, ["src/lib/data/semi-tools.ts"]),
     page("/manufacturing", 0.9, ["src/lib/knowledge/manufacturing.ts"]),
     page("/supply-chain", 0.9, ["src/lib/knowledge/supply-chain.ts"]),
@@ -143,7 +145,6 @@ export const SEO_EXCLUDED_ROUTES: Record<string, string> = {
   "/account/sign-in": "private (noindex)",
   "/account/sign-up": "private (noindex)",
   "/account/import": "private: import work saved in this browser (noindex)",
-  "/chip-lab": "Chip Lab: public introduction for visitors, private workspace once signed in (noindex while in development)",
   "/chip-lab/licences": "Chip Lab third-party licences and source offers (noindex)",
   "/chip-lab/design": "private: a saved Chip Lab design (noindex)",
   "/chip-lab/project": "private: a Chip Lab project workspace, specs, files, results and reports (noindex)",

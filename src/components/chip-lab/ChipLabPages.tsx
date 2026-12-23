@@ -15,12 +15,19 @@ const Shared = dynamic(() => import("@/features/chip-lab/sharing/SharedDesignPag
 const Project = dynamic(() => import("@/features/chip-lab/project-workspace/ProjectWorkspace").then((m) => m.ProjectWorkspace), { ssr: false, loading: () => <PageSpinner label="Opening the project" /> });
 const Design = dynamic(() => import("./ChipLabDesign").then((m) => m.ChipLabDesign), { ssr: false, loading: () => <PageSpinner label="Opening the design" /> });
 
-/** Visitors get the public introduction (Start Chip Lab leads to sign-in); signed-in users get the workspace. */
+/**
+ * Visitors get the public introduction, which is also what the page's HTML holds for search engines; signed-in users
+ * get the workspace. The script hides the introduction from someone with a session while the app starts.
+ */
 export function ChipLabHomePage() {
   return (
-    <ChipLabAuthGuard signedOut={<ChipLabIntro />}>
-      <Home />
-    </ChipLabAuthGuard>
+    <>
+      {/* eslint-disable-next-line @next/next/no-sync-scripts -- must run before the introduction is painted; tiny same-origin file */}
+      <script src="/security/chip-lab-member.js" />
+      <ChipLabAuthGuard signedOut={<ChipLabIntro />}>
+        <Home />
+      </ChipLabAuthGuard>
+    </>
   );
 }
 

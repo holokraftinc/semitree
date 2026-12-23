@@ -4,10 +4,9 @@ A lightweight, privacy-conscious analytics architecture for product decisions.
 All events flow through one typed seam, `track()` in
 [`src/lib/analytics.ts`](../src/lib/analytics.ts).
 
-> **No analytics provider is connected yet.** Events are defined and fired
-> throughout the app, but until a provider is configured (see
-> [§4](#4-connecting-a-provider-manual-step)) they only push to
-> `window.dataLayer` and log in development. Nothing is sent to a third party.
+> The site loads Google Analytics (`GoogleAnalytics.tsx`), which counts page views by itself. Of the events below only
+> the **Chip Lab discovery events** (`chip_lab_*`) are sent to it. All others stay in `window.dataLayer` and the dev log:
+> they were never sent to a third party, and some hold what people typed into search.
 
 ## 1. Events
 
@@ -32,6 +31,23 @@ The event names and payloads are the single source of truth in
 > resources have outbound URLs / the directory has listings (none yet — no data
 > is fabricated).
 
+### Chip Lab discovery (sent to Google Analytics)
+
+| Event | Payload | Fires when |
+|-------|---------|-----------|
+| `chip_lab_nav_clicked` | `{ placement }`: header, menu, footer | a Chip Lab link in the navigation or footer is clicked |
+| `chip_lab_explore_clicked` | `{ placement }`: home, lesson, learning_path, design_guide, explore, overview_hero | an "Explore" or "Try Chip Lab" link is clicked |
+| `chip_lab_overview_viewed` | none | a signed-out visitor sees the overview at `/chip-lab/` |
+| `chip_lab_sign_in_clicked` | `{ placement }`: home, overview_hero, overview_final | a Chip Lab "Sign in" button is clicked |
+| `chip_lab_sign_in_started` | `{ method }`: google, email_code, phone_code, password | a sign-in is started from Chip Lab |
+| `chip_lab_signed_in` | `{ method }` | that sign-in succeeded (matched in the same tab, within 30 minutes) |
+| `chip_lab_first_opened` | none | an account opens the workspace for the very first time |
+
+The funnel is overview viewed, sign-in clicked, sign-in started, signed in, first opened. An email **link** opened in
+another tab isn't matched, so `chip_lab_signed_in` can be a little low. No event carries a name, address, design,
+file or code, and the page address is sent without its query, which can hold a design's id. To see `placement` and
+`method` in Google Analytics reports, add them there as event-scoped custom dimensions.
+
 ## 2. Product questions → events
 
 | Question | Answered by |
@@ -48,32 +64,14 @@ The event names and payloads are the single source of truth in
 
 - **No personal data.** We send only the properties listed above — content
   slugs, search terms, and counts. No names, emails, or free-form PII.
-- **No cookies, no fingerprinting, no user IDs** are set by this layer.
+- **No cookies, no fingerprinting, no user IDs** are set by this layer. (Google Analytics itself sets its own cookies.)
 - **Search terms** are collected because "what are users searching for" is a core
   product question; they are user-entered topics, not identifiers.
 - The email a visitor types into the newsletter form is **not** included in
   `newsletter_clicked` — only the fact that the form was submitted.
-- Choose a **cookieless, privacy-first provider** (e.g. Plausible) or a provider
-  configured without PII to keep this property true.
 
-## 4. Connecting a provider (MANUAL STEP)
+## 4. Sending more events
 
-⚠️ **This requires manual configuration and is NOT done.** No external analytics
-account has been created or connected. To turn events into dashboards:
-
-1. **Create an account** with a privacy-first provider — recommended:
-   **Plausible** (cookieless, GDPR-friendly). Alternatives: Fathom, or GA4
-   configured without PII.
-2. **Add your domain** in the provider and copy the site ID / snippet.
-3. **Load the script** — add the provider's `<script>` to
-   `src/app/layout.tsx` (e.g. via `next/script`), gated behind an env flag.
-4. **Forward events** — implement the `send()` function in
-   `src/lib/analytics.ts` to call the provider's custom-event API. For Plausible:
-   `window.plausible?.(event, { props })`. This is the ONLY code change needed;
-   every `track()` call already routes through `send()`.
-5. **Set env vars** in Vercel (e.g. `NEXT_PUBLIC_PLAUSIBLE_DOMAIN`).
-
-Until steps 1–5 are done, analytics events are defined and firing but go
-nowhere except `window.dataLayer` and the dev console. **Please tell me which
-provider you want and I will wire step 3–4; I cannot create the account for
-you.**
+Every `track()` call goes through `send()` in `src/lib/analytics.ts`, the one place that decides what leaves the site.
+Before letting another event through to Google Analytics, check that nothing in its payload was typed by a person,
+and that the privacy page still describes what is sent.

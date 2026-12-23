@@ -6,6 +6,7 @@ import { getSupabase, type SemitreeSupabase } from "@/lib/supabase/client";
 import { supabaseRecorder } from "@/lib/supabase/recorder";
 import type { ProfileRow } from "@/lib/auth/profile";
 import { currentPath } from "@/lib/auth/routes";
+import { trackChipLabSignedIn } from "@/lib/chip-lab/discovery";
 import { clearPending, setPending } from "@/lib/auth/pending";
 import type { LearningRecorder } from "@/lib/learn/recorder";
 import { LearningRecorderProvider } from "@/components/learn/platform/QuizPlayer";
@@ -80,9 +81,11 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
     };
   }, [db]);
 
-  // Close the dialog once signed in.
+  // Close the dialog once signed in. If the sign-in was started from Chip Lab, count it (once).
   useEffect(() => {
-    if (status === "signed-in") setDialog(null);
+    if (status !== "signed-in") return;
+    setDialog(null);
+    trackChipLabSignedIn();
   }, [status]);
 
   const refreshProfile = useCallback(async () => {

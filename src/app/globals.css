@@ -46,6 +46,12 @@
   --lab-grid-section: 203 213 225; /* slate-300 */
 }
 
+/* A signed-in visitor opening /chip-lab/: keep the public introduction hidden until the workspace takes its place
+   (public/security/chip-lab-member.js). */
+.chip-lab-opening [data-testid="chip-lab-intro"] {
+  display: none;
+}
+
 /* Chip Lab (src/app/chip-lab/layout.tsx): its dense panels put small muted and amber text on tinted backgrounds
    (bg-muted, bg-warning/10), where slate-500 and amber-700 fall just under WCAG AA 4.5:1. Darker in light mode only. */
 .chip-lab {

@@ -14,6 +14,7 @@ type TrackedLinkProps<E extends AnalyticsEvent> = {
   /** Render a same-tab download link (implies external). */
   download?: boolean;
   "aria-label"?: string;
+  "data-testid"?: string;
 };
 
 /**

@@ -42,6 +42,19 @@ interface SearchSource {
 }
 
 const SEARCH_SOURCES: SearchSource[] = [
+  // ---- Chip Lab (dropped below while it is switched off) ----
+  {
+    load: () => [
+      {
+        id: "tool:chip-lab",
+        type: "tool" as const,
+        title: "Chip Lab",
+        description: "Write, compile and simulate Verilog and SystemVerilog in your browser.",
+        href: "/chip-lab/",
+        keywords: "RTL design simulation testbench waveform synthesis HDL VLSI chip design editor compiler simulator",
+      },
+    ],
+  },
   // ---- Companies ----
   {
     load: () =>
