@@ -6,6 +6,7 @@
  * Emscripten programs keep global state after main returns.
  */
 import type { ModuleFactory, ModuleOptions } from "./compile-core";
+import { enlargeStack } from "./wasm-stack";
 
 export type ToolName = "ivlpp" | "ivl" | "vvp";
 
@@ -51,7 +52,10 @@ export function createToolLoader(): ToolLoader {
           locateFile: (f: string) => `${base}/${f}`,
           instantiateWasm(imports, receive) {
             adjustImports?.(imports);
-            WebAssembly.instantiate(wasm, imports).then((instance) => receive(instance, wasm));
+            WebAssembly.instantiate(wasm, imports).then((instance) => {
+              enlargeStack(tool, instance);
+              receive(instance, wasm);
+            });
             return {};
           },
         });

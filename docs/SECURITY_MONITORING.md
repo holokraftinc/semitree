@@ -79,6 +79,8 @@ select date_trunc('hour', created_at) as hour, count(*) from auth.users
 where created_at > now() - interval '7 days' group by 1 order by 2 desc limit 10;
 ```
 
+Chip Lab compiles, simulations and storage: [CHIP_LAB_OPERATIONS.md](CHIP_LAB_OPERATIONS.md).
+
 ## Alerts
 
 - Supabase → Settings → Billing / Usage: set spend and usage email alerts.

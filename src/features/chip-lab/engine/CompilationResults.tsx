@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils/cn";
 import { LICENCES_PATH, PRODUCT } from "../branding";
 import type { CompileRequest } from "../compiler/compiler-types";
 import { explain } from "../compiler/error-explainer";
+import type { Freshness } from "../results/freshness";
 import { COMPILE_CLASS_TEXT } from "../workspace/project-build";
 import { ANALYSIS_RULES, OMITTED_CHECKS, ruleTitle, type RuleId } from "./analysis/analysis-rules";
 import type { AnalysisFinding, AnalysisResult } from "./analysis/analysis-types";
@@ -23,8 +24,8 @@ export interface CompilationShown {
   result: CompilationResult;
   request: CompileRequest;
   at: Date;
-  /** The code or the settings have changed since this compile. */
-  stale: boolean;
+  /** How this compile stands against the project as it is now. */
+  freshness: Freshness;
 }
 
 export interface AnalysisShown {
@@ -104,9 +105,9 @@ export function CompilationResults(p: CompilationResultsProps) {
           </span>
         </p>
       )}
-      {p.shown?.stale && (
+      {p.shown && p.shown.freshness.state !== "current" && (
         <p className="rounded-md bg-warning/10 px-2 py-1 text-xs text-warning" role="status" data-testid="cr-stale">
-          The code or the settings have changed since this compile, so this result is about the older ones. Compile again to check what you have now.
+          {p.shown.freshness.changes.map((c) => c.text).join(" ")} Compile again to check what you have now.
         </p>
       )}
       <div className="flex flex-wrap gap-1 border-b border-border" role="tablist" aria-label="Compilation results">

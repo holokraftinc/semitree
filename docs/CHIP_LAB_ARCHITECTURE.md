@@ -114,6 +114,9 @@ one container per job, no network, CPU/memory/time limits. It is **not built**.
 
 | Part | Page |
 |---|---|
+| How the studios share one project, data model, access rules, other clients | `docs/CHIP_LAB_CORE_PLATFORM.md` |
+| Release, rollback, latest test and performance results | `docs/CHIP_LAB_RELEASE.md` |
+| Monitoring and support | `docs/CHIP_LAB_OPERATIONS.md` |
 | Sign-in and access | `docs/CHIP_LAB_AUTH.md` |
 | Workspace, files, languages, limits | `docs/CHIP_LAB_WORKSPACE.md` |
 | Compilation engine, analysis, language support | `docs/CHIP_LAB_COMPILATION_ENGINE.md`, `CHIP_LAB_LANGUAGE_SUPPORT.md` |

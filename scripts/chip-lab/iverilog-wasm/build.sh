@@ -18,6 +18,7 @@ REVISION=5b75ec9c4d4dfa9ad38017ec5f1a6643ff91ae9a
 EMSDK_IMAGE=emscripten/emsdk:6.0.6@sha256:be96eff5810e42c632f3f8b795388a6b596e4fb21ec28b9e1fb1bc49bb3b1eef
 TOOLCHAIN_IMAGE=semitree-iverilog-emsdk:6.0.6
 VERSION=s20260301-wasm1
+# At the next rebuild add -sSTACK_SIZE=8MB here and remove src/features/chip-lab/compiler/wasm-stack.ts.
 WASM_FLAGS="-O3 -sENVIRONMENT=web,worker,node -sMODULARIZE=1 -sEXPORT_ES6=1 -sINVOKE_RUN=0 -sEXIT_RUNTIME=0 -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=2147483648 -sEXPORTED_RUNTIME_METHODS=[\"callMain\",\"FS\"]"
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

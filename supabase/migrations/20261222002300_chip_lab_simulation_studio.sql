@@ -8,6 +8,8 @@
 -- * inputs_path: the exact files and settings the run used, gzipped, in the new private bucket chip-lab-sim-inputs at
 --   <user id>/<design id>/<run id>.src.json.gz. This is what makes an old run repeatable after the project has changed.
 --
+-- It is safe to run again: what is already there is left as it is.
+--
 -- Nothing existing is changed or removed: runs recorded before this keep empty columns. Rows are still written only by
 -- chip_lab_record_run (same rate limit, same ownership checks), and stay readable by their owner only.
 
@@ -20,25 +22,35 @@ end $$;
 
 -- ------------------------------------------------------------------ 1. columns
 alter table public.chip_lab_runs
-  add column started_at        timestamptz,
-  add column finished_at       timestamptz,
-  add column config_name       text check (char_length(config_name) between 1 and 80),
-  add column design_top        text check (design_top ~ '^[A-Za-z_][A-Za-z0-9_$]{0,127}$'),
-  add column design_sha256     text check (design_sha256 ~ '^[0-9a-f]{64}$'),
-  add column testbench_sha256  text check (testbench_sha256 ~ '^[0-9a-f]{64}$'),
+  add column if not exists started_at        timestamptz,
+  add column if not exists finished_at       timestamptz,
+  add column if not exists config_name       text check (char_length(config_name) between 1 and 80),
+  add column if not exists design_top        text check (design_top ~ '^[A-Za-z_][A-Za-z0-9_$]{0,127}$'),
+  add column if not exists design_sha256     text check (design_sha256 ~ '^[0-9a-f]{64}$'),
+  add column if not exists testbench_sha256  text check (testbench_sha256 ~ '^[0-9a-f]{64}$'),
   -- What happened to the job. It says nothing about whether the design is right: that is functional_status.
-  add column sim_state         text check (sim_state in ('preparation-failed', 'compile-failed', 'elaboration-failed', 'simulation-failed', 'timed-out', 'cancelled', 'completed')),
-  add column functional_status text check (functional_status in ('passed', 'failed', 'no-checks', 'inconclusive', 'not-run')),
+  add column if not exists sim_state         text check (sim_state in ('preparation-failed', 'compile-failed', 'elaboration-failed', 'simulation-failed', 'timed-out', 'cancelled', 'completed')),
+  add column if not exists functional_status text check (functional_status in ('passed', 'failed', 'no-checks', 'inconclusive', 'not-run')),
   -- {"preparation", "compilation", "elaboration", "execution"}: succeeded | failed | unsupported | not-run | stopped
-  add column stages            jsonb check (jsonb_typeof(stages) = 'object' and pg_column_size(stages) <= 1024),
-  add column environment       text check (char_length(environment) <= 120),
-  add column rerun_of          uuid,
-  add column inputs_path       text check (char_length(inputs_path) <= 200),
-  add column inputs_bytes      integer check (inputs_bytes between 0 and 1048576),
-  -- Only a simulation has these, a run that didn't finish can't have passed, and time doesn't run backwards.
-  add constraint chip_lab_runs_sim_only check (kind = 'simulate' or (sim_state is null and functional_status is null and inputs_path is null)),
-  add constraint chip_lab_runs_passed_means_completed check (functional_status is distinct from 'passed' or (sim_state is not null and sim_state = 'completed')),
-  add constraint chip_lab_runs_times check (finished_at >= started_at);
+  add column if not exists stages            jsonb check (jsonb_typeof(stages) = 'object' and pg_column_size(stages) <= 1024),
+  add column if not exists environment       text check (char_length(environment) <= 120),
+  add column if not exists rerun_of          uuid,
+  add column if not exists inputs_path       text check (char_length(inputs_path) <= 200),
+  add column if not exists inputs_bytes      integer check (inputs_bytes between 0 and 1048576);
+
+-- Only a simulation has these, a run that didn't finish can't have passed, and time doesn't run backwards.
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conrelid = 'public.chip_lab_runs'::regclass and conname = 'chip_lab_runs_sim_only') then
+    alter table public.chip_lab_runs add constraint chip_lab_runs_sim_only check (kind = 'simulate' or (sim_state is null and functional_status is null and inputs_path is null));
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid = 'public.chip_lab_runs'::regclass and conname = 'chip_lab_runs_passed_means_completed') then
+    alter table public.chip_lab_runs add constraint chip_lab_runs_passed_means_completed check (functional_status is distinct from 'passed' or (sim_state is not null and sim_state = 'completed'));
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid = 'public.chip_lab_runs'::regclass and conname = 'chip_lab_runs_times') then
+    alter table public.chip_lab_runs add constraint chip_lab_runs_times check (finished_at >= started_at);
+  end if;
+end $$;
 
 -- ------------------------------------------------------------------ 2. private storage for the inputs
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
@@ -47,17 +59,26 @@ on conflict (id) do nothing;
 
 -- <user id>/<design id>/<run id>.src.json.gz; the user must own the project. No update policy: the inputs of a run are
 -- never changed.
-create policy "chip lab sim inputs: owner reads" on storage.objects for select to authenticated
-  using (bucket_id = 'chip-lab-sim-inputs' and (storage.foldername(name))[1] = (select auth.uid())::text);
-create policy "chip lab sim inputs: owner uploads" on storage.objects for insert to authenticated
-  with check (
-    bucket_id = 'chip-lab-sim-inputs'
-    and (storage.foldername(name))[1] = (select auth.uid())::text
-    and exists (select 1 from public.chip_lab_designs d where d.id::text = (storage.foldername(objects.name))[2] and d.user_id = (select auth.uid()) and d.deleted_at is null)
-    and objects.name ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.src\.json\.gz$'
-  );
-create policy "chip lab sim inputs: owner deletes" on storage.objects for delete to authenticated
-  using (bucket_id = 'chip-lab-sim-inputs' and (storage.foldername(name))[1] = (select auth.uid())::text);
+do $$
+begin
+  if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'chip lab sim inputs: owner reads') then
+    create policy "chip lab sim inputs: owner reads" on storage.objects for select to authenticated
+      using (bucket_id = 'chip-lab-sim-inputs' and (storage.foldername(name))[1] = (select auth.uid())::text);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'chip lab sim inputs: owner uploads') then
+    create policy "chip lab sim inputs: owner uploads" on storage.objects for insert to authenticated
+      with check (
+        bucket_id = 'chip-lab-sim-inputs'
+        and (storage.foldername(name))[1] = (select auth.uid())::text
+        and exists (select 1 from public.chip_lab_designs d where d.id::text = (storage.foldername(objects.name))[2] and d.user_id = (select auth.uid()) and d.deleted_at is null)
+        and objects.name ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.src\.json\.gz$'
+      );
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'chip lab sim inputs: owner deletes') then
+    create policy "chip lab sim inputs: owner deletes" on storage.objects for delete to authenticated
+      using (bucket_id = 'chip-lab-sim-inputs' and (storage.foldername(name))[1] = (select auth.uid())::text);
+  end if;
+end $$;
 
 -- ------------------------------------------------------------------ 3. recording a run
 -- Same as migration 22, with the new columns, the check of inputs_path, and removed_inputs in the answer.

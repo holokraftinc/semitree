@@ -77,7 +77,7 @@ export function cutLog(text: string): string {
   return new TextDecoder().decode(bytes.slice(0, MAX_LOG_BYTES - note.length * 2)) + note;
 }
 
-export type RecordOutcome = { ok: true; id: string; logSaved: boolean; waveSaved: boolean | null; inputsSaved: boolean | null } | { ok: false; message: string };
+export type RecordOutcome = { ok: true; id: string; logSaved: boolean; waveSaved: boolean | null; inputsSaved: boolean | null; storageFull: boolean } | { ok: false; message: string };
 
 /**
  * Uploads the log (and the gzipped waveform and inputs, if given and small enough), then records the run with their
@@ -136,7 +136,34 @@ export async function recordRun(db: Client, userId: string, designId: string, ru
   // An older database takes the record but doesn't know about the inputs: without a path they would never be found or deleted.
   const known = Array.isArray(res?.removed_inputs);
   if (inputsPath && !known) await db.storage.from(INPUTS_BUCKET).remove([inputsPath]).catch(() => {});
-  return { ok: true, id, logSaved, waveSaved: waveGz ? !!wavePath : null, inputsSaved: inputs ? !!inputsPath && known : null };
+  return { ok: true, id, logSaved, waveSaved: waveGz ? !!wavePath : null, inputsSaved: inputs ? !!inputsPath && known : null, storageFull: !logSaved && (await storageFull(db)) };
+}
+
+/** Whether an upload was refused because the account is at its storage limit. False when it can't be told (before migration 24). */
+export async function storageFull(db: Client): Promise<boolean> {
+  const { data } = await db.rpc("chip_lab_storage_ok");
+  return data === false;
+}
+
+const CLEANED = "semitree.chip-lab.cleaned";
+/**
+ * Removes the account's stored files that no run or document names any more: what is left when a tab is closed in the
+ * middle of an upload. The database lists them (only the caller's own, only after a day). Once per tab, and silent: it is
+ * housekeeping, and there is nothing for the student to do if it fails.
+ */
+export async function removeUnusedFiles(db: Client): Promise<number> {
+  try {
+    if (sessionStorage.getItem(CLEANED)) return 0;
+    sessionStorage.setItem(CLEANED, "1");
+  } catch {
+    return 0;
+  }
+  const { data, error } = await db.rpc("chip_lab_unused_files");
+  if (error || !Array.isArray(data)) return 0;
+  const byBucket = new Map<string, string[]>();
+  for (const f of data) byBucket.set(f.bucket, [...(byBucket.get(f.bucket) ?? []), f.path]);
+  for (const [bucket, paths] of byBucket) await db.storage.from(bucket).remove(paths).catch(() => {});
+  return data.length;
 }
 
 export async function listRuns(db: Client, designId: string, limit = 50) {

@@ -8,6 +8,8 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
 import { ConfirmDialog } from "../projects/DesignDialogs";
+import { shortFreshness, type Freshness } from "../results/freshness";
+import { FreshnessNote } from "../results/LatestResults";
 import type { AssertionResult } from "../workspace/assertions";
 import type { RunListRow } from "../workspace/run-history";
 import type { SimConfig } from "./sim-config";
@@ -34,6 +36,8 @@ export interface SimulationHistoryProps {
   opened: OpenedRun | null;
   /** Fingerprints of the files the selected configuration would run now. */
   now: { design: string; testbench: string } | null;
+  /** How each run stands against the project as it is now, by run. */
+  freshness: ReadonlyMap<string, Freshness>;
   running: boolean;
   onOpen: (run: RunListRow) => void;
   onClose: () => void;
@@ -96,6 +100,11 @@ export function SimulationHistory(p: SimulationHistoryProps) {
                   <td className={cn(cell, "font-medium", TONE[outcomeTone(s.state, s.functional)])}>
                     {SIM_STATE_LABEL[s.state]}
                     <span className="block font-normal">{FUNCTIONAL_LABEL[s.functional]}</span>
+                    {shortFreshness(p.freshness.get(r.id)) && (
+                      <span className="block font-normal text-warning" data-testid="sim-history-older">
+                        {shortFreshness(p.freshness.get(r.id))}
+                      </span>
+                    )}
                   </td>
                   <td className={cell}>{duration(r.duration_ms)}</td>
                 </tr>
@@ -127,7 +136,6 @@ function RunDetail(p: SimulationHistoryProps & { opened: OpenedRun }) {
   const [asking, setAsking] = useState(false);
   useEffect(() => setNote(null), [run.id]);
   const download = async (what: RunFileKind) => setNote(await p.onDownload(run, what));
-  const older = !!p.now && ((!!s.designSha256 && s.designSha256 !== p.now.design) || (!!s.testbenchSha256 && s.testbenchSha256 !== p.now.testbench));
   return (
     <div className="space-y-2.5" data-testid="sim-run" data-run={run.id}>
       <div className="flex flex-wrap items-center gap-2">
@@ -137,11 +145,7 @@ function RunDetail(p: SimulationHistoryProps & { opened: OpenedRun }) {
         <span className="text-sm font-medium">{s.configName ?? "Simulation"}</span>
         <span className="text-xs text-muted-foreground">{when(s.startedAt ?? run.created_at)}</span>
       </div>
-      {older && (
-        <p className="rounded-md border border-warning/40 bg-warning/10 px-2 py-1.5 text-xs" data-testid="sim-run-older">
-          This result is for the files as they were then, not for the current files.
-        </p>
-      )}
+      <FreshnessNote freshness={p.freshness.get(run.id)} testId="sim-run-older" />
       <Headline state={s.state} reason={s.stateReason} functional={s.functional} functionalReason={s.functionalReason} />
       {s.stages ? <Stages stages={s.stages} /> : <p className="text-xs text-muted-foreground">Recorded before Chip Lab kept the result of each stage. The log has the details.</p>}
       <div className="flex flex-wrap gap-1.5">

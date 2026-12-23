@@ -15,6 +15,8 @@ import { ConfirmDialog, RenameDialog } from "./DesignDialogs";
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 
 export const designHref = (id: string) => `${ROUTES.chipLabDesign}?id=${id}`;
+/** The same project, with Simulation Studio open. */
+export const simulationHref = (id: string) => `${designHref(id)}&studio=sim`;
 export const projectPageHref = (id: string) => `${ROUTES.chipLabProject}?id=${id}`;
 
 /**
@@ -104,6 +106,11 @@ export function DesignList({
               )}
               {!compact && (
                 <>
+                  {r.kind !== "logic-circuit" && r.language !== "vhdl" && (
+                    <ButtonLink href={simulationHref(r.id)} variant="ghost" size="sm" data-testid="design-simulation" title="Open in Simulation Studio">
+                      Simulate
+                    </ButtonLink>
+                  )}
                   <ButtonLink href={projectPageHref(r.id)} variant="ghost" size="sm" data-testid="design-project">
                     Project
                   </ButtonLink>

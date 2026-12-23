@@ -114,6 +114,9 @@ import { DEFAULT_PREFERENCES, loadOpenTabs, loadPreferences, PANEL_LIMITS, saveO
 import { WorkspaceInspector } from "./WorkspaceInspector";
 import { browserCompiler } from "../engine/browser-compiler";
 import { compileProject, sameJob } from "../engine/compile-project";
+import { compareRequests } from "../results/freshness";
+import { LatestResults } from "../results/LatestResults";
+import { useFreshness } from "../results/useFreshness";
 import { PHASE_LABEL, STAGE_LABEL } from "../engine/engine-types";
 import { compileSettings, compileSummary } from "../engine/run-record";
 import { browserSimulator } from "../sim-studio/browser-simulator";
@@ -214,6 +217,8 @@ const READ_DELAY_MS = 300;
 const FRESH_READ_CHARS = 60_000;
 /** The account is checked for a newer copy when the window is looked at again, at most this often. */
 const ELSEWHERE_CHECK_MS = 30_000;
+/** And this often while the page stays in view, so work on another device shows up without touching this one. */
+const ELSEWHERE_EVERY_MS = 60_000;
 /** The waveform viewer and coverage tables need more room than text output. */
 const TALL_CONSOLE_PX = 420;
 
@@ -289,7 +294,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const analysis = useAnalysis();
   const [simShown, setSimShown] = useState<SimShown | null>(null);
   // Phase 4: which studio is open, the simulation running now, and the last one that finished on this page.
-  const [studio, setStudioState] = useState<"rtl" | "sim">("rtl");
+  const [studio, setStudioState] = useState<"rtl" | "sim">(() => (new URLSearchParams(window.location.search).get("studio") === "sim" ? "sim" : "rtl"));
   const studioRef = useRef(studio);
   studioRef.current = studio;
   const [simLive, setSimLive] = useState<LiveSimulation | null>(null);
@@ -311,7 +316,6 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const [runs, setRuns] = useState<RunListRow[] | null>(null);
   const [openRun, setOpenRun] = useState<{ run: RunListRow; text: string | null | "loading"; assertions: AssertionResult[] | null } | null>(null);
   const [historyFilter, setHistoryFilter] = useState("");
-  const [currentSha, setCurrentSha] = useState<string | null>(null);
   const [outNotice, setOutNotice] = useState<string | null>(null);
   // Source control (Phase 4): the design's repository link, and whether the panel is open.
   const [gitOpen, setGitOpen] = useState(() => CHIP_LAB_GIT_ENABLED && typeof window !== "undefined" && /(?:^#|&)git=/.test(window.location.hash));
@@ -661,6 +665,13 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     setRuns(error ? [] : ((data as RunListRow[] | null) ?? []));
   }, [db, designId]);
   useEffect(() => void refreshRuns(), [refreshRuns]);
+  /** Reads the history again if another tab or device has added a run. */
+  const newestRunRef = useRef<string | undefined>(undefined);
+  newestRunRef.current = runs?.[0]?.id;
+  const refreshNewRuns = useCallback(async () => {
+    const { data, error } = await db.from("chip_lab_runs").select("id").eq("design_id", designId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (!error && data?.id !== newestRunRef.current) await refreshRuns();
+  }, [db, designId, refreshRuns]);
   const refreshCoverage = useCallback(async () => {
     const { data, error } = await listDesignCoverage(db, designId);
     setCovHistory(error ? [] : ((data as RunCoverageRow[] | null) ?? []));
@@ -719,6 +730,16 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         else showOutput("history");
       });
   }, [db, designId, openRunWave, showOutput]);
+  // Links from the Chip Lab home page: ?show=files, compile or history opens that part.
+  useEffect(() => {
+    const show = new URLSearchParams(window.location.search).get("show");
+    if (show === "compile" || (show === "history" && studioRef.current === "rtl")) showOutput(show);
+    else if (show === "files") {
+      setLeftView("files");
+      setPanel("files");
+      if (!prefsRef.current.leftOpen) setPrefsRef.current({ leftOpen: true });
+    }
+  }, [showOutput]);
   const loadRunCoverage = useCallback(
     async (runId: string): Promise<CoverageResult[]> => {
       if (coverage?.runId === runId) return coverage.results;
@@ -886,14 +907,17 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       if (savingRef.current || runningRef.current || statusRef.current.kind === "loading" || statusRef.current.kind === "conflict") return;
       last = Date.now();
       void propsRef.current.onRefresh();
+      void refreshNewRuns();
     };
+    const every = setInterval(check, ELSEWHERE_EVERY_MS);
     window.addEventListener("focus", check);
     document.addEventListener("visibilitychange", check);
     return () => {
+      clearInterval(every);
       window.removeEventListener("focus", check);
       document.removeEventListener("visibilitychange", check);
     };
-  }, []);
+  }, [refreshNewRuns]);
 
   // ------------------------------------------------------------------------------------------- project view
 
@@ -912,6 +936,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const built = useMemo(() => buildProjectRequest(pv, "compile"), [snapshot, config]); // eslint-disable-line react-hooks/exhaustive-deps
   const resolved = { top: designTop(pv), testbench: resolvedTb, testbenchTop: testbenchTop(pv), generation: generationFor(pv, built.compiled) };
   const folders = useMemo(() => allFolders(paths, config.folders), [paths, config.folders]);
+  const freshness = useFreshness(runs, pv, props.getRevision(), simulatorAdapter);
   const compileStale = useMemo(() => !!compileShown && !sameJob(compileShown.request, built.request), [compileShown, built]);
   const allSources = useMemo(() => sourceFiles({ files: snapshot, config: { ...config, exclude: [] } }), [snapshot, config]);
   const checks = useMemo(() => projectChecks(pv, built.compiled), [snapshot, config, built]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1060,6 +1085,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     const { wave: waveGz } = files;
     const res = await recordRun(db, userId, designId, run, log, id, files);
     if (!res.ok) setOutNotice(`This run couldn't be added to the run history (${res.message}). Its output is still shown here.`);
+    else if (res.storageFull) setOutNotice("Your Chip Lab storage is full, so this run's log and files weren't kept. Its result is in the history. Delete old runs or documents to make room.");
     else if (!res.logSaved) setOutNotice("The run was added to the history, but its log couldn't be stored.");
     else if (res.waveSaved === false)
       setOutNotice(waveGz && waveGz.length > 8 * 1024 * 1024 ? "The waveform is too big to keep (over 8 MB compressed), so it can be viewed now but won't be in the run history." : "The run was added to the history, but its waveform couldn't be stored.");
@@ -1319,6 +1345,12 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const setStudio = (next: "rtl" | "sim") => {
     studioRef.current = next;
     setStudioState(next);
+    // Kept in the address, so a reload or a bookmark comes back to the same studio.
+    const url = new URL(window.location.href);
+    if (next === "sim") url.searchParams.set("studio", "sim");
+    else url.searchParams.delete("studio");
+    url.searchParams.delete("show");
+    window.history.replaceState(window.history.state, "", url);
     setReadTick((t) => t + 1);
     if (next === "rtl") requestAnimationFrame(() => viewRef.current?.requestMeasure());
   };
@@ -1465,10 +1497,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       const text = run.log_path ? await readRunLog(db, run.log_path) : null;
       const { data } = run.kind === "simulate" ? await listRunAssertions(db, run.id) : { data: [] };
       setOpenRun((cur) => (cur?.run.id === run.id ? { run, text, assertions: (data as AssertionResult[] | null) ?? [] } : cur));
-      // Which runs used the code as it is now ("older code" in the list).
-      setCurrentSha(await projectSha(currentFiles()));
     },
-    [db, currentFiles, showOutput],
+    [db, showOutput],
   );
 
   // ------------------------------------------------------------------------------------------- file dialogs
@@ -1814,6 +1844,18 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         </section>
       )}
 
+      {status.kind !== "loading" && (
+        <LatestResults
+          runs={runs}
+          freshness={freshness}
+          onOpen={(r) => {
+            if (studio === "sim" && r.kind === "simulate") return void openRunLog(r, true);
+            if (studio === "sim") setStudio("rtl");
+            void openRunLog(r);
+          }}
+        />
+      )}
+
       {studio === "sim" && status.kind !== "loading" && (
         <SimulationStudio
           projectName={props.projectName}
@@ -1827,6 +1869,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
           finished={simRun}
           notice={outNotice}
           runs={runs}
+          freshness={freshness}
           opened={openRun}
           onOpenRun={(r) => (r ? void openRunLog(r, true) : setOpenRun(null))}
           onRun={runStudio}
@@ -2018,7 +2061,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             problems={problems}
             support={support}
             files={filesNow}
-            compile={compileShown ? { ...compileShown, stale: compileStale } : null}
+            compile={compileShown ? { ...compileShown, freshness: compareRequests("compile", compileShown.request, built.request) } : null}
             analysis={{
               result: analysis.run?.result ?? null,
               at: analysis.run?.at ?? null,
@@ -2052,7 +2095,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             }}
             notice={outNotice}
             onRerun={(r) => rerun(r)}
-            currentSha={currentSha}
+            freshness={freshness}
             testbenches={tbs}
             historyFilter={historyFilter}
             onHistoryFilter={setHistoryFilter}

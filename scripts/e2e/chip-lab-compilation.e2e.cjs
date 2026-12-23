@@ -11,6 +11,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium, devices } = require("playwright");
+const { answerLocation } = require("./answer-location.cjs");
 const { startMockSupabase } = require("./mock-supabase.cjs");
 const { findBanned } = require("../chip-lab/banned-terms.cjs");
 require("tsx/cjs");
@@ -94,6 +95,7 @@ async function shot(page, name) {
       } catch {}
     });
     ctx.on("page", watch);
+    ctx.on("page", answerLocation);
     return ctx;
   };
   const sql = async (q, args) => (await mock.pool.query(q, args)).rows;
@@ -209,7 +211,12 @@ async function shot(page, name) {
       [p, l],
       { timeout: 5000 },
     );
-  const lastRun = async (id) => (await runsOf(id)).at(-1);
+  /** The stored runs, once there are n: a run is stored a moment after its result is on the page. */
+  const waitRuns = async (id, n) => {
+    for (let i = 0; i < 100 && (await runsOf(id)).length < n; i++) await page.waitForTimeout(100);
+    return runsOf(id);
+  };
+  const lastRun = async (id, n) => (await waitRuns(id, n)).at(-1);
 
   console.log(`Chip Lab compilation engine e2e against ${BASE}`);
   const email = "asha.compile@example.test";
@@ -228,7 +235,7 @@ async function shot(page, name) {
       const words = { succeeded: "Succeeded", failed: "Failed", unsupported: "Not supported", "not-run": "Not run" };
       assert(c === words[f.expect.compilation] && e === words[f.expect.elaboration], `compilation ${c}, elaboration ${e}`);
       assert(ready === String(f.expect.outcome === "success"), `ready ${ready}`);
-      const row = await lastRun(d);
+      const row = await lastRun(d, 1);
       assert(row && row.status === f.expect.outcome && row.summary.compilation === f.expect.compilation && row.summary.elaboration === f.expect.elaboration, `history row: ${JSON.stringify(row)}`);
       if (f.expect.error) {
         await tab(page, "errors");
@@ -272,7 +279,7 @@ async function shot(page, name) {
     id = await openProject(page, "Stale", FIXTURES.find((f) => f.id === "C").files, { top: "soc_top" });
     assert((await compile(page)) === "success", "compile");
     assert(!(await page.isVisible("[data-testid=cr-stale]")), "stale straight away");
-    const before = await lastRun(id);
+    const before = await lastRun(id, 1);
     await openFile(page, "rtl/z_counter.v");
     await setText(page, `${await editorText(page)}\n// changed\n`);
     await page.waitForSelector("[data-testid=cr-stale]", { timeout: 5000 });
@@ -282,12 +289,12 @@ async function shot(page, name) {
     await page.waitForSelector("[data-testid=cr-stale]", { timeout: 5000 });
     assert(/older code/.test(await text(page, "ws-status")), "the status line still speaks as if it were current");
     await shot(page, "03-older-code");
-    const rows = await runsOf(id);
+    const rows = await waitRuns(id, 2);
     assert(rows.length === 2 && rows[0].files_sha256 === before.files_sha256 && rows[1].files_sha256 !== before.files_sha256, "hashes");
   });
 
   await run("history: the record is complete, survives a reload and doesn't change with the editor", async () => {
-    const row = await lastRun(id);
+    const row = await lastRun(id, 2);
     const s = row.summary;
     for (const k of ["compilation", "elaboration", "language", "startedAt", "endedAt", "engineId"]) assert(s[k], `summary.${k} missing`);
     assert(/^[0-9a-f]{64}$/.test(row.files_sha256) && row.top_module === "soc_top" && row.duration_ms >= 0 && row.engine_version && row.config.warnings === "standard", JSON.stringify(row));
@@ -312,7 +319,7 @@ async function shot(page, name) {
     assert((await compile(page)) === "success", "still compiled");
     await page.selectOption("[data-testid=ws-profile]", "detailed");
     assert((await compile(page)) === "success", "detailed");
-    const row = await lastRun(id);
+    const row = await lastRun(id, 3);
     assert(row.config.warnings === "detailed" && row.config.exclude.join() === "rtl/broken.v" && row.summary.compiled.join() === "rtl/top.v", JSON.stringify(row.config));
     await tab(page, "configuration");
     assert(/detailed/.test(await text(page, "cr-configuration")), "configuration tab");
@@ -340,7 +347,7 @@ async function shot(page, name) {
     await page.click("[data-testid=ws-stop]");
     await page.waitForSelector("[data-testid=ws-compile-class][data-class=cancelled]", { timeout: 5000 });
     assert((await compile(page)) === "success", "compile after Stop");
-    const rows = await runsOf(id);
+    const rows = await waitRuns(id, 2);
     assert(rows.map((r) => r.status).join() === "cancelled,success", rows.map((r) => r.status).join());
     assert(rows[0].summary.compilation === "not-run", JSON.stringify(rows[0].summary));
   });

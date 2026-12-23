@@ -45,7 +45,8 @@ See [CHIP_LAB_COMPILATION_ENGINE.md](CHIP_LAB_COMPILATION_ENGINE.md).
 | Errors and warnings by file, with the source line, filters, next / previous | ✅ No column numbers: the compiler gives none |
 | RTL analysis: latches, widths, several drivers, loops, unused signals and more | ✅ Separate button and results; not formal verification |
 | Choice of target simulator | ❌ There is only one |
-| Results marked as older once the code or settings change | ✅ |
+| Results marked as older, saying whether the source, the testbench, a setting or the revision changed | ✅ |
+| Deeply nested code (long "else if" chains, modules nested 63 deep) | ✅ since 2026-12-23 |
 
 ## Simulation Studio
 

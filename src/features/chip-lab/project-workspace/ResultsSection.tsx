@@ -9,6 +9,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { ConfirmDialog } from "../projects/DesignDialogs";
 import { Dialog } from "../projects/Dialog";
 import { designHref } from "../projects/DesignList";
+import type { Freshness } from "../results/freshness";
 import { readRunLog } from "../workspace/run-history";
 import { createReport, deleteReport, keepRun, readReport, JUDGEMENT_LABEL, type Judgement, type ProjectData, type ProjectRun, type ReportRow } from "./project-data";
 import { fileBase, saveBytes, tableBytes, tableLines, verificationReport, simulationReport, compilationReport, coverageReport, type ExportFormat, type ReportTable } from "./exports";
@@ -75,7 +76,7 @@ function ReportView({ rep }: { rep: ReportRow }) {
   );
 }
 
-export function ResultsSection({ db, data, readOnly, reload }: { db: Client; data: ProjectData; readOnly: boolean; reload: () => Promise<void> }) {
+export function ResultsSection({ db, data, freshness, readOnly, reload }: { db: Client; data: ProjectData; freshness: ReadonlyMap<string, Freshness>; readOnly: boolean; reload: () => Promise<void> }) {
   const [kind, setKind] = useState<"all" | "compile" | "simulate">("all");
   const [tb, setTb] = useState("");
   const [rev, setRev] = useState("");
@@ -169,6 +170,11 @@ export function ResultsSection({ db, data, readOnly, reload }: { db: Client; dat
                       {when(r.created_at)} · {sourceLabel(r, data.versions)}
                       {r.files_sha256 ? ` · files ${r.files_sha256.slice(0, 10)}` : ""}
                     </p>
+                    {freshness.get(r.id) && freshness.get(r.id)!.state !== "current" && (
+                      <p className="text-xs text-warning" data-testid="result-older" data-changes={freshness.get(r.id)!.changes.map((c) => c.kind).join(" ")}>
+                        {freshness.get(r.id)!.changes.map((c) => c.text).join(" ")}
+                      </p>
+                    )}
                     {a && a.sites > 0 && (
                       <p className="text-xs" data-testid="result-assertions">
                         Assertions: {a.passed} passed, {a.failed} failed, {a.not_executed} not reached{a.other ? `, ${a.other} other` : ""}

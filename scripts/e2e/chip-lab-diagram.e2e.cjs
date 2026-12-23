@@ -15,6 +15,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { chromium, devices } = require("playwright");
 const crypto = require("node:crypto");
+const { answerLocation } = require("./answer-location.cjs");
 const { startMockSupabase } = require("./mock-supabase.cjs");
 
 const OUT = path.resolve(__dirname, "../../out");
@@ -96,6 +97,7 @@ const MULT16 = (top) => `module ${top}(input wire [15:0] a, input wire [15:0] b,
       } catch {}
     });
     ctx.on("page", watch);
+    ctx.on("page", answerLocation);
     return ctx;
   };
   const sql = async (q, args) => (await mock.pool.query(q, args)).rows;

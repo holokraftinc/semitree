@@ -12,6 +12,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium, devices } = require("playwright");
+const { answerLocation } = require("./answer-location.cjs");
 const { startMockSupabase } = require("./mock-supabase.cjs");
 
 const OUT = path.resolve(__dirname, "../../out");
@@ -92,6 +93,7 @@ async function shot(page, name) {
       } catch {}
     });
     ctx.on("page", watch);
+    ctx.on("page", answerLocation);
     return ctx;
   };
   const sql = async (q, args) => (await mock.pool.query(q, args)).rows;
@@ -159,7 +161,10 @@ async function shot(page, name) {
     if (text !== undefined) await setText(page, text);
   }
   const save = async (page) => {
-    if (await page.isDisabled("[data-testid=ws-save]")) return; // nothing to save
+    // Save is off when there is nothing to save, but also while autosave is busy with an older copy: wait that out first.
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50))));
+    await page.waitForSelector("[data-testid=ws-save-status]:not([data-kind=saving])", { timeout: 15000 });
+    if (await page.isDisabled("[data-testid=ws-save]")) return;
     await page.click("[data-testid=ws-save]");
     await page.waitForSelector("[data-testid=ws-save-status][data-kind=saved]", { timeout: 15000 });
   };

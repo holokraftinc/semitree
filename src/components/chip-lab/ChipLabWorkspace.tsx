@@ -14,12 +14,13 @@ import { ROUTES } from "@/lib/auth/routes";
 import { nameError, starterFiles, type Hdl } from "@/lib/chip-lab/designs";
 import { EXAMPLE_LIST } from "@/features/chip-lab/simulation/examples";
 import { createDesign, listDesigns, type DesignListRow } from "@/features/chip-lab/projects/DesignRepository";
-import { DesignList } from "@/features/chip-lab/projects/DesignList";
+import { DesignList, designHref } from "@/features/chip-lab/projects/DesignList";
 import { TrashSection } from "@/features/chip-lab/project-workspace/TrashSection";
 import { MAX_DESCRIPTION, TextArea } from "@/features/chip-lab/projects/DesignDialogs";
 import { TemplateBrowser } from "@/features/chip-lab/templates/TemplateBrowser";
 import { DEFAULT_CONFIG, parseConfig, PROJECT_FILE, PROJECT_TYPES, serializeConfig, STARTER_FOLDERS, type ProjectType } from "@/features/chip-lab/workspace/project-files";
 import { allDeclarations } from "@/features/chip-lab/workspace/project-build";
+import { removeUnusedFiles } from "@/features/chip-lab/workspace/run-history";
 import { ImportDialog } from "@/features/chip-lab/workspace/ImportDialog";
 import { getTemplate, TEMPLATES, templateFiles as starterTemplateFiles } from "@/features/chip-lab/templates/template-registry";
 import { DIFFICULTY_LABEL, type ChipLabTemplate } from "@/features/chip-lab/templates/template-schema";
@@ -67,15 +68,18 @@ export function ChipLabHeader() {
   );
 }
 
-// What each tool does today. Every one runs in the browser, inside a design (Open a saved design or create one).
+// What each tool does today, and where it is in a design ("open" is added to the design's link; null when it has no link of
+// its own). Every one runs in the browser, inside a design (Open a saved design or create one).
 // Keep these honest: the compiler, simulator and synthesis take Verilog (SystemVerilog only as far as Icarus
 // Verilog and Yosys read it); VHDL designs can be written and saved but not compiled. Synthesis counts generic
 // Yosys gates; it gives no area or timing figures.
 const TOOLS = [
-  { id: "editor", name: "Editor", text: "Write Verilog in the Semitree Code Editor, with highlighting and formatting. Errors show on their line, and saves keep a version history." },
-  { id: "compiler", name: "Compiler", text: "Check a design with the Semitree RTL Compiler and read each error explained in plain words." },
-  { id: "simulator", name: "Simulator", text: "Run your testbench on the Semitree Simulation Engine, see whether it passes, and read the waveforms." },
-  { id: "synthesis", name: "Synthesis", text: "Turn a design into logic gates with the Semitree Synthesis Engine, count them, and see them in the Semitree Circuit Visualizer, linked to your code." },
+  { id: "editor", name: "RTL Studio", open: "", text: "Write Verilog and SystemVerilog across several files in the Semitree Code Editor. Errors show on their line, and saves keep a version history." },
+  { id: "files", name: "Project files", open: "&show=files", text: "Keep sources, include files and testbenches in folders. Set the top module, include directories and defines for the whole project." },
+  { id: "compiler", name: "Compilation results", open: "&show=compile", text: "Check the whole project with the Semitree RTL Compiler and read each error explained in plain words, next to the line it is about." },
+  { id: "simulator", name: "Simulation Studio", open: "&studio=sim", text: "Run your testbench on the Semitree Simulation Engine, see whether its checks pass, and read the waveforms." },
+  { id: "history", name: "Simulation history", open: "&studio=sim&show=history", text: "Every run is kept with its settings, log and files, and says so when your code has changed since." },
+  { id: "synthesis", name: "Synthesis", open: null, text: "Turn a design into logic gates with the Semitree Synthesis Engine, count them, and see them in the Semitree Circuit Visualizer, linked to your code. It is in a design's simple view." },
 ];
 
 const HDL_OPTIONS = [
@@ -146,6 +150,9 @@ export function ChipLabHome() {
     setRows((data as DesignListRow[] | null) ?? []);
   }, [db]);
   useEffect(() => void load(), [load]);
+  useEffect(() => {
+    if (db) void removeUnusedFiles(db);
+  }, [db]);
 
   /** The type decides the main language, except for a mixed project, where the learner picks it. */
   const chooseType = (t: ProjectType) => {
@@ -208,6 +215,9 @@ export function ChipLabHome() {
     router.push(`${ROUTES.chipLabDesign}?id=${data.id}`);
     return null;
   };
+
+  /** The design changed last that the studios can open. */
+  const latest = rows?.find((r) => r.kind !== "logic-circuit" && r.language !== "vhdl");
 
   return (
     <>
@@ -286,7 +296,7 @@ export function ChipLabHome() {
             </a>
             , and these tools run right in your browser. Your designs are saved privately to your account, with a version history; you choose what to share, if anything.
           </p>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {TOOLS.map((t) => (
               <li key={t.id} className="rounded-xl border border-border bg-card p-4" data-testid={`tool-${t.id}`}>
                 <div className="flex items-center justify-between gap-2">
@@ -294,6 +304,11 @@ export function ChipLabHome() {
                   <Badge variant="success">Ready</Badge>
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">{t.text}</p>
+                {latest && t.open !== null && (
+                  <Link href={`${designHref(latest.id)}${t.open}`} className="mt-2 inline-block max-w-full truncate text-sm text-brand underline underline-offset-2" data-testid={`tool-${t.id}-open`}>
+                    Open in {latest.name}
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
