@@ -70,7 +70,7 @@ async function shot(page, name) {
 // /projects/, /labs/ and /lab/electronics/ were dropped from this list when the 3D Labs and Projects sections were
 // removed (2026-12-15); they now return the 404 page.
 // /quizzes/ was dropped on 2026-12-16: quizzes need an account now (scripts/e2e/quiz-tracking.e2e.cjs).
-const PUBLIC_PAGES = ["/", "/semiconductors/learn/", "/semiconductors/learn/mosfet/", "/semiconductors/glossary/", "/opportunities/", "/about/"];
+const PUBLIC_PAGES = ["/", "/semiconductors/learn/", "/semiconductors/learn/mosfet/", "/semiconductors/glossary/", "/supply-chain/", "/about/"];
 
 // A chip explorer view saved in the browser before sign-in. The explorer was removed with the 3D Labs (2026-12-15), so
 // the save is written the way it used to be stored (localStorage "semitree.chip-explorer.saves"): views saved before

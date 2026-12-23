@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { OPPORTUNITIES_ENABLED } from "@/lib/features";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
@@ -86,13 +87,19 @@ export default function SupplyChainPage() {
         <section className="rounded-xl border border-border bg-muted/30 p-5 text-sm text-muted-foreground">
           See the{" "}
           <Link href="/manufacturing" className="font-medium text-brand hover:underline">Manufacturing Explorer</Link>{" "}
-          for fab-level process detail, the{" "}
+          for fab-level process detail{OPPORTUNITIES_ENABLED ? "," : " and"} the{" "}
           <Link href="/semiconductors/equipment" className="font-medium text-brand hover:underline">equipment</Link>{" "}
           and{" "}
           <Link href="/semiconductors/materials" className="font-medium text-brand hover:underline">materials</Link>{" "}
-          guides for what each stage uses, and{" "}
-          <Link href="/opportunities" className="font-medium text-brand hover:underline">Opportunities</Link>{" "}
-          for careers and problems worth solving.
+          guides for what each stage uses
+          {OPPORTUNITIES_ENABLED && (
+            <>
+              , and{" "}
+              <Link href="/opportunities" className="font-medium text-brand hover:underline">Opportunities</Link>{" "}
+              for careers and problems worth solving
+            </>
+          )}
+          .
         </section>
       </Container>
     </>

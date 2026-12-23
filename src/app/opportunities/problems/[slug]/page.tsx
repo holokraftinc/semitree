@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OPPORTUNITIES_ENABLED } from "@/lib/features";
 import { Container } from "@/components/ui/Container";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { Card } from "@/components/ui/Card";
@@ -58,6 +59,7 @@ function InfoCard({ title, items }: { title: string; items: string[] }) {
 }
 
 export default async function ProblemPage({ params }: { params: Promise<{ slug: string }> }) {
+  if (!OPPORTUNITIES_ENABLED) notFound(); // hidden for now: docs/OPPORTUNITIES_HIDDEN.md
   const { slug } = await params;
   const p = getProblem(slug);
   if (!p) notFound();

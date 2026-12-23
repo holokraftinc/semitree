@@ -1,6 +1,6 @@
 "use client";
 
-import { NEWSLETTER_ENABLED } from "@/lib/features";
+import { NEWSLETTER_ENABLED, OPPORTUNITIES_ENABLED } from "@/lib/features";
 import { useState } from "react";
 import Link from "next/link";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -140,11 +140,15 @@ export function IndustryProblemForm() {
         <h2 className="text-xl font-semibold tracking-tight">Thank you for contributing to Semitree.</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           Your industry problem has been submitted successfully. Our team will review it and may
-          contact you if we need more information. Submission does not guarantee publication or
-          inclusion in the tracked opportunities database.
+          contact you if we need more information. Submission does not guarantee publication
+          {OPPORTUNITIES_ENABLED && " or inclusion in the tracked opportunities database"}.
         </p>
         <div className="mt-5">
-          <ButtonLink href="/opportunities" variant="primary">Explore tracked opportunities</ButtonLink>
+          {OPPORTUNITIES_ENABLED ? (
+            <ButtonLink href="/opportunities" variant="primary">Explore tracked opportunities</ButtonLink>
+          ) : (
+            <ButtonLink href="/supply-chain" variant="primary">Explore the supply chain</ButtonLink>
+          )}
         </div>
       </div>
     );
@@ -435,8 +439,8 @@ export function IndustryProblemForm() {
         </div>
 
         <p className="text-xs text-muted-foreground">
-          Submissions are reviewed by the Semitree team. Submitting does not guarantee publication or
-          inclusion in the tracked opportunities database, and nothing you submit is published
+          Submissions are reviewed by the Semitree team. Submitting does not guarantee publication
+          {OPPORTUNITIES_ENABLED && " or inclusion in the tracked opportunities database"}, and nothing you submit is published
           automatically.
         </p>
 

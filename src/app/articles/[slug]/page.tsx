@@ -1,4 +1,4 @@
-import { HIDDEN_PARAM } from "@/lib/features";
+import { HIDDEN_PARAM, OPPORTUNITIES_ENABLED } from "@/lib/features";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -245,9 +245,11 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
                 </ul>
               </div>
             ))}
-            <div className="border-t border-border pt-4">
-              <Link href="/opportunities" className={linkClass}>Ecosystem opportunities →</Link>
-            </div>
+            {OPPORTUNITIES_ENABLED && (
+              <div className="border-t border-border pt-4">
+                <Link href="/opportunities" className={linkClass}>Ecosystem opportunities →</Link>
+              </div>
+            )}
           </div>
         </aside>
       )}

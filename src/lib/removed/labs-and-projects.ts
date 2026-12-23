@@ -47,6 +47,7 @@ export const LABS_AND_PROJECTS_FORWARDS: Record<string, { to: string; title: str
     title: "Semiconductor manufacturing",
     message: "The manufacturing research project is now the manufacturing explorer.",
   },
+  // Opportunities is hidden for now (docs/OPPORTUNITIES_HIDDEN.md): while it is, this old URL returns the 404 page.
   "/projects/industry/": {
     to: "/opportunities/",
     title: "Opportunities",

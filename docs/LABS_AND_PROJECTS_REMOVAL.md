@@ -15,7 +15,7 @@ Forwarded, because a real replacement exists (noindex page, canonical to the tar
 | `/lab/packaging/` | `/semiconductors/packaging/` |
 | `/projects/supply-chain-explorer/` | `/supply-chain/` |
 | `/projects/manufacturing-tracker/` | `/manufacturing/` |
-| `/projects/industry/` | `/opportunities/` |
+| `/projects/industry/` | `/opportunities/` (404 since 2026-12-23, while Opportunities is hidden: [OPPORTUNITIES_HIDDEN.md](OPPORTUNITIES_HIDDEN.md)) |
 
 Everything else 404s; nothing is sent to the homepage by default.
 

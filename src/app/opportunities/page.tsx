@@ -1,4 +1,5 @@
-import { INSIGHTS_ENABLED } from "@/lib/features";
+import { notFound } from "next/navigation";
+import { INSIGHTS_ENABLED, OPPORTUNITIES_ENABLED } from "@/lib/features";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
@@ -46,6 +47,7 @@ function SubmitCta() {
 }
 
 export default function OpportunitiesPage() {
+  if (!OPPORTUNITIES_ENABLED) notFound(); // hidden for now: docs/OPPORTUNITIES_HIDDEN.md
   const supplierGaps = researchingSupplierCategories();
   const deepDives = articlesInCategory("deep-dives");
 

@@ -64,12 +64,13 @@ const FORWARDS = {
   "/lab/packaging/": "/semiconductors/packaging/",
   "/projects/supply-chain-explorer/": "/supply-chain/",
   "/projects/manufacturing-tracker/": "/manufacturing/",
-  "/projects/industry/": "/opportunities/",
   "/labs/manufacturing/photolithography/": "/manufacturing/lithography/",
   "/labs/manufacturing/metallization/": "/manufacturing/interconnect/",
 };
 // Old URLs with no replacement: the 404 page.
 const GONE = [
+  // Forwarded to /opportunities/ until that section was hidden (docs/OPPORTUNITIES_HIDDEN.md).
+  "/projects/industry/",
   "/lab/",
   "/labs/",
   "/labs/inside-a-chip/",
@@ -109,10 +110,10 @@ const GONE = [
   desk.on("pageerror", (e) => errors.push(`${desk.url().replace(base, "")}: ${e.message}`));
   desk.on("console", (m) => m.type() === "error" && !/404|Failed to load resource/.test(m.text()) && errors.push(`console on ${desk.url().replace(base, "")}: ${m.text()}`));
 
-  await step("desktop header: no 3D Labs or Projects, Learn, Quizzes and Opportunities still there", async () => {
+  await step("desktop header: no 3D Labs or Projects, Learn and Quizzes still there", async () => {
     await desk.goto(base + "/");
     const nav = (await desk.locator("header").innerText()).replace(/\s+/g, " ");
-    for (const l of ["Learn", "Quizzes", "Opportunities"]) assert(nav.includes(l), `missing ${l}`);
+    for (const l of ["Learn", "Quizzes"]) assert(nav.includes(l), `missing ${l}`);
     assert(!/3D Labs|Projects/.test(nav), nav);
     const hrefs = await desk.locator("header a").evaluateAll((as) => as.map((a) => new URL(a.href).pathname));
     assert(!hrefs.some((h) => REMOVED.test(h)), hrefs.filter((h) => REMOVED.test(h)).join(","));
@@ -135,7 +136,7 @@ const GONE = [
     assert(!/3D Labs|Hands-on projects|Labs and projects/i.test(f), f.slice(0, 200));
     const hrefs = await desk.locator("footer a").evaluateAll((as) => as.map((a) => new URL(a.href).pathname));
     assert(!hrefs.some((h) => REMOVED.test(h)), hrefs.join(","));
-    for (const h of ["/semiconductors/learn/", "/quizzes/", "/opportunities/", "/semiconductors/tools/"]) assert(hrefs.some((x) => x === h || x + "/" === h), `footer lost ${h}`);
+    for (const h of ["/semiconductors/learn/", "/quizzes/", "/semiconductors/tools/"]) assert(hrefs.some((x) => x === h || x + "/" === h), `footer lost ${h}`);
   });
   await step("homepage: no 3D Labs or Projects blocks, buttons or links, no empty sections", async () => {
     const body = await desk.locator("main").innerText();
@@ -163,7 +164,7 @@ const GONE = [
         await p.waitForTimeout(300);
         const menu = (await p.locator("nav[aria-label=Primary]").last().innerText()).replace(/\s+/g, " ");
         assert(!/3D Labs|Projects/.test(menu), menu);
-        assert(/Learn/.test(menu) && /Opportunities/.test(menu), "menu lost items: " + menu);
+        assert(/Learn/.test(menu) && /Quizzes/.test(menu), "menu lost items: " + menu);
         const hrefs = await p.locator("nav[aria-label=Primary] a").evaluateAll((as) => as.map((a) => new URL(a.href).pathname));
         assert(!hrefs.some((h) => REMOVED.test(h)), hrefs.join(","));
         await p.screenshot({ path: `${SHOTS}/menu-${name}.png` });
@@ -237,7 +238,7 @@ const GONE = [
     const locs = [...sm.matchAll(/<loc>https?:\/\/[^/]+([^<]*)<\/loc>/g)].map((m) => m[1]);
     assert(locs.length > 100, `${locs.length} sitemap URLs`);
     assert(!locs.some((l) => REMOVED.test(l)), locs.filter((l) => REMOVED.test(l)).slice(0, 5).join(","));
-    for (const keep of ["/", "/semiconductors/learn/", "/quizzes/", "/manufacturing/", "/opportunities/careers/"]) assert(locs.includes(keep), `sitemap lost ${keep}`);
+    for (const keep of ["/", "/semiconductors/learn/", "/quizzes/", "/manufacturing/"]) assert(locs.includes(keep), `sitemap lost ${keep}`);
     const robots = fs.readFileSync(path.join(OUT, "robots.txt"), "utf8");
     assert(!/Disallow:\s*\/\s*$/m.test(robots), "robots.txt blocks the whole site");
     const idx = JSON.parse(fs.readFileSync(path.join(OUT, "search-index.json"), "utf8"));
@@ -261,8 +262,6 @@ const GONE = [
     ["/quizzes/transistor-3d/", /./],
     ["/quizzes/fab-photolithography/", /./],
     ["/learn/", /Learn/],
-    ["/opportunities/careers/", /Careers/],
-    ["/opportunities/student/", /Student/],
     ["/manufacturing/", /./],
     ["/semiconductors/tools/", /./],
     ["/chip-lab/", /Chip Lab/i],

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { OPPORTUNITIES_ENABLED } from "@/lib/features";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Container } from "@/components/ui/Container";
@@ -296,10 +297,16 @@ export default async function StagePage({ params }: { params: Promise<{ slug: st
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">
           These dimensions are architected for this stage. Only data derived from
-          verified sources is shown — no speculative figures. Known ecosystem gaps
-          and potential opportunities for this stage are still being researched;
-          see{" "}
-          <Link href="/opportunities" className={linkClass}>Opportunities →</Link>
+          verified sources is shown — no speculative figures. Known ecosystem gaps{" "}
+          {OPPORTUNITIES_ENABLED ? (
+            <>
+              and potential opportunities for this stage are still being researched;
+              see{" "}
+              <Link href="/opportunities" className={linkClass}>Opportunities →</Link>
+            </>
+          ) : (
+            "for this stage are still being researched."
+          )}
         </p>
         <ul className="mt-3 flex flex-wrap gap-2">
           {INTEL_DIMENSIONS.map((d) => (

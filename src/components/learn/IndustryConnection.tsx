@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { MaybeLink } from "@/components/ui/MaybeLink";
+import { OPPORTUNITIES_ENABLED } from "@/lib/features";
 import { industryConnection } from "@/lib/india/learningLinks";
 
 /** "In industry" panel on a lesson page: supply-chain stage, equipment, companies and career roles. */
@@ -58,9 +59,10 @@ export function IndustryConnection({ lessonRef }: { lessonRef: string }) {
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Career roles</h3>
             <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1" data-testid="industry-roles">
               {c.roles.map((r) => (
-                <Link key={r.id} href={`/opportunities/careers#${r.id}`} className="font-medium text-brand hover:underline">
-                  {r.title} →
-                </Link>
+                <MaybeLink key={r.id} href={`/opportunities/careers#${r.id}`} className="font-medium text-brand hover:underline" plainClassName="font-medium text-foreground">
+                  {r.title}
+                  {OPPORTUNITIES_ENABLED && " →"}
+                </MaybeLink>
               ))}
             </p>
           </div>

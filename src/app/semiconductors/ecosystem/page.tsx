@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { OPPORTUNITIES_ENABLED } from "@/lib/features";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
@@ -235,7 +236,7 @@ export default function SemiconductorEcosystemPage() {
         </Alert>
         <div className="flex flex-wrap gap-4 text-sm">
           <Link href="/supply-chain" className="font-medium text-brand hover:underline">Supply chain →</Link>
-          <Link href="/opportunities/careers" className="font-medium text-brand hover:underline">Careers and skills →</Link>
+          {OPPORTUNITIES_ENABLED && <Link href="/opportunities/careers" className="font-medium text-brand hover:underline">Careers and skills →</Link>}
         </div>
       </Section>
 
@@ -279,7 +280,7 @@ export default function SemiconductorEcosystemPage() {
           <Link href="/semiconductors/materials" className="font-medium text-brand hover:underline">Materials →</Link>
           <Link href="/manufacturing" className="font-medium text-brand hover:underline">Manufacturing →</Link>
           <Link href="/supply-chain" className="font-medium text-brand hover:underline">Supply chain →</Link>
-          <Link href="/opportunities" className="font-medium text-brand hover:underline">Opportunities →</Link>
+          {OPPORTUNITIES_ENABLED && <Link href="/opportunities" className="font-medium text-brand hover:underline">Opportunities →</Link>}
         </div>
       </Card>
     </Container>

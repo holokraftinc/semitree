@@ -2,6 +2,7 @@
  * The student workspace: bookmarks of every kind, quiz history, learning paths and the recent-activity feed.
  * Pure functions; the pages load the rows and pass them in.
  */
+import { isHiddenHref } from "@/lib/features";
 import type { Catalog } from "./recommend";
 
 /* -------------------------------- bookmarks -------------------------------- */
@@ -29,6 +30,7 @@ export interface PageBookmark {
 /** What the page at `pathname` can be bookmarked as, if anything. Lessons have their own button. */
 export function classifyPage(pathname: string): PageBookmark | null {
   const p = pathname.endsWith("/") ? pathname : `${pathname}/`;
+  if (isHiddenHref(p)) return null; // a hidden section's URL is the 404 page
   const m = /^\/quizzes\/([a-z0-9-]{1,64})\/$/.exec(p);
   if (m) return { type: "quiz", id: m[1], noun: "quiz" };
   // Projects and 3D labs were removed on 2026-12-15: their pages no longer exist, so nothing new is
@@ -72,7 +74,8 @@ export function resolveBookmark(type: string, id: string, ctx: ResolveContext): 
     case "industry_resource": {
       const path = id.startsWith("/") ? id : null;
       const last = (path ?? id).split("/").filter(Boolean).pop() ?? id;
-      return { title: humanize(last), href: path };
+      // A page of a hidden section keeps its bookmark, without a link.
+      return { title: humanize(last), href: isHiddenHref(path) ? null : path };
     }
     default:
       return { title: humanize(id), href: null };

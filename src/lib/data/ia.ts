@@ -155,7 +155,7 @@ const LEGACY_IA_SECTIONS: IaSection[] = [
 /* ------------------------------------------------------------------ *
  * Primary navigation (Phase 1 revamp, 2026-12-05; Explore India and Industry
  * removed 2026-12-08; 3D Labs and Projects removed 2026-12-15): Home, Learn,
- * Chip Lab (when on), Quizzes, Opportunities. Sign in / the account menu sits
+ * Chip Lab (when on), Quizzes, Opportunities (hidden for now, lib/features). Sign in / the account menu sits
  * on the right of the header (UserMenu).
  * ------------------------------------------------------------------ */
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { visibleLink } from "@/lib/features";
+import { OPPORTUNITIES_ENABLED, visibleLink } from "@/lib/features";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -301,7 +301,7 @@ export function SearchDialog() {
                   </div>
                 </div>
                 <p className="text-center text-[11px] text-muted-foreground">
-                  Searches across lessons, labs, projects, tools, concepts, supply-chain stages, research and opportunities.
+                  Searches across lessons, labs, projects, tools, concepts, supply-chain stages{OPPORTUNITIES_ENABLED ? ", research and opportunities" : " and research"}.
                 </p>
               </div>
             )}

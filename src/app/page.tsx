@@ -1,3 +1,4 @@
+import { OPPORTUNITIES_ENABLED } from "@/lib/features";
 import { LearningHero } from "@/components/home/LearningHero";
 import { ContinueLearning } from "@/components/home/ContinueLearning";
 import { FeaturedLearningPaths } from "@/components/home/FeaturedLearningPaths";
@@ -25,8 +26,8 @@ export const metadata: Metadata = {
  * 2026-12-05).
  *
  * Order: hero → continue learning (returning visitors only) → learning paths →
- * quizzes → careers → problems worth solving → insights (hidden while Insights
- * is off) → final CTA.
+ * quizzes → careers and problems worth solving (both hidden while Opportunities
+ * is off) → insights (hidden while Insights is off) → final CTA.
  *
  * 2026-12-08: the Explore India and Industry blocks were removed with those
  * sections (SEMICON India banner, India today, India map, value-chain preview,
@@ -45,8 +46,9 @@ export default function HomePage() {
       </Container>
       <FeaturedLearningPaths />
       <TestYourKnowledge />
-      <CareerOpportunities />
-      <ProblemsWorthSolving />
+      {/* Hidden with the Opportunities section (docs/OPPORTUNITIES_HIDDEN.md). */}
+      {OPPORTUNITIES_ENABLED && <CareerOpportunities />}
+      {OPPORTUNITIES_ENABLED && <ProblemsWorthSolving />}
       <HomeInsights />
       <LearningFinalCta />
     </>

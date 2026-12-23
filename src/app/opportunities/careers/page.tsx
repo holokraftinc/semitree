@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { OPPORTUNITIES_ENABLED } from "@/lib/features";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
@@ -18,6 +20,7 @@ export const metadata: Metadata = pageMeta({
 
 /** Careers and skills (Phase 1): connects learning topics with industry roles. */
 export default function CareersPage() {
+  if (!OPPORTUNITIES_ENABLED) notFound(); // hidden for now: docs/OPPORTUNITIES_HIDDEN.md
   return (
     <Container className="space-y-10 py-10">
       <JsonLd

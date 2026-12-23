@@ -2,6 +2,7 @@ import { visibleLink } from "@/lib/features";
 import Link from "next/link";
 import { TrackedLink } from "@/components/analytics/TrackedLink";
 import { Container } from "@/components/ui/Container";
+import { cn } from "@/lib/utils/cn";
 
 /* Footer groups before the Phase 1 revamp (2026-12-05), kept for reference.
    The Microfluidics, Concepts, Tools, Resources and Directory links were removed
@@ -82,6 +83,9 @@ const FOOTER_SECTIONS = [
   },
 ] as const;
 
+/** Groups with at least one visible link: a hidden section (lib/features) takes its whole group with it. */
+const VISIBLE_SECTIONS = FOOTER_SECTIONS.map((s) => ({ title: s.title, links: s.links.filter(visibleLink) })).filter((s) => s.links.length > 0);
+
 const LINK = "rounded-sm text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Site footer with grouped links, wordmark, and the accuracy note. */
@@ -89,7 +93,7 @@ export function SiteFooter() {
   return (
     <footer className="mt-16 border-t border-border bg-muted/30">
       <Container className="py-12">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-5">
+        <div className={cn("grid gap-10 sm:grid-cols-2", VISIBLE_SECTIONS.length < FOOTER_SECTIONS.length ? "lg:grid-cols-4" : "lg:grid-cols-5")}>
           <div className="space-y-3 lg:col-span-1">
             <Link
               href="/"
@@ -102,13 +106,13 @@ export function SiteFooter() {
               manufacturing, packaging and design.
             </p>
           </div>
-          {FOOTER_SECTIONS.map((section) => (
+          {VISIBLE_SECTIONS.map((section) => (
             <nav key={section.title} aria-label={section.title}>
               <p className="text-sm font-semibold text-foreground">
                 {section.title}
               </p>
               <ul className="mt-3 space-y-2">
-                {section.links.filter(visibleLink).map((link) => (
+                {section.links.map((link) => (
                   <li key={link.href + link.label}>
                     {link.href === "/chip-lab" ? (
                       <TrackedLink href={link.href} event="chip_lab_nav_clicked" payload={{ placement: "footer" }} className={LINK}>
