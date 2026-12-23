@@ -16,6 +16,7 @@
  * testbench.v; the same rule the classic editor and the database use) is a testbench.
  */
 import { isSafePath } from "../compiler/compile-core";
+import { DEFAULT_EXTRAS, movedSimulations, parseExtras, parseSimulations, type DefaultSimulationExtras, type SimConfig } from "../sim-studio/sim-config";
 import type { WarningLevel } from "../compiler/compiler-types";
 
 export const PROJECT_FILE = "chiplab.project.json";
@@ -160,6 +161,12 @@ export interface ProjectConfig {
   warnings: WarningLevel;
   /** RTL analysis rules switched off for this project (rule ids). */
   analysisOff: string[];
+  /** Simulation Studio's named configurations. The Default Simulation isn't listed: it is the settings above. */
+  simulations: SimConfig[];
+  /** The selected configuration's id. "" : the Default Simulation. */
+  simulation: string;
+  /** What the Default Simulation has besides the settings above. */
+  defaultSimulation: DefaultSimulationExtras;
   /** Source files left out of Compile and Run (paths), e.g. an older version of a module kept for reference. */
   exclude: string[];
   /** Folders searched by `include, besides the including file's own folder and the project root. */
@@ -168,7 +175,7 @@ export interface ProjectConfig {
   defines: Record<string, string>;
   /** Parameter overrides of the design top (Compile), "PARAM" or "inst.PARAM" -> value. */
   parameters: Record<string, string>;
-  /** Parameter overrides of the testbench top (Run testbench), "PARAM" or "inst.PARAM" (e.g. dut.WIDTH) -> value. */
+  /** Parameter overrides of the testbench top (Run testbench), "PARAM", or "dut.PARAM" for an instance inside it -> value. */
   simParameters: Record<string, string>;
   /** Run-time plusargs, e.g. "+SEED=5". */
   plusargs: string[];
@@ -188,6 +195,9 @@ export const DEFAULT_CONFIG: ProjectConfig = {
   generation: "auto",
   warnings: "standard",
   analysisOff: [],
+  simulations: [],
+  simulation: "",
+  defaultSimulation: DEFAULT_EXTRAS,
   exclude: [],
   includeDirs: [],
   defines: {},
@@ -235,6 +245,9 @@ export function parseConfig(text: string | undefined | null): ProjectConfig {
     generation: r.generation === "2005" || r.generation === "2012" ? r.generation : "auto",
     warnings: r.warnings === "minimal" || r.warnings === "detailed" ? r.warnings : "standard",
     analysisOff: strList(r.analysisOff, 32),
+    simulations: parseSimulations(r.simulations),
+    simulation: str(r.simulation, 40),
+    defaultSimulation: parseExtras(r.defaultSimulation),
     exclude: strList(r.exclude),
     includeDirs: strList(r.includeDirs, 16),
     defines: strMap(r.defines),
@@ -373,7 +386,7 @@ export function projectTypeOf(config: ProjectConfig, files: string[], language?:
 /** Follows a rename or move of a file or folder through the settings that name paths. */
 export function movedConfig(c: ProjectConfig, from: string, to: string, kind: "file" | "folder", folders: string[]): ProjectConfig {
   const m = (p: string) => (p && isUnder(p, from, kind) ? `${to}${p.slice(from.length)}` : p);
-  return { ...c, folders, testbench: m(c.testbench), exclude: c.exclude.map(m), includeDirs: kind === "folder" ? c.includeDirs.map(m) : c.includeDirs };
+  return { ...c, folders, testbench: m(c.testbench), exclude: c.exclude.map(m), includeDirs: kind === "folder" ? c.includeDirs.map(m) : c.includeDirs, simulations: movedSimulations(c.simulations, m, kind === "folder"), defaultSimulation: { ...c.defaultSimulation, testbenches: c.defaultSimulation.testbenches.map(m) } };
 }
 
 /** The settings once a file or folder is deleted: nothing left pointing at a path that is gone. */
@@ -385,6 +398,9 @@ export function configAfterDelete(c: ProjectConfig, path: string, kind: "file" |
     exclude: c.exclude.filter((p) => !gone(p)),
     includeDirs: kind === "folder" ? c.includeDirs.filter((d) => !gone(d)) : c.includeDirs,
     ...(gone(c.testbench) ? { testbench: "", testbenchTop: "" } : {}),
+    // Named simulations keep the missing path on purpose: running one then says which file is gone, instead of quietly
+    // running something else.
+    defaultSimulation: { ...c.defaultSimulation, testbenches: c.defaultSimulation.testbenches.filter((p) => !gone(p)) },
   };
 }
 

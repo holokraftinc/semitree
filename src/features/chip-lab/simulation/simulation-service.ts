@@ -14,8 +14,8 @@ import { validateSimRequest } from "./simulate-core";
 import { SIM_LIMITS } from "./simulation-limits";
 import { limitNote } from "./runtime-notes";
 import type { SimPhase, SimulationRequest, SimulationResult, SimWorkerRequest, SimWorkerResponse, WaveData } from "./simulation-types";
-import { brandSimulationResult } from "../branding";
-import { noRunVerdict } from "./test-result";
+import { brandSimulationResult, brandText } from "../branding";
+import { checksFromOutput, decideVerdict, noRunVerdict } from "./test-result";
 
 export interface SimWorkerLike {
   postMessage(msg: SimWorkerRequest): void;
@@ -64,10 +64,47 @@ export function emptyResult(outcome: SimulationResult["outcome"], message: strin
   };
 }
 
+type OutputLine = { stream: "stdout" | "stderr"; text: string };
+
+/** What a run printed before it was stopped from outside (its worker is gone, and its own result with it). */
+class PartialOutput {
+  private lines: OutputLine[] = [];
+  private size = 0;
+  private cut = false;
+  /** Lines that failed a check, kept even past the display limit. */
+  private lateChecks: string[] = [];
+
+  add(lines: OutputLine[]) {
+    for (const l of lines) {
+      if (this.size + l.text.length < SIM_LIMITS.keptStdoutChars) {
+        this.lines.push(l);
+        this.size += l.text.length + 1;
+      } else {
+        this.cut = true;
+        if (/^\s*FAIL\b|^(ERROR|FATAL): /.test(l.text) && this.lateChecks.length < 1000) this.lateChecks.push(l.text);
+      }
+    }
+  }
+
+  /** The stopped run's result, with what it had printed. A check that failed before the stop is still a failure. */
+  into(r: SimulationResult, stoppedBecause: string): SimulationResult {
+    if (!this.lines.length) return r;
+    const text = (s?: OutputLine["stream"]) => this.lines.filter((l) => !s || l.stream === s).map((l) => `${l.text}\n`).join("");
+    const checks = checksFromOutput([text(), ...this.lateChecks].join("\n"));
+    return {
+      ...r,
+      stdout: `${text()}${r.stdout}`,
+      stdoutCut: this.cut,
+      streams: { stdout: text("stdout"), stderr: text("stderr") },
+      ...(checks.length ? { verdict: decideVerdict({ checks, ranToEnd: false, stoppedBecause }) } : {}),
+    };
+  }
+}
+
 export class SimulationService {
   private worker: SimWorkerLike | null = null;
   private nextId = 1;
-  private running: { id: number; finish: (r: SimulationResult, wave: WaveData | null) => void } | null = null;
+  private running: { id: number; started: number; output: PartialOutput; finish: (r: SimulationResult, wave: WaveData | null) => void } | null = null;
   private readonly opts: Required<SimulationServiceOptions>;
   /** Waveform of the latest run (null if it had none). Kept out of React state on purpose. */
   wave: WaveData | null = null;
@@ -91,7 +128,7 @@ export class SimulationService {
   }
 
   /** Compiles and simulates in the worker. Always resolves. */
-  run(request: SimulationRequest, onPhase?: (p: RunPhase) => void, runOptions: { runTimeoutMs?: number } = {}): Promise<RunOutput> {
+  run(request: SimulationRequest, onPhase?: (p: RunPhase) => void, runOptions: { runTimeoutMs?: number; onOutput?: (lines: OutputLine[]) => void } = {}): Promise<RunOutput> {
     const runTimeoutMs = Math.min(SIM_LIMITS.maxRunTimeoutMs, Math.max(1000, runOptions.runTimeoutMs ?? this.opts.runTimeoutMs));
     const started = Date.now();
     const elapsed = () => Date.now() - started;
@@ -112,7 +149,8 @@ export class SimulationService {
         onPhase?.("idle");
         resolve({ runId: id, result: brandSimulationResult(r) });
       };
-      this.running = { id, finish };
+      const output = new PartialOutput();
+      this.running = { id, started, output, finish };
       const arm = (ms: number, what: "load" | "run") => {
         clearTimeout(timer);
         timer = setTimeout(() => {
@@ -120,7 +158,7 @@ export class SimulationService {
           finish(
             what === "load"
               ? emptyResult("timeout", `The simulator didn't finish downloading within ${Math.round(ms / 1000)} seconds. Check the connection and try again.`, elapsed())
-              : emptyResult("timeout", `Stopped after ${Math.round(ms / 1000)} seconds.`, elapsed(), { limit: "wall-clock", notes: [limitNote("wall-clock", ms)] }),
+              : output.into(emptyResult("timeout", `Stopped after ${Math.round(ms / 1000)} seconds.`, elapsed(), { limit: "wall-clock", notes: [limitNote("wall-clock", ms)] }), "The time limit stopped the run"),
             null,
           );
         }, ms);
@@ -142,6 +180,11 @@ export class SimulationService {
           if (msg.phase === "preprocessing") arm(runTimeoutMs, "run");
           return;
         }
+        if (msg.type === "output") {
+          output.add(msg.lines);
+          runOptions.onOutput?.(msg.lines.map((l) => ({ ...l, text: brandText(l.text) })));
+          return;
+        }
         if (msg.type === "result") {
           if (msg.result.outcome === "crashed") this.killWorker();
           finish(msg.result, msg.wave);
@@ -149,7 +192,7 @@ export class SimulationService {
       };
       const died = (detail: string) => {
         this.killWorker();
-        finish(emptyResult("crashed", "The simulator stopped unexpectedly (it may have run out of memory). Try again, or simulate fewer cycles.", elapsed(), { stdout: detail }), null);
+        finish(output.into(emptyResult("crashed", "The simulator stopped unexpectedly (it may have run out of memory). Try again, or simulate fewer cycles.", elapsed(), { stdout: detail }), "The simulator stopped unexpectedly"), null);
       };
       worker.onerror = (e: ErrorEvent) => {
         e.preventDefault?.();
@@ -168,7 +211,7 @@ export class SimulationService {
     const run = this.running;
     if (!run) return;
     this.killWorker();
-    run.finish(emptyResult("cancelled", "Simulation stopped.", 0), null);
+    run.finish(run.output.into(emptyResult("cancelled", "Simulation stopped.", Date.now() - run.started), "You stopped the simulation"), null);
   }
 
   /** The raw VCD of the last run, from the worker (null if there is none, or the worker was restarted). */

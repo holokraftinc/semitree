@@ -167,7 +167,10 @@ describe("validateRequest", () => {
   it("refuses unsafe macros, parameters and include folders", () => {
     expect(validateRequest({ ...ok, defines: { "A B": "1" } })).toMatch(/macro name/);
     expect(validateRequest({ ...ok, defines: { A: "1\nD:EVIL=1" } })).toMatch(/one line/);
-    expect(validateRequest({ ...ok, parameters: { "a.b.c": "1" } })).toMatch(/parameter name/);
+    expect(validateRequest({ ...ok, parameters: { "a..c": "1" } })).toMatch(/parameter name/);
+    expect(validateRequest({ ...ok, top: "tb", parameters: { "dut.core.N": "8'hff" } })).toBeNull();
+    expect(validateRequest({ ...ok, top: undefined, parameters: { "dut.N": "1" } })).toMatch(/top module first/);
+    expect(validateRequest({ ...ok, top: "tb", parameters: { "dut.N": "1;endmodule" } })).toMatch(/must be a number/);
     expect(validateRequest({ ...ok, parameters: { N: "1 2" } })).toMatch(/one word/);
     expect(validateRequest({ ...ok, includeDirs: ["../etc"] })).toMatch(/folder name/);
   });

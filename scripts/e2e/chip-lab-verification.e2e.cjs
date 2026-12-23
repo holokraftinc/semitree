@@ -383,7 +383,7 @@ async function shot(page, name) {
     await page.fill("[data-testid=ws-timeout]", "60");
     await page.click("[data-testid=tb-row][data-path='tb/assert_tb.sv'] [data-testid=tb-run]");
     await page.waitForSelector("[data-testid=ws-stop]");
-    await page.waitForFunction(() => /Simulating/.test(document.querySelector("[data-testid=ws-status]")?.textContent ?? ""), null, { timeout: 30000 });
+    await page.waitForFunction(() => /Running the simulation/.test(document.querySelector("[data-testid=ws-status]")?.textContent ?? ""), null, { timeout: 30000 });
     await page.click("[data-testid=ws-stop]");
     await idle(page, 10000);
     runCount++;

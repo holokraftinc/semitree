@@ -35,7 +35,6 @@ export type CompileShown = Omit<CompilationShown, "stale">;
 export interface SimShown {
   /** Null when the run was refused before it started (unsupported constructs). */
   result: SimulationResult | null;
-  runId: number;
   blocked: SupportIssue[];
   warnings: SupportIssue[];
   compiled: string[];

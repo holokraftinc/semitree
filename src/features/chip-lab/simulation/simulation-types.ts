@@ -18,6 +18,8 @@ export interface SimulationRequest extends CompileRequest {
   maxSimSeconds?: number;
   /** False: keep the parsed waveform in the worker (the workspace fetches the VCD and opens it in its own worker). */
   waveToPage?: boolean;
+  /** False: $dumpfile/$dumpvars in the testbench write nothing, so there is no waveform (faster, and nothing to store). */
+  waveform?: boolean;
 }
 
 /** One signal in the waveform. Signals that are the same net (aliases) share a track. */
@@ -142,5 +144,7 @@ export type SimPhase = "loading" | "preprocessing" | "compiling" | "elaborating"
 
 export type SimWorkerResponse =
   | { type: "progress"; id: number; phase: SimPhase }
+  /** Printed lines, as the simulation prints them, so they aren't lost when a run has to be stopped. */
+  | { type: "output"; id: number; lines: { stream: "stdout" | "stderr"; text: string }[] }
   | { type: "result"; id: number; result: SimulationResult; wave: WaveData | null }
   | { type: "vcd"; id: number; name: string | null; bytes: Uint8Array | null };

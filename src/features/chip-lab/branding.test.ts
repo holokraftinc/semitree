@@ -151,6 +151,8 @@ const INTERNAL: Record<string, RegExp[]> = {
   "src/features/chip-lab/synthesis/wasm-cache.ts": [/^semitree-yosys-$/, /^application\/wasm$/, /^\.wasm$/],
   "src/features/chip-lab/engine/analysis/analysis-core.ts": [/^read_slang$/], // a command of the engine
   "src/features/chip-lab/engine/browser-compiler.ts": [/^icarus-wasm$/], // the adapter's id, kept with each run
+  "src/features/chip-lab/sim-studio/sim-config.ts": [/^icarus-wasm$/], // the same, for the simulator
+  "src/features/chip-lab/sim-studio/fixtures/node-engine.ts": [/.*/], // test code: loads the engine's files in Node
   "src/features/chip-lab/diagram/diagram-layout.ts": [/^elk\.[\w.]+$/],
   "src/features/chip-lab/templates/template-content.generated.ts": [/^Yosys \d[^\n]*YoWASP [\d.]+$/, /^Icarus Verilog s[\w-]+$/, /^LibreLane [^\n]+$/, /^SkyWater Sky130 PDK, [^\n]+$/],
   "src/features/chip-lab/project-workspace/pdfjs-modules.d.ts": [/^pdfjs-dist\/build\/pdf(\.worker)?\.min\.mjs$/], // module type declarations, never shown

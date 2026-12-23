@@ -6,7 +6,8 @@ useDefault = true
 [allowlist]
 description = "Known false positives (checked 2026-12-14)"
 # docs/PRODUCT.md: the words "capillary, Weber/Bond/capillary" matched the generic-api-key rule.
-regexes = ['''^Weber/Bond/capillary$''']
+# sim-studio.test.ts (2026-12-22): a made-up key, the alphabet in order, that tests the check refusing keys in settings.
+regexes = ['''^Weber/Bond/capillary$''', '''^AKIAABCDEFGHIJKLMNOP$''']
 paths = [
   '''^\.next/''',
   '''^out/''',

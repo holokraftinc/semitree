@@ -47,6 +47,20 @@ See [CHIP_LAB_COMPILATION_ENGINE.md](CHIP_LAB_COMPILATION_ENGINE.md).
 | Choice of target simulator | ❌ There is only one |
 | Results marked as older once the code or settings change | ✅ |
 
+## Simulation Studio
+
+See [CHIP_LAB_SIMULATION_STUDIO.md](CHIP_LAB_SIMULATION_STUDIO.md) and [CHIP_LAB_TESTBENCH_FEATURES.md](CHIP_LAB_TESTBENCH_FEATURES.md).
+
+| Feature | Status |
+|---|---|
+| Testbenches: create, upload, edit, rename, delete, several a project | ✅ |
+| Design top and simulation top chosen separately | ✅ |
+| Named configurations with source sets, defines, parameters, seed and limits | ✅ |
+| Live output, cancel, simulated-time and runtime limits | ✅ |
+| Job state and functional result kept apart; no pass without checks | ✅ |
+| History with the exact files of each run, repeat, downloads | ✅ Newest 100 runs |
+| Concurrent assertions, covergroups, constraints, UVM | ❌ |
+
 ## Verification results
 
 | Feature | Status |

@@ -37,13 +37,10 @@ import { Dialog } from "../projects/Dialog";
 import { ConfirmDialog } from "../projects/DesignDialogs";
 import { createAutosaver, downloadName, saveToDevice, zipBaseName, type Autosaver, type SaveOutcome } from "../projects/DesignStorage";
 import { makeZip } from "../projects/zip";
-import { PRODUCT } from "../branding";
-import { COMPILER_VERSION } from "../compiler/compiler-types";
 import type { CompilerService } from "../compiler/compiler-service";
 import { countBySeverity } from "../compiler/diagnostic-parser";
 import { compilerDiagnostics, revealLine, setLineMarks, type LineMark } from "../compiler/editor-diagnostics";
 import type { SimulationService } from "../simulation/simulation-service";
-import type { SimulationResult, WaveData } from "../simulation/simulation-types";
 import {
   allFolders,
   baseName,
@@ -73,7 +70,6 @@ import {
 import {
   allDeclarations,
   buildProjectRequest,
-  classifyCompile,
   COMPILE_CLASS_TEXT,
   deleteWarnings,
   designTop,
@@ -83,27 +79,24 @@ import {
   includeDirsAfterMove,
   isDeclaredModule,
   projectChecks,
-  projectDiagnostics,
   runLogText,
   selectedTestbench,
   simulationStatusText,
   sourceFiles,
   testbenchFiles,
   testbenchTop,
-  type CompileClass,
   type ProjectDiagnostic,
   type ProjectView,
 } from "./project-build";
-import { checkProject, type SupportIssue } from "./sv-support";
-import { assertionResults, instrumentAssertions, withAssertions, assertionLog, type AssertionResult } from "./assertions";
-import { buildRunReport } from "./run-report";
+import type { SupportIssue } from "./sv-support";
+import type { AssertionResult } from "./assertions";
 import { testbenchText } from "./testbench-template";
-import { deleteRun, listDesignCoverage, listRunAssertions, listRunCoverage, listRuns, readRunLog, readRunWave, recordRun, RUN_LIST_COLUMNS, type NewRun, type RunCoverageRow, type RunListRow } from "./run-history";
+import { deleteRun, listDesignCoverage, listRunAssertions, listRunCoverage, listRuns, readRunInputs, readRunLog, readRunWave, recordRun, RUN_LIST_COLUMNS, type NewRun, type RunCoverageRow, type RunFiles, type RunListRow } from "./run-history";
 import { assertionCoverage, coverageFromRows, type CoverageResult } from "./coverage";
 import { openWave, type OpenedWave, type WaveSource } from "./wave-client";
 import { createWorkspaceDraftSaver, deleteWorkspaceDraft, loadWorkspaceDraft, sameFileMap, writeWorkspaceDraft, type WorkspaceDraft } from "./workspace-storage";
 import { ImportDialog } from "./ImportDialog";
-import type { AppliedImport } from "./project-import";
+import { readFiles, type AppliedImport } from "./project-import";
 import type { HdlWorkspaceProps, WorkspaceController } from "./workspace-types";
 import { fileBadge, ProjectExplorer } from "./ProjectExplorer";
 import { CHIP_LAB_GIT_ENABLED } from "@/lib/features";
@@ -123,6 +116,17 @@ import { browserCompiler } from "../engine/browser-compiler";
 import { compileProject, sameJob } from "../engine/compile-project";
 import { PHASE_LABEL, STAGE_LABEL } from "../engine/engine-types";
 import { compileSettings, compileSummary } from "../engine/run-record";
+import { browserSimulator } from "../sim-studio/browser-simulator";
+import { buildSimulation } from "../sim-studio/build-simulation";
+import { liveOutput } from "../sim-studio/live-output";
+import { runSimulation } from "../sim-studio/run-simulation";
+import { activeSimulation, DEFAULT_SIMULATION_ID, defaultSimulation, withSimulation, type SimConfig } from "../sim-studio/sim-config";
+import { columnsForRow, configForRow, fitRow, readSimulation, recordForRow } from "../sim-studio/sim-record";
+import { SIM_PHASE_LABEL, type SimPhase } from "../sim-studio/sim-types";
+import { SimulationStudio, type FinishedSimulation, type LiveSimulation } from "../sim-studio/SimulationStudio";
+import type { RunFileKind } from "../sim-studio/SimulationHistory";
+import { testbenchUpload } from "../sim-studio/testbench-files";
+import { packSnapshot, snapshotOf, snapshotView, unpackSnapshot, type SimulationSnapshot } from "../sim-studio/snapshot";
 import { useAnalysis } from "../engine/useAnalysis";
 import { WorkspaceOutput, type CompileShown, type OutputTab, type SimShown } from "./WorkspaceOutput";
 
@@ -143,15 +147,16 @@ const getCompiler = () =>
     },
   ));
 const compilerAdapter = browserCompiler(getCompiler);
-const getSimulator = () => (simulatorP ??= import("../simulation/simulation-service").then((m) => new m.SimulationService()));
-
-const PHASE_TEXT: Record<string, string> = {
-  loading: "Loading the engine…",
-  preprocessing: "Preprocessing…",
-  compiling: "Compiling…",
-  simulating: "Simulating…",
-  parsing: "Reading the waveform…",
-};
+const getSimulator = () =>
+  (simulatorP ??= import("../simulation/simulation-service").then(
+    (m) => new m.SimulationService(),
+    (e) => {
+      simulatorP = null;
+      throw e;
+    },
+  ));
+const simulatorAdapter = browserSimulator(getSimulator);
+const MODULE_NAME = /^[A-Za-z_][A-Za-z0-9_$]{0,127}$/;
 
 /** The editor mode for a file: Verilog and SystemVerilog are separate modes, never one for both. */
 export function editorModeFor(path: string): ChipLabEditorMode {
@@ -283,7 +288,12 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const [compileShown, setCompileShown] = useState<CompileShown | null>(null);
   const analysis = useAnalysis();
   const [simShown, setSimShown] = useState<SimShown | null>(null);
-  const [, setWave] = useState<WaveData | null>(null);
+  // Phase 4: which studio is open, the simulation running now, and the last one that finished on this page.
+  const [studio, setStudioState] = useState<"rtl" | "sim">("rtl");
+  const studioRef = useRef(studio);
+  studioRef.current = studio;
+  const [simLive, setSimLive] = useState<LiveSimulation | null>(null);
+  const [simRun, setSimRun] = useState<FinishedSimulation | null>(null);
   // Phase 3: the waveform open in the Waveforms tab (kept in the waveform worker) and the coverage shown.
   const [waveSrc, setWaveSrc] = useState<WaveSource | null>(null);
   const [waveState, setWaveState] = useState<{ key: string | null; busy: boolean; error: string | null }>({ key: null, busy: false, error: null });
@@ -1046,14 +1056,16 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     runTimeoutSec: c.runTimeoutSec,
   });
 
-  const record = async (run: NewRun, log: string, id?: string, waveGz?: Uint8Array | null) => {
-    const res = await recordRun(db, userId, designId, run, log, id, waveGz);
+  const record = async (run: NewRun, log: string, id?: string, files: RunFiles = {}) => {
+    const { wave: waveGz } = files;
+    const res = await recordRun(db, userId, designId, run, log, id, files);
     if (!res.ok) setOutNotice(`This run couldn't be added to the run history (${res.message}). Its output is still shown here.`);
     else if (!res.logSaved) setOutNotice("The run was added to the history, but its log couldn't be stored.");
     else if (res.waveSaved === false)
       setOutNotice(waveGz && waveGz.length > 8 * 1024 * 1024 ? "The waveform is too big to keep (over 8 MB compressed), so it can be viewed now but won't be in the run history." : "The run was added to the history, but its waveform couldn't be stored.");
     else setOutNotice(null);
     await Promise.all([refreshRuns(), refreshCoverage()]);
+    return res;
   };
 
   const compile = useCallback(async (opts: { config?: ProjectConfig; note?: string } = {}) => {
@@ -1114,176 +1126,162 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentFiles, applyMarks]);
 
-  const simulate = useCallback(async (opts: { config?: ProjectConfig; note?: string } = {}) => {
+  /**
+   * Runs one simulation and records it. Without `sim`, the Default Simulation (what Run testbench runs). `again` repeats
+   * an earlier run with that run's own files and settings: the project as it is now is neither used nor marked.
+   */
+  const simulate = useCallback(async (opts: { config?: ProjectConfig; sim?: SimConfig; note?: string; again?: { run: RunListRow; inputs: SimulationSnapshot } } = {}) => {
     if (runningRef.current || !viewRef.current) return;
-    const files = currentFiles();
-    const gitP = gitRunInfo(files);
+    const { again } = opts;
     const cfg = opts.config ?? configRef.current;
-    const view: ProjectView = { files, config: cfg, rowTop: propsRef.current.rowTop, language: propsRef.current.language };
-    const b = buildProjectRequest(view, "simulate");
-    if (b.problem) {
-      setLastStatus({ text: b.problem, tone: "warn" });
-      setOutNotice(b.problem);
+    const view: ProjectView = again ? snapshotView(again.inputs) : { files: currentFiles(), config: cfg, rowTop: propsRef.current.rowTop, language: propsRef.current.language };
+    const { files } = view;
+    const sim = again?.inputs.config ?? opts.sim ?? defaultSimulation(cfg);
+    const build = buildSimulation(view, sim, simulatorAdapter);
+    const problem = build.issues.find((i) => i.level === "error");
+    // From the editor, a missing testbench or setting is just said. Simulation Studio records the attempt.
+    if (problem && studioRef.current === "rtl") {
+      setLastStatus({ text: problem.text, tone: "warn" });
+      setOutNotice(problem.text);
       showOutput("simulation");
-      return;
-    }
-    const at = new Date();
-    const runUuid = crypto.randomUUID();
-    const tb = selectedTestbench(view) ?? null;
-    const dTop = designTop(view) ?? null;
-    const sources = [...b.request.files, ...(b.request.headers ?? [])];
-    const issues = checkProject(sources.map((f) => ({ path: f.name, text: f.text })));
-    const blocked = issues.filter((i) => i.level === "block");
-    const warns = issues.filter((i) => i.level === "warn");
-    // Assertion counters go only into the copy sent to the engine, and only for SystemVerilog (assert is an SV keyword).
-    const ins = instrumentAssertions(b.request.files, { instrument: b.request.generation === "2012" && !blocked.length });
-    const sha = await filesSha256(sources);
-    const reportBase = { project: propsRef.current.projectName, designId, designTop: dTop, testbench: tb, testbenchTop: b.request.top ?? null, runId: runUuid, at, engine: PRODUCT.simulator, engineVersion: COMPILER_VERSION };
-    const baseLog = (r: SimulationResult | null, cls: CompileClass | null) =>
-      runLogText({ kind: "simulate", project: propsRef.current.projectName, when: at, engine: PRODUCT.simulator, engineVersion: COMPILER_VERSION, request: b.request, compile: r?.compile ?? null, compileClass: cls, sim: r, note: [tb ? `Testbench: ${tb}` : "", opts.note ?? ""].filter(Boolean).join("\n") || undefined }).trimEnd();
-    if (blocked.length) {
-      const assertions = assertionResults(ins.sites, "", { ranToEnd: false, refused: true, countsAvailable: false });
-      const report = buildRunReport({ ...reportBase, compileStatus: null, result: null, refusedStatus: "unsupported", assertions, errors: blocked.map((x) => `${x.file}:${x.line} ${x.construct}: ${x.message}`), logPath: null });
-      applyMarks([], issues);
-      setProblems([]);
-      setSupport(issues);
-      setWave(null);
-      setCoverage({ runId: runUuid, at, results: [], note: "This run was refused before it started (unsupported constructs), so nothing was measured." });
-      setSimShown({ result: null, runId: 0, blocked, warnings: warns, compiled: b.compiled, top: b.request.top, at, assertions, report, testbench: tb });
-      setLastStatus({ text: "Not run: unsupported constructs for the browser simulator", tone: "bad" });
-      showOutput("simulation");
-      const log = [baseLog(null, null), "", "NOT RUN: the project uses constructs the browser simulator can't run correctly.", ...blocked.map((x) => `  ${x.file}:${x.line} ${x.construct}: ${x.message}`), "", assertionLog(assertions), ""].join("\n");
-      await record(
-        {
-          kind: "simulate",
-          engine: PRODUCT.simulator,
-          engine_version: COMPILER_VERSION,
-          status: "unsupported",
-          verdict: null,
-          top_module: b.request.top ?? null,
-          exit_code: null,
-          duration_ms: 0,
-          errors: blocked.length,
-          warnings: warns.length,
-          summary: {
-            projectSha: await projectSha(files),
-            blocked: blocked.slice(0, 20).map((x) => ({ file: x.file, line: x.line, construct: x.construct })),
-            compiled: b.compiled,
-            report,
-          },
-          config: runConfig(cfg, b.request),
-          files_sha256: sha,
-          ...(await gitP),
-        design_revision: propsRef.current.getRevision(),
-          testbench: tb,
-          assertions: assertions.slice(0, 500),
-        },
-        log,
-        runUuid,
-      );
       return;
     }
     runningRef.current = "simulate";
-    setPhase(PHASE_TEXT.loading);
     setOutNotice(null);
-    const svc = await getSimulator();
-    const runWith = (sent: { name: string; text: string }[]) =>
-      svc.run({ ...b.request, files: sent, waveToPage: false }, (ph) => setPhase(ph === "idle" ? null : (PHASE_TEXT[ph] ?? null)), { runTimeoutMs: cfg.runTimeoutSec * 1000 });
-    let out = await runWith(ins.files);
-    let sites = ins.sites;
-    // A compile failure with counters added: run the learner's own code instead, so its messages are exactly theirs.
-    if (out.result.outcome === "compile-failed" && sites.some((x) => x.instrumented)) {
-      out = await runWith(b.request.files);
-      sites = sites.map((x) => (x.instrumented ? { ...x, instrumented: false, reason: "Chip Lab couldn't add its counters to this code, so passes weren't counted." } : x));
-    }
-    const { runId } = out;
-    const assertions = assertionResults(sites, out.result.stdout, { ranToEnd: out.result.outcome === "completed", refused: false, countsAvailable: !out.result.stdoutCut });
-    const r = withAssertions(out.result, assertions);
-    const diags = projectDiagnostics(r.compile, files);
-    applyMarks(diags, warns);
-    setProblems(diags);
-    setSupport(warns);
-    setWave(svc.wave);
-    const cls = r.compile ? classifyCompile(r.compile) : null;
-    const { errors, warnings } = countBySeverity(diags);
-    const errorTexts = [
-      ...diags.filter((d) => d.severity === "error" || d.severity === "sorry").map((d) => `${d.path ?? d.file ?? ""}${d.line ? `:${d.line}` : ""} ${d.message}`.trim()),
-      ...r.notes.filter((n) => n.level === "error").map((n) => `${n.title}: ${n.text}`),
-      ...(r.message && r.outcome !== "completed" ? [r.message] : []),
-    ];
-    const report = buildRunReport({ ...reportBase, compileStatus: cls, result: r, assertions, errors: errorTexts, logPath: null });
-    // The waveform: fetched from the simulator and opened in the waveform worker, which also gzips it for storage and
-    // measures toggle coverage. A run stopped by Stop or the real-time limit has no waveform (its worker was ended).
-    let opened: OpenedWave | null = null;
-    let waveError: string | null = null;
-    const waveKey = `run:${runUuid}`;
-    if (r.vcdBytes > 0) {
-      setPhase("Reading the waveform…");
-      const v = await svc.downloadVcd();
-      if (v) {
-        try {
-          const endSeconds = r.simTime && r.precisionSeconds ? Number(r.simTime) * r.precisionSeconds : undefined;
-          opened = await openWave(waveKey, "This run", v.bytes, { compress: true, coverage: true, cutShort: r.outcome !== "completed", endSeconds });
-        } catch (e) {
-          waveError = e instanceof Error ? e.message : String(e);
-        }
-      } else waveError = "The waveform couldn't be read from the simulator.";
-    }
-    runningRef.current = null;
-    setPhase(null);
-    showWave(opened?.source ?? null, opened ? waveKey : null, waveError);
-    const coverageResults = [opened?.toggles ?? null, assertionCoverage(assertions)].filter((c): c is CoverageResult => !!c);
-    setCoverage({
-      runId: runUuid,
-      at,
-      results: coverageResults,
-      note: r.outcome === "compile-failed" ? "The code didn't compile, so nothing was measured." : !opened && r.outcome !== "completed" && r.outcome !== "limit" ? "The run didn't finish, so there's no waveform to measure toggle coverage from." : null,
-    });
-    setSimShown({ result: r, runId, blocked: [], warnings: warns, compiled: b.compiled, top: b.request.top, at, assertions, report, testbench: tb });
-    const ran = r.outcome === "completed" || r.outcome === "limit";
-    setLastStatus({ text: simulationStatusText(r), tone: ran ? (r.verdict.verdict === "PASS" ? "ok" : r.verdict.verdict === "FAIL" ? "bad" : "warn") : r.outcome === "cancelled" ? "info" : "bad" });
-    showOutput(r.outcome === "compile-failed" ? "problems" : "simulation");
-    propsRef.current.onSimulationResult?.(r, files);
-    const log = [baseLog(r, cls), "", assertionLog(assertions), ""].join("\n");
-    await record(
-      {
-        kind: "simulate",
-        engine: PRODUCT.simulator,
-        engine_version: COMPILER_VERSION,
-        status: r.outcome,
-        verdict: r.verdict.verdict,
-        top_module: b.request.top ?? null,
-        exit_code: r.exitCode,
-        duration_ms: Math.round(r.durationMs),
-        errors,
-        warnings,
-        summary: {
-          projectSha: await projectSha(files),
-          compileClass: cls,
-          endReason: r.endReason,
-          limit: r.limit,
-          simTime: r.simTime,
-          precisionSeconds: r.precisionSeconds,
-          verdict: { verdict: r.verdict.verdict, reason: r.verdict.reason.slice(0, 300), passed: r.verdict.passed, failed: r.verdict.failed },
-          message: r.message?.slice(0, 500) ?? null,
-          compiled: b.compiled,
-          report,
+    const gitP = again ? Promise.resolve({ git_repo: again.run.git_repo, git_branch: again.run.git_branch, git_commit: again.run.git_commit, git_dirty: again.run.git_dirty }) : gitRunInfo(files);
+    const revision = again ? again.run.design_revision : propsRef.current.getRevision();
+    const at = new Date();
+    const runUuid = crypto.randomUUID();
+    const tb = build.resolved.testbenches[0] ?? null;
+    const live = liveOutput((lines, cut) => setSimLive((cur) => (cur?.runId === runUuid ? { ...cur, lines, cut } : cur)));
+    setSimLive({ runId: runUuid, name: sim.name, at, phase: "preparing", lines: [], cut: false });
+    const onPhase = (ph: SimPhase) => {
+      setPhase(SIM_PHASE_LABEL[ph]);
+      setSimLive((cur) => (cur?.runId === runUuid ? { ...cur, phase: ph } : cur));
+    };
+    try {
+      const run = await runSimulation(simulatorAdapter, { runId: runUuid, projectId: designId, projectName: propsRef.current.projectName, userId, revision, build, rerunOf: again?.run.id, note: [tb ? `Testbench: ${tb}` : "", opts.note ?? ""].filter(Boolean).join("\n") || undefined }, { onPhase, onOutput: live.add });
+      live.stop();
+      const { result: r, assertions, blocked } = run;
+      // The waveform: fetched from the simulator and opened in the waveform worker, which also gzips it for storage and
+      // measures toggle coverage. A run stopped by Stop or the real-time limit has no waveform (its worker was ended).
+      let opened: OpenedWave | null = null;
+      let waveError: string | null = null;
+      const waveKey = `run:${runUuid}`;
+      if (r.vcdBytes > 0) {
+        onPhase("collecting");
+        const v = await simulatorAdapter.waveform();
+        if (v) {
+          try {
+            const endSeconds = r.simTime && r.precisionSeconds ? Number(r.simTime) * r.precisionSeconds : undefined;
+            opened = await openWave(waveKey, "This run", v.bytes, { compress: true, coverage: true, cutShort: r.outcome !== "completed", endSeconds });
+          } catch (e) {
+            waveError = e instanceof Error ? e.message : String(e);
+          }
+        } else waveError = "The waveform couldn't be read from the simulator.";
+      }
+      showWave(opened?.source ?? null, opened ? waveKey : null, waveError);
+      const coverageResults = run.refused ? [] : [opened?.toggles ?? null, assertionCoverage(assertions)].filter((c): c is CoverageResult => !!c);
+      setCoverage({
+        runId: runUuid,
+        at,
+        results: coverageResults,
+        note: blocked.length
+          ? "This run was refused before it started (unsupported constructs), so nothing was measured."
+          : r.outcome === "compile-failed"
+            ? "The code didn't compile, so nothing was measured."
+            : !opened && r.outcome !== "completed" && r.outcome !== "limit"
+              ? "The run didn't finish, so there's no waveform to measure toggle coverage from."
+              : null,
+      });
+      // What the editor and its console show belongs to the project's current files, so a repeat of an old run stays out.
+      if (!again) {
+        applyMarks(run.diagnostics, [...blocked, ...run.warnings]);
+        setProblems(run.diagnostics);
+        setSupport([...blocked, ...run.warnings]);
+        setSimShown({ result: run.refused ? null : r, blocked, warnings: run.warnings, compiled: build.request.files.map((f) => f.name), top: build.request.top, at, assertions, report: run.report, testbench: tb });
+        const ran = r.outcome === "completed" || r.outcome === "limit";
+        setLastStatus(
+          blocked.length
+            ? { text: "Not run: unsupported constructs for the browser simulator", tone: "bad" }
+            : { text: simulationStatusText(r), tone: ran ? (r.verdict.verdict === "PASS" ? "ok" : r.verdict.verdict === "FAIL" ? "bad" : "warn") : r.outcome === "cancelled" ? "info" : "bad" },
+        );
+        if (studioRef.current === "rtl") showOutput(r.outcome === "compile-failed" ? "problems" : "simulation");
+        if (!run.refused) propsRef.current.onSimulationResult?.(r, files);
+      }
+      setSimRun({ run, at, request: build.request, saved: null });
+      onPhase("saving");
+      const asDefault = withSimulation(cfg, { ...build.resolved, id: DEFAULT_SIMULATION_ID }, build.resolved.sources ?? []);
+      const { errors, warnings } = countBySeverity(run.diagnostics);
+      const inputs = await packSnapshot(snapshotOf(runUuid, designId, build)).catch(() => null);
+      const name = build.request.top;
+      const saved = await record(
+        {
+          kind: "simulate",
+          engine: simulatorAdapter.label,
+          engine_version: simulatorAdapter.version,
+          status: run.refused === "invalid" ? "rejected" : (run.refused ?? r.outcome),
+          verdict: run.refused ? null : r.verdict.verdict,
+          top_module: name && MODULE_NAME.test(name) ? name : null,
+          exit_code: r.exitCode,
+          duration_ms: Math.round(r.durationMs),
+          errors: run.refused ? run.record.errorCount : errors,
+          warnings: run.refused ? run.warnings.length : warnings,
+          summary: fitRow({
+            projectSha: again ? ((again.run.summary as Record<string, unknown> | null)?.projectSha ?? null) : await projectSha(files),
+            ...(blocked.length ? { blocked: blocked.slice(0, 20).map((x) => ({ file: x.file, line: x.line, construct: x.construct })) } : {}),
+            compileClass: run.compileClass,
+            endReason: r.endReason,
+            limit: r.limit,
+            simTime: r.simTime,
+            precisionSeconds: r.precisionSeconds,
+            ...(run.refused ? {} : { verdict: { verdict: r.verdict.verdict, reason: r.verdict.reason.slice(0, 300), passed: r.verdict.passed, failed: r.verdict.failed } }),
+            message: r.message?.slice(0, 500) ?? null,
+            compiled: build.request.files.map((f) => f.name),
+            report: run.report,
+            simulation: recordForRow(run.record),
+          }),
+          config: fitRow({ ...runConfig(asDefault, build.request), simulation: configForRow(build.resolved) }),
+          files_sha256: run.record.sourceHash,
+          ...(await gitP),
+          design_revision: revision,
+          testbench: tb,
+          assertions: assertions.slice(0, 500),
+          coverage: coverageResults,
+          wave_bytes: opened?.rawBytes ?? null,
+          columns: columnsForRow(run.record),
         },
-        config: runConfig(cfg, b.request),
-        files_sha256: sha,
-        ...(await gitP),
-        design_revision: propsRef.current.getRevision(),
-        testbench: tb,
-        assertions: assertions.slice(0, 500),
-        coverage: coverageResults,
-        wave_bytes: opened?.rawBytes ?? null,
-      },
-      log,
-      runUuid,
-      opened?.gz ?? null,
-    );
+        run.log,
+        runUuid,
+        { wave: opened?.gz ?? null, inputs },
+      );
+      setSimRun((cur) => (cur?.run.record.runId === runUuid ? { ...cur, saved } : cur));
+    } catch (e) {
+      setLastStatus({ text: "The simulation couldn't be finished", tone: "bad" });
+      setOutNotice(`The simulation couldn't be finished: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      live.stop();
+      runningRef.current = null;
+      setPhase(null);
+      setSimLive(null);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentFiles, applyMarks]);
+
+  /** Repeats a run exactly: its own stored files and settings, whatever the project holds now. */
+  const repeatRun = async (run: RunListRow) => {
+    if (runningRef.current || !run.inputs_path) return;
+    setOutNotice(null);
+    try {
+      const gz = await readRunInputs(db, run.inputs_path);
+      if (!gz) throw new Error("That run's stored files couldn't be downloaded. Check your connection and try again.");
+      const kept = readSimulation(run);
+      const inputs = await unpackSnapshot(gz, { runId: run.id, designSha256: kept?.designSha256, testbenchSha256: kept?.testbenchSha256 });
+      await simulate({ again: { run, inputs }, note: `Rerun of the run from ${new Date(run.created_at).toISOString()} with its own files and settings.` });
+    } catch (e) {
+      setOutNotice(e instanceof Error ? e.message : String(e));
+    }
+  };
 
   /** Runs again with the settings a past run used, on the code as it is now. */
   const rerun = (run: RunListRow) => {
@@ -1317,6 +1315,76 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     void compile({ config: { ...cfg, top: run.top_module ?? "", warnings, exclude: Array.isArray(c.exclude) ? strs(c.exclude) : cur.exclude }, note });
   };
 
+  /** Switches between the editor and Simulation Studio. Both work on this one project; the editor stays as it is. */
+  const setStudio = (next: "rtl" | "sim") => {
+    studioRef.current = next;
+    setStudioState(next);
+    setReadTick((t) => t + 1);
+    if (next === "rtl") requestAnimationFrame(() => viewRef.current?.requestMeasure());
+  };
+
+  const downloadRunFile = async (run: RunListRow, what: RunFileKind): Promise<string | null> => {
+    const base = `simulation-${run.id.slice(0, 8)}`;
+    const failed = "That file couldn't be downloaded. Check your connection and try again.";
+    if (what === "report") {
+      const { summary, config: settings, ...row } = run;
+      saveToDevice(`${base}.json`, `${JSON.stringify({ format: "semitree.simulation-report", version: 1, projectId: designId, project: propsRef.current.projectName, simulation: readSimulation(run), run: { ...row, summary, configuration: settings } }, null, 2)}\n`, "application/json");
+      return null;
+    }
+    if (what === "log") {
+      const text = run.log_path ? await readRunLog(db, run.log_path) : null;
+      if (text === null) return failed;
+      saveToDevice(`${base}.log`, text);
+      return null;
+    }
+    if (what === "waveform") {
+      const gz = run.wave_path ? await readRunWave(db, run.wave_path) : null;
+      if (!gz) return failed;
+      saveToDevice(`${base}.vcd.gz`, gz, "application/gzip");
+      return null;
+    }
+    const gz = run.inputs_path ? await readRunInputs(db, run.inputs_path) : null;
+    if (!gz) return failed;
+    const kept = readSimulation(run);
+    try {
+      const inputs = await unpackSnapshot(gz, { runId: run.id, designSha256: kept?.designSha256, testbenchSha256: kept?.testbenchSha256 });
+      saveToDevice(`${base}.zip`, makeZip([...inputs.design, ...inputs.testbench, { name: "simulation-settings.json", text: `${JSON.stringify(inputs.config, null, 2)}\n` }]), "application/zip");
+      return null;
+    } catch (e) {
+      return e instanceof Error ? e.message : failed;
+    }
+  };
+
+  /** Adds uploaded testbench files. A name that doesn't follow the testbench naming rule gets _tb, and that is said. */
+  const uploadTestbenches = async (picked: File[]) => {
+    const read = await readFiles(picked);
+    const folder = folders.includes("tb") ? "tb" : folders.includes("testbench") ? "testbench" : "";
+    const said: string[] = [];
+    const files = currentFiles();
+    for (const c of read) {
+      const out = testbenchUpload(c, folder, Object.keys(files), folders);
+      if ("problem" in out) {
+        said.push(out.problem);
+        continue;
+      }
+      if (Object.keys(files).length >= MAX_PROJECT_FILES) {
+        said.push(`${c.source} wasn't added: a project can have ${MAX_PROJECT_FILES} files at most.`);
+        continue;
+      }
+      files[out.path] = out.text;
+      if (projectBytes(files) > MAX_PROJECT_BYTES) {
+        delete files[out.path];
+        said.push(`${c.source} wasn't added: the project would be too large to save.`);
+        continue;
+      }
+      textsRef.current[out.path] = out.text;
+      said.push(out.note);
+    }
+    setPaths(Object.keys(textsRef.current).sort());
+    setNotice({ variant: said.some((t) => /wasn't added/.test(t)) ? "warning" : "success", text: said.join(" ") });
+    afterEditRef.current();
+  };
+
   /** Selects a testbench and runs it. */
   const runTestbench = (tb: string) => {
     const next = { ...configRef.current, testbench: tb, testbenchTop: configRef.current.testbench === tb ? configRef.current.testbenchTop : "" };
@@ -1327,7 +1395,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
 
   const stop = useCallback(() => {
     if (runningRef.current === "compile") compilerAdapter.cancel();
-    if (runningRef.current === "simulate") void getSimulator().then((s) => s.cancel());
+    if (runningRef.current === "simulate") simulatorAdapter.cancel();
   }, []);
 
   const nextProblem = useCallback(
@@ -1359,12 +1427,21 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     if (typeof fresh === "object") view.dispatch({ changes: fresh.changes, userEvent: "input.format", scrollIntoView: true });
   };
 
-  actionsRef.current = { save: () => void persist("manual"), compile: () => void compile(), simulate: () => void simulate(), next: nextProblem, format };
+  const runStudio = (sim: SimConfig) => void simulate({ sim });
+  actionsRef.current = { save: () => void persist("manual"), compile: () => void compile(), simulate: () => (studioRef.current === "sim" ? runStudio(activeSimulation(configRef.current)) : void simulate()), next: nextProblem, format };
 
   const onRootKey = (e: React.KeyboardEvent) => {
     if (e.defaultPrevented) return;
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
+    if (studioRef.current === "sim") {
+      // The editor's own shortcuts wait until it is back. A setting still being typed counts before it runs.
+      if (!mod || (k !== "s" && e.key !== "Enter")) return;
+      e.preventDefault();
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      setTimeout(() => actionsRef.current[k === "s" ? "save" : "simulate"](), 0);
+      return;
+    }
     if (mod && e.shiftKey && k === "f") {
       e.preventDefault();
       return openSearch();
@@ -1382,8 +1459,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   };
 
   const openRunLog = useCallback(
-    async (run: RunListRow) => {
-      showOutput("history");
+    async (run: RunListRow, inStudio = false) => {
+      if (!inStudio) showOutput("history");
       setOpenRun({ run, text: "loading", assertions: null });
       const text = run.log_path ? await readRunLog(db, run.log_path) : null;
       const { data } = run.kind === "simulate" ? await listRunAssertions(db, run.id) : { data: [] };
@@ -1447,9 +1524,12 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         const tbName = (path.split("/").pop() ?? "tb").replace(/\.[^.]*$/, "").replace(/[^A-Za-z0-9_]/g, "_");
         textsRef.current[path] = testbenchText(/^[A-Za-z_]/.test(tbName) ? tbName : `tb_${tbName}`, top, topFile ? files[topFile] : undefined, /\.svh?$/.test(path));
       } else textsRef.current[path] = templateStart(startInput)?.text ?? newFileText(path);
+      const forStudio = tbTemplateRef.current && studioRef.current === "sim" && roleOf(path) === "testbench";
       tbTemplateRef.current = false;
       setPaths(Object.keys(textsRef.current).sort());
       setDialog(null);
+      // Made in Simulation Studio: it is the testbench to run next.
+      if (forStudio) setConfig(withSimulation(configRef.current, { ...activeSimulation(configRef.current), testbenches: [path], simTop: "" }, sourceFiles({ files: textsRef.current, config: { ...configRef.current, exclude: [] } })));
       openFile(path);
       afterEditRef.current();
     } else if (dialog.kind === "new-folder") {
@@ -1629,6 +1709,26 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const failed = saveFailed && (status.kind === "unsaved" || status.kind === "draft");
   const totalChars = Object.values(snapshot).reduce((n, t) => n + t.length, 0);
 
+  const saveNode = (
+    <>
+      <Button size="sm" onClick={() => void persist("manual")} disabled={status.kind === "saving" || (!dirtyAny && status.kind === "saved")} data-testid="ws-save" title="Save to your account (Ctrl+S)">
+        Save
+      </Button>
+      <span className={cn("text-xs", status.kind === "conflict" || status.kind === "error" || failed ? "text-danger" : status.kind === "saved" ? "text-muted-foreground" : "text-warning")} data-testid="ws-save-status" data-kind={status.kind} data-failed={failed ? "true" : undefined} role="status">
+        {failed ? `Couldn't save to your account · draft kept in this browser${autosave ? " · trying again" : ", press Save to try again"}` : statusText(status, props.savedText)}
+      </span>
+    </>
+  );
+  const switcher = (
+    <div className="inline-flex rounded-md border border-border p-0.5" role="group" aria-label="Studio">
+      {(["rtl", "sim"] as const).map((v) => (
+        <button key={v} type="button" aria-pressed={studio === v} className={cn("rounded px-2 py-0.5 text-xs", studio === v ? "bg-muted font-semibold" : "text-muted-foreground hover:text-foreground")} onClick={() => setStudio(v)} data-testid={`studio-switch-${v}`}>
+          {v === "rtl" ? "RTL Studio" : "Simulation Studio"}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div
       ref={rootRef}
@@ -1638,7 +1738,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       data-testid="hdl-workspace"
       data-ready={status.kind !== "loading" ? "true" : "false"}
     >
-      <StudioToolbar
+      {studio === "rtl" && <StudioToolbar
         projectName={props.projectName}
         activePath={active}
         mode={activeMode && MODE_LABEL[activeMode]}
@@ -1653,14 +1753,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         onRightView={showRight}
         full={full}
         onFull={() => setFull((f) => !f)}
-        save={<>
-        <Button size="sm" onClick={() => void persist("manual")} disabled={status.kind === "saving" || (!dirtyAny && status.kind === "saved")} data-testid="ws-save" title="Save to your account (Ctrl+S)">
-          Save
-        </Button>
-        <span className={cn("text-xs", status.kind === "conflict" || status.kind === "error" || failed ? "text-danger" : status.kind === "saved" ? "text-muted-foreground" : "text-warning")} data-testid="ws-save-status" data-kind={status.kind} data-failed={failed ? "true" : undefined} role="status">
-          {failed ? `Couldn't save to your account · draft kept in this browser${autosave ? " · trying again" : ", press Save to try again"}` : statusText(status, props.savedText)}
-        </span>
-        </>}
+        switcher={switcher}
+        save={saveNode}
         git={CHIP_LAB_GIT_ENABLED && (
           <Button size="sm" variant={gitOpen ? "secondary" : "outline"} onClick={() => setGitOpen((o) => !o)} aria-expanded={gitOpen} data-testid="ws-git-toggle" title="Source control (GitHub)">
             Source control
@@ -1679,7 +1773,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             Details
           </Button>
         </div>}
-      />
+      />}
 
       {notice && (
         <Alert variant={notice.variant} data-testid="ws-notice">
@@ -1720,7 +1814,54 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         </section>
       )}
 
-      <div className={cn("flex min-w-0 flex-col gap-3 lg:flex-row lg:gap-0", full ? "lg:min-h-0 lg:flex-1" : "lg:h-[calc(max(38rem,100vh-9rem)+var(--studio-extra))]")} data-testid="studio-body">
+      {studio === "sim" && status.kind !== "loading" && (
+        <SimulationStudio
+          projectName={props.projectName}
+          switcher={switcher}
+          save={saveNode}
+          project={pv}
+          engine={simulatorAdapter}
+          onConfig={setConfig}
+          busy={running}
+          live={simLive}
+          finished={simRun}
+          notice={outNotice}
+          runs={runs}
+          opened={openRun}
+          onOpenRun={(r) => (r ? void openRunLog(r, true) : setOpenRun(null))}
+          onRun={runStudio}
+          onCancel={stop}
+          onRepeat={(r) => void repeatRun(r)}
+          onWaveform={(r) => {
+            setStudio("rtl");
+            void openRunWave(r);
+          }}
+          onWaveformTab={
+            waveState.key === `run:${simRun?.run.record.runId}`
+              ? () => {
+                  setStudio("rtl");
+                  showOutput("waveform");
+                }
+              : null
+          }
+          onDownload={downloadRunFile}
+          onDelete={async (r) => {
+            await deleteRun(db, r);
+            setOpenRun(null);
+            await Promise.all([refreshRuns(), refreshCoverage()]);
+          }}
+          onNewTestbench={newTestbench}
+          onUpload={(f) => void uploadTestbenches(f)}
+          onEdit={(path, line) => {
+            setStudio("rtl");
+            requestAnimationFrame(() => (line ? jump(path, line) : openFile(path)));
+          }}
+          onRename={(path) => openDialog({ kind: "rename", path, type: "file" })}
+          onDeleteFile={(path) => openDialog({ kind: "delete", path, type: "file" })}
+        />
+      )}
+
+      <div className={cn("flex min-w-0 flex-col gap-3 lg:flex-row lg:gap-0", studio === "sim" && "!hidden", full ? "lg:min-h-0 lg:flex-1" : "lg:h-[calc(max(38rem,100vh-9rem)+var(--studio-extra))]")} data-testid="studio-body">
         <aside className={cn("min-w-0 shrink-0 overflow-auto rounded-xl border border-border bg-card p-3 shadow-card lg:w-[min(var(--studio-left),32vw)]", panel === "files" ? "block" : "hidden", prefs.leftOpen ? "lg:block" : "lg:hidden")} aria-label="Project explorer" data-testid="studio-left">
           <PanelTabs label="Left panel" testId="studio-left" value={leftView} onChange={(v) => (v === "search" ? openSearch() : setLeftView(v))} options={LEFT_VIEWS} />
           {leftView === "search" && (

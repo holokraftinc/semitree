@@ -575,6 +575,19 @@ export type Database = {
           git_commit: string | null;
           git_dirty: boolean | null;
           kept: boolean;
+          started_at: string | null;
+          finished_at: string | null;
+          config_name: string | null;
+          design_top: string | null;
+          design_sha256: string | null;
+          testbench_sha256: string | null;
+          sim_state: string | null;
+          functional_status: string | null;
+          stages: Json | null;
+          environment: string | null;
+          rerun_of: string | null;
+          inputs_path: string | null;
+          inputs_bytes: number | null;
         };
         Insert: {
           id?: string;
@@ -605,6 +618,19 @@ export type Database = {
           git_commit?: string | null;
           git_dirty?: boolean | null;
           kept?: boolean;
+          started_at?: string | null;
+          finished_at?: string | null;
+          config_name?: string | null;
+          design_top?: string | null;
+          design_sha256?: string | null;
+          testbench_sha256?: string | null;
+          sim_state?: string | null;
+          functional_status?: string | null;
+          stages?: Json | null;
+          environment?: string | null;
+          rerun_of?: string | null;
+          inputs_path?: string | null;
+          inputs_bytes?: number | null;
         };
         Update: {
           id?: string;
@@ -635,6 +661,19 @@ export type Database = {
           git_commit?: string | null;
           git_dirty?: boolean | null;
           kept?: boolean;
+          started_at?: string | null;
+          finished_at?: string | null;
+          config_name?: string | null;
+          design_top?: string | null;
+          design_sha256?: string | null;
+          testbench_sha256?: string | null;
+          sim_state?: string | null;
+          functional_status?: string | null;
+          stages?: Json | null;
+          environment?: string | null;
+          rerun_of?: string | null;
+          inputs_path?: string | null;
+          inputs_bytes?: number | null;
         };
         Relationships: [
           { foreignKeyName: "chip_lab_runs_design_id_fkey"; columns: ["design_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },

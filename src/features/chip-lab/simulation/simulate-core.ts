@@ -35,6 +35,8 @@ export interface SimLimits {
 
 export interface SimulateHooks {
   onProgress?(phase: SimPhase): void;
+  /** Each line the simulation prints, at once (it runs synchronously, so nothing else can be read until it ends). */
+  onOutput?(stream: "stdout" | "stderr", line: string): void;
   now?(): number;
   /** Override limits (tests). */
   limits?: Partial<SimLimits>;
@@ -64,6 +66,47 @@ const UNIT_SECONDS: Record<string, number> = { s: 1, ms: 1e-3, us: 1e-6, ns: 1e-
 function exitStatus(e: unknown): number | null {
   const status = (e as { status?: unknown })?.status;
   return typeof status === "number" && Number.isInteger(status) ? status : null;
+}
+
+/** Lines that decide or explain a result; they are read even when the output is too long to keep in full. */
+const RESULT_LINE = /^\s*(PASS|FAIL)\b|^(ERROR|FATAL): /;
+const FINISH_LINE = /: \$(finish|stop)(?:\(\d+\))? called at (\d+) \((\d+)(s|ms|us|ns|ps|fs)\)/;
+
+/** How long the first run may take for endsByItself() to be worth asking. */
+const PROBE_BUDGET_MS = 1_000;
+
+/**
+ * Did the program run out of things to do before the simulated-time limit? The watchdog is itself an event, so a
+ * testbench without $finish always reaches the limit, whether a clock is still running or the last initial block
+ * ended long ago. The simulator counts the time steps and events it handled: if the counts are the same however far
+ * away the limit is, nothing but the watchdog was left.
+ */
+async function endsByItself(tools: SimToolchain, program: string, steps: bigint, args: string[], maxMemoryBytes: number): Promise<boolean> {
+  const counts = async (limit: bigint): Promise<string | null> => {
+    let tail = "";
+    const keep = (t: string) => {
+      tail = `${tail}${t}\n`.slice(-4_000);
+    };
+    const vvp = await tools.vvp({ print: keep, printErr: keep }, (imports) => {
+      capMemory(imports, maxMemoryBytes, () => {});
+    });
+    const fs = vvp.FS as unknown as HookableFS;
+    fs.mkdirTree(WORK);
+    fs.mkdirTree("/.semitree");
+    fs.writeFile(PROGRAM, addWatchdog(program, limit));
+    fs.chdir(WORK);
+    try {
+      vvp.callMain(["-v", "-n", PROGRAM, ...args]);
+    } catch (e) {
+      if (exitStatus(e) === null) return null;
+    }
+    const m = /(\d+) time steps[\s\S]*?(\d+) thread schedule events[\s\S]*?(\d+) assign events[\s\S]*?(\d+) other events/.exec(tail);
+    return m ? m.slice(1).join("/") : null;
+  };
+  // Quiet in the second half first: only then is it cheap to look much further ahead.
+  const full = await counts(steps);
+  if (full === null || full !== (await counts(steps / 2n > 0n ? steps / 2n : 1n))) return false;
+  return full === (await counts(steps * 1000n));
 }
 
 const SAFE_PLUSARG = /^\+[A-Za-z_][A-Za-z0-9_]{0,63}(=[A-Za-z0-9_.,:+\-/]{0,100})?$/;
@@ -150,6 +193,11 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
   // Set by `capture`; thrown by the FS.write hook below. (Emscripten's terminal driver turns any exception thrown
   // from print() into an I/O error that vvp ignores, so the stop has to be thrown from outside it.)
   let pendingLimit: LimitKind | null = null;
+  // Seen as they are printed, because the text kept for display can end before the run does.
+  let sawTimeLimit = false;
+  let sawFatal = false;
+  let finishLine: RegExpExecArray | null = null;
+  const lateResults: string[] = [];
   const streamParts = { stdout: [] as string[], stderr: [] as string[] };
   const streamSize = { stdout: 0, stderr: 0 };
   const keepStream = (which: "stdout" | "stderr", line: string) => {
@@ -160,12 +208,19 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
   };
   const capture = (text: string, which: "stdout" | "stderr" = "stdout") => {
     const line = `${text}\n`;
+    if (text === TIME_LIMIT_MARKER) sawTimeLimit = true;
+    else if (text.startsWith("FATAL: ")) sawFatal = true;
+    else if (!sawTimeLimit) finishLine = FINISH_LINE.exec(text) ?? finishLine;
     keepStream(which, line);
+    if (text !== TIME_LIMIT_MARKER && !sawTimeLimit) hooks.onOutput?.(which, text);
     printed += line.length;
     if (keptSize + line.length <= L.keptStdoutChars) {
       kept.push(line);
       keptSize += line.length;
-    } else cut = true;
+    } else {
+      cut = true;
+      if (RESULT_LINE.test(text)) lateResults.push(line);
+    }
     if (printed > L.maxStdoutChars) pendingLimit ??= "output";
   };
   const vvp = await tools.vvp({ print: (t) => capture(t, "stdout"), printErr: (t) => capture(t, "stderr") }, (imports) => {
@@ -193,9 +248,10 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
     if (path && !path.startsWith("/dev/")) {
       const total = (written.get(path) ?? 0) + length;
       written.set(path, total);
-      vcdPath ??= path;
+      // The waveform is the file that starts the way $dumpfile's writer starts it, not a log the testbench opened.
+      if (!vcdPath && total === length && length >= 5 && String.fromCharCode(...buffer.subarray(offset, offset + 5)) === "$date") vcdPath = path;
+      if (total > L.maxVcdBytes) throw new LimitHit("vcd-size");
       if (path === vcdPath) {
-        if (total > L.maxVcdBytes) throw new LimitHit("vcd-size");
         for (let i = offset; i < offset + length; i++) {
           const c = buffer[i];
           if (!inBody) {
@@ -214,10 +270,13 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
     return n;
   };
 
+  // "-none" is the simulator's own switch for "write no waveform file".
+  const programArgs = [...(req.waveform === false ? ["-none"] : []), ...(req.plusargs ?? [])];
+  const ranFrom = Date.now();
   let exitCode: number | null = null;
   let crash: string | null = null;
   try {
-    exitCode = vvp.callMain(["-n", PROGRAM, ...(req.plusargs ?? [])]) ?? 0;
+    exitCode = vvp.callMain(["-n", PROGRAM, ...programArgs]) ?? 0;
   } catch (e) {
     if (e instanceof LimitHit) limit = e.limit;
     else if (exitStatus(e) !== null) exitCode = exitStatus(e);
@@ -235,18 +294,23 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
   let endReason: EndReason | null = null;
   let simTime: string | null = null;
   let simEndSeconds: number | null = null;
-  const markerAt = raw.indexOf(`${TIME_LIMIT_MARKER}\n`);
-  if (markerAt >= 0) {
-    limit ??= "sim-time";
-    raw = raw.slice(0, markerAt) + raw.slice(markerAt + TIME_LIMIT_MARKER.length + 1).replace(/^N\/A:0: \$finish called at \d+ \([^)]*\)\n/, "");
-    simTime = maxSteps.toString();
+  let ranDry = false;
+  if (sawTimeLimit) {
+    const markerAt = raw.indexOf(`${TIME_LIMIT_MARKER}\n`);
+    if (markerAt >= 0) raw = raw.slice(0, markerAt) + raw.slice(markerAt + TIME_LIMIT_MARKER.length + 1).replace(/^N\/A:0: \$finish called at \d+ \([^)]*\)\n/, "");
+    ranDry = !limit && !crash && Date.now() - ranFrom < PROBE_BUDGET_MS && (await endsByItself(tools, programText, maxSteps, programArgs, L.maxMemoryBytes));
     if (precisionSeconds) simEndSeconds = Number(maxSteps) * precisionSeconds;
+    if (!ranDry) {
+      limit ??= "sim-time";
+      simTime = maxSteps.toString();
+    }
   }
   if (!limit && !crash) {
-    const fin = /: \$(finish|stop) called at (\d+) \((\d+)(s|ms|us|ns|ps|fs)\)/.exec(raw);
-    if (/^FATAL: /m.test(raw)) endReason = "fatal";
-    else if (fin) endReason = fin[1] === "stop" ? "stop" : "finish";
-    else endReason = "no-more-events";
+    const fin = finishLine as RegExpExecArray | null; // assigned inside capture
+    if (sawFatal) endReason = "fatal";
+    else if (ranDry) endReason = "no-more-events";
+    // $finish(0) ends the run without printing a line; nothing else can end it before the watchdog.
+    else endReason = fin?.[1] === "stop" ? "stop" : "finish";
     if (fin) {
       simEndSeconds = Number(fin[2]) * Number(fin[3]) * UNIT_SECONDS[fin[4]];
       if (precisionSeconds) simTime = String(Math.round(simEndSeconds / precisionSeconds));
@@ -264,20 +328,22 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
     vcd = { name: dumped.split("/").pop() || "wave.vcd", bytes };
     try {
       wave = parseVcd(bytes, { maxSignals: L.maxSignals, cutShort: limit !== null || crash !== null });
-      if (simEndSeconds && wave.tickSeconds) wave.endTime = Math.max(wave.endTime, Math.round(simEndSeconds / wave.tickSeconds));
+      if (ranDry) wave.endTime = wave.tracks.reduce((t, tr) => Math.max(t, tr.times.length ? tr.times[tr.times.length - 1] : 0), 0);
+      else if (simEndSeconds && wave.tickSeconds) wave.endTime = Math.max(wave.endTime, Math.round(simEndSeconds / wave.tickSeconds));
     } catch (e) {
       waveError = e instanceof Error ? e.message : String(e);
     }
     if (!simTime && wave && precisionSeconds) {
-      simEndSeconds = wave.endTime * wave.tickSeconds;
-      simTime = String(Math.round(simEndSeconds / precisionSeconds));
+      const waveEnd = wave.endTime * wave.tickSeconds;
+      simEndSeconds ??= waveEnd;
+      simTime = String(Math.round(waveEnd / precisionSeconds));
     }
   }
 
   // 5. Checks and verdict.
   const { specs, errors } = parseExpectations(req.files);
   const checks: CheckResult[] = [
-    ...checksFromOutput(raw),
+    ...checksFromOutput(lateResults.length ? `${raw}\n${lateResults.join("")}` : raw),
     ...evaluateExpectations(specs, wave, simEndSeconds),
     ...errors.map((e) => ({ source: "expect" as const, status: "error" as const, label: e.text, detail: e.error, file: e.file, line: e.line })),
   ];
@@ -290,7 +356,7 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
         ? "A simulation limit stopped the run"
         : undefined;
   const verdict = decideVerdict({ checks, ranToEnd, stoppedBecause });
-  const notes = runtimeNotes({ stdout: raw, endReason, hadVcd: !!wave, hadChecks: checks.length > 0, limit });
+  const notes = runtimeNotes({ stdout: raw, endReason, hadVcd: !!wave || req.waveform === false, hadChecks: checks.length > 0, limit });
   if (waveError) notes.push({ level: "warning", title: "Waveform couldn't be read", text: waveError });
 
   const outcome: SimulationResult["outcome"] = crash ? "crashed" : limit ? "limit" : "completed";

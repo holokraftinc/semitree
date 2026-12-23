@@ -6,7 +6,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json, Tables } from "@/lib/supabase/database.types";
-import { RUN_LIST_COLUMNS, type RunListRow, LOG_BUCKET, WAVE_BUCKET } from "../workspace/run-history";
+import { RUN_LIST_COLUMNS, type RunListRow, INPUTS_BUCKET, LOG_BUCKET, WAVE_BUCKET } from "../workspace/run-history";
 import { VERSION_LIST_COLUMNS, type VersionListRow, type DesignRow } from "../projects/DesignRepository";
 
 type Client = SupabaseClient<Database>;
@@ -238,12 +238,13 @@ export async function trashProject(db: Client, id: string, trash: boolean) {
 export async function purgeProject(db: Client, id: string, confirmName: string, keepReports: boolean): Promise<{ error: string } | { reportsKept: number }> {
   const { data, error } = await db.rpc("chip_lab_purge_design", { p_design: id, p_confirm: confirmName, p_keep_reports: keepReports });
   if (error) return { error: rpcError(error) ?? "The project couldn't be deleted." };
-  const r = (data ?? {}) as { logs?: string[]; waves?: string[]; documents?: string[]; reports_kept?: number };
+  const r = (data ?? {}) as { logs?: string[]; waves?: string[]; inputs?: string[]; documents?: string[]; reports_kept?: number };
   const rm = async (bucket: string, paths: string[] = []) => {
     for (let i = 0; i < paths.length; i += 100) await db.storage.from(bucket).remove(paths.slice(i, i + 100)).catch(() => {});
   };
   await rm(LOG_BUCKET, r.logs);
   await rm(WAVE_BUCKET, r.waves);
+  await rm(INPUTS_BUCKET, r.inputs);
   await rm(DOC_BUCKET, r.documents);
   return { reportsKept: r.reports_kept ?? 0 };
 }
