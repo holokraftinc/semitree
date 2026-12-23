@@ -1,0 +1,91 @@
+# Type check, lint, unit tests and the main browser tests, on every pull request and on main.
+# Needs no secrets and never deploys anything: the browser tests use a throwaway PostgreSQL on the runner.
+# The deploy (deploy.yml) doesn't wait for this workflow; to make it a condition for merging, turn on branch
+# protection for main and require these checks.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Unit tests (with the real compiler and simulator)
+        run: npm test
+
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the site against the test database
+        run: npm run build:accounts-e2e
+      - name: Pack
+        run: tar czf out.tgz out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: out.tgz
+          retention-days: 1
+
+  browser:
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - "chip-lab-core-platform chip-lab-acceptance"
+          - "chip-lab-rtl-studio chip-lab-multi-file"
+          - "chip-lab-compilation chip-lab-simulation-studio"
+          - "chip-lab-projects chip-lab-auth security"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Not in package.json: only these tests use it, and its version goes with the browser it installs.
+      - name: Install the browser
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+      - run: tar xzf out.tgz
+      - name: Browser tests
+        run: |
+          failed=""
+          for s in ${{ matrix.suite }}; do
+            echo "::group::$s"
+            node "scripts/e2e/$s.e2e.cjs" || failed="$failed $s"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi

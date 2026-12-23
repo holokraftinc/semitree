@@ -4,6 +4,8 @@ Everything needed to run the Chip Lab on semitree.in: database migrations, Supab
 integration, the execution side, and how a release goes out. Written for Phase 6 (2026-12-20). Phase 6 itself adds
 **no database migration and no new secret**.
 
+The release steps for migrations 23 and 24, and how to undo them, are in [CHIP_LAB_RELEASE.md](CHIP_LAB_RELEASE.md).
+
 ## 1. Database migration scripts
 
 All Chip Lab structures are plain SQL migrations in `supabase/migrations/`, applied in file-name order. Each later one
@@ -19,8 +21,10 @@ checks that the one before it is installed and stops with a clear message if not
 | 20 | `20261220002000_chip_lab_waveforms_coverage.sql` | stored waveforms (`chip-lab-waves`), `chip_lab_run_coverage` | `5_` |
 | 21 | `20261220002100_chip_lab_git.sql` | GitHub installations, repo links, audit, service-role functions | `7_` |
 | 22 | `20261220002200_chip_lab_project_workspace.sql` | specifications, documents (`chip-lab-documents`), reports, kept runs, trash | `9_` |
+| 23 | `20261222002300_chip_lab_simulation_studio.sql` | run details, stored inputs (`chip-lab-sim-inputs`) | `11_` |
+| 24 | `20261223002400_chip_lab_release_hardening.sql` | job log and monitoring functions, storage limit, copies of directly replaced projects | `13_` |
 
-Each has a verify script in `supabase/verify/` (SQL Editor copies `3_`, `4_`, `6_`, `8_`, `10_`): every row must say
+Each has a verify script in `supabase/verify/` (SQL Editor copies `3_`, `4_`, `6_`, `8_`, `10_`, `12_`, `14_`): every row must say
 OK. `chip-lab-sql-setup/0_check_what_is_installed.sql` lists what the hosted database already has. As of
 2026-12-20, Ankur confirmed files 1–10 are run on the live database.
 

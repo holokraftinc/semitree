@@ -1,5 +1,7 @@
 # Chip Lab acceptance: security assessment, performance, known limitations
 
+> Newer results, for the core platform release of 2026-12-23, are in [CHIP_LAB_RELEASE.md](CHIP_LAB_RELEASE.md).
+
 Phase 6 (2026-12-20). What was tested, how, the results, what could not be tested from the build environment, and
 what is not supported. **Readiness verdict at the end.**
 

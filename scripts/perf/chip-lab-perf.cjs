@@ -543,7 +543,7 @@ async function shot(page, name) {
     return out.join("; ");
   });
 
-  await run("structure: 1,000 modules in 50 files, a chain 60 instances deep, and 30 nested include files", async () => {
+  await run("structure: 1,000 modules in 50 files, a chain 60 instances deep, and 10 nested include files", async () => {
     const files = {};
     for (let f = 0; f < 50; f++) files[`rtl/f${f}.v`] = Array.from({ length: 20 }, (_, m) => `module m_${f * 20 + m} (input a, output y);\n  assign y = ~a;\nendmodule\n`).join("");
     let top = "`include \"i0.vh\"\nmodule many_top (input a, output y);\n  wire [1000:0] w;\n  assign w[0] = a;\n";
@@ -563,7 +563,9 @@ async function shot(page, name) {
     await sql("update public.chip_lab_designs set files = $2::jsonb where id = $1", [id2, JSON.stringify({ ...deep, "chiplab.project.json": JSON.stringify({ format: 1 }) })]);
     await openDesign(page, id2);
     const d = await timed(() => compile(page));
-    assert(d.v === "success" && /d0/.test(await page.innerText("[data-testid=latest-compile], [data-testid=ws-top]")), d.v);
+    assert(d.v === "success", d.v);
+    const chosen = (await sql("select r.config, r.summary from public.chip_lab_runs r where r.design_id = $1 order by r.created_at desc limit 1", [id2]))[0];
+    assert(/"d0"/.test(JSON.stringify(chosen)), `top module: ${JSON.stringify(chosen).slice(0, 200)}`);
     note("deep dependency tree", "compile and elaborate a chain 60 instances deep, top found automatically", d.ms, "ms", size(deep));
     return `1,001 modules ${c.ms} ms, 60 deep ${d.ms} ms`;
   });
@@ -591,29 +593,35 @@ async function shot(page, name) {
     return `key ${t.median} ms in the large file, tab switch ${sw[10]} ms`;
   });
 
-  await run("frequent autosave: 25 s of steady typing in a 20-file project with autosave on", async () => {
+  await run("frequent autosave: 12 bursts of typing in a 20-file project, saved by itself after each", async () => {
     const id = await createDesign(page, "Autosave");
     await seed(id, chain(18, 100));
     await openDesign(page, id);
     await page.check("[data-testid=design-autosave]");
     await openFile(page, "rtl/blk_0.sv");
-    const rev = (await designRow(id)).revision;
-    const started = Date.now();
-    let keys = 0, worst = 0, text = "";
-    while (Date.now() - started < 25000) {
-      const t = await typing(page, 30);
-      worst = Math.max(worst, t.worst);
-      keys += 30;
+    const first = (await designRow(id)).revision;
+    const waits = [];
+    let worst = 0;
+    for (let i = 0; i < 12; i++) {
+      const before = (await designRow(id)).revision;
+      worst = Math.max(worst, (await typing(page, 20)).worst);
+      const t = Date.now();
+      while ((await designRow(id)).revision === before) {
+        assert(Date.now() - t < 15000, "autosave didn't happen");
+        await page.waitForTimeout(25);
+      }
+      waits.push(Date.now() - t);
     }
     await page.waitForSelector("[data-testid=ws-save-status][data-kind=saved]", { timeout: 15000 });
-    text = await editorText(page);
     const row = await designRow(id);
     const versions = (await sql("select count(*)::int n from public.chip_lab_design_versions where design_id = $1", [id]))[0].n;
-    assert(row.files["rtl/blk_0.sv"] === text, "the last keys weren't saved");
-    note("frequent autosave", "saves in 25 s", row.revision - rev, "", `${keys} keys; ${versions} entries in the version history; nothing lost`);
+    assert(row.files["rtl/blk_0.sv"] === (await editorText(page)), "the last keys weren't saved");
+    waits.sort((x, y) => x - y);
+    note("frequent autosave", "last key to stored, median / slowest", `${waits[6]} / ${waits[11]}`, "ms", "includes the pause autosave waits for");
+    note("frequent autosave", "saves for 12 bursts", row.revision - first, "", `${versions} entries in the version history; nothing lost`);
     note("frequent autosave", "slowest key to screen", worst, "ms");
     await page.uncheck("[data-testid=design-autosave]");
-    return `${row.revision - rev} saves, slowest key ${worst} ms`;
+    return `${row.revision - first} saves, stored ${waits[6]} ms after the last key, slowest key ${worst} ms`;
   });
 
   await run("repeated compiles: 20 in a row, and the engine's first start", async () => {
@@ -664,7 +672,7 @@ async function shot(page, name) {
   await run("long simulation: runs until its 15 s limit while the page is used, then Stop on a second one", async () => {
     const id = await createDesign(page, "Long simulation");
     // Real work every step, and no end.
-    await seed(id, { "rtl/lfsr.v": "module lfsr(input clk, output reg [63:0] q);\n  initial q = 1;\n  always @(posedge clk) q <= {q[62:0], q[63] ^ q[62]};\nendmodule\n", "tb/lfsr_tb.v": "module lfsr_tb;\n  reg clk = 0; wire [63:0] q; reg [63:0] acc = 0; integer i;\n  lfsr d(.clk(clk), .q(q));\n  always #1 begin clk = ~clk; for (i = 0; i < 2000; i = i + 1) acc = acc + (q ^ i); end\nendmodule\n" }, "tb/lfsr_tb.v");
+    await seed(id, { "rtl/lfsr.v": "module lfsr(input clk, output reg [63:0] q);\n  initial q = 1;\n  always @(posedge clk) q <= {q[62:0], q[63] ^ q[62]};\nendmodule\n// ", "tb/lfsr_tb.v": "module lfsr_tb;\n  reg clk = 0; wire [63:0] q; reg [63:0] acc = 0; integer i;\n  lfsr d(.clk(clk), .q(q));\n  always #1 begin clk = ~clk; for (i = 0; i < 2000; i = i + 1) acc = acc + (q ^ i); end\nendmodule\n" }, "tb/lfsr_tb.v");
     await openDesign(page, id);
     await openFile(page, "rtl/lfsr.v");
     let keys;

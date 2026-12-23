@@ -48,7 +48,7 @@ than your laptop. Keep at least four weekly copies. The repository already holds
 data files are what matter.
 
 **Storage:** download the buckets that hold user files (`avatars`, `exploration-thumbnails`, `user-attachments`,
-`project-attachments`, `student-submissions`). Use the dashboard (Storage → bucket → download) or the S3-compatible
+`project-attachments`, `student-submissions`, `chip-lab-documents`, `chip-lab-sim-inputs`, `chip-lab-logs`, `chip-lab-waves`). Use the dashboard (Storage → bucket → download) or the S3-compatible
 endpoint with a tool such as `rclone` (Settings → Storage → S3 access keys). They are small today.
 
 ## Restore
