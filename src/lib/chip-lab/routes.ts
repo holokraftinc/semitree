@@ -5,8 +5,8 @@
  *
  *  - "signed-in": the page renders only inside ChipLabAuthGuard. A visitor is sent to the Chip Lab sign-in page with
  *    ?next= set to the page they asked for, and comes back to it after signing in.
- *  - "intro": visitors see a public introduction with a Start Chip Lab button (to sign-in, then back here); signed-in
- *    users get the workspace, through the same guard.
+ *  - "intro": visitors see the public overview with its sign-in buttons (to sign-in, then back here); signed-in
+ *    users get the workspace, through the same guard. The only Chip Lab page for search engines.
  *  - "share-link": a read-only design shared by link. The database returns nothing without a working token.
  *  - "public": sign-in and licence pages.
  *

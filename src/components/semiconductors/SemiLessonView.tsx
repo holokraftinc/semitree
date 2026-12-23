@@ -14,6 +14,7 @@ import { LearningTopicNav } from "@/components/learn/LearningTopicNav";
 import { RelatedRail, type RelatedGroup } from "@/components/platform/RelatedRail";
 import { KnowledgeCheck } from "@/components/semiconductors/KnowledgeCheck";
 import { BookmarkButton, LessonNotes } from "@/components/auth/LessonTools";
+import { ChipLabLessonCta } from "@/components/chip-lab/ChipLabCta";
 import { LevelScope } from "@/components/learn/platform/LevelScope";
 import { extrasFor, getQuiz, quizHref } from "@/lib/learn/curriculum";
 import { LEVELS } from "@/lib/learn/types";
@@ -630,6 +631,8 @@ export function SemiLessonView({ lesson }: { lesson: SemiLesson }) {
           </Link>
         </div>
       )}
+
+      <ChipLabLessonCta slug={lesson.slug} />
 
       <LessonNotes lessonRef={`semi:${lesson.slug}`} />
 

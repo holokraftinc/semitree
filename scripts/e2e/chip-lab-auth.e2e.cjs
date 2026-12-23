@@ -163,6 +163,19 @@ const COPY2 = { ...COPY, copyId: "transistor-switch", projectId: "transistor-swi
     return mail;
   }
 
+  /** The "coming to your desktop" notice: both platforms, both Coming Soon, nothing to click, no sideways scroll. */
+  async function checkDesktopNotice(page, where) {
+    const n = page.locator("[data-testid=desktop-apps-notice]");
+    assert((await n.count()) === 1, `${where}: ${await n.count()} desktop notices`);
+    const cards = (await n.locator("li").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+    assert(cards.join("|") === "Windows Coming Soon|macOS Coming Soon", `${where}: cards are ${cards.join("|")}`);
+    assert(!(await n.locator("a, button, [role=button], [tabindex]").count()), `${where}: something in the notice is clickable`);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert(overflow <= 0, `${where}: page scrolls sideways by ${overflow}px`);
+    const [a, b] = [await n.locator("li").nth(0).boundingBox(), await n.locator("li").nth(1).boundingBox()];
+    return { stacked: b.y >= a.y + a.height, bottom: Math.round(b.y + b.height) };
+  }
+
   console.log(`Chip Lab auth e2e against ${BASE} (mock Supabase ${mock.url})`);
 
   // ------------------------------------------------------------------ signed out
@@ -198,6 +211,22 @@ const COPY2 = { ...COPY, copyId: "transistor-switch", projectId: "transistor-swi
     await guest.waitForURL(/\/chip-lab\/sign-in\/\?next=%2Fchip-lab%2F/, { timeout: 15000 });
     await guest.waitForSelector("[data-testid=chip-lab-login]");
     await assertBranded(guest, "Chip Lab sign-in");
+  });
+  await step("signed out: the desktop apps notice is on the introduction and the sign-in page, at every size", async () => {
+    const out = [];
+    for (const [name, width, height] of [["desktop", 1280, 860], ["tablet", 768, 1024], ["phone", 390, 844]]) {
+      await guest.setViewportSize({ width, height });
+      for (const [where, url] of [["intro", "/chip-lab/"], ["sign-in", "/chip-lab/sign-in/"]]) {
+        await go(guest, url);
+        await guest.waitForSelector("[data-testid=desktop-apps-notice]", { timeout: 15000 });
+        const r = await checkDesktopNotice(guest, `${name} ${where}`);
+        assert(r.stacked === (name === "phone"), `${name} ${where}: cards stacked = ${r.stacked}`);
+        await shot(guest, `desktop-notice-${where}-${name}`);
+        out.push(`${name} ${where} ends at ${r.bottom}/${height}px`);
+      }
+    }
+    await guest.setViewportSize({ width: 1280, height: 860 });
+    return out.join(", ");
   });
   await step("signed out: the licences page is open and the only Chip Lab page naming the third-party software", async () => {
     await go(guest, "/chip-lab/licences/");
@@ -268,6 +297,7 @@ const COPY2 = { ...COPY, copyId: "transistor-switch", projectId: "transistor-swi
     await finishOnboarding(asha, "asha_chip");
     await go(page, "/chip-lab/");
     await page.waitForSelector("[data-testid=tool-editor]", { timeout: 20000 });
+    assert(!(await page.locator("[data-testid=desktop-apps-notice]").count()), "the desktop apps notice shows in the workspace");
     const rows = await sql("select p.user_id from public.chip_lab_profiles p join auth.users u on u.id = p.user_id where u.email = $1", [asha]);
     assert(rows.length === 1, "no Chip Lab profile");
   });
@@ -376,6 +406,7 @@ const COPY2 = { ...COPY, copyId: "transistor-switch", projectId: "transistor-swi
     await finishOnboarding("google.learner@example.test", "gita_l");
     await go(gpage, "/chip-lab/");
     await gpage.waitForSelector("[data-testid=designs-empty]", { timeout: 20000 });
+    assert(!(await gpage.locator("[data-testid=desktop-apps-notice]").count()), "the desktop apps notice shows after Google sign-in");
     return "new Google user → onboarding → Chip Lab";
   });
   await step("with no designs, the empty state is at the top and the workspace follows straight after", async () => {

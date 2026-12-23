@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils/cn";
-import { PRIMARY_NAV, SECONDARY_NAV, type NavItem } from "./nav-items";
+import { track } from "@/lib/analytics";
+import { isChipLabNav, PRIMARY_NAV, SECONDARY_NAV, type NavItem } from "./nav-items";
 
 /**
  * Mobile / tablet navigation: a drill-down panel (menu → section → page), not a
@@ -62,14 +63,16 @@ export function MobileNav() {
         </li>
       );
     }
+    const chipLab = isChipLabNav(item.href);
     return (
       <li key={item.href}>
         <Link
           href={item.href}
           aria-current={active ? "page" : undefined}
+          onClick={chipLab ? () => track("chip_lab_nav_clicked", { placement: "menu" }) : undefined}
           className={cn(
             "block rounded-md px-3 py-2.5 text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            active ? "bg-muted text-foreground" : "text-foreground hover:bg-muted/60",
+            active ? "bg-muted text-foreground" : chipLab ? "bg-brand/10 font-semibold text-brand hover:bg-brand/20" : "text-foreground hover:bg-muted/60",
           )}
         >
           {item.label}

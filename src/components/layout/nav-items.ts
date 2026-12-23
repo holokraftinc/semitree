@@ -54,3 +54,9 @@ export const SECONDARY_NAV: NavItem[] = IA_UTILITIES.filter((i) => i.href).map((
 
 /** Home entry, used where an explicit Home link helps (mobile menu). */
 export const HOME_ITEM: NavItem = { href: "/", label: "Home" };
+
+/**
+ * The one Chip Lab item. Its page, /chip-lab/, shows visitors the public introduction and signed-in users their
+ * workspace, so the same link is right for both.
+ */
+export const isChipLabNav = (href: string) => href.replace(/\/$/, "") === "/chip-lab";

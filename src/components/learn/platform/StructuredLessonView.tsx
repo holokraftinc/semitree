@@ -9,6 +9,7 @@ import { categoryHref, getCategory, getQuiz, glossaryFor, neighbours, quizHref, 
 import { LEVELS, type StructuredLesson } from "@/lib/learn/types";
 import { getReference } from "@/lib/learn/curriculum";
 import { ReferenceList, TermChips, TypeBadges } from "./parts";
+import { ChipLabLessonCta } from "@/components/chip-lab/ChipLabCta";
 import { LevelScope } from "./LevelScope";
 import { InlineCheck } from "./QuizPlayer";
 import { GateSymbol } from "@/components/lab/electronics/LogicSchematics";
@@ -238,6 +239,8 @@ export function StructuredLessonView({ lesson }: { lesson: StructuredLesson }) {
           <p className="text-xs text-muted-foreground">The diagrams, 3D models and simulations are simplified teaching aids. Proportions, colours and some thicknesses are not to scale.</p>
         </Section>
       </LevelScope>
+
+      <ChipLabLessonCta slug={lesson.slug} />
 
       <LessonNotes lessonRef={ref} />
 

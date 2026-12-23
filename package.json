@@ -24,6 +24,7 @@
     "e2e:retired": "node scripts/e2e/retired-sections.e2e.cjs",
     "e2e:labs-projects-removed": "node scripts/e2e/labs-projects-removed.e2e.cjs",
     "e2e:chip-lab": "node scripts/e2e/chip-lab-auth.e2e.cjs",
+    "e2e:chip-lab-discovery": "node scripts/e2e/chip-lab-discovery.e2e.cjs",
     "e2e:chip-lab-editor": "node scripts/e2e/chip-lab-editor.e2e.cjs",
     "e2e:chip-lab-compiler": "node scripts/e2e/chip-lab-compiler.e2e.cjs",
     "e2e:chip-lab-simulator": "node scripts/e2e/chip-lab-simulator.e2e.cjs",

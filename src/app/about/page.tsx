@@ -34,6 +34,12 @@ const ALL_OFFERINGS: { title: string; href: string; description: string }[] = [
       "How chips are actually built — lithography, etching, deposition and more — and how the global ecosystem fits together.",
   },
   {
+    title: "Chip Lab",
+    href: "/chip-lab",
+    description:
+      "A workspace in your browser for writing, compiling and simulating Verilog. Free with an account.",
+  },
+  {
     title: "Tools",
     href: "/semiconductors/tools",
     description:

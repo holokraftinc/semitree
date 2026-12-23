@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { Card } from "@/components/ui/Card";
+import { ChipLabCta } from "@/components/chip-lab/ChipLabCta";
 import { Badge } from "@/components/ui/Badge";
 import {
   DESIGN_FLOW,
@@ -135,6 +136,8 @@ export default function SemiconductorDesignPage() {
           );
         })}
       </ol>
+
+      <ChipLabCta placement="design_guide" text="Try the RTL, simulation and synthesis stages yourself, in your browser." />
 
       {/* One connected system */}
       <Card className="bg-muted/30 p-6">

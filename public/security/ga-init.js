@@ -11,4 +11,6 @@
   window.gtag = window.gtag || gtag;
   gtag("js", new Date());
   gtag("config", id);
+  /* Events tracked before this file ran are waiting for it (src/lib/analytics.ts). */
+  window.dispatchEvent(new Event("semitree:analytics-ready"));
 })();

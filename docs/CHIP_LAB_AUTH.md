@@ -1,21 +1,31 @@
 # Chip Lab: sign-in and access control (Phase 1)
 
 Chip Lab's workspace needs an account. The rest of Semitree stays public. Visitors who open `/chip-lab/` see a
-public introduction with a **Start Chip Lab** button (sign-in, then back to `/chip-lab/`); every other Chip Lab page
+public overview with sign-in buttons (sign-in, then back to `/chip-lab/`); every other Chip Lab page
 sends them to sign-in and back to the page they asked for. Which page is which: `src/lib/chip-lab/routes.ts`
 (`CHIP_LAB_ROUTES`), checked by `src/lib/chip-lab/routes.test.ts`.
 
 | Route | Access |
 |---|---|
-| `/chip-lab/` | Visitors: introduction. Signed in: the workspace (designs, templates, tools). |
+| `/chip-lab/` | Visitors: the public overview (`ChipLabIntro.tsx`), also what search engines index. Signed in: the workspace (designs, templates, tools). |
 | `/chip-lab/design/?id=…` | Signed in only (redirect to sign-in with `next`). |
 | `/chip-lab/shared/#t=…` | Anyone with a working share link, read-only (noindex, no referrer). |
 | `/chip-lab/sign-in/`, `/chip-lab/licences/` | Public. |
 
-All Chip Lab pages are noindex and out of the sitemap while Chip Lab is in development. Branding and licences:
+The introduction and the sign-in page also carry a short notice that Windows and macOS applications are coming soon
+(`src/components/chip-lab/DesktopAppsNotice.tsx`). It is plain text with nothing to click, and is never shown in the
+workspace.
+
+Only `/chip-lab/` is in the sitemap and open to search engines; every other Chip Lab page is noindex. Branding and licences:
 [CHIP_LAB_BRANDING.md](CHIP_LAB_BRANDING.md). There is one account
 system: the Supabase Auth set up in Phase 7 (see [ACCOUNTS.md](ACCOUNTS.md)). Chip Lab adds sign-in methods,
 a guard, a profile row, saved designs and an import prompt. It does not add a second user system.
+
+One address serves both, so every Chip Lab link on the site (header, footer, homepage, lessons) is right for visitors and
+for signed-in users. The overview is in the page's HTML; `public/security/chip-lab-member.js` keeps it hidden from a
+browser that holds a session until the workspace is ready. Pictures on it are real:
+`scripts/chip-lab/overview-screenshots.cjs` takes them again. Test: `npm run e2e:chip-lab-discovery`.
+Lessons that link to it are listed in `src/components/chip-lab/ChipLabCta.tsx`.
 
 ## What is protected, and where
 

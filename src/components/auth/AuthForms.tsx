@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import type { SemitreeSupabase } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils/cn";
 import { requestPasswordReset, resendConfirmation, signInWithGoogle, signInWithPassword, signUp, updatePassword } from "@/lib/auth/actions";
 import { PASSWORD_MIN, passwordError } from "@/lib/auth/errors";
 import { ROUTES, innerNext, isRoute, safeNext, withNext } from "@/lib/auth/routes";
@@ -32,8 +33,25 @@ const GoogleMark = () => (
   </svg>
 );
 
-export function GoogleButton({ next, label = "Continue with Google" }: { next?: string | null; label?: string }) {
+export function GoogleButton({
+  next,
+  label = "Continue with Google",
+  className,
+  testId = "google-sign-in",
+  onStart,
+}: {
+  next?: string | null;
+  label?: string;
+  className?: string;
+  testId?: string;
+  /** Called when the button is pressed, before the browser leaves for Google. */
+  onStart?: () => void;
+}) {
   const { db } = useAuth();
+  // In a page whose HTML already holds the button (the Chip Lab overview) it is disabled until the app runs. It has to
+  // be enabled by a render after the first one: React doesn't correct attributes that differ while it starts.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -41,11 +59,12 @@ export function GoogleButton({ next, label = "Continue with Google" }: { next?: 
       <Button
         type="button"
         variant="outline"
-        className="w-full"
-        disabled={!db || busy}
-        data-testid="google-sign-in"
+        className={cn("w-full", className)}
+        disabled={!ready || !db || busy}
+        data-testid={testId}
         onClick={async () => {
           if (!db) return;
+          onStart?.();
           setBusy(true);
           setError(null);
           const e = await signInWithGoogle(db, next);

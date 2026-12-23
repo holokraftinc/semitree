@@ -4,11 +4,11 @@
  *  - every Chip Lab page is classified in CHIP_LAB_ROUTES;
  *  - every "signed-in" or "intro" page renders through ChipLabAuthGuard, and the workspace code is only loaded
  *    inside it;
- *  - only the classified pages are outside the guard, and none of them is in the sitemap.
+ *  - only the classified pages are outside the guard, and only the public introduction is in the sitemap.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ROUTES, safeNext } from "@/lib/auth/routes";
 import { sitemapRoutes } from "@/lib/seo-sitemap/routes";
 import { CHIP_LAB_ROUTES, chipLabAccess } from "./routes";
@@ -82,7 +82,22 @@ describe("Chip Lab route protection", () => {
     expect(safeNext(ROUTES.chipLabSignIn)).toBe(ROUTES.dashboard);
   });
 
-  it("no Chip Lab page is in the sitemap", () => {
+  it("only the public introduction is in the sitemap, and only when Chip Lab is on", async () => {
     expect(sitemapRoutes().filter((r) => r.path.startsWith("/chip-lab"))).toEqual([]);
+    vi.resetModules();
+    for (const k of ["NEXT_PUBLIC_CHIP_LAB_ENABLED", "NEXT_PUBLIC_ACCOUNTS_ENABLED"]) vi.stubEnv(k, "true");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://x");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "k");
+    const on = await import("@/lib/seo-sitemap/routes");
+    vi.unstubAllEnvs();
+    expect(on.sitemapRoutes().map((r) => r.path).filter((p) => p.startsWith("/chip-lab"))).toEqual(["/chip-lab/"]);
+  });
+
+  it("every page but the introduction keeps the layout's noindex", () => {
+    expect(readFileSync(join(APP, "layout.tsx"), "utf8")).toContain("robots: NOINDEX");
+    for (const route of pages()) {
+      const src = readFileSync(join(APP, route.replace(/^\/chip-lab\//, ""), "page.tsx"), "utf8");
+      expect(/index: true/.test(src), route).toBe(route === "/chip-lab/");
+    }
   });
 });

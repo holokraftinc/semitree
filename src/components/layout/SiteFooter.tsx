@@ -1,5 +1,6 @@
 import { visibleLink } from "@/lib/features";
 import Link from "next/link";
+import { TrackedLink } from "@/components/analytics/TrackedLink";
 import { Container } from "@/components/ui/Container";
 
 /* Footer groups before the Phase 1 revamp (2026-12-05), kept for reference.
@@ -50,7 +51,7 @@ const FOOTER_SECTIONS = [
   {
     // Was "Labs and projects" (3D Labs, Hands-on projects) until those sections
     // were removed on 2026-12-15 (docs/LABS_AND_PROJECTS_REMOVAL.md).
-    title: "Tools",
+    title: "Platform",
     links: [
       { href: "/chip-lab", label: "Chip Lab" },
       { href: "/semiconductors/tools", label: "Calculators and tools" },
@@ -81,6 +82,8 @@ const FOOTER_SECTIONS = [
   },
 ] as const;
 
+const LINK = "rounded-sm text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 /** Site footer with grouped links, wordmark, and the accuracy note. */
 export function SiteFooter() {
   return (
@@ -107,12 +110,15 @@ export function SiteFooter() {
               <ul className="mt-3 space-y-2">
                 {section.links.filter(visibleLink).map((link) => (
                   <li key={link.href + link.label}>
-                    <Link
-                      href={link.href}
-                      className="rounded-sm text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {link.label}
-                    </Link>
+                    {link.href === "/chip-lab" ? (
+                      <TrackedLink href={link.href} event="chip_lab_nav_clicked" payload={{ placement: "footer" }} className={LINK}>
+                        {link.label}
+                      </TrackedLink>
+                    ) : (
+                      <Link href={link.href} className={LINK}>
+                        {link.label}
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>

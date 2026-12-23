@@ -8,9 +8,9 @@
  * input and are the point of the "what are users searching for" question — they
  * are not identifiers.
  *
- * NO PROVIDER IS CONNECTED. Until one is configured (see docs/ANALYTICS.md),
  * `track` pushes events to `window.dataLayer` (for a future tag manager) and
- * logs in development. Wiring a real provider is a single change in `send()`.
+ * logs in development. The Chip Lab discovery events (chip_lab_*) also go to the
+ * site's Google Analytics property; see `send()` and docs/ANALYTICS.md.
  */
 
 /**
@@ -65,15 +65,62 @@ export interface AnalyticsEventMap {
   article_opened: { article: string; type: string };
   /** A newsletter issue was opened. */
   newsletter_issue_opened: { issue: string };
+
+  // Chip Lab discovery (docs/ANALYTICS.md): does a visitor find Chip Lab, read about it, sign in and get in?
+  // Only where on the site it happened and which sign-in method, never a design, its name, code or the user.
+  /** A Chip Lab link in the header, phone menu or footer was clicked. */
+  chip_lab_nav_clicked: { placement: ChipLabNavPlacement };
+  /** An "Explore Chip Lab" call to action was clicked (homepage, a lesson, …). */
+  chip_lab_explore_clicked: { placement: ChipLabCtaPlacement };
+  /** The public introduction at /chip-lab/ was shown to a visitor. */
+  chip_lab_overview_viewed: Record<string, never>;
+  /** A "Sign in" call to action for Chip Lab was clicked. */
+  chip_lab_sign_in_clicked: { placement: "home" | "overview_hero" | "overview_final" };
+  /** A sign-in was started from Chip Lab. */
+  chip_lab_sign_in_started: { method: ChipLabSignInMethod };
+  /** A sign-in started from Chip Lab succeeded. */
+  chip_lab_signed_in: { method: ChipLabSignInMethod };
+  /** An account opened the Chip Lab workspace for the very first time. */
+  chip_lab_first_opened: Record<string, never>;
 }
+
+export type ChipLabNavPlacement = "header" | "menu" | "footer";
+export type ChipLabCtaPlacement = "home" | "overview_hero" | "lesson" | "learning_path" | "design_guide" | "explore" | "about";
+export type ChipLabSignInMethod = "google" | "email_code" | "phone_code" | "password";
 
 export type AnalyticsEvent = keyof AnalyticsEventMap;
 
-/** The one place a real provider is wired. Currently dataLayer + dev log. */
+type Gtag = (command: "event", name: string, params: Record<string, unknown>) => void;
+
+/** Events that happened before Google Analytics had loaded; public/security/ga-init.js says when it has. */
+let waiting: (() => void)[] | null = null;
+
+/**
+ * Sends one event to the site's Google Analytics property (GoogleAnalytics.tsx). A plain dataLayer push, as below,
+ * is only read by a tag manager, so gtag has to be called. The page address goes without its query and fragment:
+ * those can hold a design's id or the page someone is signing in to reach.
+ */
+function sendToGoogle(event: string, props: Record<string, unknown>): void {
+  const w = window as typeof window & { gtag?: Gtag };
+  const params = { ...props, page_location: w.location.origin + w.location.pathname };
+  const go = () => w.gtag?.("event", event, params);
+  if (w.gtag) return go();
+  if (!waiting) {
+    waiting = [];
+    w.addEventListener("semitree:analytics-ready", () => waiting?.splice(0).forEach((f) => f()), { once: true });
+  }
+  if (waiting.length < 20) waiting.push(go);
+}
+
+/**
+ * The one place a real provider is wired. Every event goes to dataLayer and the dev log; only the Chip Lab discovery
+ * events also go to Google Analytics (the older events, which include search terms, never have).
+ */
 function send(event: AnalyticsEvent, props: Record<string, unknown>): void {
   const w = window as typeof window & { dataLayer?: unknown[] };
   try {
     (w.dataLayer ||= []).push({ event, ...props });
+    if (event.startsWith("chip_lab_")) sendToGoogle(event, props);
   } catch {
     // never let analytics break the UI
   }
