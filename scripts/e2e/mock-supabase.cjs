@@ -388,6 +388,7 @@ function createServer(pool, { confirmEmail = true } = {}) {
       const args = req.method === "GET" ? Object.fromEntries(url.searchParams) : body;
       const names = Object.keys(args).filter((k) => IDENT.test(k));
       const call = `public."${fn}"(${names.map((k, i) => `"${k}" => $${i + 1}`).join(", ")})`;
+      // Answer only after the commit, as PostgREST does: a test that reads the row once the page says "saved" must see it.
       return asRole(claims, async (c) => {
         // Like PostgREST: a JSON array for a Postgres array argument (uuid[], text[]) becomes that array; any other
         // object or array is passed as JSON.
@@ -399,18 +400,21 @@ function createServer(pool, { confirmEmail = true } = {}) {
         const values = names.map((k) => (Array.isArray(args[k]) && isArray.has(k) ? args[k] : args[k] !== null && typeof args[k] === "object" ? JSON.stringify(args[k]) : args[k]));
         const info = await c.query("select p.proretset, t.typname, t.typtype from pg_proc p join pg_type t on t.oid = p.prorettype where p.proname = $1 and p.pronamespace = 'public'::regnamespace limit 1", [fn]);
         const ret = info.rows[0];
-        if (!ret) return send(res, 404, { code: "PGRST202", message: `function ${fn} not found` });
+        if (!ret) return () => send(res, 404, { code: "PGRST202", message: `function ${fn} not found` });
         if (ret.proretset || ret.typtype === "c") {
           const r = await c.query(`select * from ${call}`, values);
-          return ret.proretset ? reply(req, res, r.rows) : send(res, 200, r.rows[0] ?? null);
+          return ret.proretset ? () => reply(req, res, r.rows) : () => send(res, 200, r.rows[0] ?? null);
         }
         if (ret.typname === "void") {
           await c.query(`select ${call}`, values);
-          return send(res, 200, null);
+          return () => send(res, 200, null);
         }
         const r = await c.query(`select ${call} as v`, values);
-        return send(res, 200, r.rows[0].v);
-      }).catch((e) => pgError(res, e));
+        return () => send(res, 200, r.rows[0].v);
+      }).then(
+        (answer) => answer(),
+        (e) => pgError(res, e),
+      );
     }
     if (!IDENT.test(p)) return send(res, 404, {});
     const table = `public."${p}"`;
