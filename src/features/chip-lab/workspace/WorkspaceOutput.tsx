@@ -20,6 +20,8 @@ import type { WaveSource } from "./wave-client";
 import { CompilationResults, type CompilationResultsProps, type CompilationShown } from "../engine/CompilationResults";
 import type { EngineDiagnostic } from "../engine/engine-types";
 import { parseCompileRecord } from "../engine/run-record";
+import { shortFreshness, type Freshness } from "../results/freshness";
+import { FreshnessNote } from "../results/LatestResults";
 import { CoveragePanel } from "./CoveragePanel";
 import { runLabel } from "./ProjectExplorer";
 import { ASSERTION_STATUS_TEXT, type AssertionResult } from "./assertions";
@@ -30,7 +32,7 @@ const WaveExplorer = lazy(() => import("./WaveExplorer"));
 
 export type OutputTab = "problems" | "compile" | "simulation" | "report" | "waveform" | "coverage" | "history";
 
-export type CompileShown = Omit<CompilationShown, "stale">;
+export type CompileShown = Omit<CompilationShown, "freshness">;
 
 export interface SimShown {
   /** Null when the run was refused before it started (unsupported constructs). */
@@ -73,8 +75,8 @@ export interface WorkspaceOutputProps extends Pick<CompilationResultsProps, "ana
   onOpenRun: (run: RunListRow) => void;
   onDeleteRun: (run: RunListRow) => void;
   onRerun: (run: RunListRow) => void;
-  /** Files' SHA-256 now, to say when a past run used different code. */
-  currentSha: string | null;
+  /** How each stored run stands against the project as it is now. */
+  freshness: ReadonlyMap<string, Freshness>;
   testbenches: string[];
   historyFilter: string;
   onHistoryFilter: (tb: string) => void;
@@ -378,11 +380,6 @@ export function AssertionTable({ rows }: { rows: AssertionResult[] }) {
   );
 }
 
-const shaOf = (r: RunListRow) => {
-  const v = (r.summary as Record<string, unknown> | null)?.projectSha;
-  return typeof v === "string" ? v : null;
-};
-
 const fileSafe = (s: string) => s.replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 60) || "run";
 
 export function ReportView({ report, assertions }: { report: RunReport; assertions: AssertionResult[] }) {
@@ -547,7 +544,7 @@ function CompileRecordView({ run }: { run: RunListRow }) {
   );
 }
 
-function History({ runs, openRun, onOpenRun, onDeleteRun, onRerun, onOpenWave, currentSha, testbenches, historyFilter, onHistoryFilter }: WorkspaceOutputProps) {
+function History({ runs, openRun, onOpenRun, onDeleteRun, onRerun, onOpenWave, freshness, testbenches, historyFilter, onHistoryFilter }: WorkspaceOutputProps) {
   const [picked, setPicked] = useState<string[]>([]);
   if (runs === null) return <p className="text-xs text-muted-foreground">Loading run history…</p>;
   if (!runs.length) return <p className="text-xs text-muted-foreground">No runs yet. Each compile and simulation is kept here with its full log (the latest 100 per design).</p>;
@@ -584,8 +581,12 @@ function History({ runs, openRun, onOpenRun, onDeleteRun, onRerun, onOpenWave, c
                 <span className="block text-muted-foreground">
                   {when(r.created_at)} · {r.duration_ms} ms{r.errors ? ` · ${r.errors} error${r.errors === 1 ? "" : "s"}` : ""}
                   {r.warnings ? ` · ${r.warnings} warning${r.warnings === 1 ? "" : "s"}` : ""}
-                  {currentSha && shaOf(r) && shaOf(r) !== currentSha ? " · older code" : ""}
                 </span>
+                {shortFreshness(freshness.get(r.id)) && (
+                  <span className="block text-warning" data-testid="ws-history-older">
+                    {shortFreshness(freshness.get(r.id))}
+                  </span>
+                )}
                 {r.git_commit && (
                   <span className="block font-mono text-[10px] text-muted-foreground" data-testid="ws-history-git" data-commit={r.git_commit} data-dirty={r.git_dirty ? "true" : "false"}>
                     {gitLabel(r)}
@@ -616,6 +617,7 @@ function History({ runs, openRun, onOpenRun, onDeleteRun, onRerun, onOpenWave, c
                   </button>
                 </span>
               </div>
+              <FreshnessNote freshness={freshness.get(openRun.run.id)} testId="ws-run-older" />
               {report && <ReportView report={report} assertions={openRun.assertions ?? []} />}
               {openRun.run.kind === "compile" && <CompileRecordView run={openRun.run} />}
               <h4 className="text-xs font-semibold">Log</h4>

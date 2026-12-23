@@ -15,8 +15,11 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { ChipLabHeader } from "@/components/chip-lab/ChipLabWorkspace";
 import { ROUTES } from "@/lib/auth/routes";
-import { designHref } from "../projects/DesignList";
+import { designHref, simulationHref } from "../projects/DesignList";
 import { loadProject, filesOf, trashProject, type ProjectData } from "./project-data";
+import { parseConfig, PROJECT_FILE } from "../workspace/project-files";
+import { browserSimulator } from "../sim-studio/browser-simulator";
+import { useFreshness } from "../results/useFreshness";
 import { buildTrace } from "./traceability";
 import { OverviewSection } from "./OverviewSection";
 import { SpecsSection } from "./SpecsSection";
@@ -24,6 +27,9 @@ import { FilesSection } from "./FilesSection";
 import { ResultsSection } from "./ResultsSection";
 import { TraceSection } from "./TraceSection";
 import { ExportsSection } from "./ExportsSection";
+
+/** Only its limits and settings are used here. Nothing runs on this page. */
+const SIMULATOR = browserSimulator(() => Promise.reject(new Error("Nothing is simulated on the project page")));
 
 const TABS = [
   ["overview", "Overview"],
@@ -75,6 +81,9 @@ export function ProjectWorkspace() {
   }, []);
 
   const files = useMemo(() => (data ? filesOf(data.design) : {}), [data]);
+  // The saved project, to say which stored results are still about it.
+  const savedProject = useMemo(() => (data ? { files, config: parseConfig(files[PROJECT_FILE]), rowTop: data.design.top_module, language: data.design.language } : null), [data, files]);
+  const freshness = useFreshness(data?.runs ?? null, savedProject, data?.design.revision ?? 0, SIMULATOR);
   const trace = useMemo(
     () =>
       data
@@ -126,9 +135,14 @@ export function ProjectWorkspace() {
             </h1>
           </div>
           {!trashed && (
-            <ButtonLink href={designHref(data.design.id)} data-testid="project-open-editor">
-              Open in the editor
-            </ButtonLink>
+            <div className="flex flex-wrap gap-2">
+              <ButtonLink href={designHref(data.design.id)} data-testid="project-open-editor">
+                Open in the editor
+              </ButtonLink>
+              <ButtonLink href={simulationHref(data.design.id)} variant="outline" data-testid="project-open-simulation">
+                Open in Simulation Studio
+              </ButtonLink>
+            </div>
           )}
         </div>
         {trashed && (
@@ -168,10 +182,10 @@ export function ProjectWorkspace() {
           ))}
         </nav>
         <div data-testid={`project-section-${tab}`}>
-          {tab === "overview" && <OverviewSection data={data} owner={owner} files={files} />}
+          {tab === "overview" && <OverviewSection data={data} freshness={freshness} owner={owner} files={files} />}
           {tab === "specs" && <SpecsSection db={db} userId={user.id} data={data} readOnly={trashed} reload={reload} />}
           {tab === "files" && <FilesSection db={db} userId={user.id} data={data} readOnly={trashed} reload={reload} />}
-          {tab === "results" && <ResultsSection db={db} data={data} readOnly={trashed} reload={reload} />}
+          {tab === "results" && <ResultsSection db={db} data={data} freshness={freshness} readOnly={trashed} reload={reload} />}
           {tab === "trace" && <TraceSection data={data} trace={trace} />}
           {tab === "exports" && <ExportsSection data={data} trace={trace} owner={owner} files={files} />}
         </div>

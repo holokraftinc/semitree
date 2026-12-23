@@ -144,7 +144,9 @@ export function ChipLabDesign() {
 
   useEffect(() => {
     setAutosave(autosavePreference());
-    setView(viewPreference());
+    // A link to a studio (?studio=, ?show=) is a link to the workspace, whichever view this device prefers.
+    const q = new URLSearchParams(window.location.search);
+    setView(q.has("studio") || q.has("show") ? "workspace" : viewPreference());
   }, []);
 
   useEffect(() => {
@@ -299,6 +301,9 @@ export function ChipLabDesign() {
   /** The explorer's Refresh: loads a newer copy from the account, unless that would drop unsaved edits. */
   const refreshProject = useCallback(async (): Promise<"same" | "updated" | "conflict" | "error"> => {
     if (!db || !rowRef.current) return "error";
+    // Only the revision first: this is asked every minute, and a project's files can be 1 MB.
+    const latest = await db.from("chip_lab_designs").select("revision").eq("id", rowRef.current.id).maybeSingle();
+    if (latest.data && latest.data.revision <= revisionRef.current) return "same";
     const { data } = await getDesign(db, rowRef.current.id);
     if (!data) return "error";
     // "<": this page saved while the answer was on its way. A save still under way will settle it with its own check.

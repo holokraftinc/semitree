@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
 import { ConfirmDialog } from "../projects/DesignDialogs";
 import { Dialog } from "../projects/Dialog";
-import { sameJob } from "../engine/compile-project";
+import { compareRequests, CURRENT } from "../results/freshness";
 import { allDeclarations, declarations, filesSha256, sourceFiles, type ProjectView } from "../workspace/project-build";
 import { allFolders, isHeader, isTestbenchName, type ProjectConfig } from "../workspace/project-files";
 import type { RecordOutcome, RunListRow } from "../workspace/run-history";
@@ -42,7 +42,7 @@ export interface FinishedSimulation {
   saved: RecordOutcome | null;
 }
 
-export interface SimulationStudioProps extends Pick<SimulationHistoryProps, "runs" | "onRepeat" | "onWaveform" | "onDownload" | "onDelete"> {
+export interface SimulationStudioProps extends Pick<SimulationHistoryProps, "runs" | "freshness" | "onRepeat" | "onWaveform" | "onDownload" | "onDelete"> {
   projectName: string;
   switcher: ReactNode;
   save: ReactNode;
@@ -92,7 +92,7 @@ export function SimulationStudio(p: SimulationStudioProps) {
     };
   }, [build]);
 
-  const [view, setView] = useState<"console" | "history">("console");
+  const [view, setView] = useState<"console" | "history">(() => (new URLSearchParams(window.location.search).get("show") === "history" ? "history" : "console"));
   const [naming, setNaming] = useState<{ kind: "new" | "copy" | "rename"; from: SimConfig } | null>(null);
   const [removing, setRemoving] = useState<SimConfig | null>(null);
   const configRef = useRef<HTMLHeadingElement>(null);
@@ -103,7 +103,8 @@ export function SimulationStudio(p: SimulationStudioProps) {
   };
   const running = !!p.live;
   const f = p.finished;
-  const stale = !!f && (f.run.record.rerunOf !== null || !sameJob(f.request, build.request));
+  const since = f ? compareRequests("simulate", f.request, build.request) : CURRENT;
+  const stale = !!f && (f.run.record.rerunOf !== null || since.state !== "current");
 
   const allConfigs = [{ id: DEFAULT_SIMULATION_ID, name: DEFAULT_SIMULATION_NAME }, ...config.simulations];
   const pick = (id: string) => onConfig({ ...config, simulation: id });
@@ -266,6 +267,7 @@ export function SimulationStudio(p: SimulationStudioProps) {
                 runs={p.runs}
                 opened={p.opened}
                 now={now}
+                freshness={p.freshness}
                 running={p.busy}
                 onOpen={p.onOpenRun}
                 onClose={() => p.onOpenRun(null)}
@@ -322,7 +324,7 @@ export function SimulationStudio(p: SimulationStudioProps) {
                   </div>
                   {stale && (
                     <p className="rounded-md border border-warning/40 bg-warning/10 px-2 py-1.5 text-xs" data-testid="sim-stale">
-                      {f.run.record.rerunOf ? "This is a repeat of an earlier run, with that run's own files and settings. It says nothing about the current files." : "The files or settings have changed since this run. Run again for a result about the current ones."}
+                      {f.run.record.rerunOf ? "This is a repeat of an earlier run, with that run's own files and settings. It says nothing about the current files." : `${since.changes.map((c) => c.text).join(" ")} Run again for a result about the current project.`}
                     </p>
                   )}
                   <FinishedConsole run={f.run} onJump={f.run.record.rerunOf ? undefined : p.onEdit} />

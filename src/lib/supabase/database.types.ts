@@ -1739,6 +1739,9 @@ export type Database = {
       chip_lab_create_report: { Args: { p_design: string; p_title: string; p_run_ids: string[]; p_spec_ids: string[]; p_review: Json }; Returns: string };
       chip_lab_project_activity: { Args: { p_design: string; p_limit?: number }; Returns: { happened_at: string; kind: string; title: string; detail: string | null; ref: string }[] };
       chip_lab_run_assertion_counts: { Args: { p_design: string }; Returns: { run_id: string; sites: number; passed: number; failed: number; not_executed: number; other: number }[] };
+      chip_lab_storage_limit: { Args: Record<PropertyKey, never>; Returns: number };
+      chip_lab_storage_ok: { Args: Record<PropertyKey, never>; Returns: boolean };
+      chip_lab_unused_files: { Args: Record<PropertyKey, never>; Returns: { bucket: string; path: string }[] };
       chip_lab_trash_design: { Args: { p_design: string; p_trash: boolean }; Returns: undefined };
       chip_lab_purge_design: { Args: { p_design: string; p_confirm: string; p_keep_reports?: boolean }; Returns: Json };
       chip_lab_unlink_repo: { Args: { p_design_id: string }; Returns: undefined };

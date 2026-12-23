@@ -1,6 +1,8 @@
 "use client";
 
 import { Badge } from "@/components/ui/Badge";
+import type { Freshness } from "../results/freshness";
+import { FreshnessNote } from "../results/LatestResults";
 import type { ProjectData, ProjectRun } from "./project-data";
 import { designVersionFor } from "./traceability";
 import { Card, Fact, when } from "./ui";
@@ -23,7 +25,7 @@ function runLine(r: ProjectRun | undefined, versions: ProjectData["versions"]) {
   );
 }
 
-export function OverviewSection({ data, owner, files }: { data: ProjectData; owner: string; files: Record<string, string> }) {
+export function OverviewSection({ data, freshness, owner, files }: { data: ProjectData; freshness: ReadonlyMap<string, Freshness>; owner: string; files: Record<string, string> }) {
   const d = data.design;
   const latestCompile = data.runs.find((r) => r.kind === "compile");
   const latestSim = data.runs.find((r) => r.kind === "simulate");
@@ -76,9 +78,13 @@ export function OverviewSection({ data, owner, files }: { data: ProjectData; own
 
         <Card title="Latest results" testId="overview-results">
           <dl className="grid gap-4">
-            <Fact label="Compilation" testId="overview-compile">{runLine(latestCompile, data.versions)}</Fact>
+            <Fact label="Compilation" testId="overview-compile">
+              {runLine(latestCompile, data.versions)}
+              <FreshnessNote freshness={latestCompile && freshness.get(latestCompile.id)} testId="overview-compile-older" className="mt-1" />
+            </Fact>
             <Fact label="Simulation" testId="overview-sim">
               {runLine(latestSim, data.versions)}
+              <FreshnessNote freshness={latestSim && freshness.get(latestSim.id)} testId="overview-sim-older" className="mt-1" />
               {a && a.sites > 0 ? (
                 <span className="block text-xs text-muted-foreground">
                   Assertions: {a.passed} passed, {a.failed} failed, {a.not_executed} not reached{a.other ? `, ${a.other} other` : ""}

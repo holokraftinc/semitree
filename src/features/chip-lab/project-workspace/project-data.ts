@@ -6,7 +6,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json, Tables } from "@/lib/supabase/database.types";
-import { RUN_LIST_COLUMNS, type RunListRow, INPUTS_BUCKET, LOG_BUCKET, WAVE_BUCKET } from "../workspace/run-history";
+import { RUN_LIST_COLUMNS, type RunListRow, INPUTS_BUCKET, LOG_BUCKET, storageFull, WAVE_BUCKET } from "../workspace/run-history";
 import { VERSION_LIST_COLUMNS, type VersionListRow, type DesignRow } from "../projects/DesignRepository";
 
 type Client = SupabaseClient<Database>;
@@ -115,6 +115,7 @@ const rpcError = (e: { message: string } | null) => (e ? e.message : null);
 export async function uploadDocument(db: Client, userId: string, designId: string, bytes: Uint8Array, mime: string): Promise<{ path: string } | { error: string }> {
   const path = `${userId}/${designId}/${crypto.randomUUID()}`;
   const { error } = await db.storage.from(DOC_BUCKET).upload(path, new Blob([bytes as BlobPart], { type: mime }), { contentType: mime, upsert: false });
+  if (error && (await storageFull(db))) return { error: "Your Chip Lab storage is full. Delete old runs or documents to make room." };
   if (error) return { error: error.message.includes("mime") ? "That file type isn't accepted." : error.message.includes("size") || error.message.includes("large") ? "Files can be at most 10 MB." : "The file couldn't be uploaded. Please try again." };
   return { path };
 }
