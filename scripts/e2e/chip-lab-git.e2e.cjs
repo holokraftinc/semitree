@@ -16,6 +16,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { chromium, devices } = require("playwright");
 const os = require("node:os");
+const { answerLocation } = require("./answer-location.cjs");
 const { startMockSupabase, registerFunction } = require("./mock-supabase.cjs");
 const { createGitHub } = require("./mock-github.cjs");
 
@@ -112,6 +113,7 @@ async function shot(page, name) {
       } catch {}
     });
     ctx.on("page", watch);
+    ctx.on("page", answerLocation);
     return ctx;
   };
   const sql = async (q, args) => (await mock.pool.query(q, args)).rows;

@@ -14,6 +14,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium, devices } = require("playwright");
+const { answerLocation } = require("./answer-location.cjs");
 const { startMockSupabase } = require("./mock-supabase.cjs");
 
 const OUT = path.resolve(__dirname, "../../out");
@@ -93,6 +94,7 @@ function hundredLines() {
       } catch {}
     });
     ctx.on("page", watch);
+    ctx.on("page", answerLocation);
     // These checks are about browser drafts (Phase 2). Phase 7's autosave to the account is tested in
     // chip-lab-projects.e2e.cjs, so it is switched off here to keep "no server writes while typing" exact.
     await ctx.addInitScript(() => {

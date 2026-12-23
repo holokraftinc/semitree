@@ -12,6 +12,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright");
+const { answerLocation } = require("./answer-location.cjs");
 const { startMockSupabase } = require("./mock-supabase.cjs");
 
 const OUT = path.resolve(__dirname, "../../out");
@@ -94,6 +95,7 @@ async function shot(page, name) {
       } catch {}
     });
     ctx.on("page", watch);
+    ctx.on("page", answerLocation);
     ctx.on("request", (r) => {
       const t = /^Bearer (.+)$/.exec(r.headers().authorization ?? "")?.[1];
       if (t && t !== ANON_KEY && r.url().includes("/rest/v1/")) tokens.set(ctx, t);
@@ -156,7 +158,10 @@ async function shot(page, name) {
     await page.waitForSelector(`[data-testid=ws-editor][data-path="${p}"]`);
   };
   const save = async (page) => {
-    if (await page.isDisabled("[data-testid=ws-save]")) return; // nothing to save
+    // Save is off when there is nothing to save, but also while autosave is busy with an older copy: wait that out first.
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50))));
+    await page.waitForSelector("[data-testid=ws-save-status]:not([data-kind=saving])", { timeout: 15000 });
+    if (await page.isDisabled("[data-testid=ws-save]")) return;
     await page.click("[data-testid=ws-save]");
     await page.waitForSelector("[data-testid=ws-save-status][data-kind=saved]", { timeout: 15000 });
   };

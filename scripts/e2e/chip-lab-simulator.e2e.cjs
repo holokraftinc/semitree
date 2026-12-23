@@ -14,6 +14,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium, devices } = require("playwright");
+const { answerLocation } = require("./answer-location.cjs");
 const { startMockSupabase } = require("./mock-supabase.cjs");
 
 const OUT = path.resolve(__dirname, "../../out");
@@ -95,6 +96,7 @@ async function shot(page, name) {
       } catch {}
     });
     ctx.on("page", watch);
+    ctx.on("page", answerLocation);
     return ctx;
   };
   const sql = async (q, args) => (await mock.pool.query(q, args)).rows;
@@ -118,10 +120,6 @@ async function shot(page, name) {
     await sql("update public.profiles set username = $2, onboarding_completed = true where id = (select id from auth.users where email = $1)", [email, username]);
     await go(page, "/chip-lab/");
     await page.waitForSelector("[data-testid=new-design-form]", { timeout: 20000 });
-    // The location question (asked once after sign-up) covers part of the waveform on a laptop: answer it first.
-    const decline = page.locator("[data-testid=location-decline]");
-    await decline.waitFor({ timeout: 3000 }).catch(() => {});
-    if (await decline.isVisible()) await decline.click();
     await page.fill("[data-testid=new-design-name]", designName);
     await click("[data-testid=new-design-create]");
     await page.waitForURL(/\/chip-lab\/design\/\?id=/, { timeout: 15000 });
