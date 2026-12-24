@@ -46,7 +46,7 @@ jobs:
           curl -sSfL -o micromamba https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-1/micromamba-${{ matrix.conda }}
           echo "${{ matrix.sha256 }}  micromamba" | shasum -a 256 -c
           chmod +x micromamba
-          ./micromamba create -y -q -r mamba -p postgres --override-channels -c conda-forge postgresql=17
+          ./micromamba create -y -q -r "$RUNNER_TEMP/mamba" -p "$RUNNER_TEMP/postgres" --override-channels -c conda-forge postgresql=17
           echo "PG_BIN=$RUNNER_TEMP/postgres/bin" >> "$GITHUB_ENV"
       - name: Test the native side
         run: node desktop/test-accounts.mjs --release --locked -- --nocapture
