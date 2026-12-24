@@ -20,8 +20,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-15, chip: apple-silicon }
-          - { runner: macos-15-intel, chip: intel }
+          - { runner: macos-15, chip: apple-silicon, conda: osx-arm64, sha256: 488515013ecdeb3756bb81439a58d612866abecd0b3f3bbbc69de5e31a04efff }
+          - { runner: macos-15-intel, chip: intel, conda: osx-64, sha256: 0d6a447ffb45a422089b10da0ee284a975e3c511e8445d561ce527626c542324 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
@@ -39,10 +39,14 @@ jobs:
       - run: npm ci
       - run: npm run desktop:web
       - name: PostgreSQL, for the test copy of the website's accounts
+        # From conda-forge, because Homebrew builds it from source on Intel, which takes longer than all the rest.
         run: |
-          brew install --quiet postgresql@17
-          echo "PG_BIN=$(brew --prefix postgresql@17)/bin" >> "$GITHUB_ENV"
-          echo "$(brew --prefix postgresql@17)/bin" >> "$GITHUB_PATH"
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o micromamba https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-1/micromamba-${{ matrix.conda }}
+          echo "${{ matrix.sha256 }}  micromamba" | shasum -a 256 -c
+          chmod +x micromamba
+          ./micromamba create -y -q -r mamba -p postgres --override-channels -c conda-forge postgresql=17
+          echo "PG_BIN=$RUNNER_TEMP/postgres/bin" >> "$GITHUB_ENV"
       - name: Test the native side
         run: node desktop/test-accounts.mjs --release --locked -- --nocapture
         env:

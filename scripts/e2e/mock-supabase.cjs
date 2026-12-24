@@ -49,7 +49,7 @@ async function startDatabase() {
     path.join(ROOT, "supabase/seed/course_content.sql"),
   ];
   for (const f of files) {
-    const r = spawnSync("psql", [url, "-v", "ON_ERROR_STOP=1", "-q", "-X", "-f", f], { encoding: "utf8" });
+    const r = spawnSync(process.env.PG_BIN ? path.join(bin, "psql") : "psql", [url, "-v", "ON_ERROR_STOP=1", "-q", "-X", "-f", f], { encoding: "utf8" });
     if (r.status !== 0) throw new Error(`migration ${path.basename(f)} failed: ${r.stderr}`);
   }
   const pool = new Pool({ host: work, port, user: "postgres", database: "postgres", max: 8 });
