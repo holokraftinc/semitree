@@ -47,6 +47,7 @@ import type { SimulationResult } from "@/features/chip-lab/simulation/simulation
 import { ChipLabEditor } from "./editor/ChipLabEditor";
 import { editorLanguage, mergeDesignFiles, splitDesignFiles } from "./editor/design-files";
 import { draftKey } from "./editor/editor-storage";
+import type { DraftBase, DraftBaseFields } from "./editor/draft-base";
 import type { EditorController, EditorFiles, EditorSaveOutcome } from "./editor/editor-types";
 import { ChipLabHeader } from "./ChipLabWorkspace";
 import { WorkspaceLoader } from "@/features/chip-lab/workspace/WorkspaceLoader";
@@ -121,8 +122,14 @@ export function ChipLabDesign() {
   const [row, setRow] = useState<DesignRow | null | undefined>(undefined);
   const rowRef = useRef<DesignRow | null>(null);
   rowRef.current = row ?? null;
-  /** The revision the editor's copy is based on: sent with every save. */
-  const revisionRef = useRef(0);
+  /**
+   * The saved copy the editor's text is based on. Its revision goes with every save, and browser drafts keep it, so
+   * a draft restored later is still checked against the copy it was written from.
+   */
+  const baseRef = useRef<DraftBase>({ revision: 0, updatedAt: null });
+  const setBase = (saved: { revision: number; updated_at: string }) => {
+    baseRef.current = { revision: saved.revision, updatedAt: saved.updated_at };
+  };
   const controllerRef = useRef<EditorController | null>(null);
   /** The HDL workspace's controller (when the workspace view is showing). */
   const wsRef = useRef<WorkspaceController | null>(null);
@@ -154,7 +161,7 @@ export function ChipLabDesign() {
     if (!id) return setRow(null);
     void getDesign(db, id).then(({ data }) => {
       setRow(data ?? null);
-      if (data) revisionRef.current = data.revision;
+      if (data) setBase(data);
     });
   }, [db, id]);
 
@@ -195,9 +202,9 @@ export function ChipLabDesign() {
       if (mode === "manual") setMsg(null);
       const merged = mergeDesignFiles(current.files, files);
       const sim = await summaryFor(files);
-      const res = await saveDesign(db, current.id, revisionRef.current, mode === "auto" ? "autosave" : "save", { files: merged, simulationSummary: sim });
+      const res = await saveDesign(db, current.id, baseRef.current.revision, mode === "auto" ? "autosave" : "save", { files: merged, simulationSummary: sim });
       if (res.status === "saved") {
-        revisionRef.current = res.revision;
+        setBase(res);
         setRow({ ...current, files: merged, revision: res.revision, updated_at: res.updated_at, version_number: res.version_number, simulation_summary: sim === undefined ? current.simulation_summary : (sim as DesignRow["simulation_summary"]) });
         if (sim) setPendingSim(null);
         setLastSave({ auto: mode === "auto", versionCreated: res.version_created });
@@ -232,12 +239,12 @@ export function ChipLabDesign() {
   /** saveDesign for a whole project: gives up waiting after a while, and recognises its own unanswered saves. */
   const sendProject = useCallback(
     async (designId: string, mode: "autosave" | "save", files: Record<string, string>, sim: SimulationSummary | null | undefined) => {
-      const send = () => withTimeout(saveDesign(db!, designId, revisionRef.current, mode, { files, simulationSummary: sim }), SAVE_TIMEOUT_MS);
+      const send = () => withTimeout(saveDesign(db!, designId, baseRef.current.revision, mode, { files, simulationSummary: sim }), SAVE_TIMEOUT_MS);
       let res = await send();
       if (res.status === "conflict" && unansweredRef.current.length) {
         const { data } = await getDesign(db!, designId);
         if (data && unansweredRef.current.some((sent) => sameFileMap(sent, filesMap(data.files)))) {
-          revisionRef.current = data.revision;
+          setBase(data);
           res = await send();
         }
       }
@@ -257,7 +264,7 @@ export function ChipLabDesign() {
       const sim = await summaryFor(files);
       const res = await sendProject(current.id, mode === "auto" ? "autosave" : "save", files, sim);
       if (res.status === "saved") {
-        revisionRef.current = res.revision;
+        setBase(res);
         setRow({ ...current, files, revision: res.revision, updated_at: res.updated_at, version_number: res.version_number, simulation_summary: sim === undefined ? current.simulation_summary : (sim as DesignRow["simulation_summary"]) });
         if (sim) setPendingSim(null);
         setLastSave({ auto: mode === "auto", versionCreated: res.version_created });
@@ -279,6 +286,18 @@ export function ChipLabDesign() {
     [db, summaryFor, sendProject],
   );
 
+  /**
+   * An editor restored a browser draft written from an older copy than the one in the account. That is a conflict
+   * like any other: saves carry the draft's own revision, so the database refuses them until the learner chooses.
+   */
+  const onStaleDraft = useCallback((draft: DraftBaseFields) => {
+    const current = rowRef.current;
+    if (!current) return;
+    // Drafts from before revisions were kept in them: any revision but the current one is refused.
+    baseRef.current = { revision: draft.baseRevision ?? current.revision - 1, updatedAt: draft.baseUpdatedAt };
+    setConflict({ revision: current.revision, updated_at: current.updated_at, version_number: current.version_number });
+  }, []);
+
   const onProjectSimulation = useCallback(async (r: SimulationResult, files: Record<string, string>) => {
     setPendingSim(summarizeSimulation(r, await projectFingerprint(files), PRODUCT.simulator));
   }, []);
@@ -289,8 +308,9 @@ export function ChipLabDesign() {
       if (!db || !rowRef.current) return false;
       const data = fresh ?? (await getDesign(db, rowRef.current.id)).data;
       if (!data) return false;
-      revisionRef.current = data.revision;
+      setBase(data);
       setRow(data);
+      setConflict(null);
       if (viewRef.current === "workspace") wsRef.current?.loadSaved(filesMap(data.files), message);
       else controllerRef.current?.loadSaved(splitDesignFiles(data.files, editorLanguage(data.language), data.top_module || moduleName(data.name)), message);
       return true;
@@ -303,11 +323,11 @@ export function ChipLabDesign() {
     if (!db || !rowRef.current) return "error";
     // Only the revision first: this is asked every minute, and a project's files can be 1 MB.
     const latest = await db.from("chip_lab_designs").select("revision").eq("id", rowRef.current.id).maybeSingle();
-    if (latest.data && latest.data.revision <= revisionRef.current) return "same";
+    if (latest.data && latest.data.revision <= baseRef.current.revision) return "same";
     const { data } = await getDesign(db, rowRef.current.id);
     if (!data) return "error";
     // "<": this page saved while the answer was on its way. A save still under way will settle it with its own check.
-    if (data.revision <= revisionRef.current || wsRef.current?.saving) return "same";
+    if (data.revision <= baseRef.current.revision || wsRef.current?.saving) return "same";
     if (wsRef.current?.dirty) {
       setConflict({ revision: data.revision, updated_at: data.updated_at, version_number: data.version_number });
       return "conflict";
@@ -360,10 +380,10 @@ export function ChipLabDesign() {
       const map = currentMap();
       if (!db || !map) return;
       setBusy(true);
-      const res = await saveDesign(db, row.id, revisionRef.current, "save", { files: map, label: "Saved before switching view" });
+      const res = await saveDesign(db, row.id, baseRef.current.revision, "save", { files: map, label: "Saved before switching view" });
       setBusy(false);
       if (res.status !== "saved") return setMsg({ ok: false, text: "Couldn't save your changes, so the view wasn't switched. Save first, then try again." });
-      revisionRef.current = res.revision;
+      setBase(res);
       setRow({ ...row, files: map, revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
       await (inWorkspace ? wsRef.current?.dropDraft() : controllerRef.current?.dropDraft());
     }
@@ -377,10 +397,10 @@ export function ChipLabDesign() {
     if (!db || !files || !map) return;
     setBusy(true);
     const merged = map;
-    const res = await saveDesign(db, row.id, revisionRef.current, "overwrite", { files: merged, simulationSummary: await summaryFor(files), label: "Kept my version after a conflict" });
+    const res = await saveDesign(db, row.id, baseRef.current.revision, "overwrite", { files: merged, simulationSummary: await summaryFor(files), label: "Kept my version after a conflict" });
     setBusy(false);
     if (res.status !== "saved") return setMsg({ ok: false, text: "Couldn't save your version. Check your connection and try again." });
-    revisionRef.current = res.revision;
+    setBase(res);
     setRow({ ...row, files: merged, revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
     if (inWorkspace) wsRef.current?.markSaved(merged);
     else if (isEditorFiles(files)) controllerRef.current?.markSaved(files);
@@ -405,13 +425,13 @@ export function ChipLabDesign() {
     if (ctl?.dirty) {
       const files = currentMap();
       if (files) {
-        const res = await saveDesign(db, row.id, revisionRef.current, "save", { files, label: `Kept before restoring version ${v.version_number}` });
+        const res = await saveDesign(db, row.id, baseRef.current.revision, "save", { files, label: `Kept before restoring version ${v.version_number}` });
         if (res.status === "conflict") {
           setConflict({ revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
           return "This design changed on another device or tab. Choose what to keep first, then restore.";
         }
         if (res.status !== "saved") return "Couldn't keep your unsaved changes, so nothing was restored. Check your connection and try again.";
-        revisionRef.current = res.revision;
+        setBase(res);
         if (inWorkspace) wsRef.current?.markSaved(files);
         else {
           const ef = controllerRef.current?.getFiles();
@@ -419,7 +439,7 @@ export function ChipLabDesign() {
         }
       }
     }
-    const res = await restoreVersion(db, v.id, revisionRef.current);
+    const res = await restoreVersion(db, v.id, baseRef.current.revision);
     if (res.status === "conflict") {
       setConflict({ revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
       return "This design changed on another device or tab. Choose what to keep first, then restore.";
@@ -583,7 +603,7 @@ export function ChipLabDesign() {
 
         {conflict && (
           <Alert variant="warning" data-testid="design-conflict">
-            <p className="font-medium">This design was changed somewhere else since you opened it.</p>
+            <p className="font-medium">This design was changed somewhere else since you started these edits.</p>
             <p className="mt-1">
               Another tab or device saved version {conflict.version_number} at {when(conflict.updated_at)}. Nothing was overwritten, and your edits are kept in this browser. Autosave is paused until you choose:
             </p>
@@ -635,10 +655,12 @@ export function ChipLabDesign() {
               storageKey={workspaceDraftKey(user.id, row.id)}
               saved={workspaceSaved!}
               savedAt={row.updated_at}
+              getBase={() => baseRef.current}
+              onStaleDraft={onStaleDraft}
               createdAt={row.created_at}
               owner={profile?.username ? `You (@${profile.username})` : "You"}
               onRefresh={refreshProject}
-              getRevision={() => revisionRef.current}
+              getRevision={() => baseRef.current.revision}
               onSave={saveProject}
               autosave={autosave && !conflict}
               controllerRef={wsRef}
@@ -655,6 +677,8 @@ export function ChipLabDesign() {
               storageKey={draftKey(user.id, row.id)}
               saved={savedFiles}
               savedAt={row.updated_at}
+              getBase={() => baseRef.current}
+              onStaleDraft={onStaleDraft}
               language={lang}
               top={top}
               externalDirty={simUnsaved}
@@ -678,7 +702,7 @@ export function ChipLabDesign() {
           const res = await renameDesign(db, row.id, name, description);
           if (res.status !== "saved") return "The design couldn't be renamed. Please try again.";
           // A rename is a new revision too; the editor's files are unchanged, so carry on from it.
-          if (revisionRef.current === res.revision - 1) revisionRef.current = res.revision;
+          if (baseRef.current.revision === res.revision - 1) setBase(res);
           setRow({ ...row, name: res.name, description, revision: res.revision, updated_at: res.updated_at });
           setDialog(null);
           setMsg({ ok: true, text: `Renamed to "${res.name}".` });

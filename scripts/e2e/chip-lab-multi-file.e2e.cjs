@@ -585,6 +585,68 @@ async function shot(page, name) {
     assert(/while offline/.test((await designRow(id)).files["docs/notes.md"]), "not saved after reconnecting");
   });
 
+  await run("18c. an old draft reopened after another device saved: a conflict, never an overwrite, however often it is reloaded", async () => {
+    const leave = (d) => d.accept();
+    page.on("dialog", leave);
+    const reopen = async () => {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await ready(page);
+      await openFile(page, "docs/notes.md");
+    };
+    const stored = async () => (await designRow(id)).files["docs/notes.md"];
+    await autosave(page, false);
+    await setText(page, "# Processor\n\nOld draft from this device.\n");
+    await page.waitForSelector("[data-testid=ws-save-status][data-kind=draft]", { timeout: 10000 });
+    // The other device's autosave: a new revision, and no entry in the version history.
+    await sql(`update public.chip_lab_designs set files = jsonb_set(files, '{docs/notes.md}', to_jsonb('Newer work from another device.'::text)), client_updated_at = now() where id = $1`, [id]);
+    assert(/Newer work/.test(await stored()), "test set-up: the other device's save didn't land");
+    await reopen();
+    await page.waitForSelector("[data-testid=design-conflict]", { timeout: 10000 });
+    assert(/Old draft/.test(await editorText(page)), "the draft was lost");
+    await shot(page, "07-old-draft-conflict");
+    await autosave(page, true);
+    await setText(page, "# Processor\n\nOld draft from this device, one more edit.\n");
+    await page.waitForTimeout(6000); // longer than the autosave delay
+    assert(/Newer work/.test(await stored()), "autosave replaced the newer copy");
+    // The draft keeps its own base: a second reload must not make it look up to date.
+    await reopen();
+    await page.waitForSelector("[data-testid=design-conflict]", { timeout: 10000 });
+    assert(/one more edit/.test(await editorText(page)), "the later edit was lost");
+    await page.click("[data-testid=ws-save]");
+    await page.waitForSelector("[data-testid=ws-save-status][data-kind=conflict]", { timeout: 10000 });
+    await page.waitForTimeout(1500);
+    assert(/Newer work/.test(await stored()), "Save replaced the newer copy without asking");
+    await page.click("[data-testid=conflict-keep-mine]");
+    await page.waitForSelector("[data-testid=design-conflict]", { state: "detached", timeout: 10000 });
+    assert(/one more edit/.test(await stored()), "my version wasn't kept");
+    const kept = await sql("select files from public.chip_lab_design_versions where design_id = $1 and reason = 'before-overwrite'", [id]);
+    assert(kept.some((v) => /Newer work/.test(v.files["docs/notes.md"])), "the other device's copy isn't in the history");
+    await reopen();
+    assert(!(await page.locator("[data-testid=design-conflict], [data-testid=ws-notice]").count()), "still a conflict after choosing");
+    page.off("dialog", leave);
+  });
+
+  await run("18d. renaming with unsaved edits, then reloading: the draft comes back without a false conflict", async () => {
+    const leave = (d) => d.accept();
+    page.on("dialog", leave);
+    await autosave(page, false);
+    await setText(page, "# Processor\n\nTyped before a rename.\n");
+    await page.waitForSelector("[data-testid=ws-save-status][data-kind=draft]", { timeout: 10000 });
+    await page.click("[data-testid=design-rename]");
+    await page.fill("[data-testid=rename-description]", "Renamed with unsaved edits");
+    await page.locator("[data-testid=rename-description]").locator("xpath=ancestor::form").locator("button[type=submit]").click();
+    await page.waitForSelector("[data-testid=design-status] >> text=Renamed to");
+    await page.waitForTimeout(1200); // the browser draft
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await ready(page);
+    await page.waitForSelector("[data-testid=ws-notice] >> text=Restored your unsaved draft");
+    assert(!(await page.locator("[data-testid=design-conflict]").count()), "the page's own rename was called a conflict");
+    await autosave(page, true);
+    await page.waitForSelector("[data-testid=ws-save-status][data-kind=saved]", { timeout: 15000 });
+    assert(/before a rename/.test((await designRow(id)).files["docs/notes.md"]), "not saved");
+    page.off("dialog", leave);
+  });
+
   await run("leaving by a link: saved first; if it can't be saved, asked, with nothing lost", async () => {
     await setText(page, "# Processor\n\nSaved on the way out.\n");
     await page.click("[data-testid=design-project-page]");
