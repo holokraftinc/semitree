@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-forget-dropped"
+description = "Enables the forget_dropped command without any pre-configured scope."
+commands.allow = ["forget_dropped"]
+
+[[permission]]
+identifier = "deny-forget-dropped"
+description = "Denies the forget_dropped command without any pre-configured scope."
+commands.deny = ["forget_dropped"]

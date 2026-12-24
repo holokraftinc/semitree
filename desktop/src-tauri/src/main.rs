@@ -1,12 +1,21 @@
 //! Semitree Chip Lab for macOS. The pages are the website's Chip Lab, bundled in the app; this side keeps projects on the
 //! Mac (store.rs, folder.rs) and gives them windows, menus and file dialogs. See docs/CHIP_LAB_MAC_APP.md.
 mod account;
+mod bookmark;
 mod commands;
+mod db;
 mod folder;
+mod git;
+mod jobs;
+mod library;
+mod local;
 mod menu;
+mod schema;
 #[cfg(feature = "self-test")]
 mod self_test;
 mod store;
+mod transfer;
+mod watch;
 mod windows;
 
 use std::{sync::Mutex, time::Duration};
@@ -36,6 +45,9 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(windows::Windows::default())
+        .manage(jobs::Jobs::default())
+        .manage(Mutex::<transfer::Plans>::default())
+        .manage(watch::Watch::default())
         .menu(menu::build)
         .on_menu_event(menu::on_event)
         .on_window_event(windows::on_event)
@@ -52,6 +64,7 @@ fn main() {
                     app.manage(commands::AppState { workspace: Mutex::new(workspace), pending: Mutex::default() });
                     windows::open(app.handle())?;
                     watch_session(app.handle().clone());
+                    watch::Watch::start(app.handle());
                     #[cfg(feature = "self-test")]
                     self_test::start(app.handle());
                 }
@@ -88,7 +101,6 @@ fn main() {
         commands::open_folder,
         commands::open_files,
         commands::open_dropped,
-        commands::take_archive,
         commands::save_file,
         commands::account_status,
         commands::sign_in_google,
@@ -100,11 +112,49 @@ fn main() {
         commands::remove_account,
         commands::move_projects_here,
         commands::cloud_projects,
+        commands::cloud_projects_kept,
         commands::show_project,
         commands::show_logs,
         commands::app_info,
         commands::project_open,
         commands::close_ready,
+        local::mark_project,
+        local::save_tabs,
+        local::recent_files,
+        local::project_activity,
+        local::records_status,
+        local::back_up_records,
+        local::show_backups,
+        local::project_trouble,
+        local::locate_folder,
+        local::other_files,
+        local::read_other_file,
+        local::peek_dropped,
+        local::forget_dropped,
+        local::choose_import,
+        local::plan_import,
+        local::run_import,
+        local::job_progress,
+        local::stop_job,
+        local::export_project,
+        local::git_status,
+        local::git_init,
+        local::git_diff,
+        local::git_commit_diff,
+        local::git_stage,
+        local::git_identity,
+        local::git_commit,
+        local::git_log,
+        local::git_branches,
+        local::git_create_branch,
+        local::git_switch,
+        local::git_merge,
+        local::git_cancel_merge,
+        local::git_set_remote,
+        local::git_sync,
+        local::git_clone,
+        local::git_sign_in,
+        local::git_sign_out,
         #[cfg(feature = "self-test")]
         self_test::self_test_report,
     ]);
@@ -117,6 +167,9 @@ fn main() {
         RunEvent::Reopen { has_visible_windows: false, .. } => {
             let _ = windows::open(app);
         }
+        // A folder or file opened from Finder, on the Dock icon or with Open With. The page asks how to open a folder.
+        #[cfg(target_os = "macos")]
+        RunEvent::Opened { urls } => windows::opened(app, urls.iter().filter_map(|u| u.to_file_path().ok()).collect()),
         RunEvent::Exit => log::info!("Semitree Chip Lab ended"),
         _ => {}
     });

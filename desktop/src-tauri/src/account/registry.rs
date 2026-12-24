@@ -1,6 +1,7 @@
-//! The accounts that have projects on this Mac: accounts.json, next to their folders. It holds no secret and proves
-//! nothing; a session comes only from Supabase and the Keychain.
+//! The accounts that have projects on this Mac: app.sqlite3, next to their folders. It holds no secret and proves nothing; a session comes only from Supabase and the Keychain.
 use super::{cloud::User, Result};
+use crate::db;
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -36,7 +37,7 @@ pub struct Profile {
 #[derive(Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct Record {
-    /// Tells this copy of the app from others. It identifies no person and is not sent anywhere.
+    /// Tells this copy of the app from others: the device's identity. It identifies no person and is not sent anywhere.
     installation: Uuid,
     /// The account whose projects are open. None: nobody is signed in.
     active: Option<Uuid>,
@@ -45,36 +46,61 @@ struct Record {
     profiles: Vec<Profile>,
 }
 
+const STEPS: &[db::Step] = &[|db| {
+    db.execute_batch(
+        "create table accounts (id text primary key, position integer not null, profile text not null check (json_valid(profile))) strict;
+         create table device (only_row integer primary key check (only_row = 1), installation text not null, active text references accounts (id) on delete set null, signed_out integer not null) strict;",
+    )
+}];
+
 pub struct Registry {
     root: PathBuf,
     record: Record,
+    db: Connection,
+}
+
+fn sql(e: rusqlite::Error) -> String {
+    format!("The list of accounts on this Mac couldn't be used: {e}")
 }
 
 impl Registry {
     pub fn open(root: &Path) -> Result<Self> {
-        let file = root.join("accounts.json");
-        let record = match fs::read(&file) {
+        let (file, before) = (root.join("app.sqlite3"), root.join("accounts.json"));
+        fs::create_dir_all(root).map_err(|e| format!("The app's folder couldn't be made: {e}"))?;
+        let db = db::open(&file, &root.join("backups"), STEPS)?.db;
+        let kept = db.query_row("select installation, active, signed_out from device", [], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?, r.get(2)?))).optional().map_err(sql)?;
+        let mut r = Self { root: root.to_path_buf(), record: Record::default(), db };
+        if let Some((installation, active, signed_out)) = kept {
+            let id = |t: String| Uuid::parse_str(&t).map_err(|e| e.to_string());
+            let rows: Vec<String> = r.db.prepare("select profile from accounts order by position").map_err(sql)?.query_map([], |r| r.get(0)).map_err(sql)?.collect::<rusqlite::Result<_>>().map_err(sql)?;
+            let profiles = rows.iter().map(|t| serde_json::from_str(t)).collect::<std::result::Result<_, _>>().map_err(|e| e.to_string())?;
+            r.record = Record { installation: id(installation)?, active: active.map(id).transpose()?, signed_out, profiles };
+            return Ok(r);
+        }
+        // Versions before the database kept the list in a file.
+        r.record = match fs::read(&before) {
             Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| "The list of accounts on this Mac (accounts.json) can't be read. Your projects are still in the accounts folder.".to_owned())?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Record { installation: Uuid::new_v4(), ..Record::default() },
             Err(e) => return Err(format!("The list of accounts on this Mac couldn't be read: {e}").into()),
         };
-        let r = Self { root: root.to_path_buf(), record };
         r.save()?;
+        let _ = fs::remove_file(before);
         Ok(r)
     }
 
-    /// Written beside and moved into place, so a crash leaves the old list or the new one.
+    /// Whole or not at all, with a copy beside it: this list says whose folder is whose.
     fn save(&self) -> Result<()> {
-        let failed = |e: std::io::Error| format!("The list of accounts on this Mac couldn't be saved: {e}");
-        fs::create_dir_all(&self.root).map_err(failed)?;
-        let new = self.root.join("accounts.json.tmp");
-        fs::write(&new, serde_json::to_vec_pretty(&self.record).map_err(|e| e.to_string())?).map_err(failed)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&new, fs::Permissions::from_mode(0o600)).map_err(failed)?;
-        }
-        Ok(fs::rename(&new, self.root.join("accounts.json")).map_err(failed)?)
+        db::atomic(&self.db, || {
+            self.db.execute_batch("delete from device; delete from accounts;").map_err(sql)?;
+            for (i, p) in self.record.profiles.iter().enumerate() {
+                self.db.execute("insert into accounts values (?, ?, ?)", params![p.id.to_string(), i as i64, serde_json::to_string(p).map_err(|e| e.to_string())?]).map_err(sql)?;
+            }
+            let active = self.active().map(|p| p.id.to_string());
+            self.db.execute("insert into device values (1, ?, ?, ?)", params![self.record.installation.to_string(), active, self.record.signed_out]).map_err(sql)?;
+            Ok::<_, String>(())
+        })?;
+        db::copy(&self.db, &self.root.join("app.sqlite3"), &self.root.join("backups"), "accounts")?;
+        Ok(())
     }
 
     pub fn active(&self) -> Option<&Profile> {
@@ -139,7 +165,12 @@ impl Registry {
 
     pub fn forget(&mut self, id: Uuid) -> Result<()> {
         self.record.profiles.retain(|p| p.id != id);
-        self.save()
+        self.save()?;
+        // The copies from before still name that person.
+        for old in db::copies(&self.root.join("app.sqlite3"), &self.root.join("backups")).into_iter().skip(1) {
+            let _ = fs::remove_file(old);
+        }
+        Ok(())
     }
 
     /// Each account has a folder of its own, with its own records. Without an account it is the app's own folder.
@@ -181,5 +212,37 @@ mod tests {
         fs::write(dir.path().join("accounts.json"), "{").unwrap();
         assert!(Registry::open(dir.path()).is_err());
         assert_eq!(fs::read(dir.path().join("accounts.json")).unwrap(), b"{");
+    }
+
+    #[test]
+    fn an_older_list_moves_into_the_database() {
+        let dir = tempfile::tempdir().unwrap();
+        let (id, installation) = (Uuid::new_v4(), Uuid::new_v4());
+        let old = serde_json::json!({ "installation": installation, "active": id, "signedOut": false, "profiles": [{ "id": id, "project": "x", "userId": "1", "email": "a@example.test", "lastAuthenticated": "a", "lastValidated": "b", "lastSynchronized": null }] });
+        fs::write(dir.path().join("accounts.json"), old.to_string()).unwrap();
+        for _ in 0..2 {
+            let r = Registry::open(dir.path()).unwrap();
+            assert_eq!((r.active().unwrap().user_id.as_str(), r.record.installation), ("1", installation));
+        }
+        assert!(!dir.path().join("accounts.json").exists());
+    }
+
+    #[test]
+    fn a_damaged_database_comes_back_and_a_forgotten_account_does_not() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut r = Registry::open(dir.path()).unwrap();
+        let user = |id: &str| User { id: id.into(), email: Some(format!("person-{id}@example.test")) };
+        let (a, b) = (r.signed_in("x", &user("1")).unwrap(), r.signed_in("x", &user("2")).unwrap());
+        r.activate(Some(b.id)).unwrap();
+        r.forget(a.id).unwrap();
+        drop(r);
+        let file = dir.path().join("app.sqlite3");
+        let _ = fs::remove_file(dir.path().join("app.sqlite3-wal"));
+        fs::write(&file, "not a database, and long enough to be looked at").unwrap();
+        for f in fs::read_dir(dir.path().join("backups")).unwrap().flatten() {
+            assert!(!String::from_utf8_lossy(&fs::read(f.path()).unwrap()).contains("person-1@"), "{f:?}");
+        }
+        let r = Registry::open(dir.path()).unwrap();
+        assert_eq!((r.active().map(|p| p.id), r.all().len()), (Some(b.id), 1));
     }
 }

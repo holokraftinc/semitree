@@ -14,16 +14,19 @@ import { createRequire } from "node:module";
 import net from "node:net";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { startGitServer } from "./test-git-server.mjs";
 
 const { startMockSupabase } = createRequire(import.meta.url)("../scripts/e2e/mock-supabase.cjs");
 const here = fileURLToPath(new URL(".", import.meta.url));
 const run = (program, args, options) => new Promise((r) => spawn(program, args, options).on("exit", (code) => r(code ?? 1)));
 const server = await startMockSupabase(0);
+const git = await startGitServer();
 
 let failed = false;
 if (process.argv[2] === "--app") await testApp(resolve(process.argv[3]), resolve(process.argv[4]));
-else failed = (await run("cargo", ["test", ...process.argv.slice(2)], { cwd: join(here, "src-tauri"), stdio: "inherit", env: { ...process.env, SEMITREE_TEST_SUPABASE_URL: server.url } })) !== 0;
+else failed = (await run("cargo", ["test", ...process.argv.slice(2)], { cwd: join(here, "src-tauri"), stdio: "inherit", env: { ...process.env, SEMITREE_TEST_SUPABASE_URL: server.url, SEMITREE_TEST_GIT_URL: git.url } })) !== 0;
 await server.stop();
+git.stop();
 process.exit(failed ? 1 : 0);
 
 function check(name, ok, note = "") {

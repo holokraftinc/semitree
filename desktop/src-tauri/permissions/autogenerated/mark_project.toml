@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mark-project"
+description = "Enables the mark_project command without any pre-configured scope."
+commands.allow = ["mark_project"]
+
+[[permission]]
+identifier = "deny-mark-project"
+description = "Denies the mark_project command without any pre-configured scope."
+commands.deny = ["mark_project"]

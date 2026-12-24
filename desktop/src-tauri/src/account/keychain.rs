@@ -1,5 +1,5 @@
-//! Where a session is kept between launches: the person's login Keychain, one item per account. Only the refresh token is
-//! kept; access tokens live in memory. An item isn't synced to iCloud and isn't shared with other apps.
+//! Where secrets are kept between launches: the person's login Keychain. For a session, one item per account with only the
+//! refresh token (access tokens live in memory); for Git, one item per server. An item isn't synced to iCloud and isn't shared with other apps.
 use super::{Failure, Result, Secret};
 
 fn failed(what: &str, why: impl std::fmt::Display) -> Failure {
@@ -76,9 +76,13 @@ impl Keychain {
     pub fn new(app: &str) -> Self {
         Self { service: format!("{app}.session") }
     }
+    /// Tokens for Git servers, apart from the person's own session.
+    pub fn for_git(app: &str) -> Self {
+        Self { service: format!("{app}.git") }
+    }
     /// `account` is the local profile's id.
-    pub fn set(&self, account: &str, refresh: &Secret) -> Result<()> {
-        store::set(&self.service, account, refresh.expose()).map_err(|e| failed("written", e))
+    pub fn set(&self, account: &str, secret: &Secret) -> Result<()> {
+        store::set(&self.service, account, secret.expose()).map_err(|e| failed("written", e))
     }
     pub fn get(&self, account: &str) -> Result<Option<Secret>> {
         let bytes = store::get(&self.service, account).map_err(|e| failed("read", e))?;

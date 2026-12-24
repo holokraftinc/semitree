@@ -6,12 +6,15 @@ use tauri::{
 };
 
 /// Menu ids that are sent to the page as they are. `true` for those that need an open project.
-const PAGE_COMMANDS: [(&str, &str, &str, bool); 16] = [
+const PAGE_COMMANDS: [(&str, &str, &str, bool); 21] = [
     ("settings", "Settings…", "Cmd+,", false),
     ("sign-in", "Semitree Account…", "", false),
     ("new-project", "New Project…", "Cmd+N", false),
     ("open-files", "Open File…", "Cmd+O", false),
-    ("open-folder", "Open Folder…", "Shift+Cmd+O", false),
+    ("import-folder", "Import Folder…", "Shift+Cmd+I", false),
+    ("import-zip", "Import ZIP…", "", false),
+    ("clone", "Clone Git Repository…", "", false),
+    ("open-folder", "Open Folder in Place…", "Shift+Cmd+O", false),
     ("save", "Save", "Cmd+S", true),
     ("export", "Export…", "Shift+Cmd+E", true),
     ("home", "Home", "Shift+Cmd+H", false),
@@ -19,6 +22,8 @@ const PAGE_COMMANDS: [(&str, &str, &str, bool); 16] = [
     ("rtl-studio", "RTL Studio", "Cmd+1", false),
     ("simulation-studio", "Simulation Studio", "Cmd+2", false),
     ("reload", "Check for Changes on Disk", "Cmd+R", true),
+    ("git", "Git…", "Shift+Cmd+K", true),
+    ("activity", "Files and Activity…", "", true),
     ("compile", "Compile", "Cmd+B", true),
     ("simulate", "Simulate", "Cmd+Enter", true),
     ("licences", "Third-Party Licences", "", false),
@@ -54,6 +59,10 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&item("new-project")?)
         .item(&new_window)
         .separator()
+        .item(&item("import-folder")?)
+        .item(&item("import-zip")?)
+        .item(&item("clone")?)
+        .separator()
         .item(&item("open-files")?)
         .item(&item("open-folder")?)
         .separator()
@@ -68,6 +77,9 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&item("projects")?)
         .item(&item("rtl-studio")?)
         .item(&item("simulation-studio")?)
+        .separator()
+        .item(&item("git")?)
+        .item(&item("activity")?)
         .separator()
         .item(&item("reload")?)
         .separator()

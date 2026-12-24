@@ -15,6 +15,12 @@ fn setting(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.is_empty())
 }
 
+/// Stands in for the Save dialog: a place in the test's own folder.
+pub fn save_to(name: &str) -> Option<PathBuf> {
+    let dir = PathBuf::from(setting("SEMITREE_SELF_TEST_OUT")?);
+    if name == "clones" { Some(dir) } else { Some(dir.join(format!("{name}.zip"))) }
+}
+
 /// Stands in for the person's browser: follows the sign-in page's redirects back to the app. False without a test account.
 pub fn browse(url: &tauri::Url) -> bool {
     if url.host_str() != Some("127.0.0.1") {
@@ -35,7 +41,8 @@ pub fn self_test_report(app: AppHandle, window: WebviewWindow, action: String, v
         "phase" => return Ok(json!(setting("SEMITREE_SELF_TEST").unwrap_or_default())),
         "menu" => menu::run(&app, value.as_str().unwrap_or_default()),
         "drop" => {
-            let folder = PathBuf::from(setting("SEMITREE_SELF_TEST_FOLDER").ok_or("no folder")?);
+            // A name inside the test's folder, or the folder itself.
+            let folder = PathBuf::from(setting("SEMITREE_SELF_TEST_FOLDER").ok_or("no folder")?).join(value.as_str().unwrap_or_default());
             app.state::<AppState>().pending().dropped.insert(window.label().into(), vec![folder]);
             windows::tell(&window, "dropped");
         }

@@ -8,7 +8,7 @@
 //! - session.rs: the session's states, and signing in and out
 mod callback;
 pub mod cloud;
-mod keychain;
+pub mod keychain;
 mod registry;
 pub mod session;
 
@@ -24,7 +24,7 @@ impl Secret {
         Self(s.into())
     }
     /// For a request or the Keychain only.
-    fn expose(&self) -> &str {
+    pub fn expose(&self) -> &str {
         &self.0
     }
 }

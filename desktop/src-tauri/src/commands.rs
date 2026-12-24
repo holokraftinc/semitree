@@ -26,8 +26,8 @@ type Result<T> = std::result::Result<T, String>;
 pub struct Pending {
     /// Dropped on a window, waiting for its page to be ready for them.
     pub dropped: HashMap<String, Vec<PathBuf>>,
-    /// A ZIP to show in a window's import dialog.
-    archive: HashMap<String, PathBuf>,
+    /// A folder or ZIP to show in a window's import preview.
+    pub archive: HashMap<String, PathBuf>,
 }
 
 /// The projects that are open: one account's, or those made without an account.
@@ -57,7 +57,10 @@ pub struct Projects<'a> {
     account: Option<Uuid>,
 }
 impl Projects<'_> {
-    fn with<T>(&self, f: impl FnOnce(&Store) -> Result<T>) -> Result<T> {
+    pub fn account(&self) -> Option<Uuid> {
+        self.account
+    }
+    pub fn with<T>(&self, f: impl FnOnce(&Store) -> Result<T>) -> Result<T> {
         let open = self.state.workspace();
         if open.account != self.account {
             return Err("Another account's projects are open now.".into());
@@ -181,7 +184,7 @@ pub struct Opened {
     project: Option<String>,
     /// Files in the folder that the project can't hold, and why.
     skipped: Vec<String>,
-    /// A ZIP was chosen: read it with take_archive and show the import preview.
+    /// A ZIP was chosen: show the import preview (plan_import).
     archive: bool,
 }
 
@@ -226,17 +229,6 @@ pub fn open_files(app: AppHandle, window: WebviewWindow, projects: Projects) -> 
 pub fn open_dropped(window: WebviewWindow, projects: Projects) -> Result<Opened> {
     let paths = projects.state.pending().dropped.remove(window.label()).unwrap_or_default();
     open_paths(&window, &projects, paths)
-}
-
-/// The chosen ZIP's bytes, once.
-#[tauri::command(async)]
-pub fn take_archive(window: WebviewWindow, projects: Projects) -> Result<Response> {
-    let path = projects.state.pending().archive.remove(window.label()).ok_or("No ZIP was chosen.")?;
-    let size = std::fs::metadata(&path).map_err(|e| e.to_string())?.len();
-    if size > 10 * 1024 * 1024 {
-        return Err("This archive is too big (10 MB at most).".into());
-    }
-    std::fs::read(&path).map(Response::new).map_err(|e| format!("The ZIP couldn't be read: {e}"))
 }
 
 /// Shows the Mac's Save dialog and writes the body there. The page suggests a name; the person chooses the place.
@@ -336,7 +328,14 @@ pub fn move_projects_here(projects: Projects, session: State<Session>) -> Result
 /// The projects in the person's Semitree account, as a list. The database decides which those are.
 #[tauri::command(async)]
 pub fn cloud_projects(projects: Projects, session: State<Session>) -> Account<Value> {
-    session.projects(projects.account)
+    let list = session.projects(projects.account)?;
+    projects.with(|s| s.keep_cloud_list(&list))?;
+    Ok(list)
+}
+/// The same list as it was the last time it could be asked for.
+#[tauri::command(async)]
+pub fn cloud_projects_kept(projects: Projects) -> Result<Value> {
+    projects.with(|s| s.cloud_list())
 }
 
 // ---------------------------------------------------------------------------------------------------- application
@@ -361,10 +360,11 @@ pub fn app_info(app: AppHandle) -> Value {
     })
 }
 
-/// The page has a project open (or not): turns the project commands of the menu on or off.
-#[tauri::command]
-pub fn project_open(window: WebviewWindow, open: bool) {
-    windows::set_project_open(&window, open);
+/// The project the page shows, or none: turns the project commands of the menu on or off, and watches its folder.
+#[tauri::command(async)]
+pub fn project_open(app: AppHandle, window: WebviewWindow, projects: Projects, id: Option<String>) -> Result<()> {
+    windows::set_project_open(&window, id.is_some());
+    crate::local::show_in(&app, &window, &projects, id.as_deref())
 }
 
 /// The page has kept its work and this window can go.

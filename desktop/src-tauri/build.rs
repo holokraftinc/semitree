@@ -2,9 +2,11 @@
 const COMMANDS: &[&str] = &[
     "list_projects", "get_project", "project_revision", "create_project", "save_project", "rename_project", "duplicate_project", "trash_project",
     "purge_project", "list_versions", "get_version", "restore_version", "put_run_file", "record_run", "list_runs", "get_run", "run_assertions",
-    "run_coverage", "read_run_file", "delete_run", "open_folder", "open_files", "open_dropped", "take_archive", "save_file", "show_project",
+    "run_coverage", "read_run_file", "delete_run", "open_folder", "open_files", "open_dropped", "save_file", "show_project",
     "show_logs", "app_info", "project_open", "close_ready", "account_status",
-    "sign_in_google", "cancel_sign_in", "send_code", "verify_code", "check_session", "sign_out", "remove_account", "move_projects_here", "cloud_projects",
+    "sign_in_google", "cancel_sign_in", "send_code", "verify_code", "check_session", "sign_out", "remove_account", "move_projects_here", "cloud_projects", "cloud_projects_kept",
+    "mark_project", "save_tabs", "recent_files", "project_activity", "records_status", "back_up_records", "show_backups", "project_trouble", "locate_folder", "other_files", "read_other_file", "peek_dropped", "forget_dropped", "choose_import", "plan_import", "run_import", "job_progress", "stop_job", "export_project",
+    "git_status", "git_init", "git_diff", "git_commit_diff", "git_stage", "git_identity", "git_commit", "git_log", "git_branches", "git_create_branch", "git_switch", "git_merge", "git_cancel_merge", "git_set_remote", "git_sync", "git_clone", "git_sign_in", "git_sign_out",
     "self_test_report",
 ];
 

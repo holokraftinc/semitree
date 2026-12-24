@@ -1,12 +1,18 @@
 //! Projects, versions and runs on this Mac: SQLite for the records, a folder per project for its files.
 //! Saving follows the same rules as the account's database (supabase/migrations: chip_lab_save_design and friends), so
 //! the shared workspace behaves the same, and a later synchronization has the same revisions and versions to compare.
-use crate::folder::{self, Files};
+use crate::{
+    bookmark, db,
+    folder::{self, Files, Look},
+    git,
+    schema::{self, sha256},
+};
 use chrono::{DateTime, Duration, SecondsFormat, Utc};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use std::{
+    collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
 };
@@ -17,20 +23,23 @@ const MAX_VERSIONS: i64 = 30;
 const MAX_RUNS: i64 = 100;
 const MAX_WAVES: i64 = 20;
 const MAX_LOG_BYTES: usize = 2 * 1024 * 1024 + 1024;
-const SCHEMA: i64 = 1;
+/// Changes of one file kept, besides those in the versions.
+const MAX_FILE_REVISIONS: i64 = 50;
 
-type Result<T> = std::result::Result<T, String>;
+pub type Result<T> = std::result::Result<T, String>;
+/// A project's files by the SHA-256 of their texts.
+type Names = BTreeMap<String, String>;
 
-fn sql(e: rusqlite::Error) -> String {
+pub(crate) fn sql(e: rusqlite::Error) -> String {
     format!("The project records couldn't be read or written: {e}")
 }
-fn io(e: std::io::Error) -> String {
+pub(crate) fn io(e: std::io::Error) -> String {
     format!("The project's files couldn't be read or written: {e}")
 }
 fn stamp(t: DateTime<Utc>) -> String {
     t.to_rfc3339_opts(SecondsFormat::Millis, true)
 }
-fn now() -> String {
+pub(crate) fn now() -> String {
     stamp(Utc::now())
 }
 /// Ids become folder names, so only a real id is accepted.
@@ -44,42 +53,72 @@ fn checked_name(name: &str) -> Result<String> {
     }
     Ok(n.to_owned())
 }
-fn cut(s: &str, max: usize) -> String {
+pub(crate) fn cut(s: &str, max: usize) -> String {
     s.chars().take(max).collect()
 }
-fn files_of(v: &str) -> Files {
-    serde_json::from_str(v).unwrap_or_default()
+fn names_of(files: &Files) -> Names {
+    files.iter().map(|(p, t)| (p.clone(), sha256(t.as_bytes()))).collect()
+}
+
+/// Who changed a file: said in the project's activity, and what a later synchronization has to tell apart.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Source {
+    App,
+    Outside,
+    Import,
+    Restore,
+    Git,
+}
+impl Source {
+    fn word(self) -> &'static str {
+        match self {
+            Self::App => "app",
+            Self::Outside => "outside",
+            Self::Import => "import",
+            Self::Restore => "restore",
+            Self::Git => "git",
+        }
+    }
 }
 
 pub struct Store {
-    db: Connection,
+    pub(crate) db: Connection,
     /// Holds projects/<id>/files and projects/<id>/runs/<run>.
-    root: PathBuf,
+    pub(crate) root: PathBuf,
+    /// Said once, when the records had to be repaired.
+    pub(crate) note: std::cell::Cell<Option<String>>,
 }
 
 #[derive(Clone)]
-struct Project {
-    id: String,
-    name: String,
-    description: String,
-    language: String,
-    files: Files,
-    top_module: Option<String>,
-    template_id: Option<String>,
-    simulation_summary: Option<String>,
-    origin: String,
-    revision: i64,
-    version_number: i64,
-    created_at: String,
-    updated_at: String,
-    deleted_at: Option<String>,
-    opened_at: Option<String>,
+pub(crate) struct Project {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub language: String,
+    /// The stored files, by the SHA-256 of their texts.
+    names: Names,
+    /// Their texts. Only filled by `current`; empty in a list.
+    pub files: Files,
+    pub top_module: Option<String>,
+    pub template_id: Option<String>,
+    pub simulation_summary: Option<String>,
+    pub origin: String,
+    pub revision: i64,
+    pub version_number: i64,
+    pub created_at: String,
+    pub updated_at: String,
+    pub deleted_at: Option<String>,
+    pub opened_at: Option<String>,
     /// The person's own folder, for a project opened from this Mac.
-    folder: Option<String>,
-    only: Option<Vec<String>>,
+    pub folder: Option<String>,
+    pub only: Option<Vec<String>>,
+    pub pinned_at: Option<String>,
+    pub archived_at: Option<String>,
+    /// What finds the folder again after it was moved or renamed (macOS).
+    pub bookmark: Option<Vec<u8>>,
 }
 
-const PROJECT_COLUMNS: &str = "id, name, description, language, files, top_module, template_id, simulation_summary, origin, revision, version_number, created_at, updated_at, deleted_at, opened_at, folder, only_files";
+const PROJECT_COLUMNS: &str = "id, name, description, language, files, top_module, template_id, simulation_summary, origin, revision, version_number, created_at, updated_at, deleted_at, opened_at, folder, only_files, pinned_at, archived_at, bookmark";
 
 impl Project {
     fn read(r: &Row) -> rusqlite::Result<Self> {
@@ -88,7 +127,8 @@ impl Project {
             name: r.get(1)?,
             description: r.get(2)?,
             language: r.get(3)?,
-            files: files_of(&r.get::<_, String>(4)?),
+            names: serde_json::from_str(&r.get::<_, String>(4)?).unwrap_or_default(),
+            files: Files::new(),
             top_module: r.get(5)?,
             template_id: r.get(6)?,
             simulation_summary: r.get(7)?,
@@ -101,6 +141,9 @@ impl Project {
             opened_at: r.get(14)?,
             folder: r.get(15)?,
             only: r.get::<_, Option<String>>(16)?.and_then(|s| serde_json::from_str(&s).ok()),
+            pinned_at: r.get(17)?,
+            archived_at: r.get(18)?,
+            bookmark: r.get(19)?,
         })
     }
     fn json(&self, with_files: bool) -> Value {
@@ -109,7 +152,7 @@ impl Project {
             "language": self.language, "top_module": self.top_module, "template_id": self.template_id, "origin": self.origin,
             "revision": self.revision, "version_number": self.version_number, "created_at": self.created_at, "updated_at": self.updated_at,
             "client_updated_at": self.updated_at, "deleted_at": self.deleted_at, "opened_at": self.opened_at, "folder": self.folder,
-            "single_files": self.only.is_some(),
+            "single_files": self.only.is_some(), "file_count": self.names.len(), "pinned_at": self.pinned_at, "archived_at": self.archived_at,
         });
         if with_files {
             v["files"] = json!(self.files);
@@ -197,36 +240,74 @@ const RUN_COLUMNS: [&str; 36] = [
 impl Store {
     pub fn open(root: &Path) -> Result<Self> {
         fs::create_dir_all(root.join("projects")).map_err(io)?;
-        let db = Connection::open(root.join("chip-lab.sqlite3")).map_err(sql)?;
-        db.pragma_update(None, "journal_mode", "WAL").map_err(sql)?;
-        db.pragma_update(None, "foreign_keys", true).map_err(sql)?;
-        let version: i64 = db.query_row("pragma user_version", [], |r| r.get(0)).map_err(sql)?;
-        if version > SCHEMA {
-            return Err("These projects were last used by a newer version of Semitree Chip Lab. Update the app to open them.".into());
+        let file = root.join("chip-lab.sqlite3");
+        let opened = db::open(&file, &root.join("backups"), &schema::STEPS)?;
+        let s = Self { db: opened.db, root: root.to_path_buf(), note: std::cell::Cell::new(None) };
+        if let Some(note) = opened.recovered {
+            let found = s.take_in_unlisted()?;
+            s.note.set(Some(if found > 0 { format!("{note} {found} project(s) made since then were found by their files.") } else { note }));
         }
-        if version < 1 {
-            db.execute_batch(
-                "begin;
-                 create table projects (
-                   id text primary key, name text not null, description text not null, language text not null, files text not null,
-                   top_module text, template_id text, simulation_summary text, origin text not null, revision integer not null,
-                   version_number integer not null, created_at text not null, updated_at text not null, deleted_at text, opened_at text,
-                   folder text, only_files text);
-                 create table versions (
-                   id text primary key, project_id text not null references projects on delete cascade, version_number integer not null,
-                   reason text not null, label text, name text not null, description text not null, files text not null, top_module text,
-                   template_id text, simulation_summary text, project_revision integer not null, created_at text not null,
-                   unique (project_id, version_number));
-                 create table runs (
-                   id text primary key, project_id text not null references projects on delete cascade, created_at text not null,
-                   row text not null, assertions text not null, coverage text not null, log_path text, wave_path text, inputs_path text);
-                 create index runs_by_project on runs (project_id, created_at desc);
-                 pragma user_version = 1;
-                 commit;",
+        s.tidy()?;
+        if let Err(e) = db::copy_daily(&s.db, &file, &root.join("backups")) {
+            log::warn!("{e}");
+        }
+        Ok(s)
+    }
+
+    /// Forgets texts that nothing names any more, and what an interrupted import left behind.
+    fn tidy(&self) -> Result<()> {
+        let _ = fs::remove_dir_all(self.root.join("importing"));
+        self.db
+            .execute_batch(
+                "delete from texts where sha256 not in (
+                   select j.value from projects, json_each(projects.files) j union select j.value from versions, json_each(versions.files) j
+                   union select sha256 from file_revisions where sha256 is not null
+                   union select mine_sha256 from conflicts where mine_sha256 is not null union select other_sha256 from conflicts where other_sha256 is not null)",
             )
-            .map_err(sql)?;
+            .map_err(sql)
+    }
+
+    /// Projects whose folder is here but whose record isn't: after going back to an older backup.
+    fn take_in_unlisted(&self) -> Result<usize> {
+        let mut n = 0;
+        for entry in fs::read_dir(self.root.join("projects")).map_err(io)?.flatten() {
+            let Ok(id) = checked_id(&entry.file_name().to_string_lossy()) else { continue };
+            let Some(about) = fs::read(entry.path().join("project.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else { continue };
+            if self.find(&id)?.is_some() {
+                continue;
+            }
+            let text = |k: &str| about[k].as_str().map(str::to_owned);
+            let at = now();
+            let p = Project {
+                id,
+                name: text("name").and_then(|n| checked_name(&n).ok()).unwrap_or_else(|| "Recovered project".into()),
+                description: text("description").unwrap_or_default(),
+                language: text("language").unwrap_or_else(|| "verilog".into()),
+                names: Names::new(),
+                files: Files::new(),
+                top_module: text("top_module"),
+                template_id: None,
+                simulation_summary: None,
+                origin: text("origin").unwrap_or_else(|| "chip-lab".into()),
+                revision: 1,
+                version_number: 0,
+                created_at: text("created_at").unwrap_or_else(|| at.clone()),
+                updated_at: at,
+                deleted_at: None,
+                opened_at: None,
+                folder: text("folder"),
+                only: serde_json::from_value(about["only"].clone()).ok(),
+                pinned_at: None,
+                archived_at: None,
+                bookmark: None,
+            };
+            // The files are taken in by `current` when the project is opened.
+            match self.write(&p, Source::Outside) {
+                Ok(()) => n += 1,
+                Err(e) => log::warn!("a project couldn't be taken in: {e}"),
+            }
         }
-        Ok(Self { db, root: root.to_path_buf() })
+        Ok(n)
     }
 
     /// How many projects a folder's records hold, the trash included, without opening them for use.
@@ -251,56 +332,104 @@ impl Store {
         let moved = ids.iter().try_for_each(|id| {
             // Takes in changes made outside the app first, so the copied record matches the files.
             from.current(id).or_else(|e| if from.find(id)?.is_some_and(|p| p.folder.is_some()) { Ok(None) } else { Err(e) })?;
-            let copy = |table: &str, column: &str| format!("insert or ignore into main.{table} select * from other.{table} where {column} = '{id}';");
             let id = &checked_id(id)?;
-            self.db
-                .execute_batch(&format!("begin; {} {} {} commit;", copy("projects", "id"), copy("versions", "project_id"), copy("runs", "project_id")))
-                .map_err(|e| {
-                    let _ = self.db.execute_batch("rollback");
-                    sql(e)
-                })?;
+            let mut copy = "insert or ignore into main.texts select * from other.texts;".to_owned();
+            for (table, column) in [("projects", "id"), ("versions", "project_id"), ("runs", "project_id"), ("project_config", "project_id"), ("project_files", "project_id"), ("editor_tabs", "project_id"), ("recent_files", "project_id")] {
+                copy += &format!("insert or ignore into main.{table} select * from other.{table} where {column} = '{id}';");
+            }
+            // Their row numbers mean nothing here, so each gets a new one.
+            for (table, columns) in [("file_revisions", "project_id, path, revision, change, previous_path, sha256, source, git_commit, created_at"), ("project_history", "project_id, event, detail, created_at"), ("conflicts", "project_id, path, other, mine_sha256, other_sha256, found_at, settled_at, kept")] {
+                copy += &format!("insert into main.{table} ({columns}) select {columns} from other.{table} where project_id = '{id}' order by id;");
+            }
+            db::atomic(&self.db, || self.db.execute_batch(&copy).map_err(sql))?;
             if from.project_dir(id).exists() && !self.project_dir(id).exists() {
                 fs::rename(from.project_dir(id), self.project_dir(id)).map_err(io)?;
             }
             from.db.execute("delete from projects where id = ?", [id]).map(|_| ()).map_err(sql)
         });
         self.db.execute("detach database other", []).map_err(sql)?;
+        self.tidy()?;
         moved.map(|()| ids.len())
     }
 
     // ------------------------------------------------------------------------------------------------ projects
 
-    fn project_dir(&self, id: &str) -> PathBuf {
+    pub(crate) fn project_dir(&self, id: &str) -> PathBuf {
         self.root.join("projects").join(id)
     }
-    fn source_dir(&self, p: &Project) -> PathBuf {
+    pub(crate) fn source_dir(&self, p: &Project) -> PathBuf {
         p.folder.as_ref().map_or_else(|| self.project_dir(&p.id).join("files"), PathBuf::from)
     }
-    fn find(&self, id: &str) -> Result<Option<Project>> {
+    pub(crate) fn find(&self, id: &str) -> Result<Option<Project>> {
         let id = checked_id(id)?;
         self.db.query_row(&format!("select {PROJECT_COLUMNS} from projects where id = ?"), [id], Project::read).optional().map_err(sql)
     }
 
+    fn texts(&self, names: &Names) -> Result<Files> {
+        let mut q = self.db.prepare_cached("select text from texts where sha256 = ?").map_err(sql)?;
+        names.iter().map(|(p, sha)| Ok((p.clone(), q.query_row([sha], |r| r.get(0)).map_err(sql)?))).collect()
+    }
     /// The project, after taking in any change made to its files by another program. Such a change is a new revision, so
     /// an editor still holding the older text is told about it instead of replacing it.
-    fn current(&self, id: &str) -> Result<Option<Project>> {
+    pub(crate) fn current(&self, id: &str) -> Result<Option<Project>> {
+        self.refreshed(id, Source::Outside)
+    }
+    pub(crate) fn refreshed(&self, id: &str, source: Source) -> Result<Option<Project>> {
         let Some(mut p) = self.find(id)? else { return Ok(None) };
+        self.follow(&mut p)?;
         let dir = self.source_dir(&p);
         if p.folder.is_none() && !dir.is_dir() {
+            p.files = self.texts(&p.names)?;
             fs::create_dir_all(&dir).map_err(io)?;
-            folder::apply(&dir, &Files::new(), &p.files)?;
+            if !p.files.is_empty() {
+                folder::apply(&dir, &Files::new(), &p.files)?;
+            }
             return Ok(Some(p));
         }
-        let on_disk = folder::scan(&dir, p.only.as_deref())?.files;
-        if on_disk != p.files {
-            self.keep_if_unsaved(&p, "Kept before a change made outside Chip Lab")?;
+        let on_disk = folder::scan(&dir, &Look { only: p.only.as_deref(), known: Some(&p.names), skip_output: p.folder.is_some() })?.files;
+        if p.only.is_some() && on_disk.is_empty() && !p.names.is_empty() {
+            return Err(format!("{} can't be found in {}. If it was moved or renamed, open it again from its new place.", p.names.keys().next().cloned().unwrap_or_default(), dir.display()));
+        }
+        let names = names_of(&on_disk);
+        if names == p.names {
+            p.files = on_disk;
+            return Ok(Some(p));
+        }
+        db::atomic(&self.db, || {
+            p.files = self.texts(&p.names)?;
+            if !p.files.is_empty() {
+                self.keep_if_unsaved(&p, "Kept before a change made outside Chip Lab")?;
+            }
             p = self.find(id)?.ok_or("The project is gone.")?;
             p.files = on_disk;
             p.revision += 1;
             p.updated_at = now();
-            self.write(&p)?;
+            self.write(&p, source)?;
+            Ok(Some(p))
+        })
+    }
+
+    /// A folder that was moved or renamed is found again through its bookmark.
+    fn follow(&self, p: &mut Project) -> Result<()> {
+        let Some(old) = p.folder.clone() else { return Ok(()) };
+        if Path::new(&old).is_dir() {
+            return Ok(());
         }
-        Ok(Some(p))
+        if let Some(found) = p.bookmark.as_deref().and_then(bookmark::folder) {
+            let new = found.canonicalize().map_err(io)?;
+            self.set_folder(p, &new)?;
+            self.log(&p.id, "moved", &format!("{old} is now {}", new.display()))?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn set_folder(&self, p: &mut Project, folder: &Path) -> Result<()> {
+        p.folder = Some(folder.to_str().ok_or("That folder's name can't be used.")?.to_owned());
+        p.bookmark = bookmark::make(folder);
+        self.db
+            .execute("update projects set folder = ?, bookmark = ? where id = ?", params![p.folder, p.bookmark, p.id])
+            .map_err(|e| if e.sqlite_error_code() == Some(rusqlite::ErrorCode::ConstraintViolation) { "Another project already uses that folder.".to_owned() } else { sql(e) })?;
+        self.describe(p)
     }
 
     /// Adds a version of what is stored now, unless the newest version already holds the same files.
@@ -310,7 +439,7 @@ impl Store {
             .query_row("select files from versions where project_id = ? order by version_number desc limit 1", [&p.id], |r| r.get(0))
             .optional()
             .map_err(sql)?;
-        if latest.is_none_or(|f| files_of(&f) != p.files) {
+        if latest.is_none_or(|f| serde_json::from_str::<Names>(&f).unwrap_or_default() != names_of(&p.files)) {
             let n = self.next_version(&p.id)?;
             self.add_version(p, n, "autosave", Some(label))?;
             self.db.execute("update projects set version_number = ? where id = ?", params![n, p.id]).map_err(sql)?;
@@ -318,17 +447,136 @@ impl Store {
         Ok(())
     }
 
-    fn write(&self, p: &Project) -> Result<()> {
+    fn keep_texts(&self, files: &Files) -> Result<Names> {
+        let mut q = self.db.prepare_cached("insert or ignore into texts values (?, ?)").map_err(sql)?;
+        files
+            .iter()
+            .map(|(p, t)| {
+                let sha = sha256(t.as_bytes());
+                q.execute(params![sha, t]).map_err(sql)?;
+                Ok((p.clone(), sha))
+            })
+            .collect()
+    }
+
+    /// Stores the project as it is now, with what changed in each file since it was last stored.
+    fn write(&self, p: &Project, source: Source) -> Result<()> {
+        db::atomic(&self.db, || {
+            let before = self.find(&p.id)?.map(|b| b.names).unwrap_or_default();
+            let names = self.keep_texts(&p.files)?;
+            self.db
+                .execute(
+                    "insert into projects (id, name, description, language, files, top_module, template_id, simulation_summary, origin, revision, version_number, created_at, updated_at, deleted_at, opened_at, folder, only_files, pinned_at, archived_at, bookmark)
+                     values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
+                     on conflict (id) do update set name = ?2, description = ?3, files = ?5, top_module = ?6, simulation_summary = ?8, revision = ?10,
+                       version_number = ?11, updated_at = ?13, deleted_at = ?14, opened_at = ?15, only_files = ?17",
+                    params![
+                        p.id, p.name, p.description, p.language, json!(names).to_string(), p.top_module, p.template_id, p.simulation_summary, p.origin, p.revision,
+                        p.version_number, p.created_at, p.updated_at, p.deleted_at, p.opened_at, p.folder, p.only.as_ref().map(|o| json!(o).to_string()), p.pinned_at,
+                        p.archived_at, p.bookmark
+                    ],
+                )
+                .map_err(sql)?;
+            self.record_changes(p, &before, &names, source)
+        })?;
+        self.describe(p)
+    }
+
+    /// Who the project is, beside its files: enough to list it again if the records are lost. Never inside the person's folder.
+    fn describe(&self, p: &Project) -> Result<()> {
+        let about = json!({
+            "format": 1, "id": p.id, "name": p.name, "description": p.description, "language": p.language, "top_module": p.top_module,
+            "origin": p.origin, "folder": p.folder, "only": p.only, "created_at": p.created_at,
+        });
+        let text = serde_json::to_vec_pretty(&about).map_err(|e| e.to_string())?;
+        let dir = self.project_dir(&p.id);
+        let file = dir.join("project.json");
+        if fs::read(&file).is_ok_and(|old| old == text) {
+            return Ok(());
+        }
+        fs::create_dir_all(&dir).map_err(io)?;
+        let new = dir.join("project.json.new");
+        fs::write(&new, text).map_err(io)?;
+        fs::rename(&new, file).map_err(io)
+    }
+
+    fn record_changes(&self, p: &Project, before: &Names, after: &Names, source: Source) -> Result<()> {
+        let at = now();
+        let mut gone: Vec<(&String, &String)> = before.iter().filter(|(path, _)| !after.contains_key(*path)).collect();
+        let linked: bool = self.db.query_row("select exists (select 1 from sync_state where project_id = ?)", [&p.id], |r| r.get(0)).map_err(sql)?;
+        let queue = |path: &str, sha: Option<&String>| -> Result<()> {
+            if linked {
+                self.db
+                    .execute(
+                        "insert into sync_queue (project_id, path, operation, sha256, revision, queued_at) values (?1, ?2, ?3, ?4, ?5, ?6)
+                         on conflict (project_id, path) do update set operation = ?3, sha256 = ?4, revision = ?5, queued_at = ?6, tries = 0, last_error = null",
+                        params![p.id, path, if sha.is_some() { "put" } else { "delete" }, sha, p.revision, at],
+                    )
+                    .map_err(sql)?;
+            }
+            Ok(())
+        };
+        let note = |path: &str, change: &str, previous: Option<&String>, sha: Option<&String>| -> Result<()> {
+            // Autosaves of one stretch of typing are one change, not hundreds.
+            let last: Option<(i64, String, String, String, Option<String>)> = self
+                .db
+                .query_row("select id, change, source, created_at, git_commit from file_revisions where project_id = ? and path = ? order by id desc limit 1", params![p.id, path], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+                .optional()
+                .map_err(sql)?;
+            if let Some((id, _, _, _, None)) = last.filter(|(_, c, s, t, _)| change == "modified" && c == change && source == Source::App && s == "app" && *t > stamp(Utc::now() - Duration::minutes(2))) {
+                self.db.execute("update file_revisions set sha256 = ?, revision = ? where id = ?", params![sha, p.revision, id]).map_err(sql)?;
+            } else {
+                self.db
+                    .execute(
+                        "insert into file_revisions (project_id, path, revision, change, previous_path, sha256, source, created_at) values (?, ?, ?, ?, ?, ?, ?, ?)",
+                        params![p.id, path, p.revision, change, previous, sha, source.word(), at],
+                    )
+                    .map_err(sql)?;
+            }
+            self.db
+                .execute(
+                    "delete from file_revisions where project_id = ?1 and path = ?2 and id <= (select id from file_revisions where project_id = ?1 and path = ?2 order by id desc limit 1 offset ?3)",
+                    params![p.id, path, MAX_FILE_REVISIONS],
+                )
+                .map_err(sql)?;
+            Ok(())
+        };
+        for (path, sha) in after {
+            let change = match before.get(path) {
+                Some(old) if old == sha => continue,
+                Some(_) => note(path, "modified", None, Some(sha)),
+                // The same text under another name: the file was moved or renamed.
+                None => match gone.iter().position(|(_, old)| *old == sha) {
+                    Some(i) => {
+                        let (old, _) = gone.remove(i);
+                        queue(old, None)?;
+                        note(path, "renamed", Some(old), Some(sha))
+                    }
+                    None => note(path, "added", None, Some(sha)),
+                },
+            };
+            change?;
+            queue(path, Some(sha))?;
+            self.db
+                .execute(
+                    "insert into project_files values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) on conflict (project_id, path) do update set bytes = ?5, sha256 = ?6, revision = ?7, modified_at = ?8",
+                    params![p.id, path, folder::language_of(path), folder::role_of(path), p.files.get(path).map_or(0, String::len) as i64, sha, p.revision, at],
+                )
+                .map_err(sql)?;
+        }
+        for (path, _) in gone {
+            note(path, "deleted", None, None)?;
+            queue(path, None)?;
+        }
+        for path in before.keys().filter(|path| !after.contains_key(*path)) {
+            for table in ["project_files", "recent_files"] {
+                self.db.execute(&format!("delete from {table} where project_id = ? and path = ?"), params![p.id, path]).map_err(sql)?;
+            }
+        }
         self.db
             .execute(
-                "insert into projects (id, name, description, language, files, top_module, template_id, simulation_summary, origin, revision, version_number, created_at, updated_at, deleted_at, opened_at, folder, only_files)
-                 values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
-                 on conflict (id) do update set name = ?2, description = ?3, files = ?5, top_module = ?6, simulation_summary = ?8, revision = ?10,
-                   version_number = ?11, updated_at = ?13, deleted_at = ?14, opened_at = ?15, only_files = ?17",
-                params![
-                    p.id, p.name, p.description, p.language, json!(p.files).to_string(), p.top_module, p.template_id, p.simulation_summary, p.origin,
-                    p.revision, p.version_number, p.created_at, p.updated_at, p.deleted_at, p.opened_at, p.folder, p.only.as_ref().map(|o| json!(o).to_string())
-                ],
+                "insert into project_config values (?1, ?2, ?3, ?4, ?5) on conflict (project_id) do update set top_module = ?3, settings = ?4, updated_at = ?5 where top_module is not ?3 or settings <> ?4",
+                params![p.id, p.language, p.top_module, p.files.get(folder::PROJECT_FILE).map_or("{}", String::as_str), at],
             )
             .map(|_| ())
             .map_err(sql)
@@ -344,7 +592,9 @@ impl Store {
     pub fn get(&self, id: &str) -> Result<Option<Value>> {
         let Some(p) = self.current(id)? else { return Ok(None) };
         self.db.execute("update projects set opened_at = ? where id = ?", params![now(), p.id]).map_err(sql)?;
-        Ok(Some(p.json(true)))
+        let mut v = p.json(true);
+        v["tabs"] = self.tabs(&p.id)?;
+        Ok(Some(v))
     }
 
     pub fn revision(&self, id: &str) -> Result<Option<i64>> {
@@ -375,6 +625,7 @@ impl Store {
             name: checked_name(&new.name)?,
             description: cut(&new.description, 2000),
             language: new.language,
+            names: Names::new(),
             files: new.files,
             top_module: new.top.map(|t| cut(&t, 128)),
             template_id: new.template_id.map(|t| cut(&t, 80)),
@@ -386,16 +637,23 @@ impl Store {
             updated_at: at,
             deleted_at: None,
             opened_at: None,
+            bookmark: folder.as_deref().and_then(|f| bookmark::make(Path::new(f))),
             folder,
             only,
+            pinned_at: None,
+            archived_at: None,
         };
         if p.folder.is_none() {
             let dir = self.source_dir(&p);
             fs::create_dir_all(&dir).map_err(io)?;
             folder::apply(&dir, &Files::new(), &p.files)?;
         }
-        self.write(&p)?;
-        self.add_version(&p, 1, reason, label)?;
+        let source = if p.folder.is_some() { Source::Import } else { Source::App };
+        db::atomic(&self.db, || {
+            self.write(&p, source)?;
+            self.add_version(&p, 1, reason, label)?;
+            self.log(&p.id, if p.folder.is_some() { "opened-in-place" } else { reason }, p.folder.as_deref().or(label).unwrap_or_default())
+        })?;
         Ok(p.id)
     }
 
@@ -403,16 +661,52 @@ impl Store {
         self.add(new, None, "created", None)
     }
 
+    /// Makes a project of files that are already in the app's own folder (an import): they are moved into place.
+    pub(crate) fn adopt(&self, filled: &Path, name: &str, description: &str, language: &str, top: Option<String>, label: &str) -> Result<String> {
+        self.room_for_one_more()?;
+        let files = folder::scan(filled, &Look::default())?.files;
+        folder::check_files(&files)?;
+        let at = now();
+        let p = Project {
+            id: Uuid::new_v4().to_string(),
+            name: checked_name(name)?,
+            description: cut(description, 2000),
+            language: language.into(),
+            names: Names::new(),
+            files,
+            top_module: top.map(|t| cut(&t, 128)),
+            template_id: None,
+            simulation_summary: None,
+            origin: "import".into(),
+            revision: 1,
+            version_number: 1,
+            created_at: at.clone(),
+            updated_at: at,
+            deleted_at: None,
+            opened_at: None,
+            folder: None,
+            only: None,
+            pinned_at: None,
+            archived_at: None,
+            bookmark: None,
+        };
+        let dir = self.project_dir(&p.id);
+        fs::create_dir_all(&dir).map_err(io)?;
+        fs::rename(filled, dir.join("files")).map_err(io)?;
+        db::atomic(&self.db, || {
+            self.write(&p, Source::Import)?;
+            self.add_version(&p, 1, "created", Some(label))?;
+            self.log(&p.id, "imported", label)
+        })
+        .inspect_err(|_| drop(fs::remove_dir_all(&dir)))?;
+        Ok(p.id)
+    }
+
     /// Opens a folder (or single files in it) where it is: saving writes to those files. The same choice again opens the
     /// same project.
     pub fn open_folder(&self, folder: &Path, only: Option<Vec<String>>) -> Result<(String, Vec<String>)> {
         let folder = folder.canonicalize().map_err(io)?;
-        // An account's records are in <the app's folder>/accounts/<id>: no account's can be opened as a folder from another.
-        let root = self.root.canonicalize().map_err(io)?;
-        let own = root.parent().filter(|p| p.ends_with("accounts")).and_then(Path::parent).unwrap_or(&root);
-        if folder.starts_with(own) || own.starts_with(&folder) {
-            return Err("That folder holds Chip Lab's own records. Open the project from the Projects page instead.".into());
-        }
+        self.not_our_own(&folder)?;
         let only_json = only.as_ref().map(|o| json!(o).to_string());
         let known: Option<String> = self
             .db
@@ -420,21 +714,14 @@ impl Store {
             .optional()
             .map_err(sql)?;
         if let Some(id) = known {
-            self.db.execute("update projects set deleted_at = null where id = ?", [&id]).map_err(sql)?;
+            self.db.execute("update projects set deleted_at = null, archived_at = null where id = ?", [&id]).map_err(sql)?;
             return Ok((id, vec![]));
         }
-        let scan = folder::scan(&folder, only.as_deref())?;
+        let scan = folder::scan(&folder, &Look { only: only.as_deref(), known: None, skip_output: true })?;
         if scan.files.is_empty() {
             return Err(format!("There is nothing Chip Lab can open there. It opens: {}.", folder::EXTENSIONS.map(|e| format!(".{e}")).join(", ")));
         }
-        let has = |exts: &[&str]| scan.files.keys().any(|p| exts.iter().any(|e| p.to_ascii_lowercase().ends_with(e)));
-        let language = if has(&[".sv", ".svh"]) {
-            "systemverilog"
-        } else if has(&[".vhd", ".vhdl"]) && !has(&[".v"]) {
-            "vhdl"
-        } else {
-            "verilog"
-        };
+        let language = folder::language_for(scan.files.keys());
         let name = match only.as_deref() {
             Some([one]) => one.clone(),
             _ => folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Folder".into()),
@@ -450,12 +737,16 @@ impl Store {
         }
         let stale = before.revision != expected;
         if stale && mode != SaveMode::Overwrite {
+            if let Some(mine) = &patch.files {
+                self.found_conflicts(&before, mine)?;
+            }
             return Ok(before.state("conflict"));
         }
         if stale {
             let n = self.next_version(&before.id)?;
             self.add_version(&before, n, "before-overwrite", Some("Kept before \"keep my version\""))?;
         }
+        self.settle_conflicts(&before.id, if stale { "mine" } else { "other" })?;
         let mut p = before.clone();
         if let Some(files) = patch.files {
             // A file about to leave the disk stays in the history.
@@ -490,10 +781,13 @@ impl Store {
         }
         p.revision += 1;
         p.updated_at = now();
-        self.write(&p)?;
-        if version {
-            self.add_version(&p, p.version_number, if mode == SaveMode::Autosave { "autosave" } else { "save" }, patch.label.as_deref())?;
-        }
+        db::atomic(&self.db, || {
+            self.write(&p, Source::App)?;
+            if version {
+                self.add_version(&p, p.version_number, if mode == SaveMode::Autosave { "autosave" } else { "save" }, patch.label.as_deref())?;
+            }
+            Ok::<_, String>(())
+        })?;
         let mut out = p.state("saved");
         out["version_created"] = json!(version);
         Ok(out)
@@ -502,13 +796,16 @@ impl Store {
     pub fn rename(&self, id: &str, name: &str, description: Option<String>) -> Result<Value> {
         let name = checked_name(name)?;
         let Some(mut p) = self.current(id)? else { return Ok(json!({ "status": "not_found" })) };
-        p.name = name;
+        let old = std::mem::replace(&mut p.name, name);
         if let Some(d) = description {
             p.description = cut(&d, 2000);
         }
         p.revision += 1;
         p.updated_at = now();
-        self.write(&p)?;
+        self.write(&p, Source::App)?;
+        if old != p.name {
+            self.log(&p.id, "renamed", &old)?;
+        }
         let mut out = p.state("saved");
         out["name"] = json!(p.name);
         Ok(out)
@@ -533,7 +830,7 @@ impl Store {
         let at = trash.then(now);
         match self.db.execute("update projects set deleted_at = ? where id = ?", params![at, checked_id(id)?]).map_err(sql)? {
             0 => Err("That project isn't here any more.".into()),
-            _ => Ok(()),
+            _ => self.log(&checked_id(id)?, if trash { "to-trash" } else { "from-trash" }, ""),
         }
     }
 
@@ -576,7 +873,7 @@ impl Store {
             .execute(
                 "insert into versions values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 params![
-                    Uuid::new_v4().to_string(), p.id, n, reason, label.map(|l| cut(l, 120)), p.name, p.description, json!(p.files).to_string(),
+                    Uuid::new_v4().to_string(), p.id, n, reason, label.map(|l| cut(l, 120)), p.name, p.description, json!(self.keep_texts(&p.files)?).to_string(),
                     p.top_module, p.template_id, p.simulation_summary, p.revision, now()
                 ],
             )
@@ -605,12 +902,18 @@ impl Store {
         self.db
             .query_row("select * from versions where id = ?", [checked_id(id)?], |r| {
                 let mut v = Self::version_json(r)?;
-                v["files"] = json!(files_of(&r.get::<_, String>("files")?));
+                v["files"] = serde_json::from_str(&r.get::<_, String>("files")?).unwrap_or_default();
                 v["simulation_summary"] = r.get::<_, Option<String>>("simulation_summary")?.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(Value::Null);
                 Ok(v)
             })
             .optional()
-            .map_err(sql)
+            .map_err(sql)?
+            .map(|mut v| {
+                let names: Names = serde_json::from_value(v["files"].take()).unwrap_or_default();
+                v["files"] = json!(self.texts(&names)?);
+                Ok(v)
+            })
+            .transpose()
     }
 
     pub fn restore(&self, version: &str, expected: i64) -> Result<Value> {
@@ -640,7 +943,7 @@ impl Store {
         p.version_number = self.next_version(&p.id)?;
         p.revision += 1;
         p.updated_at = now();
-        self.write(&p)?;
+        self.write(&p, Source::Restore)?;
         self.add_version(&p, p.version_number, "restore", Some(&format!("Restored version {number}")))?;
         let mut out = p.state("saved");
         out["version_created"] = json!(true);
@@ -677,6 +980,11 @@ impl Store {
         let mut row = Map::new();
         for c in RUN_COLUMNS {
             row.insert(c.into(), record.remove(c).unwrap_or(Value::Null));
+        }
+        if let Some(g) = self.find(&project)?.and_then(|p| git::stamp(&self.source_dir(&p))) {
+            for (k, v) in [("git_branch", json!(g.branch)), ("git_commit", json!(g.commit)), ("git_dirty", json!(g.dirty))] {
+                row.insert(k.into(), v);
+            }
         }
         let path = |k: RunFile| dir.join(k.name()).is_file().then(|| format!("{project}/{run}"));
         let (log, wave, inputs) = (path(RunFile::Log), path(RunFile::Wave), path(RunFile::Inputs));
@@ -954,5 +1262,192 @@ mod tests {
         let s = Store::open(dir.path()).unwrap();
         assert_eq!(s.get(&id).unwrap().unwrap()["files"]["rtl/a.v"], "one");
         assert_eq!(fs::read_to_string(s.location(&id).unwrap().join("rtl/a.v")).unwrap(), "one");
+    }
+
+    fn revisions(s: &Store, id: &str) -> Vec<(String, String, String, Option<String>)> {
+        s.activity(id).unwrap().iter().filter(|a| a["kind"] == "file").map(|a| (a["what"].as_str().unwrap().into(), a["change"].as_str().unwrap().into(), a["source"].as_str().unwrap().into(), a["previous"].as_str().map(str::to_owned))).collect()
+    }
+
+    #[test]
+    fn says_who_changed_which_file() {
+        let (_d, s) = store();
+        let work = tempfile::tempdir().unwrap();
+        fs::write(work.path().join("a.v"), "one").unwrap();
+        fs::write(work.path().join("b.v"), "two").unwrap();
+        let (id, _) = s.open_folder(work.path(), None).unwrap();
+        s.save(&id, 1, SaveMode::Autosave, patch(&[("a.v", "1"), ("b.v", "two")])).unwrap();
+        s.save(&id, 2, SaveMode::Autosave, patch(&[("a.v", "12"), ("b.v", "two")])).unwrap();
+        assert_eq!(revisions(&s, &id).iter().filter(|r| r.2 == "app").count(), 1, "one stretch of typing is one change");
+        fs::rename(work.path().join("b.v"), work.path().join("c.v")).unwrap();
+        fs::write(work.path().join("a.v"), "vim").unwrap();
+        assert_eq!(s.revision(&id).unwrap(), Some(4));
+        let r = revisions(&s, &id);
+        assert!(r.contains(&("c.v".into(), "renamed".into(), "outside".into(), Some("b.v".into()))) && r.contains(&("a.v".into(), "modified".into(), "outside".into(), None)), "{r:?}");
+        fs::remove_file(work.path().join("c.v")).unwrap();
+        s.refreshed(&id, Source::Git).unwrap();
+        assert_eq!(revisions(&s, &id)[0], ("c.v".into(), "deleted".into(), "git".into(), None));
+        assert_eq!(s.db.query_row("select count(*) from project_files", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+    }
+
+    #[test]
+    fn both_sides_of_a_conflict_are_kept() {
+        let (_d, s) = store();
+        let work = tempfile::tempdir().unwrap();
+        fs::write(work.path().join("a.v"), "one").unwrap();
+        let (id, _) = s.open_folder(work.path(), None).unwrap();
+        fs::write(work.path().join("a.v"), "theirs").unwrap();
+        for _ in 0..2 {
+            assert_eq!(s.save(&id, 1, SaveMode::Save, patch(&[("a.v", "mine")])).unwrap()["status"], "conflict");
+        }
+        let texts: (String, String) = s.db.query_row("select m.text, o.text from conflicts c join texts m on m.sha256 = mine_sha256 join texts o on o.sha256 = other_sha256 where settled_at is null", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(texts, ("mine".into(), "theirs".into()));
+        s.save(&id, 1, SaveMode::Overwrite, patch(&[("a.v", "mine")])).unwrap();
+        assert_eq!(s.db.query_row("select kept from conflicts where settled_at is not null", [], |r| r.get::<_, String>(0)).unwrap(), "mine");
+        assert_eq!(fs::read_to_string(work.path().join("a.v")).unwrap(), "mine");
+    }
+
+    #[test]
+    fn remembers_pins_tabs_and_recent_files() {
+        let (_d, s) = store();
+        let id = s.create(new(&[("a.v", "one"), ("b.v", "two")])).unwrap();
+        s.save_tabs(&id, &["a.v".into(), "b.v".into()], Some("b.v")).unwrap();
+        s.save_tabs(&id, &["a.v".into(), "gone.v".into()], Some("gone.v")).unwrap();
+        assert!(s.save_tabs(&id, &["../x".into()], None).is_err());
+        assert_eq!(s.get(&id).unwrap().unwrap()["tabs"], json!({ "open": ["a.v", "gone.v"], "active": "gone.v" }));
+        assert_eq!(s.recent_files().unwrap().iter().map(|f| f["path"].clone()).collect::<Vec<_>>(), [json!("b.v")]);
+        s.mark(&id, crate::library::Mark::Pinned, true).unwrap();
+        s.mark(&id, crate::library::Mark::Archived, true).unwrap();
+        let row = s.list(false).unwrap().remove(0);
+        assert!(!row["pinned_at"].is_null() && !row["archived_at"].is_null());
+        assert!(s.recent_files().unwrap().is_empty(), "nothing of an archived project");
+        s.save(&id, 1, SaveMode::Save, patch(&[("a.v", "x")])).unwrap();
+        assert!(!s.list(false).unwrap()[0]["pinned_at"].is_null(), "saving keeps the pin");
+        s.mark(&id, crate::library::Mark::Archived, false).unwrap();
+        assert!(s.list(false).unwrap()[0]["archived_at"].is_null() && s.mark(&Uuid::new_v4().to_string(), crate::library::Mark::Pinned, true).is_err());
+    }
+
+    #[test]
+    fn records_of_the_first_version_keep_everything() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = Uuid::new_v4().to_string();
+        fs::create_dir_all(dir.path().join("projects").join(&id).join("files")).unwrap();
+        fs::write(dir.path().join("projects").join(&id).join("files/a.v"), "new").unwrap();
+        let old = Connection::open(dir.path().join("chip-lab.sqlite3")).unwrap();
+        schema::STEPS[0](&old).unwrap();
+        old.execute_batch(&format!(
+            r#"insert into projects values ('{id}', 'Old', '', 'verilog', '{{"a.v":"new"}}', 'a', null, null, 'chip-lab', 2, 2, '2026-12-01T00:00:00.000Z', '2026-12-02T00:00:00.000Z', null, null, null, null);
+               insert into versions values ('{}', '{id}', 1, 'created', null, 'Old', '', '{{"a.v":"old"}}', 'a', null, null, 1, '2026-12-01T00:00:00.000Z');
+               pragma user_version = 1;"#,
+            Uuid::new_v4()
+        ))
+        .unwrap();
+        drop(old);
+        let s = Store::open(dir.path()).unwrap();
+        let p = s.get(&id).unwrap().unwrap();
+        assert_eq!((p["files"]["a.v"].as_str(), p["revision"].as_i64()), (Some("new"), Some(2)));
+        let v = s.versions(&id).unwrap()[0]["id"].as_str().unwrap().to_owned();
+        assert_eq!(s.version(&v).unwrap().unwrap()["files"]["a.v"], "old");
+        assert!(fs::read_dir(dir.path().join("backups")).unwrap().count() >= 1, "copied before the change");
+    }
+
+    #[test]
+    fn damaged_records_come_back_with_newer_projects() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = Store::open(dir.path()).unwrap();
+        let old = s.create(new(&[("a.v", "one")])).unwrap();
+        s.back_up().unwrap();
+        s.save(&old, 1, SaveMode::Save, patch(&[("a.v", "later")])).unwrap();
+        let newer = s.create(new(&[("n.v", "new")])).unwrap();
+        s.rename(&newer, "Made after the backup", None).unwrap();
+        drop(s);
+        let file = dir.path().join("chip-lab.sqlite3");
+        let mut bytes = fs::read(&file).unwrap();
+        let _ = fs::remove_file(dir.path().join("chip-lab.sqlite3-wal"));
+        bytes[..200].fill(7);
+        fs::write(&file, bytes).unwrap();
+        let s = Store::open(dir.path()).unwrap();
+        let note = s.records()["note"].as_str().unwrap().to_owned();
+        assert!(note.contains("put back") && note.contains("1 project(s)"), "{note}");
+        assert!(s.records()["note"].is_null(), "said once");
+        assert_eq!(s.get(&old).unwrap().unwrap()["files"]["a.v"], "later", "the files are the truth");
+        let p = s.get(&newer).unwrap().unwrap();
+        assert_eq!((p["name"].as_str(), p["files"]["n.v"].as_str()), (Some("Made after the backup"), Some("new")));
+        s.save(&newer, p["revision"].as_i64().unwrap(), SaveMode::Save, patch(&[("n.v", "edited")])).unwrap();
+    }
+
+    #[test]
+    fn a_moved_folder_is_chosen_again_and_a_wrong_one_refused() {
+        let (_d, s) = store();
+        let place = tempfile::tempdir().unwrap();
+        let (one, two, wrong) = (place.path().join("one"), place.path().join("two"), place.path().join("wrong"));
+        fs::create_dir_all(&one).unwrap();
+        fs::create_dir_all(&wrong).unwrap();
+        fs::write(one.join("a.v"), "a").unwrap();
+        let (id, _) = s.open_folder(&one, None).unwrap();
+        assert_eq!(s.trouble(&id).unwrap(), None);
+        // As after a move that no bookmark can follow.
+        s.db.execute("update projects set bookmark = null", []).unwrap();
+        fs::rename(&one, &two).unwrap();
+        assert!(s.trouble(&id).unwrap().unwrap().contains("Locate Folder") && s.get(&id).is_err());
+        assert!(s.save(&id, 1, SaveMode::Overwrite, patch(&[("a.v", "x")])).is_err() && !one.exists(), "nothing is made in the old place");
+        assert!(s.relocate(&id, &wrong).unwrap_err().contains("None of this project's files"));
+        s.relocate(&id, &two).unwrap();
+        assert_eq!((s.trouble(&id).unwrap(), s.get(&id).unwrap().unwrap()["files"]["a.v"].as_str()), (None, Some("a")));
+        let gone = folder::missing(Path::new("/Volumes/No Such Disk 7/chip"));
+        assert!(gone.contains("No Such Disk 7") || !cfg!(target_os = "macos"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn lost_permission_is_said_and_comes_back() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_d, s) = store();
+        let work = tempfile::tempdir().unwrap();
+        let dir = work.path().join("chip");
+        fs::create_dir(&dir).unwrap();
+        fs::write(dir.join("a.v"), "a").unwrap();
+        let (id, _) = s.open_folder(&dir, None).unwrap();
+        let allow = |mode| fs::set_permissions(&dir, fs::Permissions::from_mode(mode)).unwrap();
+        allow(0o000);
+        // Root may read everything, so this only means something for an ordinary user.
+        if fs::read_dir(&dir).is_err() {
+            assert!(s.trouble(&id).unwrap().unwrap().contains("Privacy & Security"));
+            assert!(s.get(&id).is_err() && s.list(false).unwrap().len() == 1);
+        }
+        allow(0o755);
+        assert_eq!((s.trouble(&id).unwrap(), s.get(&id).unwrap().unwrap()["revision"].as_i64()), (None, Some(1)));
+    }
+
+    #[test]
+    fn other_files_are_listed_and_read_but_only_inside() {
+        let (_d, s) = store();
+        let work = tempfile::tempdir().unwrap();
+        for (n, t) in [("a.v", &b"a"[..]), ("list.f", b"a.v\n"), ("wave.fst", b"\0\xff")] {
+            fs::write(work.path().join(n), t).unwrap();
+        }
+        let (id, _) = s.open_folder(work.path(), None).unwrap();
+        assert_eq!(s.other_files(&id).unwrap().iter().map(|f| f["path"].as_str().unwrap().to_owned()).collect::<Vec<_>>(), ["list.f", "wave.fst"]);
+        assert_eq!((s.read_other(&id, "list.f").unwrap(), s.read_other(&id, "wave.fst").unwrap()), (Some("a.v\n".into()), None));
+        #[cfg(unix)]
+        std::os::unix::fs::symlink("/etc/passwd", work.path().join("p.txt")).unwrap();
+        for bad in ["../x", "/etc/passwd", "p.txt", "nothing"] {
+            assert!(s.read_other(&id, bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn only_a_linked_project_queues_changes_and_each_file_once() {
+        let (_d, s) = store();
+        let id = s.create(new(&[("a.v", "one")])).unwrap();
+        let count = || s.db.query_row("select count(*) from sync_queue", [], |r| r.get::<_, i64>(0)).unwrap();
+        s.save(&id, 1, SaveMode::Save, patch(&[("a.v", "two")])).unwrap();
+        assert_eq!(count(), 0);
+        s.db.execute("insert into sync_state (project_id, cloud_id) values (?, 'c')", [&id]).unwrap();
+        for (i, t) in ["three", "four"].iter().enumerate() {
+            s.save(&id, 2 + i as i64, SaveMode::Autosave, patch(&[("a.v", t), ("b.v", "b")])).unwrap();
+        }
+        s.save(&id, 4, SaveMode::Autosave, patch(&[("a.v", "four")])).unwrap();
+        let rows: Vec<(String, String)> = s.db.prepare("select path, operation from sync_queue order by path").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+        assert_eq!(rows, [("a.v".into(), "put".into()), ("b.v".into(), "delete".into())]);
     }
 }
