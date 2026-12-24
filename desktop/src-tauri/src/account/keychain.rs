@@ -1,5 +1,5 @@
-//! Where a session is kept between launches: the person's login Keychain, one item per account. Only the refresh token is
-//! kept; access tokens live in memory. An item isn't synced to iCloud and isn't shared with other apps.
+//! Where secrets are kept between launches: the person's login Keychain. For a session, one item per account with only the
+//! refresh token (access tokens live in memory); for Git, one item per server. An item isn't synced to iCloud and isn't shared with other apps.
 use super::{Failure, Result, Secret};
 
 fn failed(what: &str, why: impl std::fmt::Display) -> Failure {
@@ -39,7 +39,7 @@ mod store {
     static MEMORY: Mutex<Option<HashMap<String, Vec<u8>>>> = Mutex::new(None);
 
     fn file(name: &str) -> Option<PathBuf> {
-        cfg!(feature = "self-test").then(|| std::env::var_os("SEMITREE_TEST_KEYCHAIN")).flatten().map(|d| PathBuf::from(d).join(name))
+        cfg!(feature = "self-test").then(|| std::env::var_os("SEMITREE_TEST_KEYCHAIN")).flatten().map(|d| PathBuf::from(d).join(name.replace('/', "_")))
     }
     fn with<T>(f: impl FnOnce(&mut HashMap<String, Vec<u8>>) -> T) -> T {
         f(MEMORY.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_default())
@@ -76,9 +76,13 @@ impl Keychain {
     pub fn new(app: &str) -> Self {
         Self { service: format!("{app}.session") }
     }
+    /// Tokens for Git servers, apart from the person's own session.
+    pub fn for_git(app: &str) -> Self {
+        Self { service: format!("{app}.git") }
+    }
     /// `account` is the local profile's id.
-    pub fn set(&self, account: &str, refresh: &Secret) -> Result<()> {
-        store::set(&self.service, account, refresh.expose()).map_err(|e| failed("written", e))
+    pub fn set(&self, account: &str, secret: &Secret) -> Result<()> {
+        store::set(&self.service, account, secret.expose()).map_err(|e| failed("written", e))
     }
     pub fn get(&self, account: &str) -> Result<Option<Secret>> {
         let bytes = store::get(&self.service, account).map_err(|e| failed("read", e))?;

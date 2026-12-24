@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-project-trouble"
+description = "Enables the project_trouble command without any pre-configured scope."
+commands.allow = ["project_trouble"]
+
+[[permission]]
+identifier = "deny-project-trouble"
+description = "Denies the project_trouble command without any pre-configured scope."
+commands.deny = ["project_trouble"]

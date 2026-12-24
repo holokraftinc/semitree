@@ -110,7 +110,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle:
  * device), the database refuses and the learner chooses what to keep.
  */
 export function ChipLabDesign() {
-  const { store, userId, owner, cloud, Header, onProject } = usePlatform();
+  const { store, userId, owner, cloud, Header, onProject, exportProject } = usePlatform();
   const router = useRouter();
   const id = useQueryParam("id");
   const [row, setRow] = useState<DesignRow | null | undefined>(undefined);
@@ -165,12 +165,20 @@ export function ChipLabDesign() {
   useEffect(() => {
     if (id && openName) onProject?.({ id, name: openName });
   }, [onProject, id, openName]);
+  const openExport = () => (exportProject && id ? exportProject(id) : setDialog("export"));
+  const openExportRef = useRef(openExport);
+  openExportRef.current = openExport;
+  const refreshRef = useRef<() => Promise<unknown>>(async () => {});
   // The application menu's commands that belong to the page around the editor.
   useEffect(
     () =>
       onWorkspaceCommand((c) => {
+        // Another program changed the files: said only when there is something new to load, or a conflict.
+        if (c === "changed-outside" && rowRef.current) return void refreshRef.current(), true;
+        // The workspace view answers this itself.
+        if (c === "reload" && rowRef.current && viewRef.current === "classic") return void refreshRef.current(), true;
         if (c !== "export" || !rowRef.current || rowRef.current.kind === "logic-circuit") return false;
-        setDialog("export");
+        openExportRef.current();
         return true;
       }),
     [],
@@ -339,13 +347,14 @@ export function ChipLabDesign() {
     if (!data) return "error";
     // "<": this page saved while the answer was on its way. A save still under way will settle it with its own check.
     if (data.revision <= baseRef.current.revision || wsRef.current?.saving) return "same";
-    if (wsRef.current?.dirty) {
+    if (viewRef.current === "workspace" ? wsRef.current?.dirty : controllerRef.current?.dirty) {
       setConflict({ revision: data.revision, updated_at: data.updated_at, version_number: data.version_number });
       return "conflict";
     }
     // The copy just read, at once: a second read would leave time for an edit that loading it would drop.
     return (await reloadFromAccount(`Loaded the newer copy from ${place.home}.`, data)) ? "updated" : "error";
   }, [store, reloadFromAccount]);
+  refreshRef.current = refreshProject;
 
   if (row === undefined)
     return (
@@ -555,7 +564,7 @@ export function ChipLabDesign() {
               <Button size="sm" variant="outline" className="shrink-0" onClick={() => setDialog("history")} data-testid="design-history">
                 History
               </Button>
-              <Button size="sm" variant="outline" className="shrink-0" onClick={() => setDialog("export")} data-testid="design-export">
+              <Button size="sm" variant="outline" className="shrink-0" onClick={openExport} data-testid="design-export">
                 Export
               </Button>
               {cloud && (

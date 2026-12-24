@@ -42,10 +42,37 @@
   const server = (path, body = {}) => ask("server", { path, body });
   const lastCode = async (to) => (await server("/__test/emails")).filter((m) => m.to === to && m.kind === "otp").pop().code;
   const go = (href) => location.assign(href);
-  const names = async () => (await call("list_projects", { trash: false })).map((p) => p.name).join();
   const LEARNER = "new.learner@example.test";
   const GOOGLE = "google.learner@example.test";
   const cloudRow = (email) => server("/__test/sql", { sql: `insert into public.chip_lab_designs (user_id, client_id, name, kind, files) select id, 'self-test', 'Cloud of ${email}', 'hdl', '{}' from auth.users where email = '${email}' returning id` });
+  const names = async () => (await call("list_projects", { trash: false })).map((p) => p.name).join();
+
+  /** desktop/test-projects.mjs plays the other apps on the Mac: it changes files, folders and disks behind the app's back. */
+  const outside = async (op, args = {}) => (await ask("server", { path: `/${op}`, body: args })).answer;
+  /** The page is given time to be drawn: what is in the document may not be on the screen yet. */
+  const shot = (name) => new Promise((r) => setTimeout(r, 1500)).then(() => outside("shot", { name }));
+  const type = (area, text) => {
+    const proto = area instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value").set.call(area, text);
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const change = (path, what) => [...document.querySelectorAll('[data-testid="git-change"]')].find((c) => c.dataset.path === path && (!what || c.dataset.what === what));
+  const quiet = () => wait("Git to be done", () => el("git-panel")?.dataset.busy === "false");
+  const compiles = async () => {
+    const was = (await call("list_runs", { project: projectId(), limit: 1 }))[0]?.id;
+    await ask("menu", "compile");
+    await wait("the compile", async () => (await call("list_runs", { project: projectId(), limit: 1 }))[0]?.id !== was, 90000);
+    const got = await wait("a class", () => el("ws-compile-class")?.dataset.class);
+    assert(got === "success", `${got}: ${el("ws-compile-class").closest("section, div")?.textContent.slice(0, 300)}`);
+  };
+  const openFile = async (path) => {
+    const row = () => document.querySelector(`[data-testid="explorer-file"][data-path="${path}"]`);
+    if (!row()) (await need("explorer-toggle-all")).click();
+    (await wait(path, row)).click();
+    await wait(`${path} to open`, () => document.querySelector("[data-active-tab=true]")?.textContent.includes(path.split("/").pop()));
+  };
+  const ALU = (op) => `\`include "defs.svh"\nmodule alu(input logic [\`W-1:0] a, b, output logic [\`W-1:0] y);\n  assign y = a ${op} b;\nendmodule\n`;
+
   /** Kept from one step to later ones. */
   let vars = {};
 
@@ -150,7 +177,7 @@
     ],
     offline: [
       ["starts offline with the account's projects", async () => {
-        await wait("the project", () => el("recent-project"));
+        await wait("the project", () => el("design-row"));
         const s = await account();
         assert(s.state === "offline" && s.account.email === LEARNER, JSON.stringify(s));
         vars.id = (await call("list_projects", { trash: false }))[0].id;
@@ -198,6 +225,362 @@
         });
         assert(!s.account && s.others[0].email === GOOGLE && s.others[0].projects === 1, JSON.stringify(s));
         assert((await names()) === "", "projects");
+      }],
+    ],
+    projects: [
+      ["a dropped folder is offered as a copy, and shown before it is copied", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        vars.before = await outside("sum", { path: "soc" });
+        await ask("drop", "soc");
+        await press("folder-copy");
+        const text = (await need("import-summary")).textContent;
+        const groups = [...document.querySelectorAll('[data-testid^="import-"] summary')].map((s) => s.textContent.trim());
+        assert(/SystemVerilog/.test(text) && groups.some((g) => /Left out/.test(g)) && el("import-left").textContent.includes("sim_build/"), `${text} ${groups}`);
+        assert((await names()) === "", "something was copied already");
+        await shot("import-preview");
+        return `${text} ${groups.join(", ")}`;
+      }],
+      ["the copy is made", () => press("import-go"), true],
+      ["it has every folder, and the original is as it was", async () => {
+        await wait("the editor", editor);
+        const p = await call("get_project", { id: projectId() });
+        vars.copy = p.id;
+        assert(!p.folder && p.origin === "import" && ["Makefile", "rtl/core/alu.sv", "rtl/include/defs.svh", "tb/alu_tb.sv", "docs/spec.md"].every((f) => f === "Makefile" || f in p.files), Object.keys(p.files).join());
+        const others = (await call("other_files", { id: p.id })).map((f) => f.path);
+        assert(others.includes("Makefile") && others.includes("wave.vcd") && !others.some((f) => f.startsWith("sim_build")), others.join());
+        assert((await outside("sum", { path: "soc" })) === vars.before, "the original changed");
+        assert((await call("git_status", { id: p.id })).branch === "main", "its repository");
+      }],
+      ["the imported project compiles", compiles],
+      ["a ZIP is imported the same way", async () => {
+        await ask("drop", "soc.zip");
+        await press("import-go");
+      }, true],
+      ["the ZIP's files are the folder's", async () => {
+        await wait("the editor", () => projectId() !== vars.copy && editor());
+        const [a, b] = await Promise.all([vars.copy, projectId()].map((id) => call("get_project", { id })));
+        assert(JSON.stringify(a.files) === JSON.stringify(b.files), "they differ");
+      }],
+      ["the folder opens in place", async () => {
+        await ask("drop", "soc");
+        await press("folder-in-place");
+      }, true],
+      ["editing in place writes to the folder", async () => {
+        await wait("the editor", editor);
+        const p = await call("get_project", { id: projectId() });
+        vars.place = p.id;
+        assert(p.folder && p.origin === "folder", JSON.stringify(p.folder));
+        await openFile("rtl/core/alu.sv");
+        typeAtEnd("// typed in place\n");
+        await ask("menu", "save");
+        await saved();
+        assert((await outside("read", { path: "soc/rtl/core/alu.sv" })).endsWith("// typed in place\n"), "not on the disk");
+        assert((await outside("sum", { path: "soc/sim_build" })) && !(await outside("list", { path: "soc" })).some((f) => /semitree|sqlite|\.tmp/.test(f)), "the app left its own files");
+      }],
+      ["a change by another app shows by itself", async () => {
+        await outside("write", { path: "soc/rtl/core/alu.sv", text: ALU("+") + "// from outside\n" });
+        await wait("the new text", () => editor().state.doc.toString().includes("from outside"), 15000);
+        await wait("saved", () => el("ws-save-status").dataset.kind === "saved");
+      }],
+      ["a renamed and a deleted file are told apart", async () => {
+        await outside("rename", { path: "soc/rtl/core/mux.sv", to: "soc/rtl/core/selector.sv" });
+        await outside("remove", { path: "soc/docs/old.md" });
+        const files = await wait("both", async () => {
+          const f = Object.keys((await call("get_project", { id: vars.place })).files);
+          return f.includes("rtl/core/selector.sv") && !f.includes("rtl/core/mux.sv") && !f.includes("docs/old.md") && f;
+        }, 15000);
+        await ask("menu", "activity");
+        await wait("the activity", () => /mux\.sv → rtl\/core\/selector\.sv renamed by another app/.test(el("activity")?.textContent ?? "") && /old\.md deleted by another app/.test(el("activity").textContent));
+        await shot("activity");
+        return `${files.length} files`;
+      }],
+      ["edits on both sides are a choice, never lost", async () => {
+        typeAtEnd("// mine\n");
+        await outside("write", { path: "soc/rtl/core/alu.sv", text: ALU("+") + "// theirs\n" });
+        await need("design-conflict", 15000);
+        await shot("conflict");
+        assert((await outside("read", { path: "soc/rtl/core/alu.sv" })).includes("theirs"), "the other app's work was replaced");
+        await press("conflict-keep-mine");
+        await wait("the choice", () => !el("design-conflict"));
+        assert((await outside("read", { path: "soc/rtl/core/alu.sv" })).includes("// mine"), "mine isn't on the disk");
+        const kept = await Promise.all((await call("list_versions", { id: vars.place })).map((v) => call("get_version", { id: v.id })));
+        assert(kept.some((v) => v.files["rtl/core/alu.sv"].includes("theirs")), "theirs isn't in the versions");
+      }],
+      ["a moved folder is noticed, and found again", async () => {
+        await outside("rename", { path: "soc", to: "soc moved" });
+        await wait("the app to notice", async () => el("folder-trouble") || (await call("get_project", { id: vars.place }).catch(() => null))?.folder?.endsWith("soc moved"), 20000);
+        // A Mac's bookmark follows the folder by itself; elsewhere it is chosen again.
+        const followed = !el("folder-trouble");
+        if (el("folder-trouble")) {
+          await shot("folder-gone");
+          await outside("choose", { path: "soc moved" });
+          await press("folder-locate");
+          await wait("the folder", () => !el("folder-trouble"), 20000);
+        }
+        await call("get_project", { id: vars.place });
+        await outside("rename", { path: "soc moved", to: "soc" });
+        await outside("choose", { path: "soc" });
+        await wait("the app to notice again", async () => el("folder-trouble") || (await call("get_project", { id: vars.place }).catch(() => null))?.folder?.endsWith("soc"), 20000);
+        if (el("folder-trouble")) await press("folder-locate");
+        await wait("the folder again", async () => !el("folder-trouble") && (await call("get_project", { id: vars.place })).folder.endsWith("soc"), 20000);
+        return followed ? "followed by itself" : "chosen again";
+      }],
+      ["permission taken away is said, and work goes on when it is back", async () => {
+        if (!(await outside("deny", { path: "soc" }))) return "not tried: this user may read everything";
+        await need("folder-trouble", 20000);
+        const text = el("folder-trouble").textContent;
+        typeAtEnd("// while locked out\n");
+        await outside("allow", { path: "soc" });
+        await wait("the folder", async () => {
+          el("folder-again")?.click();
+          await new Promise((r) => setTimeout(r, 500));
+          return !el("folder-trouble");
+        }, 20000);
+        await ask("menu", "save");
+        await saved();
+        assert((await outside("read", { path: "soc/rtl/core/alu.sv" })).includes("while locked out"), "the typing is lost");
+        return text.slice(0, 90);
+      }],
+      ["Git shows the branch and what changed", async () => {
+        await ask("menu", "git");
+        await need("git-panel");
+        await wait("the changes", () => change("rtl/core/alu.sv", "modified") && [...document.querySelectorAll('[data-testid="git-change"]')].some((c) => /selector/.test(c.dataset.path)));
+        assert(el("git-branch").value === "main", el("git-branch").value);
+        change("rtl/core/alu.sv").querySelector("button").click();
+        await wait("the differences", () => /typed|mine/.test(el("diff-lines")?.textContent ?? ""));
+        await shot("git-diff");
+        document.querySelector('[data-testid="git-diff"] [aria-label="Close"]').click();
+      }],
+      ["one file is staged, then all, and committed", async () => {
+        await quiet();
+        change("rtl/core/alu.sv").querySelector('[data-testid="git-stage"]').click();
+        await wait("it staged", () => el("git-staged") && change("rtl/core/alu.sv").querySelector('[data-testid="git-unstage"]'));
+        await quiet();
+        await press("git-stage-all");
+        await need("git-name");
+        fill(el("git-name"), "Test Person");
+        fill(el("git-email"), "test@example.test");
+        await press("git-identity-go");
+        type(await need("git-message"), "Change the ALU");
+        await shot("git-commit");
+        await press("git-commit");
+        await wait("the commit", () => /^Change the ALU/.test(el("git-log-row")?.textContent ?? "") && !document.querySelector('[data-testid="git-change"]'));
+        const real = await outside("git", { path: "soc", args: ["log", "--format=%s|%an", "-1"] });
+        assert(real.trim() === "Change the ALU|Test Person", real);
+        assert((await outside("git", { path: "soc", args: ["status", "--porcelain"] })).trim() === "", "git sees changes");
+      }],
+      ["a new branch, and back", async () => {
+        await quiet();
+        fill(el("git-branch"), "+");
+        type(await need("git-new-branch"), "try/faster");
+        await press("git-new-branch-go");
+        await wait("the branch", () => el("git-branch").value === "try/faster");
+        await quiet();
+        typeAtEnd("// only on the branch\n");
+        await wait("the change", () => change("rtl/core/alu.sv", "modified") || (ask("menu", "save"), false));
+        await quiet();
+        await press("git-stage-all");
+        type(await need("git-message"), "On the branch");
+        await press("git-commit");
+        await wait("the commit", () => /^On the branch/.test(el("git-log-row")?.textContent ?? ""));
+        await quiet();
+        fill(el("git-branch"), "main");
+        await wait("main's text", () => el("git-branch").value === "main" && !editor().state.doc.toString().includes("only on the branch"));
+      }],
+      ["a merge with a conflict is shown, cancelled, and settled", async () => {
+        await quiet();
+        fill(el("git-merge-from"), "feature");
+        await press("git-merge");
+        await need("git-conflicts");
+        await shot("git-conflict");
+        await wait("the marks", () => /<{7}/.test(editor().state.doc.toString()));
+        await quiet();
+        await press("git-cancel-merge");
+        await wait("before the merge", () => !el("git-merging") && !/<{7}/.test(editor().state.doc.toString()));
+        await quiet();
+        fill(el("git-merge-from"), "feature");
+        await press("git-merge");
+        await wait("the marks again", () => el("git-conflicts") && /<{7}/.test(editor().state.doc.toString()));
+        editor().dispatch({ changes: { from: 0, to: editor().state.doc.length, insert: ALU("-") }, userEvent: "input.type" });
+        await quiet();
+        change("rtl/core/alu.sv").querySelector('[data-testid="git-stage"]').click();
+        await wait("it settled", () => !el("git-conflicts"));
+        type(await need("git-message"), "Merge feature");
+        await press("git-commit");
+        await wait("the merge", () => !el("git-merging") && /^Merge feature/.test(el("git-log-row")?.textContent ?? ""));
+        const parents = (await outside("git", { path: "soc", args: ["log", "-1", "--format=%P"] })).trim().split(" ");
+        assert(parents.length === 2 && (await outside("read", { path: "soc/rtl/core/alu.sv" })) === ALU("-"), parents.join());
+      }],
+      ["pushing asks for a token, keeps it in the Keychain only, and works", async () => {
+        const url = await outside("git-server");
+        await quiet();
+        await press("git-remote-edit");
+        type(await need("git-remote-url"), `${url}/empty.git`);
+        await press("git-remote-go");
+        await wait("the address", () => el("git-ahead"));
+        await quiet();
+        await press("git-push");
+        fill(await need("git-user"), "dev");
+        fill(el("git-token"), "token-of-the-test");
+        await shot("git-sign-in");
+        await press("git-sign-in-go");
+        await wait("the push", () => /Pushed/.test(el("git-said")?.textContent ?? ""));
+        assert(/0 to push/.test(el("git-ahead").textContent), el("git-ahead").textContent);
+        assert(!(await outside("read", { path: "soc/.git/config" })).includes("token"), "the token is in the repository");
+      }],
+      ["a VCD beside the sources opens as a waveform", async () => {
+        await press("drawer-files");
+        await wait("the list", () => el("other-files")?.textContent.includes("wave.vcd"));
+        [...document.querySelectorAll('[data-testid="other-file"]')].find((b) => b.textContent.includes("wave.vcd")).click();
+        await wait("the waveform", () => document.querySelector("canvas"));
+        await shot("vcd");
+      }],
+      ["the project exports with a result", async () => {
+        await compiles();
+        await ask("menu", "export");
+        await wait("the results", () => el("export-result"));
+        el("export-result").click();
+        await shot("export");
+        await press("export-go");
+        await wait("the notice", () => /Exported/.test(el("app-notice")?.textContent ?? ""));
+        const list = await outside("unzip", { path: "../out/soc.zip" });
+        assert(["rtl/core/alu.sv", "semitree-export.json", "semitree-results/01-compile/run.log"].every((f) => list.includes(f)) && !list.some((f) => /\.git\/|sqlite/.test(f)), list.join());
+      }],
+      ["the export imports again", async () => {
+        await ask("drop", "../out/soc.zip");
+        await wait("the summary", () => /Exported by Chip Lab/.test(el("import-summary")?.textContent ?? ""));
+        await press("import-go");
+      }, true],
+      ["with the same files", async () => {
+        await wait("the editor", () => projectId() !== vars.place && editor());
+        const [a, b] = await Promise.all([vars.place, projectId()].map((id) => call("get_project", { id })));
+        assert(JSON.stringify(a.files) === JSON.stringify(b.files), "they differ");
+      }],
+      ["Clone in the menu", async () => {
+        const url = await outside("git-server");
+        await ask("menu", "clone");
+        type(await need("clone-url"), `${url}/chip.git`);
+        await press("clone-go");
+      }, true],
+      ["the clone is a project in its own folder", async () => {
+        await wait("the editor", editor);
+        const p = await call("get_project", { id: projectId() });
+        assert(p.name === "chip" && "top.v" in p.files && p.folder.endsWith("clones/chip") | p.folder.endsWith("/chip"), p.folder);
+      }],
+      ["a folder of 900 modules opens in place", async () => {
+        sessionStorage.setItem("at", String(Date.now()));
+        await ask("drop", "large");
+        await press("folder-in-place");
+      }, true],
+      ["and compiles whole", async () => {
+        await wait("the editor", editor, 60000);
+        const opened = Date.now() - Number(sessionStorage.getItem("at"));
+        const p = await call("get_project", { id: projectId() });
+        assert(Object.keys(p.files).length === 901, `${Object.keys(p.files).length} files`);
+        const from = Date.now();
+        await compiles();
+        await shot("large");
+        return `open in ${opened} ms, compiled in ${Date.now() - from} ms`;
+      }],
+      ["a removable disk is put in", async () => {
+        vars.disk = await outside("attach");
+        return vars.disk ?? "not tried: only on a Mac";
+      }],
+      ["a project on it opens in place", async () => {
+        if (!vars.disk) return go("/projects/");
+        await ask("drop", vars.disk);
+        await press("folder-in-place");
+      }, true],
+      ["the disk is taken out and put back", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        if (!vars.disk) return "not tried: only on a Mac";
+        await wait("the editor", editor);
+        await outside("detach");
+        await need("folder-trouble", 20000);
+        const text = el("folder-trouble").textContent;
+        assert(/isn't connected/.test(text), text);
+        await shot("disk-gone");
+        await outside("attach");
+        await wait("the disk", () => !el("folder-trouble"), 30000);
+        typeAtEnd("// on the disk\n");
+        await ask("menu", "save");
+        await saved();
+        await outside("detach");
+        return text.slice(0, 70);
+      }],
+      ["Home", () => ask("menu", "home"), true],
+      ["projects are pinned, found, archived, renamed, copied and thrown away", async () => {
+        await need("design-row");
+        const row = (id) => document.querySelector(`[data-testid="design-row"][data-design-id="${id}"]`);
+        await press("library-all");
+        await wait("the row", () => row(vars.place));
+        await shot("home");
+        row(vars.place).querySelector('[data-testid="design-pin"]').click();
+        await wait("the pin", () => /Unpin/.test(row(vars.place).textContent));
+        row(vars.copy).querySelector('[data-testid="design-archive"]').click();
+        await wait("it archived", () => !row(vars.copy));
+        await press("library-archived");
+        await wait("the archive", () => row(vars.copy) && !row(vars.place));
+        await press("library-folder");
+        await wait("folders in place", () => row(vars.place) && !row(vars.copy));
+        fill(el("library-search"), "large");
+        await wait("the search", () => document.querySelectorAll('[data-testid="design-row"]').length === 1);
+        const large = document.querySelector('[data-testid="design-row"]').dataset.designId;
+        el("design-rename").click();
+        fill(await need("rename-name"), "Large and renamed");
+        await press("rename-submit");
+        await wait("the name", () => /Large and renamed/.test(row(large)?.textContent ?? ""));
+        el("design-delete").click();
+        await press("delete-dialog-confirm");
+        await wait("it gone", () => !row(large));
+        assert((await outside("list", { path: "large" })).length > 900, "the person's folder was touched");
+        fill(el("library-search"), "");
+        await need("recent-files");
+        vars.names = await names();
+      }],
+      ["a recent file opens its project at that file", async () => {
+        [...document.querySelectorAll('[data-testid="recent-file"]')].find((b) => /alu\.sv/.test(b.textContent)).click();
+      }, true],
+      ["with its tabs", async () => {
+        await wait("the editor", () => editor()?.state.doc.toString().includes("module alu"));
+        if (projectId() !== vars.place) return go(`/chip-lab/design/?id=${vars.place}`);
+      }],
+      ["the project left open", () => go(`/chip-lab/design/?id=${vars.place}`), true],
+      ["has two tabs", async () => {
+        await wait("the editor", editor);
+        await openFile("rtl/include/defs.svh");
+        await openFile("tb/alu_tb.sv");
+        await saved();
+        await wait("the records", async () => (await call("get_project", { id: vars.place })).tabs?.active === "tb/alu_tb.sv");
+        // Another storage for the pages: the records alone have to bring the tabs back.
+        localStorage.removeItem("semitree.chip-lab.studio-tabs");
+      }],
+    ],
+    again: [
+      ["starts again with every project, pin and archive", async () => {
+        await wait("the rows", () => el("design-row"));
+        const list = await call("list_projects", { trash: false });
+        const pinned = list.find((p) => p.pinned_at);
+        assert(pinned.folder && list.filter((p) => p.archived_at).length === 1, JSON.stringify(list.map((p) => [p.name, p.pinned_at, p.archived_at])));
+        assert(/Pinned/.test(el("design-row").textContent), "the pinned one isn't first");
+        vars.id = pinned.id;
+        await need("recent-files");
+        return `${list.length} projects`;
+      }],
+      ["the open project comes back", () => go(`/chip-lab/design/?id=${vars.id}`), true],
+      ["with its tabs, activity, commits and results", async () => {
+        await wait("the last file", () => editor()?.state.doc.toString().includes("module alu_tb"));
+        const activity = await call("project_activity", { id: vars.id });
+        assert(["outside", "git", "app"].every((s) => activity.some((a) => a.source === s)) && activity.some((a) => a.commit), "activity");
+        assert((await call("list_runs", { project: vars.id, limit: 10 })).some((r) => r.git_commit), "no run says its commit");
+        assert((await call("git_log", { id: vars.id, from: 0 })).length >= 4, "commits");
+      }],
+      ["Settings copies the records", () => ask("menu", "settings"), true],
+      ["and says when", async () => {
+        const before = (await call("records_status")).backups.length;
+        await press("records-back-up");
+        await wait("a copy", async () => (await call("records_status")).backups.length > before);
+        await shot("settings");
       }],
     ],
     first: [
@@ -294,7 +677,10 @@
         await wait("the editor", editor);
         await saved();
       }],
-      ["a folder dropped on the window opens in place", () => ask("drop"), true],
+      ["a folder dropped on the window opens in place when chosen", async () => {
+        await ask("drop");
+        await press("folder-in-place");
+      }, true],
       ["the dropped folder's files are the project", async () => {
         await wait("the editor", editor, 60000);
         const p = await call("get_project", { id: projectId() });
@@ -313,6 +699,7 @@
       ["licences and source offers open without the internet", async () => {
         await need("chip-lab-licences");
         assert(document.querySelectorAll('[data-testid="rust-licences"] li').length > 50, "no library list");
+        assert(/LINKING EXCEPTION/.test(await (await fetch(el("libgit2-licence").querySelector("a").href)).text()), "libgit2's licence");
         for (const a of el("chip-lab-licences").querySelectorAll('a[href^="/chip-lab/"]')) {
           const r = await fetch(a.href);
           assert(r.ok && (await r.text()).length > 200, a.href);
@@ -335,7 +722,7 @@
     ],
     second: [
       ["starts again with the same projects", async () => {
-        await wait("two projects", () => document.querySelectorAll('[data-testid="recent-project"]').length === 2);
+        await wait("two projects", () => document.querySelectorAll('[data-testid="design-row"]').length === 2);
         const list = await call("list_projects", { trash: false });
         const p = await call("get_project", { id: list.find((x) => x.folder).id });
         assert(Object.values(p.files).some((t) => t.includes("kept by quit")), "what was typed before Quit is gone");
@@ -383,7 +770,9 @@
       try {
         state.results.push({ name, ok: true, note: (await run()) ?? "", ms: Date.now() - from });
       } catch (e) {
-        state.results.push({ name, ok: false, note: String(e?.message ?? e), ms: Date.now() - from });
+        const page = [el("git-failure"), el("app-notice"), el("git-sign-in")].map((x) => x?.textContent).filter(Boolean).join(" | ");
+        state.results.push({ name, ok: false, note: `${e?.message ?? e}${page ? ` [${page}]` : ""}`, ms: Date.now() - from });
+        if (phase === "projects" || phase === "again") await shot("failed").catch(() => {});
         await keep();
         break;
       }

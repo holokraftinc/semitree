@@ -1,6 +1,6 @@
 # Semitree Chip Lab for macOS
 
-The website's Chip Lab as a Mac app. How it is put together: [docs/CHIP_LAB_MAC_APP.md](../docs/CHIP_LAB_MAC_APP.md).
+The website's Chip Lab as a Mac app. How it is put together: [docs/CHIP_LAB_MAC_APP.md](../docs/CHIP_LAB_MAC_APP.md). Projects, folders and Git: [docs/CHIP_LAB_MAC_PROJECTS.md](../docs/CHIP_LAB_MAC_PROJECTS.md).
 
 ## Build it on a Mac
 
@@ -31,9 +31,10 @@ For sign-in, set `SEMITREE_SUPABASE_URL` and `SEMITREE_SUPABASE_ANON_KEY` before
 
 ```sh
 (cd desktop/src-tauri && cargo test)     # projects, versions, files and limits
-node desktop/test-accounts.mjs           # the same, and sign-in (needs PostgreSQL: brew install postgresql@17)
+node desktop/test-accounts.mjs           # the same, sign-in, and Git with a server (needs git and PostgreSQL: brew install postgresql@17)
 npm run desktop:build:self-test          # a separate app that drives itself
 desktop/test-app.sh "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results
+node desktop/test-projects.mjs "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/projects
 node desktop/test-accounts.mjs --app "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/accounts
 desktop/check-app.sh "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app" results
 ```

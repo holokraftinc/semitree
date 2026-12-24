@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-peek-dropped"
+description = "Enables the peek_dropped command without any pre-configured scope."
+commands.allow = ["peek_dropped"]
+
+[[permission]]
+identifier = "deny-peek-dropped"
+description = "Denies the peek_dropped command without any pre-configured scope."
+commands.deny = ["peek_dropped"]

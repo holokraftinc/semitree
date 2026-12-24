@@ -34,7 +34,7 @@ import { chipLabEditorTheme } from "@/components/chip-lab/editor/editor-theme";
 import type { EditorSaveOutcome, SaveStatus } from "@/components/chip-lab/editor/editor-types";
 import { planFormat, type FormatPlan } from "@/components/chip-lab/editor/format";
 import { chipLabLanguage, type ChipLabEditorMode } from "@/components/chip-lab/editor/verilog-language";
-import { onBeforeClose, onWorkspaceCommand, type WorkspaceCommand } from "@/features/chip-lab/platform/device";
+import { onBeforeClose, onSaveNow, onShow, onWorkspaceCommand, type Shown, type WorkspaceCommand } from "@/features/chip-lab/platform/device";
 import { keys, place } from "@/features/chip-lab/platform/words";
 import { Dialog } from "../projects/Dialog";
 import { ConfirmDialog } from "../projects/DesignDialogs";
@@ -57,6 +57,7 @@ import {
   MAX_PROJECT_BYTES,
   projectBytes,
   MAX_PROJECT_FILES,
+  MAX_PROJECT_SIZE,
   movedConfig,
   NEW_FILE_TYPES,
   newFileText,
@@ -723,6 +724,21 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     },
     [store, waveSrc, showWave, showOutput],
   );
+  /** A VCD file that isn't a run's, such as one another simulator wrote into the project's folder. */
+  const openWaveFile = async (name: string, bytes: Uint8Array) => {
+    showOutput("waveform");
+    const key = `file:${name}`;
+    setWaveState({ key, busy: true, error: null });
+    try {
+      showWave((await openWave(key, name, bytes, { cutShort: false })).source, key);
+      requestAnimationFrame(() => document.querySelector('[data-testid="workspace-output"]')?.scrollIntoView({ block: "nearest" }));
+    } catch (e) {
+      setWaveState({ key, busy: false, error: e instanceof Error ? e.message : String(e) });
+    }
+  };
+  const showRef = useRef<(what: Shown) => void>(() => {});
+  showRef.current = (what) => ("file" in what ? openFile(what.file) : void openWaveFile(what.wave, what.bytes));
+  useEffect(() => onShow((what) => showRef.current(what)), []);
   // Opened from the project workspace's Results ("Open waveform"): ?run=<id> shows that run's stored waveform.
   const openedFromUrl = useRef(false);
   useEffect(() => {
@@ -775,7 +791,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             text: big
               ? `${big[0]} is too long to save (${MAX_FILE_CHARS.toLocaleString()} characters at most per file).`
               : total > MAX_PROJECT_BYTES
-                ? `The project is too large to save: its files hold ${total.toLocaleString()} bytes of text, and a project can hold ${MAX_PROJECT_BYTES.toLocaleString()} (about 1 MB). Move large files, such as generated output, out of the project.`
+                ? `The project is too large to save: its files hold ${total.toLocaleString()} bytes of text, and a project can hold ${MAX_PROJECT_BYTES.toLocaleString()} (about ${MAX_PROJECT_SIZE}). Move large files, such as generated output, out of the project.`
                 : `A project can have ${MAX_PROJECT_FILES} files at most.`,
           });
         return "error";
@@ -913,6 +929,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       }),
     [saveBeforeLeaving],
   );
+  useEffect(() => onSaveNow(saveBeforeLeaving), [saveBeforeLeaving]);
   const commandRef = useRef<(c: WorkspaceCommand) => boolean>(() => false);
   useEffect(() => onWorkspaceCommand((c) => commandRef.current(c)), []);
 
@@ -983,14 +1000,27 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     return out;
   }, [problems, support]);
 
+  /** Scrolls to the cursor and focuses the editor once it is drawn. The cursor itself is moved at once by the callers:
+   *  moved a frame late, it would undo what was typed or clicked in between. */
+  const showCursorSoon = useCallback((path: string) => {
+    requestAnimationFrame(() => {
+      const view = viewRef.current;
+      if (!view || activeRef.current !== path) return;
+      view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.from, { y: "center" }) });
+      view.focus();
+    });
+  }, []);
+
   const jump = useCallback(
     (path: string, line: number) => {
       if (!(path in textsRef.current)) return;
       openFile(path, false);
       const view = viewRef.current;
-      if (view) requestAnimationFrame(() => revealLine(view, line));
+      if (!view) return;
+      revealLine(view, line, false);
+      showCursorSoon(path);
     },
-    [openFile],
+    [openFile, showCursorSoon],
   );
 
   // ------------------------------------------------------------------------------------------- RTL Studio
@@ -1031,15 +1061,13 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     (to: { file: string; at: number; length: number }) => {
       if (!(to.file in textsRef.current)) return;
       openFile(to.file, false);
-      requestAnimationFrame(() => {
-        const view = viewRef.current;
-        if (!view || activeRef.current !== to.file) return;
-        const from = Math.min(to.at, view.state.doc.length);
-        view.dispatch({ selection: { anchor: from, head: Math.min(from + to.length, view.state.doc.length) }, effects: EditorView.scrollIntoView(from, { y: "center" }) });
-        view.focus();
-      });
+      const view = viewRef.current;
+      if (!view || activeRef.current !== to.file) return;
+      const from = Math.min(to.at, view.state.doc.length);
+      view.dispatch({ selection: { anchor: from, head: Math.min(from + to.length, view.state.doc.length) } });
+      showCursorSoon(to.file);
     },
-    [openFile],
+    [openFile, showCursorSoon],
   );
 
   const freshIndex = () => (indexRef.current = indexProject(currentFiles(), configRef.current.includeDirs));

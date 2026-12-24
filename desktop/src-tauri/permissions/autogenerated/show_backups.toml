@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-show-backups"
+description = "Enables the show_backups command without any pre-configured scope."
+commands.allow = ["show_backups"]
+
+[[permission]]
+identifier = "deny-show-backups"
+description = "Denies the show_backups command without any pre-configured scope."
+commands.deny = ["show_backups"]

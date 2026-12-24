@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Added by Tauri to the app's own. Every rank is Alternate: Chip Lab is offered in "Open With", and never becomes the app that opens these by itself. -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Hardware description source</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>v</string>
+				<string>vh</string>
+				<string>sv</string>
+				<string>svh</string>
+				<string>vhd</string>
+				<string>vhdl</string>
+				<string>tcl</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Project folder</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.folder</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Project archive</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.zip-archive</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>To open and save the project you chose in your Documents folder.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>To open and save the project you chose on your Desktop.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>To open and save the project you chose in your Downloads folder.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>To open and save the project you chose on this disk.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>To open and save the project you chose on this server.</string>
+</dict>
+</plist>

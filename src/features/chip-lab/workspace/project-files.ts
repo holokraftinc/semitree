@@ -17,11 +17,12 @@
  */
 import { isSafePath } from "../compiler/compile-core";
 import { DEFAULT_EXTRAS, movedSimulations, parseExtras, parseSimulations, type DefaultSimulationExtras, type SimConfig } from "../sim-studio/sim-config";
+import { place } from "../platform/words";
 import type { WarningLevel } from "../compiler/compiler-types";
 
 export const PROJECT_FILE = "chiplab.project.json";
-/** Same limits as the account (migration 18) and the compiler. */
-export const MAX_PROJECT_FILES = 64;
+/** Same limits as the account (migration 18) and the compiler. The Mac app has its own disk (desktop/src-tauri/src/folder.rs). */
+export const MAX_PROJECT_FILES = place.offline ? 1_000 : 64;
 export const MAX_FILE_CHARS = 500_000;
 /**
  * A saved project's files together, in bytes of UTF-8 text. The database refuses a `files` value over 1 MiB as
@@ -29,7 +30,9 @@ export const MAX_FILE_CHARS = 500_000;
  * (supabase/tests/017 saves a 1,000,000-byte, 64-file project and refuses a larger one). Until Phase 6 the browser
  * allowed 1,500,000 characters, which the database could refuse.
  */
-export const MAX_PROJECT_BYTES = 1_000_000;
+export const MAX_PROJECT_BYTES = place.offline ? 10_000_000 : 1_000_000;
+/** The same, to read. */
+export const MAX_PROJECT_SIZE = place.offline ? "10 MB" : "1 MB";
 /** @deprecated The old character limit, larger than the database allows; use MAX_PROJECT_BYTES. Kept for reference. */
 export const MAX_PROJECT_CHARS = 1_500_000;
 

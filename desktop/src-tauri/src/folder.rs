@@ -9,13 +9,17 @@ use std::{
 
 pub type Files = BTreeMap<String, String>;
 
-pub const MAX_FILES: usize = 64;
+/// The settings the workspace keeps with a project's files (project-files.ts).
+pub const PROJECT_FILE: &str = "chiplab.project.json";
+/// Larger than an account's project (64 files, 1 MB), because nothing here has to fit in the website's database. The pages
+/// use the same numbers (project-files.ts).
+pub const MAX_FILES: usize = 1_000;
 pub const MAX_FILE_CHARS: usize = 500_000;
-pub const MAX_PROJECT_BYTES: usize = 1_000_000;
+pub const MAX_PROJECT_BYTES: usize = 10_000_000;
 const MAX_FILE_BYTES: u64 = 4 * MAX_FILE_CHARS as u64;
 const MAX_DEPTH: usize = 8;
 /// Stops a mistaken choice, such as the home folder, from being read through.
-const MAX_ENTRIES: usize = 5_000;
+pub const MAX_ENTRIES: usize = 50_000;
 /// The website's list (file-types.ts, HDL_UPLOAD_EXTENSIONS).
 pub const EXTENSIONS: [&str; 10] = ["v", "sv", "vh", "svh", "vhd", "vhdl", "md", "txt", "json", "tcl"];
 
@@ -30,20 +34,75 @@ pub fn is_safe_path(p: &str) -> bool {
         })
 }
 
+/// A relative path with no way out of its folder and no control characters. Looser than is_safe_path: spaces and other
+/// letters are fine for files the project only carries along.
+pub fn is_inside(p: &str) -> bool {
+    p.len() <= 1024 && !p.is_empty() && !p.contains('\\') && !p.chars().any(char::is_control) && p.split('/').all(|s| !s.is_empty() && s != "." && s != ".." && s.len() <= 255)
+}
+
 pub fn has_project_extension(p: &str) -> bool {
     Path::new(p).extension().and_then(|e| e.to_str()).is_some_and(|e| EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
+}
+
+fn ending(p: &str) -> String {
+    Path::new(p).extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase()
+}
+/// As languageOf in project-files.ts.
+pub fn language_of(p: &str) -> &'static str {
+    match ending(p).as_str() {
+        "v" | "vh" => "verilog",
+        "sv" | "svh" => "systemverilog",
+        "vhd" | "vhdl" => "vhdl",
+        "md" => "markdown",
+        "json" => "json",
+        "tcl" => "tcl",
+        _ => "text",
+    }
+}
+/// As roleOf in project-files.ts.
+pub fn role_of(p: &str) -> &'static str {
+    let base = p.rsplit('/').next().unwrap_or(p).to_ascii_lowercase();
+    let is_test = base.contains("testbench") || base.split(['_', '-', '.']).any(|w| w == "tb");
+    match (p, ending(p).as_str()) {
+        (PROJECT_FILE, _) => "config",
+        (_, "vh" | "svh") => "include",
+        (_, "v" | "sv" | "vhd" | "vhdl") => if is_test { "testbench" } else { "source" },
+        (_, "md" | "txt") => "spec",
+        _ => "other",
+    }
+}
+/// The language a project of these files is shown as.
+pub fn language_for<'a>(paths: impl Iterator<Item = &'a String>) -> &'static str {
+    let found: HashSet<&str> = paths.map(|p| language_of(p)).collect();
+    if found.contains("systemverilog") {
+        "systemverilog"
+    } else if found.contains("vhdl") && !found.contains("verilog") {
+        "vhdl"
+    } else {
+        "verilog"
+    }
+}
+
+pub const RESULTS_FOLDER: &str = "semitree-results";
+
+/// Folders that tools fill: simulator and synthesis output, never a project's own sources.
+pub fn is_output_folder(dir: &Path, name: &str) -> bool {
+    matches!(name, "node_modules" | "obj_dir" | "sim_build" | "xsim.dir" | "incremental_db" | "__pycache__" | "build" | "csrc" | RESULTS_FOLDER)
+        || [".runs", ".cache", ".sim", ".hw", ".ip_user_files", ".gen", ".daidir"].iter().any(|e| name.ends_with(e))
+        // A ModelSim or Questa library.
+        || dir.join("_info").is_file()
 }
 
 /// The rules every stored project meets, whoever sends it.
 pub fn check_files(files: &Files) -> Result<(), String> {
     if files.is_empty() || files.len() > MAX_FILES || files.keys().any(|p| !is_safe_path(p)) {
-        return Err("These files can't be saved (1 to 64 text files with simple names).".into());
+        return Err("These files can't be saved (1 to 1,000 text files with simple names).".into());
     }
     if let Some((p, _)) = files.iter().find(|(_, t)| t.chars().count() > MAX_FILE_CHARS || t.contains('\0')) {
         return Err(format!("These files can't be saved: {p} is too long or isn't text."));
     }
     if files.iter().map(|(p, t)| p.len() + t.len()).sum::<usize>() > MAX_PROJECT_BYTES {
-        return Err("These files can't be saved: the project is over 1 MB of text.".into());
+        return Err("These files can't be saved: the project is over 10 MB of text.".into());
     }
     let mut seen = HashSet::new();
     if let Some(p) = files.keys().find(|p| !seen.insert(p.to_ascii_lowercase())) {
@@ -52,14 +111,14 @@ pub fn check_files(files: &Files) -> Result<(), String> {
     Ok(())
 }
 
-struct Text {
-    text: String,
+pub struct Text {
+    pub text: String,
     crlf: bool,
     bom: bool,
 }
 
 /// Plain UTF-8 text with \n line endings, or None.
-fn decode(bytes: &[u8]) -> Option<Text> {
+pub fn decode(bytes: &[u8]) -> Option<Text> {
     let (bom, body) = match bytes.strip_prefix(b"\xef\xbb\xbf") {
         Some(rest) => (true, rest),
         None => (false, bytes),
@@ -84,7 +143,7 @@ fn read_into(scan: &mut Scan, root: &Path, rel: &str, size: u64) -> Result<(), S
     } else if size > MAX_FILE_BYTES {
         scan.skipped.push(format!("{rel} (too big)"));
     } else {
-        let bytes = fs::read(root.join(rel)).map_err(|e| format!("{rel} couldn't be read: {e}"))?;
+        let bytes = fs::read(root.join(rel)).map_err(|e| unreadable(&root.join(rel), &e))?;
         match decode(&bytes) {
             Some(t) => drop(scan.files.insert(rel.to_owned(), t.text)),
             None => scan.skipped.push(format!("{rel} (not plain UTF-8 text)")),
@@ -93,13 +152,43 @@ fn read_into(scan: &mut Scan, root: &Path, rel: &str, size: u64) -> Result<(), S
     Ok(())
 }
 
-/// Reads the project files under `root`. With `only`, just those files (a project opened from single files).
-pub fn scan(root: &Path, only: Option<&[String]>) -> Result<Scan, String> {
+/// Which files under a folder are the project's.
+#[derive(Default)]
+pub struct Look<'a> {
+    /// Just these (a project opened from single files).
+    pub only: Option<&'a [String]>,
+    /// Files the project already has: read even inside a tool's output folder.
+    pub known: Option<&'a BTreeMap<String, String>>,
+    pub skip_output: bool,
+}
+
+/// Why a folder can't be read, in words that say what to do about it.
+pub fn missing(root: &Path) -> String {
+    let mut parts = root.components().skip(1);
+    if parts.next().is_some_and(|p| p.as_os_str() == "Volumes") {
+        if let Some(disk) = parts.next().filter(|d| !Path::new("/Volumes").join(d).exists()) {
+            return format!("The disk {} isn't connected. Connect it and try again.", disk.as_os_str().to_string_lossy());
+        }
+    }
+    format!("The folder {} can't be found. If it was moved or renamed, choose it again with Locate Folder.", root.display())
+}
+pub fn unreadable(dir: &Path, e: &std::io::Error) -> String {
+    match e.kind() {
+        std::io::ErrorKind::PermissionDenied => format!(
+            "This Mac doesn't let Chip Lab read {}. Choose the folder again with Locate Folder, or allow it in System Settings, Privacy & Security, Files and Folders.",
+            dir.display()
+        ),
+        _ => format!("{} couldn't be read: {e}", dir.display()),
+    }
+}
+
+/// Reads the project files under `root`.
+pub fn scan(root: &Path, look: &Look) -> Result<Scan, String> {
     if !root.is_dir() {
-        return Err(format!("The folder {} can't be found. If it was moved, or is on a disk that isn't connected, put it back and try again.", root.display()));
+        return Err(missing(root));
     }
     let mut out = Scan::default();
-    if let Some(names) = only {
+    if let Some(names) = look.only {
         for rel in names {
             if let Some(meta) = plain_file(root, rel)? {
                 read_into(&mut out, root, rel, meta.len())?;
@@ -110,24 +199,37 @@ pub fn scan(root: &Path, only: Option<&[String]>) -> Result<Scan, String> {
     let mut entries = 0;
     let mut todo = vec![(root.to_path_buf(), String::new(), 0)];
     while let Some((dir, prefix, depth)) = todo.pop() {
-        for entry in fs::read_dir(&dir).map_err(|e| format!("{} couldn't be read: {e}", dir.display()))? {
-            let entry = entry.map_err(|e| e.to_string())?;
+        for entry in fs::read_dir(&dir).map_err(|e| unreadable(&dir, &e))? {
+            let entry = entry.map_err(|e| unreadable(&dir, &e))?;
             entries += 1;
             if entries > MAX_ENTRIES {
                 return Err("That folder holds too many files. Choose the folder that has just the project's own files.".into());
             }
             let kind = entry.file_type().map_err(|e| e.to_string())?;
             let name = entry.file_name().to_string_lossy().into_owned();
-            if name.starts_with('.') || name == "node_modules" || kind.is_symlink() {
-                continue;
-            }
             let rel = format!("{prefix}{name}");
-            if kind.is_dir() {
-                if depth < MAX_DEPTH {
+            // Results that an export carried along are files to look at, not sources.
+            if name.starts_with('.') || rel == RESULTS_FOLDER {
+                continue;
+            } else if kind.is_symlink() {
+                if has_project_extension(&name) || entry.path().is_dir() {
+                    out.skipped.push(format!("{rel} (a link to another place, which isn't followed)"));
+                }
+            } else if kind.is_dir() {
+                if look.skip_output && is_output_folder(&entry.path(), &name) {
+                    out.skipped.push(format!("{rel}/ (a tool's output)"));
+                } else if depth < MAX_DEPTH {
                     todo.push((entry.path(), format!("{rel}/"), depth + 1));
                 }
             } else if kind.is_file() && has_project_extension(&name) {
                 read_into(&mut out, root, &rel, entry.metadata().map_err(|e| e.to_string())?.len())?;
+            }
+        }
+    }
+    for rel in look.known.into_iter().flat_map(|k| k.keys()) {
+        if !out.files.contains_key(rel) {
+            if let Ok(Some(meta)) = plain_file(root, rel) {
+                read_into(&mut out, root, rel, meta.len())?;
             }
         }
     }
@@ -140,11 +242,16 @@ pub fn scan(root: &Path, only: Option<&[String]>) -> Result<Scan, String> {
     Ok(out)
 }
 
-/// The file's details if it is a plain file reached without following a link. None if nothing is there.
 fn plain_file(root: &Path, rel: &str) -> Result<Option<fs::Metadata>, String> {
     if !is_safe_path(rel) {
         return Err(format!("{rel} isn't a name a project can use."));
     }
+    plain_entry(root, rel)
+}
+
+/// The file's details if it is a plain file reached without following a link. None if nothing is there. `rel` must not
+/// lead out of the folder: callers check it with is_safe_path or is_inside.
+pub fn plain_entry(root: &Path, rel: &str) -> Result<Option<fs::Metadata>, String> {
     let mut at = root.to_path_buf();
     let parts: Vec<&str> = rel.split('/').collect();
     for (i, part) in parts.iter().enumerate() {
@@ -273,10 +380,10 @@ mod tests {
         fs::write(root.join("keep.pdf"), "x").unwrap();
         let a = files(&[("rtl/a.v", "one\n"), ("b.v", "two\n")]);
         apply(root, &Files::new(), &a).unwrap();
-        assert_eq!(scan(root, None).unwrap().files, a);
+        assert_eq!(scan(root, &Look::default()).unwrap().files, a);
         let b = files(&[("rtl/a.v", "changed\n")]);
         apply(root, &a, &b).unwrap();
-        assert_eq!(scan(root, None).unwrap().files, b);
+        assert_eq!(scan(root, &Look::default()).unwrap().files, b);
         assert!(root.join("keep.pdf").exists());
         assert_eq!(fs::read_dir(root.join("rtl")).unwrap().count(), 1, "no temporary file is left");
     }
@@ -298,7 +405,7 @@ mod tests {
         fs::write(out.path().join("secret.v"), "s").unwrap();
         std::os::unix::fs::symlink(out.path(), dir.path().join("rtl")).unwrap();
         std::os::unix::fs::symlink(out.path().join("secret.v"), dir.path().join("s.v")).unwrap();
-        assert!(scan(dir.path(), None).unwrap().files.is_empty());
+        assert!(scan(dir.path(), &Look::default()).unwrap().files.is_empty());
         assert!(apply(dir.path(), &Files::new(), &files(&[("rtl/x.v", "x")])).is_err());
         assert!(apply(dir.path(), &Files::new(), &files(&[("s.v", "x")])).is_err());
         assert_eq!(fs::read_to_string(out.path().join("secret.v")).unwrap(), "s");
@@ -308,7 +415,7 @@ mod tests {
     fn keeps_windows_line_endings_and_marks() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("w.v"), b"\xef\xbb\xbfa\r\nb\r\n").unwrap();
-        let old = scan(dir.path(), None).unwrap().files;
+        let old = scan(dir.path(), &Look::default()).unwrap().files;
         assert_eq!(old["w.v"], "a\nb\n");
         apply(dir.path(), &old, &files(&[("w.v", "a\nc\n")])).unwrap();
         assert_eq!(fs::read(dir.path().join("w.v")).unwrap(), b"\xef\xbb\xbfa\r\nc\r\n");
@@ -332,7 +439,33 @@ mod tests {
         fs::write(dir.path().join("a.v"), "a").unwrap();
         fs::write(dir.path().join("other.v"), "o").unwrap();
         let (root, names) = siblings(&[dir.path().join("a.v")]).unwrap();
-        assert_eq!(scan(&root, Some(&names)).unwrap().files, files(&[("a.v", "a")]));
+        assert_eq!(scan(&root, &Look { only: Some(&names), ..Look::default() }).unwrap().files, files(&[("a.v", "a")]));
         assert!(siblings(&[dir.path().join("nothing.v")]).is_err());
+    }
+
+    #[test]
+    fn tools_output_is_left_out_unless_the_project_has_it() {
+        let dir = tempfile::tempdir().unwrap();
+        for (p, t) in [("rtl/a.v", "a"), ("obj_dir/Va.v", "x"), ("work/_info", "m"), ("work/b.v", "x"), ("prj.runs/impl/c.v", "x"), ("build/kept.v", "k"), ("runs/d.v", "d")] {
+            fs::create_dir_all(dir.path().join(p).parent().unwrap()).unwrap();
+            fs::write(dir.path().join(p), t).unwrap();
+        }
+        let look = Look { skip_output: true, ..Look::default() };
+        let s = scan(dir.path(), &look).unwrap();
+        assert_eq!(s.files, files(&[("rtl/a.v", "a"), ("runs/d.v", "d")]));
+        assert_eq!(s.skipped.len(), 4);
+        let known = files(&[("build/kept.v", "")]);
+        assert!(scan(dir.path(), &Look { known: Some(&known), ..look }).unwrap().files.contains_key("build/kept.v"));
+    }
+
+    #[test]
+    fn kinds_and_paths_are_told_apart() {
+        assert_eq!(["a.v", "tb/a_tb.sv", "defs.svh", "README.md", PROJECT_FILE, "run.tcl", "stub.v"].map(role_of), ["source", "testbench", "include", "spec", "config", "other", "source"]);
+        assert_eq!(language_for(["a.vhd".to_owned(), "b.md".to_owned()].iter()), "vhdl");
+        assert_eq!(language_for(["a.vhd".to_owned(), "b.sv".to_owned()].iter()), "systemverilog");
+        for bad in ["", "/a", "a/", "../a", "a/../../b", "a\\b", "a\nb", "./a"] {
+            assert!(!is_inside(bad), "{bad}");
+        }
+        assert!(is_inside("docs/Data sheet é.pdf"));
     }
 }

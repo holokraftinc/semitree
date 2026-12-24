@@ -1,7 +1,7 @@
 # Semitree Chip Lab for macOS
 
-A standalone app that works without the internet. Signing in to a Semitree account is optional and has its own page:
-[CHIP_LAB_MAC_ACCOUNTS.md](CHIP_LAB_MAC_ACCOUNTS.md).
+A standalone app that works without the internet. Projects, Finder and Git: [CHIP_LAB_MAC_PROJECTS.md](CHIP_LAB_MAC_PROJECTS.md).
+Signing in to a Semitree account is optional: [CHIP_LAB_MAC_ACCOUNTS.md](CHIP_LAB_MAC_ACCOUNTS.md).
 
 | | |
 | --- | --- |
@@ -26,6 +26,11 @@ desktop/src-tauri                                 the Mac side, in Rust
   store.rs      projects, versions, runs (SQLite) commands.rs  what the pages may call
   folder.rs     source files on disk              windows.rs   windows, closing, quitting, links
   menu.rs       the menu bar                      self_test.rs only in the self-test build
+  db.rs         opening, copying, repairing       schema.rs    the tables, step by step
+  library.rs    pins, tabs, activity, backups     transfer.rs  import and export
+  git.rs        repositories (libgit2)            watch.rs     changes made by other apps
+  bookmark.rs   finding a folder again            jobs.rs      progress and stopping
+  local.rs      the commands for all of these
   account/      sign-in, the session, Keychain
 ```
 
@@ -38,17 +43,18 @@ and versions follow the account's rules so that one can be added without convert
 
 `~/Library/Application Support/in.semitree.chiplab/`
 
+- `app.sqlite3`: the accounts that have projects here. `backups/`: copies of both databases.
 - `chip-lab.sqlite3`: projects, the last 30 versions of each, and the last 100 runs of each.
 - `projects/<id>/files/`: the source files of a project made in the app, as ordinary files.
 - `projects/<id>/runs/<run>/`: a run's log, waveform (the last 20) and exact inputs.
-- `accounts/<id>/`: the same again for each account that has signed in on this Mac. `accounts.json` lists them.
+- `accounts/<id>/`: the same again for each account that has signed in on this Mac.
 
 Logs are in `~/Library/Logs/in.semitree.chiplab/` (Help, Show Logs in Finder). They hold no source code, address or token. Editor preferences and unsaved
 drafts are in the app's web storage, apart for each account. The session is in the Keychain.
 
 ### Files and folders you open
 
-Open Folder, Open File and a drop on the window edit files where they are.
+Open Folder in Place and Open File edit files where they are. Import makes a copy instead.
 
 - A change made by another program becomes a new revision. If you were editing the same project, the app asks which text to keep, and the
   other one stays in the version history.
@@ -57,18 +63,18 @@ Open Folder, Open File and a drop on the window edit files where they are.
 - Before a file is deleted from disk, its text is in the version history.
 - Deleting such a project forever removes the app's records, never the folder.
 
-Limits are the account's: 64 files and 1 MB of text a project, 200 projects.
+A project holds up to 1,000 files and 10 MB of text (the account's limits are 64 and 1 MB). There can be 200 projects.
 
 ## What the pages may do
 
-`capabilities/main.json` lists the 40 commands the pages may call. No file system, shell, dialog, window, event or network permission is
+`capabilities/main.json` lists the 77 commands the pages may call. No file system, shell, dialog, window, event or network permission is
 given. Open and Save dialogs are shown by the Mac side, so a page never names a path. Commands check ids, names, sizes and paths.
 The content policy (`tauri.conf.json`) allows only the app's own files; web links open in the default browser.
 
 ## Not here yet
 
 - Synchronization and share links. The app lists the account's projects and says that they aren't copied to or from this Mac.
-- Specifications, reports and Git, which need the account.
+- Specifications and reports, which need the account.
 - Notifications: nothing runs long enough to need one.
 - Developer ID signing, notarization, automatic updates.
 - Before public release: the full licence texts of the Rust libraries (the licences page lists names, versions and licences).

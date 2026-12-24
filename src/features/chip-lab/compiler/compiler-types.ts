@@ -6,21 +6,26 @@
  * site and has no server runtime at all.
  */
 
+import { place } from "../platform/words";
+
 /** The Icarus Verilog build shipped in public/chip-lab/iverilog/<version>/ (see scripts/chip-lab/iverilog-wasm). */
 export const COMPILER_VERSION = "s20260301-wasm1";
 export const COMPILER_BASE_PATH = `/chip-lab/iverilog/${COMPILER_VERSION}`;
 export const COMPILER_NAME = "Icarus Verilog";
+
+/** The Mac app holds larger projects than an account (project-files.ts). */
+const LARGE = place.offline;
 
 /** Limits. A request over a limit is refused before the compiler starts. */
 export const COMPILE_LIMITS = {
   /** Characters in one file. Matches the editor's Open limit and the account's per-file limit. */
   maxFileChars: 500_000,
   /** Characters across all files of one compile (sources and include files). */
-  maxTotalChars: 1_500_000,
+  maxTotalChars: LARGE ? 10_000_000 : 1_500_000,
   /** Files in one compile, sources and include files together. Matches the account's per-project limit. */
-  maxFiles: 64,
+  maxFiles: LARGE ? 1_000 : 64,
   /** Wall-clock time for preprocessing + compiling, after the compiler has loaded. */
-  compileTimeoutMs: 20_000,
+  compileTimeoutMs: LARGE ? 60_000 : 20_000,
   /** Time to download and start the compiler (first compile on a slow phone connection). */
   loadTimeoutMs: 90_000,
   /** Captured output kept per stream; anything beyond is cut, and the cut is said. */

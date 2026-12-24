@@ -75,7 +75,7 @@ their content policy lets them reach no server.
 | --- | --- |
 | Refresh token | The login Keychain: service `in.semitree.chiplab.session`, one item, for the account in use. Not synced to iCloud. |
 | Access token | Memory only |
-| Which accounts have projects here | `accounts.json` in the app's folder, readable only by the macOS user: this Mac's profile id, the Supabase user id, address, name, role, the times below, and an installation id. It proves nothing by itself, and the installation id is sent nowhere. |
+| Which accounts have projects here | `app.sqlite3` in the app's folder (Phase 2 kept it in `accounts.json`, which is moved over), readable only by the macOS user: this Mac's profile id, the Supabase user id, address, name, role, the times below, and an installation id. It proves nothing by itself, and the installation id is sent nowhere. |
 
 A new refresh token is written to the Keychain before it is used. If the Keychain refuses, the session lasts until the app quits, and
 Settings says so. While the app is ad-hoc signed, macOS sees each new version as a different app and may ask once whether it may use the

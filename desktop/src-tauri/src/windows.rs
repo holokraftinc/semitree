@@ -188,6 +188,31 @@ pub fn forget_pages(app: &AppHandle, id: Uuid) {
     }
 }
 
+/// Hands files from Finder to a window, as if they were dropped on it. At a launch the page asks for them when it is ready.
+#[cfg(target_os = "macos")]
+pub fn opened(app: &AppHandle, paths: Vec<std::path::PathBuf>) {
+    let app = app.clone();
+    // Not on this thread: opening a window from inside an event would wait for itself.
+    std::thread::spawn(move || {
+        for _ in 0..100 {
+            if app.try_state::<AppState>().is_some() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let window = match focused(&app).or_else(|| app.webview_windows().into_values().next()) {
+            Some(w) => w,
+            None => match open(&app) {
+                Ok(w) => w,
+                Err(e) => return log::error!("a window couldn't be opened: {e}"),
+            },
+        };
+        app.state::<AppState>().pending().dropped.insert(window.label().into(), paths);
+        let _ = window.set_focus();
+        tell(&window, "dropped");
+    });
+}
+
 pub fn focused(app: &AppHandle) -> Option<WebviewWindow> {
     app.webview_windows().into_values().find(|w| w.is_focused().unwrap_or(false))
 }
@@ -252,6 +277,7 @@ pub fn on_event(window: &Window, event: &WindowEvent) {
             state.closing.lock().unwrap_or_else(|e| e.into_inner()).remove(&label);
             state.projects.lock().unwrap_or_else(|e| e.into_inner()).remove(&label);
             state.accounts.lock().unwrap_or_else(|e| e.into_inner()).remove(&label);
+            app.state::<crate::watch::Watch>().show(&label, None);
             log::info!("window {label} closed");
             if app.webview_windows().is_empty() {
                 menu::project_commands(app, false);

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-plan-import"
+description = "Enables the plan_import command without any pre-configured scope."
+commands.allow = ["plan_import"]
+
+[[permission]]
+identifier = "deny-plan-import"
+description = "Denies the plan_import command without any pre-configured scope."
+commands.deny = ["plan_import"]

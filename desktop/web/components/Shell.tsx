@@ -2,10 +2,13 @@
 
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { NewDialogImport } from "./NewDialogImport";
+import { CloneDialog } from "./CloneDialog";
+import { ExportDialog } from "./ExportDialog";
+import { FolderChooser, ImportPreview } from "./ImportPreview";
+import { ProjectDrawer, type DrawerPart } from "./ProjectDrawer";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
-import { finishBeforeClose, sendWorkspaceCommand, setFileSaver } from "@/features/chip-lab/platform/device";
+import { finishBeforeClose, sendWorkspaceCommand, setFileSaver, setTabsKeeper } from "@/features/chip-lab/platform/device";
 import { PlatformContext, type Platform } from "@/features/chip-lab/platform/platform";
 import { designHref, simulationHref } from "@/features/chip-lab/projects/DesignList";
 import { ROUTES } from "@/lib/auth/routes";
@@ -22,7 +25,7 @@ interface Desktop {
   loadError: string | null;
   reload: () => void;
   run: (e: AppEvent) => void;
-  importArchive: () => void;
+  exportProject: (id: string) => void;
   /** Null until the app has answered. */
   account: AccountStatus | null;
   refreshAccount: () => void;
@@ -37,6 +40,7 @@ export function useDesktop(): Desktop {
 const NoHeader = () => null;
 const SKIPPED = "semitree.desktop.skipped";
 const RAIL = "semitree.desktop.rail";
+const DRAWER = "semitree.desktop.drawer";
 
 const openProjectId = () => (location.pathname.startsWith(ROUTES.chipLabDesign) ? new URLSearchParams(location.search).get("id") : null);
 
@@ -49,6 +53,7 @@ const ICON = {
   rtl: "M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14",
   sim: "M2 16h4V8h5v8h5V8h6",
   account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-3.5 3.5-6 8-6s8 2.5 8 6",
+  git: "M6 4v12M6 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18 8c0 5-4 6-12 8",
   settings: "M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5",
 };
 
@@ -86,8 +91,14 @@ export function Shell({ children }: { children: ReactNode }) {
   const [projects, setProjects] = useState<LocalRow[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
-  const [archive, setArchive] = useState<File[] | null>(null);
   const [importing, setImporting] = useState(false);
+  const [dropped, setDropped] = useState<string | null>(null);
+  const [cloning, setCloning] = useState(false);
+  const [exporting, setExporting] = useState<string | null>(null);
+  const [drawer, setDrawer] = useState<DrawerPart | null>(null);
+  /** Why the open project's folder can't be reached. */
+  const [trouble, setTrouble] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [narrow, setNarrow] = useState(inDesign);
   const [studio, setStudio] = useState<"rtl" | "sim">("rtl");
   const [ready, setReady] = useState(false);
@@ -110,6 +121,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    setTabsKeeper(({ id, open, active }) => void call("save_tabs", { id, open, active }).catch(() => {}));
     setFileSaver((name, blob) => {
       void blob
         .arrayBuffer()
@@ -127,10 +139,38 @@ export function Shell({ children }: { children: ReactNode }) {
       sessionStorage.removeItem(SKIPPED);
       setNotice({ variant: "warning", text: skipped });
     }
-    if (!openProjectId()) void call("project_open", { open: false }).catch(() => {});
+    void call<{ note: string | null }>("records_status").then((r) => r.note && setNotice({ variant: "warning", text: r.note }), () => {});
     setReady(true);
     return () => window.removeEventListener("focus", reload);
   }, [reload, refreshAccount]);
+
+  // The drawer's choice stays while pages change.
+  useEffect(() => {
+    const kept = sessionStorage.getItem(DRAWER) as DrawerPart | null;
+    if (kept) setDrawer(kept);
+  }, []);
+  const showDrawer = (p: DrawerPart | null) => {
+    setDrawer(p);
+    if (p) sessionStorage.setItem(DRAWER, p);
+    else sessionStorage.removeItem(DRAWER);
+  };
+
+  const checkFolder = useCallback(() => {
+    const id = openProjectId();
+    if (id) void call<string | null>("project_trouble", { id }).then(setTrouble, () => {});
+    else setTrouble(null);
+  }, []);
+  // Also for a project whose folder is gone, which the page can't open: its folder may come back.
+  useEffect(() => {
+    const id = inDesign ? openProjectId() : null;
+    setOpenId(id);
+    void call("project_open", { id }).then(checkFolder, () => {});
+  }, [inDesign, checkFolder]);
+  const folderBack = useCallback(() => {
+    // The page either has the project and asks for what changed, or it never could read it.
+    if (!sendWorkspaceCommand("changed-outside")) location.reload();
+    checkFolder();
+  }, [checkFolder]);
 
   // The studio is kept in the address by the workspace, without a page load.
   useEffect(() => {
@@ -149,8 +189,6 @@ export function Shell({ children }: { children: ReactNode }) {
     try {
       const o = await call<Opened>(command);
       if (o.archive) {
-        const bytes = await call<ArrayBuffer>("take_archive");
-        setArchive([new File([bytes], "project.zip", { type: "application/zip" })]);
         setImporting(true);
       } else if (o.project) {
         if (o.skipped.length) sessionStorage.setItem(SKIPPED, `Left out: ${o.skipped.slice(0, 5).join("; ")}${o.skipped.length > 5 ? `; and ${o.skipped.length - 5} more` : ""}. The files themselves are unchanged.`);
@@ -163,6 +201,21 @@ export function Shell({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const importFrom = useCallback(async (from: "folder" | "zip" | "dropped") => {
+    try {
+      if (await call<boolean>("choose_import", { from })) setImporting(true);
+    } catch (e) {
+      setNotice({ variant: "danger", text: messageOf(e) });
+    }
+  }, []);
+  /** A folder can come in two ways, so the person is asked. Files open where they are. */
+  const takeDropped = useCallback(async () => {
+    const d = await call<{ kind: "folder" | "zip" | "files"; name: string } | null>("peek_dropped").catch(() => null);
+    if (d?.kind === "folder") setDropped(d.name);
+    else if (d?.kind === "zip") void importFrom("dropped");
+    else if (d) void open("open_dropped");
+  }, [importFrom, open]);
+
   const run = useCallback(
     (e: AppEvent) => {
       switch (e) {
@@ -171,7 +224,25 @@ export function Shell({ children }: { children: ReactNode }) {
         case "open-folder":
           return void open("open_folder");
         case "dropped":
-          return void open("open_dropped");
+          return void takeDropped();
+        case "import-folder":
+          return void importFrom("folder");
+        case "import-zip":
+          return void importFrom("zip");
+        case "clone":
+          return setCloning(true);
+        case "git":
+        case "activity":
+          return openProjectId() ? showDrawer(e) : setNotice({ variant: "info", text: "Open a project first." });
+        case "files-changed":
+          checkFolder();
+          return void sendWorkspaceCommand("changed-outside");
+        case "folder-changed": {
+          const id = openProjectId();
+          return void (id && call<string | null>("project_trouble", { id }).then((t) => (setTrouble(t), !t && folderBack()), () => {}));
+        }
+        case "git-changed":
+          return;
         case "home":
           return goTo("/");
         case "projects":
@@ -204,7 +275,7 @@ export function Shell({ children }: { children: ReactNode }) {
           if (!sendWorkspaceCommand(e)) setNotice({ variant: "info", text: openProjectId() ? "That command works in the workspace view. Choose Workspace view above the editor." : "Open a project first." });
       }
     },
-    [open, latest, account, refreshAccount],
+    [open, latest, account, refreshAccount, takeDropped, importFrom, checkFolder, folderBack],
   );
   const runRef = useRef(run);
   runRef.current = run;
@@ -217,14 +288,15 @@ export function Shell({ children }: { children: ReactNode }) {
       owner: account?.account ? account.account.name || account.account.email : "You, on this Mac",
       cloud: false,
       Header: NoHeader,
+      exportProject: setExporting,
       onProject: ({ name }) => {
         document.title = name;
-        void call("project_open", { open: true }).catch(() => {});
+        void call("project_open", { id: openProjectId() }).catch(() => {});
       },
     }),
     [account],
   );
-  const desktop = useMemo<Desktop>(() => ({ projects, loadError, reload, run, importArchive: () => (setArchive(null), setImporting(true)), account, refreshAccount }), [projects, loadError, reload, run, account, refreshAccount]);
+  const desktop = useMemo<Desktop>(() => ({ projects, loadError, reload, run, exportProject: setExporting, account, refreshAccount }), [projects, loadError, reload, run, account, refreshAccount]);
 
   const toggle = () => {
     setNarrow(!narrow);
@@ -247,6 +319,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <p className={cn("mt-3 px-2.5 text-xs font-medium text-muted-foreground", narrow && "sr-only")}>Studios</p>
             <Item icon="rtl" label="RTL Studio" onClick={() => run("rtl-studio")} active={inDesign && studio === "rtl"} disabled={noStudio} narrow={narrow} title={noStudio ? "Create or open a project first" : latest && !inDesign ? `Open ${latest.name}` : undefined} testId="nav-rtl" />
             <Item icon="sim" label="Simulation Studio" onClick={() => run("simulation-studio")} active={inDesign && studio === "sim"} disabled={noStudio} narrow={narrow} title={noStudio ? "Create or open a project first" : latest && !inDesign ? `Open ${latest.name}` : undefined} testId="nav-sim" />
+            {inDesign && openId && <Item icon="git" label="Git and files" onClick={() => showDrawer(drawer ? null : "git")} active={!!drawer} narrow={narrow} testId="nav-git" />}
             <div className="mt-auto space-y-1">
               {account && (
                 <Item
@@ -279,10 +352,39 @@ export function Shell({ children }: { children: ReactNode }) {
                 </Alert>
               </div>
             )}
+            {trouble && openId && (
+              <div className="sticky top-0 z-40 p-2">
+                <Alert variant="warning" className="shadow-card" data-testid="folder-trouble">
+                  <p>{trouble} Your project&apos;s records, versions and results are safe, and nothing you type is lost.</p>
+                  <div className="mt-2 flex gap-2">
+                    <Button size="sm" onClick={() => void call<boolean>("locate_folder", { id: openId }).then((found) => found && folderBack(), (e) => setNotice({ variant: "danger", text: messageOf(e) }))} data-testid="folder-locate">
+                      Locate Folder…
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => void call<string | null>("project_trouble", { id: openId }).then((t) => (setTrouble(t), !t && folderBack()), () => {})} data-testid="folder-again">
+                      Try again
+                    </Button>
+                  </div>
+                </Alert>
+              </div>
+            )}
             {children}
           </main>
+          {inDesign && openId && drawer && <ProjectDrawer id={openId} part={drawer} onPart={showDrawer} onClose={() => showDrawer(null)} />}
         </div>
-        {importing && <NewDialogImport initial={archive ?? undefined} onClose={() => setImporting(false)} />}
+        {importing && <ImportPreview onClose={() => setImporting(false)} />}
+        {cloning && <CloneDialog onClose={() => setCloning(false)} />}
+        {exporting && <ExportDialog id={exporting} onClose={() => setExporting(null)} onDone={(text) => setNotice({ variant: "success", text })} />}
+        {dropped !== null && (
+          <FolderChooser
+            name={dropped}
+            onClose={() => {
+              setDropped(null);
+              void call("forget_dropped").catch(() => {});
+            }}
+            onCopy={() => (setDropped(null), void importFrom("dropped"))}
+            onOpen={() => (setDropped(null), void open("open_dropped"))}
+          />
+        )}
       </DesktopContext.Provider>
     </PlatformContext.Provider>
   );

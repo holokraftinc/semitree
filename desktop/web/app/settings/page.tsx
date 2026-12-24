@@ -8,9 +8,41 @@ import { PreferencesPanel } from "@/features/chip-lab/workspace/StudioPanels";
 import { loadPreferences, savePreferences, type StudioPreferences } from "@/features/chip-lab/workspace/studio-preferences";
 import { ROUTES } from "@/lib/auth/routes";
 import { AccountSection } from "../../components/AccountSection";
-import { call, type AppInfo } from "../../lib/bridge";
+import { call, messageOf, type AppInfo } from "../../lib/bridge";
 
 const card = "space-y-3 rounded-xl border border-border bg-card p-4";
+
+interface RecordsStatus {
+  bytes: number;
+  backups: { name: string; bytes: number; at: string }[];
+}
+
+/** The app's own records (not the project files) and their copies. */
+function Records() {
+  const [state, setState] = useState<RecordsStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const read = () => void call<RecordsStatus>("records_status").then(setState, () => {});
+  useEffect(read, []);
+  const newest = state?.backups[0];
+  return (
+    <section className={card} data-testid="settings-records">
+      <h2 className="font-semibold">The app&apos;s records</h2>
+      <p className="text-sm text-muted-foreground">
+        A database on this Mac remembers your projects, versions and results. It is copied once a day, and the newest seven copies are kept. If it is ever damaged, the newest good copy takes its place. No password or token is in it.
+        {newest && ` Last copied ${new Date(newest.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.`}
+      </p>
+      {error && <p className="text-sm text-danger">{error}</p>}
+      <div className="flex gap-2">
+        <Button size="sm" variant="outline" onClick={() => void call("back_up_records").then(read, (e) => setError(messageOf(e)))} data-testid="records-back-up">
+          Copy now
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => void call("show_backups").catch((e) => setError(messageOf(e)))}>
+          Show in Finder
+        </Button>
+      </div>
+    </section>
+  );
+}
 
 export default function Settings() {
   const [prefs, setPrefs] = useState<StudioPreferences | null>(null);
@@ -60,6 +92,7 @@ export default function Settings() {
           own. They are ordinary files: someone who can use your macOS login can read them.
         </p>
       </section>
+      <Records />
       <section className={card}>
         <h2 className="font-semibold">About</h2>
         <p className="text-sm text-muted-foreground" data-testid="app-version">

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-git-sign-out"
+description = "Enables the git_sign_out command without any pre-configured scope."
+commands.allow = ["git_sign_out"]
+
+[[permission]]
+identifier = "deny-git-sign-out"
+description = "Denies the git_sign_out command without any pre-configured scope."
+commands.deny = ["git_sign_out"]

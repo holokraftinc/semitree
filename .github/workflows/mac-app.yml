@@ -24,7 +24,7 @@ jobs:
           - { runner: macos-15-intel, chip: intel, conda: osx-64, sha256: 0d6a447ffb45a422089b10da0ee284a975e3c511e8445d561ce527626c542324 }
     name: app (${{ matrix.runner }}, ${{ matrix.chip }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,6 +51,8 @@ jobs:
       - name: Test the native side
         run: node desktop/test-accounts.mjs --release --locked -- --nocapture
         env:
+          # A small public repository shows that Git works over the Mac's own TLS.
+          SEMITREE_LIVE_GIT_URL: https://github.com/octocat/Hello-World.git
           SEMITREE_LIVE_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SEMITREE_LIVE_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
       - name: Build the self-test app and keep it aside
@@ -69,6 +71,7 @@ jobs:
           printf 'set skip on lo0\nblock drop out all\n' | sudo pfctl -ef - 2>/dev/null
           if curl -s -m 5 -o /dev/null https://github.com; then echo "::error::the network isn't blocked"; exit 1; fi
           desktop/test-app.sh "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results
+          node desktop/test-projects.mjs "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/projects
           node desktop/test-accounts.mjs --app "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/accounts
       - name: Launch the app people get, and look at it
         run: desktop/check-app.sh "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app" results
@@ -81,6 +84,8 @@ jobs:
             semitree-chip-lab.zip
             results/*.json
             results/accounts/*.json
+            results/projects/*.json
+            results/projects/shots/*.png
             results/*.log
             results/*.png
           retention-days: 14

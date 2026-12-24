@@ -2,11 +2,13 @@
 import type { Answer, ProjectStore, StoredRunAssertion, TrashRow } from "@/features/chip-lab/platform/project-store";
 import type { DesignListRow, DesignRow, SaveResult, VersionListRow, VersionRow } from "@/features/chip-lab/projects/DesignRepository";
 import { cutLog, MAX_INPUTS_BYTES, MAX_WAVE_GZ_BYTES, type RunCoverageRow, type RunListRow } from "@/features/chip-lab/workspace/run-history";
+import { loadOpenTabs, saveOpenTabs } from "@/features/chip-lab/workspace/studio-preferences";
 import { starterFiles } from "@/lib/chip-lab/designs";
 import { call, messageOf } from "./bridge";
 
 /** Rows on this Mac say more than the account's: when a project was last opened, and the folder it lives in. */
-export type LocalRow = DesignListRow & { opened_at: string | null; folder: string | null; single_files: boolean };
+export type LocalRow = DesignListRow & { opened_at: string | null; folder: string | null; single_files: boolean; file_count: number; pinned_at: string | null; archived_at: string | null };
+type Tabs = { open: string[]; active: string | null };
 
 async function answer<T>(p: Promise<T>): Promise<Answer<T>> {
   try {
@@ -27,7 +29,12 @@ async function readRunFile(path: string, kind: "log" | "wave" | "inputs"): Promi
 export const localStore: Omit<ProjectStore, "listDesigns"> & { listDesigns(): Promise<Answer<LocalRow[]>> } = {
   listDesigns: () => answer(call<LocalRow[]>("list_projects", { trash: false })),
   listTrash: () => answer(call<TrashRow[]>("list_projects", { trash: true })),
-  getDesign: (id) => answer(call<DesignRow>("get_project", { id })),
+  getDesign: async (id) => {
+    const got = await answer(call<DesignRow & { tabs?: Tabs | null }>("get_project", { id }));
+    // The records say which files were open. The workspace asks this page's own storage, so it is told first.
+    if (got.data?.tabs && loadOpenTabs(id) === null) saveOpenTabs({ id, ...got.data.tabs });
+    return got;
+  },
   latestRevision: (id) => call<number | null>("project_revision", { id }).catch(() => null),
   createDesign: async (d) => {
     const starter = d.files ? null : starterFiles(d.name, d.language);

@@ -12,7 +12,7 @@
 import { isSafePath } from "../compiler/compile-core";
 import { decodeText, extensionOf, HDL_UPLOAD_EXTENSIONS } from "../project-workspace/file-types";
 import { readZipEntry, zipEntries, ZipError } from "../project-workspace/zip-read";
-import { MAX_FILE_CHARS, MAX_PROJECT_BYTES, MAX_PROJECT_FILES, PROJECT_FILE, allFolders, baseName, freePath, isTestbenchName, parseConfig, pathProblem, projectBytes, serializeConfig } from "./project-files";
+import { MAX_FILE_CHARS, MAX_PROJECT_BYTES, MAX_PROJECT_FILES, MAX_PROJECT_SIZE, PROJECT_FILE, allFolders, baseName, freePath, isTestbenchName, parseConfig, pathProblem, projectBytes, serializeConfig } from "./project-files";
 
 /** Size limits for uploads and imports. The project's own limits (project-files.ts) match the database's. */
 export const IMPORT_LIMITS = {
@@ -267,7 +267,7 @@ export function applyImport(existing: Record<string, string>, plan: ImportPlan, 
   const bytes = projectBytes(files);
   let problem: string | undefined;
   if (n > limits.maxProjectFiles) problem = `The project would have ${n} files; ${limits.maxProjectFiles} is the most it can hold.`;
-  else if (bytes > limits.maxProjectBytes) problem = `The project's files would hold ${bytes.toLocaleString("en")} bytes of text; ${limits.maxProjectBytes.toLocaleString("en")} (about 1 MB) is the most it can hold.`;
+  else if (bytes > limits.maxProjectBytes) problem = `The project's files would hold ${bytes.toLocaleString("en")} bytes of text; ${limits.maxProjectBytes.toLocaleString("en")} (about ${MAX_PROJECT_SIZE}) is the most it can hold.`;
   return { files, added, replaced, ...(problem ? { problem } : {}) };
 }
 
