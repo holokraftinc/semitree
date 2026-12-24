@@ -1,0 +1,86 @@
+/** Projects on this Mac, for the shared workspace. The rules (revisions, versions, limits) are in src-tauri/src/store.rs. */
+import type { Answer, ProjectStore, StoredRunAssertion, TrashRow } from "@/features/chip-lab/platform/project-store";
+import type { DesignListRow, DesignRow, SaveResult, VersionListRow, VersionRow } from "@/features/chip-lab/projects/DesignRepository";
+import { cutLog, MAX_INPUTS_BYTES, MAX_WAVE_GZ_BYTES, type RunCoverageRow, type RunListRow } from "@/features/chip-lab/workspace/run-history";
+import { starterFiles } from "@/lib/chip-lab/designs";
+import { call, messageOf } from "./bridge";
+
+/** Rows on this Mac say more than the account's: when a project was last opened, and the folder it lives in. */
+export type LocalRow = DesignListRow & { opened_at: string | null; folder: string | null; single_files: boolean };
+
+async function answer<T>(p: Promise<T>): Promise<Answer<T>> {
+  try {
+    return { data: await p, error: null };
+  } catch (e) {
+    return { data: null, error: { message: messageOf(e) } };
+  }
+}
+const saving = (p: Promise<SaveResult>): Promise<SaveResult> => p.catch((e) => ({ status: "error", message: messageOf(e) }));
+/** A run's stored files are named "<project>/<run>". */
+const runOf = (path: string) => path.split("/").pop() ?? "";
+
+async function readRunFile(path: string, kind: "log" | "wave" | "inputs"): Promise<Uint8Array | null> {
+  const bytes = await call<ArrayBuffer>("read_run_file", { id: runOf(path), kind }).catch(() => null);
+  return bytes?.byteLength ? new Uint8Array(bytes) : null;
+}
+
+export const localStore: Omit<ProjectStore, "listDesigns"> & { listDesigns(): Promise<Answer<LocalRow[]>> } = {
+  listDesigns: () => answer(call<LocalRow[]>("list_projects", { trash: false })),
+  listTrash: () => answer(call<TrashRow[]>("list_projects", { trash: true })),
+  getDesign: (id) => answer(call<DesignRow>("get_project", { id })),
+  latestRevision: (id) => call<number | null>("project_revision", { id }).catch(() => null),
+  createDesign: async (d) => {
+    const starter = d.files ? null : starterFiles(d.name, d.language);
+    const project = {
+      name: d.name,
+      language: d.language,
+      description: d.description ?? "",
+      files: d.files ?? starter!.files,
+      top: d.top ?? starter?.top ?? null,
+      templateId: d.templateId ?? null,
+      simulationSummary: d.simulationSummary ?? null,
+    };
+    return answer(call<string>("create_project", { project }).then((id) => ({ id })));
+  },
+  saveDesign: (id, expected, mode, { simulationSummary, ...patch }) =>
+    saving(call("save_project", { id, expected, mode, patch: { ...patch, ...(simulationSummary ? { simulationSummary } : {}), clearSimulation: simulationSummary === null } })),
+  renameDesign: (id, name, description) =>
+    call<Awaited<ReturnType<ProjectStore["renameDesign"]>>>("rename_project", { id, name, description: description ?? null }).catch((e) => ({ status: "error", message: messageOf(e) })),
+  duplicateDesign: (id) => answer(call<string>("duplicate_project", { id })),
+  trashDesign: async (id, trash) => (await answer(call("trash_project", { id, trash }))).error?.message ?? null,
+  purgeDesign: async (id, confirm) => {
+    const { error } = await answer(call("purge_project", { id, confirm }));
+    return error ? { error: error.message } : { reportsKept: 0 };
+  },
+
+  listVersions: (id) => answer(call<VersionListRow[]>("list_versions", { id })),
+  getVersion: (id) => answer(call<VersionRow>("get_version", { id })),
+  restoreVersion: (id, expected) => saving(call("restore_version", { id, expected })),
+
+  async recordRun(designId, run, log, runId, files = {}) {
+    const id = runId ?? crypto.randomUUID();
+    const put = async (kind: string, bytes: Uint8Array | null | undefined, max: number) =>
+      !!bytes && bytes.length <= max && !(await answer(call("put_run_file", bytes, { headers: { project: designId, run: id, kind } }))).error;
+    const text = new TextEncoder().encode(cutLog(log));
+    const [logSaved, waveSaved, inputsSaved] = await Promise.all([put("log", text, Infinity), put("wave", files.wave, MAX_WAVE_GZ_BYTES), put("inputs", files.inputs, MAX_INPUTS_BYTES)]);
+    const { columns, ...row } = run;
+    const coverage = (run.coverage ?? []).map((c) => ({ category: c.category, metric: c.metric, covered: c.covered, total: c.total, source: c.source, items: c.items }));
+    const record = { ...columns, ...row, coverage, log_bytes: logSaved ? text.length : null, inputs_bytes: inputsSaved ? files.inputs!.length : null };
+    const { error } = await answer(call("record_run", { project: designId, run: id, record }));
+    if (error) return { ok: false, message: error.message };
+    return { ok: true, id, logSaved, waveSaved: files.wave ? waveSaved : null, inputsSaved: files.inputs ? inputsSaved : null, storageFull: false };
+  },
+  listRuns: (project) => answer(call<RunListRow[]>("list_runs", { project, limit: 50 })),
+  getRun: (_project, id) => answer(call<RunListRow>("get_run", { id })),
+  latestRunId: (project) => answer(call<RunListRow[]>("list_runs", { project, limit: 1 }).then((r) => r[0]?.id ?? (null as unknown as string))),
+  listRunAssertions: (id) => answer(call<StoredRunAssertion[]>("run_assertions", { id })),
+  listRunCoverage: (run) => answer(call<RunCoverageRow[]>("run_coverage", { run })),
+  listDesignCoverage: (project) => answer(call<RunCoverageRow[]>("run_coverage", { project })),
+  readRunLog: async (path) => {
+    const bytes = await readRunFile(path, "log");
+    return bytes && new TextDecoder().decode(bytes);
+  },
+  readRunWave: (path) => readRunFile(path, "wave"),
+  readRunInputs: (path) => readRunFile(path, "inputs"),
+  deleteRun: async (run) => ({ error: (await answer(call("delete_run", { id: run.id }))).error }),
+};

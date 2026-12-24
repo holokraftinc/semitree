@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { cn } from "@/lib/utils/cn";
+import { place } from "@/features/chip-lab/platform/words";
 import { Dialog } from "../projects/Dialog";
 import { DIFFICULTY_BADGE, TemplateDetail } from "./TemplateDetail";
 import { filterTemplates } from "./template-registry";
@@ -114,7 +115,7 @@ export function TemplateBrowser({ onOpen }: { onOpen: (t: ChipLabTemplate) => Pr
                     {busy ? "Opening…" : "Open in editor"}
                   </Button>
                 </div>
-                <p className="text-xs text-muted-foreground">Makes a new design in your account with the design and testbench in editable tabs. Reset to template brings the original back at any time.</p>
+                <p className="text-xs text-muted-foreground">Makes a new design {place.inHome} with the design and testbench in editable tabs. Reset to template brings the original back at any time.</p>
                 {error && <Alert variant="danger">{error}</Alert>}
               </div>
             }

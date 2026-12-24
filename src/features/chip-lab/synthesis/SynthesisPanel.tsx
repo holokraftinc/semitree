@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
+import { place } from "@/features/chip-lab/platform/words";
 import type { TabFile, TabKind } from "../compiler/compile-files";
 import { moduleNames } from "../compiler/compile-files";
 import type { SynthPhase, YosysService } from "./yosys-service";
@@ -126,7 +127,7 @@ export function SynthesisPanel({ getFiles, top, language, onJump, service, probe
         sharedService = null;
         setPhase({ step: "idle" });
         setShown({
-          result: { outcome: "crashed", stage: "load", exitCode: null, log: "", logTruncated: false, diagnostics: [], netlistJson: null, statistics: null, script: "", message: "Couldn't load synthesis. Check your connection and try again.", durationMs: 0, loadMs: 0, assetSource: null, tool: PRODUCT.synthesis },
+          result: { outcome: "crashed", stage: "load", exitCode: null, log: "", logTruncated: false, diagnostics: [], netlistJson: null, statistics: null, script: "", message: `Couldn't load synthesis. ${place.check}`, durationMs: 0, loadMs: 0, assetSource: null, tool: PRODUCT.synthesis },
           tabs: built.tabs,
           top: built.request.top,
           designText,
@@ -203,7 +204,7 @@ export function SynthesisPanel({ getFiles, top, language, onJump, service, probe
           </label>
         )}
         <span className="text-xs text-muted-foreground" role="status" aria-live="polite" data-testid="synth-status" data-step={phase.step} data-outcome={r?.outcome ?? ""}>
-          {running ? status : headline ? <span className={cn("font-medium", tone)}>{headline}</span> : `Builds a generic gate-level netlist of the Design tab with the ${PRODUCT.synthesis}, in your browser.`}
+          {running ? status : headline ? <span className={cn("font-medium", tone)}>{headline}</span> : `Builds a generic gate-level netlist of the Design tab with the ${PRODUCT.synthesis}, ${place.runsIn}.`}
         </span>
         {running && load && load.totalBytes > 0 && (
           <span className="h-1.5 w-24 overflow-hidden rounded bg-muted" aria-hidden>
@@ -337,7 +338,7 @@ export function SynthesisPanel({ getFiles, top, language, onJump, service, probe
           )}
 
           <p className="mt-2 text-xs text-muted-foreground" data-testid="synth-footer" data-asset-source={r.assetSource ?? ""} data-load-ms={r.loadMs} data-duration-ms={r.durationMs}>
-            {PRODUCT.synthesis}, in your browser · {Math.max(1, Math.round(r.durationMs))} ms
+            {PRODUCT.synthesis}, {place.runsIn} · {Math.max(1, Math.round(r.durationMs))} ms
             {r.loadMs > 0 ? ` (+ ${(r.loadMs / 1000).toFixed(1)} s loading${r.assetSource === "cache" ? " from this browser's cache" : r.assetSource === "network" ? ", downloaded" : ""})` : ""} · limit {SYNTHESIS_LIMITS.synthTimeoutMs / 1000} s ·{" "}
             <a className="underline underline-offset-2" href={LICENCES_PATH} target="_blank" rel="noopener">
               licences

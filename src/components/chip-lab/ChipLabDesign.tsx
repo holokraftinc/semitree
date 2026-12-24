@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useAuth } from "@/components/auth/context";
 import { useQueryParam } from "@/components/auth/pages/shared";
 import { Alert } from "@/components/ui/Alert";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -12,13 +11,6 @@ import { ROUTES } from "@/lib/auth/routes";
 import { HDL_LABEL, MAX_SOURCE_CHARS, moduleName, type Hdl } from "@/lib/chip-lab/designs";
 import { PRODUCT } from "@/features/chip-lab/branding";
 import {
-  createDesign,
-  duplicateDesign,
-  getDesign,
-  listDesigns,
-  renameDesign,
-  restoreVersion,
-  saveDesign,
   type DesignListRow,
   type DesignRow,
   type SaveResult,
@@ -44,13 +36,16 @@ import { ShareDialog } from "@/features/chip-lab/sharing/ShareDialog";
 import { getTemplate } from "@/features/chip-lab/templates/template-registry";
 import { TemplateDetail } from "@/features/chip-lab/templates/TemplateDetail";
 import type { SimulationResult } from "@/features/chip-lab/simulation/simulation-types";
+import { place } from "@/features/chip-lab/platform/words";
 import { ChipLabEditor } from "./editor/ChipLabEditor";
 import { editorLanguage, mergeDesignFiles, splitDesignFiles } from "./editor/design-files";
 import { draftKey } from "./editor/editor-storage";
+import type { DraftBase, DraftBaseFields } from "./editor/draft-base";
 import type { EditorController, EditorFiles, EditorSaveOutcome } from "./editor/editor-types";
 import { ChipLabHeader } from "./ChipLabWorkspace";
 import { WorkspaceLoader } from "@/features/chip-lab/workspace/WorkspaceLoader";
-import { trashProject } from "@/features/chip-lab/project-workspace/project-data";
+import { onWorkspaceCommand } from "@/features/chip-lab/platform/device";
+import { usePlatform } from "@/features/chip-lab/platform/platform";
 import { projectFingerprint, sameFileMap, workspaceDraftKey } from "@/features/chip-lab/workspace/workspace-storage";
 import { parseConfig, PROJECT_FILE } from "@/features/chip-lab/workspace/project-files";
 import type { WorkspaceController } from "@/features/chip-lab/workspace/workspace-types";
@@ -115,14 +110,20 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle:
  * device), the database refuses and the learner chooses what to keep.
  */
 export function ChipLabDesign() {
-  const { db, user, profile } = useAuth();
+  const { store, userId, owner, cloud, Header, onProject } = usePlatform();
   const router = useRouter();
   const id = useQueryParam("id");
   const [row, setRow] = useState<DesignRow | null | undefined>(undefined);
   const rowRef = useRef<DesignRow | null>(null);
   rowRef.current = row ?? null;
-  /** The revision the editor's copy is based on: sent with every save. */
-  const revisionRef = useRef(0);
+  /**
+   * The saved copy the editor's text is based on. Its revision goes with every save, and browser drafts keep it, so
+   * a draft restored later is still checked against the copy it was written from.
+   */
+  const baseRef = useRef<DraftBase>({ revision: 0, updatedAt: null });
+  const setBase = (saved: { revision: number; updated_at: string }) => {
+    baseRef.current = { revision: saved.revision, updatedAt: saved.updated_at };
+  };
   const controllerRef = useRef<EditorController | null>(null);
   /** The HDL workspace's controller (when the workspace view is showing). */
   const wsRef = useRef<WorkspaceController | null>(null);
@@ -149,14 +150,31 @@ export function ChipLabDesign() {
     setView(q.has("studio") || q.has("show") ? "workspace" : viewPreference());
   }, []);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
   useEffect(() => {
-    if (!db || id === undefined) return;
+    if (!store || id === undefined) return;
     if (!id) return setRow(null);
-    void getDesign(db, id).then(({ data }) => {
+    void store.getDesign(id).then(({ data, error }) => {
+      setLoadError(error?.message ?? null);
       setRow(data ?? null);
-      if (data) revisionRef.current = data.revision;
+      if (data) setBase(data);
     });
-  }, [db, id]);
+  }, [store, id]);
+
+  const openName = row?.name ?? null;
+  useEffect(() => {
+    if (id && openName) onProject?.({ id, name: openName });
+  }, [onProject, id, openName]);
+  // The application menu's commands that belong to the page around the editor.
+  useEffect(
+    () =>
+      onWorkspaceCommand((c) => {
+        if (c !== "export" || !rowRef.current || rowRef.current.kind === "logic-circuit") return false;
+        setDialog("export");
+        return true;
+      }),
+    [],
+  );
 
   const rowId = row?.id;
   const lang = editorLanguage(row?.language);
@@ -187,7 +205,7 @@ export function ChipLabDesign() {
   const saveFromEditor = useCallback(
     async (files: EditorFiles, mode: "manual" | "auto"): Promise<EditorSaveOutcome> => {
       const current = rowRef.current;
-      if (!db || !current) return "error";
+      if (!store || !current) return "error";
       if (files.design.text.length > MAX_SOURCE_CHARS || files.testbench.text.length > MAX_SOURCE_CHARS) {
         setMsg({ ok: false, text: "A file is too long to save (200,000 characters at most)." });
         return "error";
@@ -195,13 +213,13 @@ export function ChipLabDesign() {
       if (mode === "manual") setMsg(null);
       const merged = mergeDesignFiles(current.files, files);
       const sim = await summaryFor(files);
-      const res = await saveDesign(db, current.id, revisionRef.current, mode === "auto" ? "autosave" : "save", { files: merged, simulationSummary: sim });
+      const res = await store.saveDesign(current.id, baseRef.current.revision, mode === "auto" ? "autosave" : "save", { files: merged, simulationSummary: sim });
       if (res.status === "saved") {
-        revisionRef.current = res.revision;
+        setBase(res);
         setRow({ ...current, files: merged, revision: res.revision, updated_at: res.updated_at, version_number: res.version_number, simulation_summary: sim === undefined ? current.simulation_summary : (sim as DesignRow["simulation_summary"]) });
         if (sim) setPendingSim(null);
         setLastSave({ auto: mode === "auto", versionCreated: res.version_created });
-        if (mode === "manual") setMsg({ ok: true, text: `Saved to your account. This is version ${res.version_number}.` });
+        if (mode === "manual") setMsg({ ok: true, text: `Saved to ${place.home}. This is version ${res.version_number}.` });
         return "saved";
       }
       if (res.status === "conflict") {
@@ -209,13 +227,13 @@ export function ChipLabDesign() {
         return "conflict";
       }
       if (res.status === "not_found") {
-        setMsg({ ok: false, text: "This design no longer exists in your account (it may have been deleted on another device). Your changes are kept as a draft in this browser; use Save as to keep them." });
+        setMsg({ ok: false, text: `This design no longer exists ${place.inHome} (it may have been deleted ${place.elsewhereShort}). Your changes are kept as a draft ${place.draftsIn}; use Save as to keep them.` });
         return "error";
       }
-      if (mode === "manual") setMsg({ ok: false, text: "Couldn't save. Your changes are still kept as a draft in this browser. Check your connection and try again." });
+      if (mode === "manual") setMsg({ ok: false, text: `Couldn't save. Your changes are still kept as a draft ${place.draftsIn}. ${place.check}` });
       return "error";
     },
-    [db, summaryFor],
+    [store, summaryFor],
   );
 
   const onSimulationResult = useCallback(async (r: SimulationResult, files: EditorFiles) => {
@@ -232,12 +250,12 @@ export function ChipLabDesign() {
   /** saveDesign for a whole project: gives up waiting after a while, and recognises its own unanswered saves. */
   const sendProject = useCallback(
     async (designId: string, mode: "autosave" | "save", files: Record<string, string>, sim: SimulationSummary | null | undefined) => {
-      const send = () => withTimeout(saveDesign(db!, designId, revisionRef.current, mode, { files, simulationSummary: sim }), SAVE_TIMEOUT_MS);
+      const send = () => withTimeout(store!.saveDesign(designId, baseRef.current.revision, mode, { files, simulationSummary: sim }), SAVE_TIMEOUT_MS);
       let res = await send();
       if (res.status === "conflict" && unansweredRef.current.length) {
-        const { data } = await getDesign(db!, designId);
+        const { data } = await store!.getDesign(designId);
         if (data && unansweredRef.current.some((sent) => sameFileMap(sent, filesMap(data.files)))) {
-          revisionRef.current = data.revision;
+          setBase(data);
           res = await send();
         }
       }
@@ -245,23 +263,23 @@ export function ChipLabDesign() {
       else unansweredRef.current = [];
       return res;
     },
-    [db],
+    [store],
   );
 
   /** Save from the HDL workspace: the whole project replaces the saved files (so deleted files stay deleted). */
   const saveProject = useCallback(
     async (files: Record<string, string>, mode: "manual" | "auto"): Promise<EditorSaveOutcome> => {
       const current = rowRef.current;
-      if (!db || !current) return "error";
+      if (!store || !current) return "error";
       if (mode === "manual") setMsg(null);
       const sim = await summaryFor(files);
       const res = await sendProject(current.id, mode === "auto" ? "autosave" : "save", files, sim);
       if (res.status === "saved") {
-        revisionRef.current = res.revision;
+        setBase(res);
         setRow({ ...current, files, revision: res.revision, updated_at: res.updated_at, version_number: res.version_number, simulation_summary: sim === undefined ? current.simulation_summary : (sim as DesignRow["simulation_summary"]) });
         if (sim) setPendingSim(null);
         setLastSave({ auto: mode === "auto", versionCreated: res.version_created });
-        if (mode === "manual") setMsg({ ok: true, text: `Saved to your account. This is version ${res.version_number}.` });
+        if (mode === "manual") setMsg({ ok: true, text: `Saved to ${place.home}. This is version ${res.version_number}.` });
         return "saved";
       }
       if (res.status === "conflict") {
@@ -269,15 +287,27 @@ export function ChipLabDesign() {
         return "conflict";
       }
       if (res.status === "not_found") {
-        setMsg({ ok: false, text: "This design no longer exists in your account (it may have been deleted on another device). Your changes are kept as a draft in this browser; use Save as to keep them." });
+        setMsg({ ok: false, text: `This design no longer exists ${place.inHome} (it may have been deleted ${place.elsewhereShort}). Your changes are kept as a draft ${place.draftsIn}; use Save as to keep them.` });
         return "error";
       }
       if (mode === "manual")
-        setMsg({ ok: false, text: res.status === "error" && /64 text files|files can.t be saved|check/i.test(res.message) ? `Couldn't save: ${res.message}` : "Couldn't save. Your changes are still kept as a draft in this browser. Check your connection and try again." });
+        setMsg({ ok: false, text: res.status === "error" && /64 text files|files can.t be saved|check/i.test(res.message) ? `Couldn't save: ${res.message}` : `Couldn't save. Your changes are still kept as a draft ${place.draftsIn}. ${place.check}` });
       return "error";
     },
-    [db, summaryFor, sendProject],
+    [store, summaryFor, sendProject],
   );
+
+  /**
+   * An editor restored a browser draft written from an older copy than the one in the account. That is a conflict
+   * like any other: saves carry the draft's own revision, so the database refuses them until the learner chooses.
+   */
+  const onStaleDraft = useCallback((draft: DraftBaseFields) => {
+    const current = rowRef.current;
+    if (!current) return;
+    // Drafts from before revisions were kept in them: any revision but the current one is refused.
+    baseRef.current = { revision: draft.baseRevision ?? current.revision - 1, updatedAt: draft.baseUpdatedAt };
+    setConflict({ revision: current.revision, updated_at: current.updated_at, version_number: current.version_number });
+  }, []);
 
   const onProjectSimulation = useCallback(async (r: SimulationResult, files: Record<string, string>) => {
     setPendingSim(summarizeSimulation(r, await projectFingerprint(files), PRODUCT.simulator));
@@ -286,50 +316,51 @@ export function ChipLabDesign() {
   /** Re-reads the design and puts its saved files in the editor (undoable). */
   const reloadFromAccount = useCallback(
     async (message: string, fresh?: DesignRow) => {
-      if (!db || !rowRef.current) return false;
-      const data = fresh ?? (await getDesign(db, rowRef.current.id)).data;
+      if (!store || !rowRef.current) return false;
+      const data = fresh ?? (await store.getDesign(rowRef.current.id)).data;
       if (!data) return false;
-      revisionRef.current = data.revision;
+      setBase(data);
       setRow(data);
+      setConflict(null);
       if (viewRef.current === "workspace") wsRef.current?.loadSaved(filesMap(data.files), message);
       else controllerRef.current?.loadSaved(splitDesignFiles(data.files, editorLanguage(data.language), data.top_module || moduleName(data.name)), message);
       return true;
     },
-    [db],
+    [store],
   );
 
   /** The explorer's Refresh: loads a newer copy from the account, unless that would drop unsaved edits. */
   const refreshProject = useCallback(async (): Promise<"same" | "updated" | "conflict" | "error"> => {
-    if (!db || !rowRef.current) return "error";
+    if (!store || !rowRef.current) return "error";
     // Only the revision first: this is asked every minute, and a project's files can be 1 MB.
-    const latest = await db.from("chip_lab_designs").select("revision").eq("id", rowRef.current.id).maybeSingle();
-    if (latest.data && latest.data.revision <= revisionRef.current) return "same";
-    const { data } = await getDesign(db, rowRef.current.id);
+    const latest = await store.latestRevision(rowRef.current.id);
+    if (latest !== null && latest <= baseRef.current.revision) return "same";
+    const { data } = await store.getDesign(rowRef.current.id);
     if (!data) return "error";
     // "<": this page saved while the answer was on its way. A save still under way will settle it with its own check.
-    if (data.revision <= revisionRef.current || wsRef.current?.saving) return "same";
+    if (data.revision <= baseRef.current.revision || wsRef.current?.saving) return "same";
     if (wsRef.current?.dirty) {
       setConflict({ revision: data.revision, updated_at: data.updated_at, version_number: data.version_number });
       return "conflict";
     }
     // The copy just read, at once: a second read would leave time for an edit that loading it would drop.
-    return (await reloadFromAccount("Loaded the newer copy from your account.", data)) ? "updated" : "error";
-  }, [db, reloadFromAccount]);
+    return (await reloadFromAccount(`Loaded the newer copy from ${place.home}.`, data)) ? "updated" : "error";
+  }, [store, reloadFromAccount]);
 
   if (row === undefined)
     return (
       <>
-        <ChipLabHeader />
+        {Header ? <Header /> : <ChipLabHeader />}
         <Container className="py-10 text-sm text-muted-foreground">Loading the design…</Container>
       </>
     );
   if (row === null)
     return (
       <>
-        <ChipLabHeader />
+        {Header ? <Header /> : <ChipLabHeader />}
         <Container className="py-10">
           <Alert variant="warning" data-testid="design-not-found">
-            This design doesn&apos;t exist, or it isn&apos;t yours.
+            {!cloud && loadError ? loadError : <>This design doesn&apos;t exist, or it isn&apos;t yours.</>}
           </Alert>
           <ButtonLink href={ROUTES.chipLab} variant="outline" className="mt-4">
             Back to Chip Lab
@@ -358,12 +389,12 @@ export function ChipLabDesign() {
     const dirty = inWorkspace ? wsRef.current?.dirty : controllerRef.current?.dirty;
     if (dirty) {
       const map = currentMap();
-      if (!db || !map) return;
+      if (!store || !map) return;
       setBusy(true);
-      const res = await saveDesign(db, row.id, revisionRef.current, "save", { files: map, label: "Saved before switching view" });
+      const res = await store.saveDesign(row.id, baseRef.current.revision, "save", { files: map, label: "Saved before switching view" });
       setBusy(false);
       if (res.status !== "saved") return setMsg({ ok: false, text: "Couldn't save your changes, so the view wasn't switched. Save first, then try again." });
-      revisionRef.current = res.revision;
+      setBase(res);
       setRow({ ...row, files: map, revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
       await (inWorkspace ? wsRef.current?.dropDraft() : controllerRef.current?.dropDraft());
     }
@@ -374,13 +405,13 @@ export function ChipLabDesign() {
   const keepMine = async () => {
     const map = currentMap();
     const files = inWorkspace ? map : controllerRef.current?.getFiles();
-    if (!db || !files || !map) return;
+    if (!store || !files || !map) return;
     setBusy(true);
     const merged = map;
-    const res = await saveDesign(db, row.id, revisionRef.current, "overwrite", { files: merged, simulationSummary: await summaryFor(files), label: "Kept my version after a conflict" });
+    const res = await store.saveDesign(row.id, baseRef.current.revision, "overwrite", { files: merged, simulationSummary: await summaryFor(files), label: "Kept my version after a conflict" });
     setBusy(false);
-    if (res.status !== "saved") return setMsg({ ok: false, text: "Couldn't save your version. Check your connection and try again." });
-    revisionRef.current = res.revision;
+    if (res.status !== "saved") return setMsg({ ok: false, text: `Couldn't save your version. ${place.check}` });
+    setBase(res);
     setRow({ ...row, files: merged, revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
     if (inWorkspace) wsRef.current?.markSaved(merged);
     else if (isEditorFiles(files)) controllerRef.current?.markSaved(files);
@@ -395,23 +426,23 @@ export function ChipLabDesign() {
     if (ok) {
       setConflict(null);
       setMsg(null);
-    } else setMsg({ ok: false, text: "Couldn't load the saved copy. Check your connection and try again." });
+    } else setMsg({ ok: false, text: `Couldn't load the saved copy. ${place.check}` });
   };
 
   const restore = async (v: VersionListRow): Promise<string | null> => {
-    if (!db) return "Not signed in.";
+    if (!store) return "Not signed in.";
     const ctl = inWorkspace ? wsRef.current : controllerRef.current;
     // Unsaved editor work is kept as a version first, so a restore never loses it.
     if (ctl?.dirty) {
       const files = currentMap();
       if (files) {
-        const res = await saveDesign(db, row.id, revisionRef.current, "save", { files, label: `Kept before restoring version ${v.version_number}` });
+        const res = await store.saveDesign(row.id, baseRef.current.revision, "save", { files, label: `Kept before restoring version ${v.version_number}` });
         if (res.status === "conflict") {
           setConflict({ revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
-          return "This design changed on another device or tab. Choose what to keep first, then restore.";
+          return `This design changed ${place.elsewhere}. Choose what to keep first, then restore.`;
         }
-        if (res.status !== "saved") return "Couldn't keep your unsaved changes, so nothing was restored. Check your connection and try again.";
-        revisionRef.current = res.revision;
+        if (res.status !== "saved") return `Couldn't keep your unsaved changes, so nothing was restored. ${place.check}`;
+        setBase(res);
         if (inWorkspace) wsRef.current?.markSaved(files);
         else {
           const ef = controllerRef.current?.getFiles();
@@ -419,10 +450,10 @@ export function ChipLabDesign() {
         }
       }
     }
-    const res = await restoreVersion(db, v.id, revisionRef.current);
+    const res = await store.restoreVersion(v.id, baseRef.current.revision);
     if (res.status === "conflict") {
       setConflict({ revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
-      return "This design changed on another device or tab. Choose what to keep first, then restore.";
+      return `This design changed ${place.elsewhere}. Choose what to keep first, then restore.`;
     }
     if (res.status !== "saved") return "Couldn't restore that version. Please try again.";
     await reloadFromAccount(`Restored version ${v.version_number} as version ${res.version_number}. Undo in each tab brings back what was there.`);
@@ -433,11 +464,11 @@ export function ChipLabDesign() {
   };
 
   const saveAs = async (name: string, description: string): Promise<string | null> => {
-    if (!db) return "Not signed in.";
+    if (!store) return "Not signed in.";
     const files = inWorkspace ? wsRef.current?.getFiles() : controllerRef.current?.getFiles();
     const merged = currentMap() ?? (row.files as Record<string, string>);
     const sim = files ? await summaryFor(files) : undefined;
-    const { data, error } = await createDesign(db, {
+    const { data, error } = await store.createDesign({
       name,
       description,
       language: (row.language as Hdl) ?? "verilog",
@@ -455,9 +486,9 @@ export function ChipLabDesign() {
   };
 
   const duplicate = async () => {
-    if (!db) return;
+    if (!store) return;
     setBusy(true);
-    const { data, error } = await duplicateDesign(db, row.id);
+    const { data, error } = await store.duplicateDesign(row.id);
     setBusy(false);
     if (error || !data) return setMsg({ ok: false, text: error?.message?.includes("200 designs") ? "You can keep up to 200 designs. Delete one first." : "The design couldn't be duplicated. Please try again." });
     window.location.assign(designHref(data as string));
@@ -476,8 +507,8 @@ export function ChipLabDesign() {
 
   const openList = async () => {
     setDialog("open");
-    if (!db) return;
-    const { data } = await listDesigns(db);
+    if (!store) return;
+    const { data } = await store.listDesigns();
     setOpenRows((data as DesignListRow[] | null) ?? []);
   };
 
@@ -485,9 +516,9 @@ export function ChipLabDesign() {
 
   return (
     <>
-      <ChipLabHeader />
+      {Header ? <Header /> : <ChipLabHeader />}
       {/* The workspace has side panels: it may use a wide screen. */}
-      <Container className={cn("space-y-4 py-6 sm:py-8", inWorkspace && "!max-w-[120rem]")}>
+      <Container className={cn(Header ? "space-y-3 py-4" : "space-y-4 py-6 sm:py-8", inWorkspace && "!max-w-[120rem]")}>
         <div className="space-y-1">
           <h1 className="text-xl font-bold tracking-tight sm:text-2xl" data-testid="design-title">
             {row.name}
@@ -527,9 +558,11 @@ export function ChipLabDesign() {
               <Button size="sm" variant="outline" className="shrink-0" onClick={() => setDialog("export")} data-testid="design-export">
                 Export
               </Button>
-              <Button size="sm" variant="outline" className="shrink-0" onClick={() => setDialog("share")} data-testid="design-share">
-                Share
-              </Button>
+              {cloud && (
+                <Button size="sm" variant="outline" className="shrink-0" onClick={() => setDialog("share")} data-testid="design-share">
+                  Share
+                </Button>
+              )}
             </>
           )}
           {template && (
@@ -556,7 +589,7 @@ export function ChipLabDesign() {
               {inWorkspace ? "Simple view" : "Workspace view"}
             </Button>
           )}
-          {!isCircuit && (
+          {!isCircuit && cloud && (
             <ButtonLink href={`${ROUTES.chipLabProject}?id=${row.id}`} size="sm" variant="outline" className="shrink-0" data-testid="design-project-page" title="Specifications, design files, results, traceability and exports">
               Project page
             </ButtonLink>
@@ -583,9 +616,9 @@ export function ChipLabDesign() {
 
         {conflict && (
           <Alert variant="warning" data-testid="design-conflict">
-            <p className="font-medium">This design was changed somewhere else since you opened it.</p>
+            <p className="font-medium">This design was changed somewhere else since you started these edits.</p>
             <p className="mt-1">
-              Another tab or device saved version {conflict.version_number} at {when(conflict.updated_at)}. Nothing was overwritten, and your edits are kept in this browser. Autosave is paused until you choose:
+              {place.elsewhereStart} saved version {conflict.version_number} at {when(conflict.updated_at)}. Nothing was overwritten, and your edits are kept {place.draftsIn}. Autosave is paused until you choose:
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               <Button size="sm" disabled={busy} onClick={() => void keepMine()} data-testid="conflict-keep-mine">
@@ -603,7 +636,7 @@ export function ChipLabDesign() {
         )}
         {row.deleted_at && (
           <Alert variant="warning" data-testid="design-trashed">
-            This design is in the trash. Restore it from its <a className="underline" href={`${ROUTES.chipLabProject}?id=${row.id}`}>project page</a> or the Chip Lab home page before you work on it; changes made here may be lost when it is deleted forever.
+            This design is in the trash. Restore it from {cloud && <>its <a className="underline" href={`${ROUTES.chipLabProject}?id=${row.id}`}>project page</a> or </>}the {cloud ? "Chip Lab home page" : "Projects page"} before you work on it; changes made here may be lost when it is deleted forever.
           </Alert>
         )}
         {msg && (
@@ -618,27 +651,29 @@ export function ChipLabDesign() {
         )}
 
         {isCircuit ? (
-          <Alert variant="info">This is a logic circuit from the circuit builder. It is kept safely in your account, but Chip Lab&apos;s Verilog editor can&apos;t open circuit-builder designs.</Alert>
+          <Alert variant="info">This is a logic circuit from the circuit builder. It is kept safely {place.inHome}, but Chip Lab&apos;s Verilog editor can&apos;t open circuit-builder designs.</Alert>
         ) : (
-          user &&
+          userId &&
           inWorkspace && (
             <WorkspaceLoader
               key={row.id}
-              db={db!}
-              userId={user.id}
+              store={store!}
+              userId={userId}
               designId={row.id}
               projectName={row.name}
               description={row.description}
               language={row.language}
               rowTop={row.top_module}
               versionNumber={row.version_number}
-              storageKey={workspaceDraftKey(user.id, row.id)}
+              storageKey={workspaceDraftKey(userId, row.id)}
               saved={workspaceSaved!}
               savedAt={row.updated_at}
+              getBase={() => baseRef.current}
+              onStaleDraft={onStaleDraft}
               createdAt={row.created_at}
-              owner={profile?.username ? `You (@${profile.username})` : "You"}
+              owner={owner}
               onRefresh={refreshProject}
-              getRevision={() => revisionRef.current}
+              getRevision={() => baseRef.current.revision}
               onSave={saveProject}
               autosave={autosave && !conflict}
               controllerRef={wsRef}
@@ -650,11 +685,13 @@ export function ChipLabDesign() {
         )}
         {!isCircuit && view === "classic" && (
           savedFiles &&
-          user && (
+          userId && (
             <ChipLabEditor
-              storageKey={draftKey(user.id, row.id)}
+              storageKey={draftKey(userId, row.id)}
               saved={savedFiles}
               savedAt={row.updated_at}
+              getBase={() => baseRef.current}
+              onStaleDraft={onStaleDraft}
               language={lang}
               top={top}
               externalDirty={simUnsaved}
@@ -674,11 +711,11 @@ export function ChipLabDesign() {
         description={row.description}
         onClose={() => setDialog(null)}
         onRename={async (name, description) => {
-          if (!db) return "Not signed in.";
-          const res = await renameDesign(db, row.id, name, description);
+          if (!store) return "Not signed in.";
+          const res = await store.renameDesign(row.id, name, description);
           if (res.status !== "saved") return "The design couldn't be renamed. Please try again.";
           // A rename is a new revision too; the editor's files are unchanged, so carry on from it.
-          if (revisionRef.current === res.revision - 1) revisionRef.current = res.revision;
+          if (baseRef.current.revision === res.revision - 1) setBase(res);
           setRow({ ...row, name: res.name, description, revision: res.revision, updated_at: res.updated_at });
           setDialog(null);
           setMsg({ ok: true, text: `Renamed to "${res.name}".` });
@@ -688,7 +725,7 @@ export function ChipLabDesign() {
       <SaveAsDialog open={dialog === "save-as"} name={`Copy of ${row.name}`.slice(0, 120)} description={row.description} onClose={() => setDialog(null)} onSaveAs={saveAs} />
       <Dialog open={dialog === "open"} onClose={() => setDialog(null)} title="Open a design" testId="open-dialog">
         {openRows === null ? <p className="text-sm text-muted-foreground">Loading your designs…</p> : <DesignList rows={openRows} compact currentId={row.id} onChanged={() => {}} />}
-        <p className="mt-3 text-xs text-muted-foreground">{autosave ? "Autosave keeps your work in your account as you go." : "Unsaved changes stay as a draft in this browser when you open another design."}</p>
+        <p className="mt-3 text-xs text-muted-foreground">{autosave ? `Autosave keeps your work ${place.inHome} as you go.` : `Unsaved changes stay as a draft ${place.draftsIn} when you open another design.`}</p>
       </Dialog>
       <Dialog open={dialog === "export"} onClose={() => setDialog(null)} title="Export" testId="export-dialog">
         <p className="mb-3 text-sm text-muted-foreground">Downloads what is in the editor now, including changes you haven&apos;t saved.</p>
@@ -707,7 +744,7 @@ export function ChipLabDesign() {
       {!isCircuit && (
         <VersionHistory open={dialog === "history"} onClose={() => setDialog(null)} designId={row.id} language={row.language} currentVersion={row.version_number} onRestore={restore} />
       )}
-      {!isCircuit && (
+      {!isCircuit && cloud && (
         <ShareDialog
           open={dialog === "share"}
           onClose={() => setDialog(null)}
@@ -764,8 +801,8 @@ export function ChipLabDesign() {
         testId="delete-dialog"
         onClose={() => setDialog(null)}
         onConfirm={async () => {
-          if (!db) return;
-          const error = await trashProject(db, row.id, true);
+          if (!store) return;
+          const error = await store.trashDesign(row.id, true);
           if (error) {
             setDialog(null);
             return setMsg({ ok: false, text: "The design couldn't be moved to the trash. Please try again." });

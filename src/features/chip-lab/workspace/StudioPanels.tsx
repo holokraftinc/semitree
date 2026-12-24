@@ -4,6 +4,7 @@
 import { useDeferredValue, useMemo, useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
+import { keys, place } from "@/features/chip-lab/platform/words";
 import { MAX_HITS, searchProject, type HdlSymbol, type HdlUnit, type ProjectIndex, type SearchHit, type SymbolKind } from "./hdl-index";
 import { resolveInclude } from "./project-build";
 import { plainSnippet, snippetsFor, snippetText, type HdlSnippet } from "./hdl-snippets";
@@ -319,7 +320,7 @@ const SHORTCUTS: [string, string][] = [
   ["Alt+PageDown / PageUp", "next / previous file"],
   ["Ctrl+B / Ctrl+Enter", "compile / run testbench"],
   ["F8", "next problem"],
-  ["Ctrl+M", "let Tab leave the editor (Shift+Alt+M on a Mac)"],
+  place.offline ? ["Shift+Alt+M", "let Tab leave the editor"] : ["Ctrl+M", "let Tab leave the editor (Shift+Alt+M on a Mac)"],
 ];
 
 export function PreferencesPanel({ prefs, onChange, autosave }: { prefs: StudioPreferences; onChange: (p: Partial<StudioPreferences>) => void; autosave: boolean }) {
@@ -349,7 +350,7 @@ export function PreferencesPanel({ prefs, onChange, autosave }: { prefs: StudioP
       <h2 className={heading}>Editor</h2>
       {pick("pref-font", "Font size", prefs.fontSize, FONT_SIZES.map((n) => [n, `${n} px`]), (v) => onChange({ fontSize: v }))}
       {pick("pref-tab", "Tab size (spaces per indent)", prefs.tabSize, TAB_SIZES.map((n) => [n, String(n)]), (v) => onChange({ tabSize: v }))}
-      {pick<StudioTheme>("pref-theme", "Editor colours", prefs.theme, [["auto", "Same as the site (follows this device)"], ["light", "Light"], ["dark", "Dark"]], (v) => onChange({ theme: v }))}
+      {pick<StudioTheme>("pref-theme", "Editor colours", prefs.theme, [["auto", place.sameColours], ["light", "Light"], ["dark", "Dark"]], (v) => onChange({ theme: v }))}
       {check("pref-wrap", "Wrap long lines", prefs.wordWrap, (v) => onChange({ wordWrap: v }))}
       {check("pref-suggest", "Suggest while typing", prefs.suggestions, (v) => onChange({ suggestions: v }))}
       <h2 className={cn(heading, "border-t border-border pt-3")}>Saving</h2>
@@ -358,12 +359,12 @@ export function PreferencesPanel({ prefs, onChange, autosave }: { prefs: StudioP
       <Button size="sm" variant="outline" onClick={() => onChange({ fontSize, tabSize, wordWrap, theme, suggestions, autosaveDelay })} data-testid="pref-reset">
         Use the defaults
       </Button>
-      <p className="text-[11px] leading-snug text-muted-foreground">Kept in this browser. They never change your files.</p>
+      <p className="text-[11px] leading-snug text-muted-foreground">Kept {place.draftsIn}. They never change your files.</p>
       <h2 className={cn(heading, "border-t border-border pt-3")}>Keyboard</h2>
       <dl className="space-y-1 text-xs">
         {SHORTCUTS.map(([k, v]) => (
           <div key={k}>
-            <dt className="font-mono font-semibold">{k}</dt>
+            <dt className="font-mono font-semibold">{keys(k)}</dt>
             <dd className="text-muted-foreground">{v}</dd>
           </div>
         ))}
