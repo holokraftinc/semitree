@@ -1,4 +1,4 @@
-/** A Git server for the tests: git's own http-backend behind a name and token, with one small repository, chip.git. */
+/** A Git server for the tests: git's own http-backend behind a name and token, with one small repository, chip.git, and an empty one. */
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
@@ -13,6 +13,9 @@ export async function startGitServer() {
   const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.test", ...args], { cwd, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8" });
   git(root, "init", "-q", "--bare", "-b", "main", "chip.git");
   git(join(root, "chip.git"), "config", "http.receivepack", "true");
+  // Another one with nothing in it yet, to push to.
+  git(root, "init", "-q", "--bare", "-b", "main", "empty.git");
+  git(join(root, "empty.git"), "config", "http.receivepack", "true");
   git(root, "clone", "-q", "chip.git", "start");
   writeFileSync(join(root, "start/top.v"), "module top(input a, output y);\n  assign y = ~a;\nendmodule\n");
   git(join(root, "start"), "checkout", "-q", "-B", "main");

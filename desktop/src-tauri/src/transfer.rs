@@ -444,9 +444,12 @@ impl Store {
                 put(name, &bytes)?;
             }
             let mut results = vec![];
+            // Results that an earlier import brought along keep their numbers.
+            let numbered = |n: &String| n.strip_prefix(RESULTS)?.get(..2)?.parse::<usize>().ok();
+            let taken = names.iter().filter_map(numbered).max().unwrap_or(0);
             for (n, run) in o.results.iter().enumerate() {
                 let row = self.run(run)?.filter(|r| r["design_id"] == json!(p.id)).ok_or("One of the chosen results isn't here any more.")?;
-                let dir = format!("{RESULTS}{:02}-{}/", n + 1, row["kind"].as_str().unwrap_or("run"));
+                let dir = format!("{RESULTS}{:02}-{}/", taken + n + 1, row["kind"].as_str().unwrap_or("run"));
                 for (kind, file) in [(RunFile::Log, "run.log"), (RunFile::Wave, "wave.vcd"), (RunFile::Inputs, "inputs.json")] {
                     if let Some(mut bytes) = self.read_run_file(run, kind)? {
                         if !matches!(kind, RunFile::Log) {

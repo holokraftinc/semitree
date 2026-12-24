@@ -61,8 +61,15 @@ pub fn project_trouble(projects: Projects, id: String) -> Result<Option<String>>
 /// Shows the Open dialog to choose the project's folder again. False if it was cancelled.
 #[tauri::command(async)]
 pub fn locate_folder(app: AppHandle, window: WebviewWindow, projects: Projects, id: String) -> Result<bool> {
-    let chosen = app.dialog().file().set_parent(&window).set_title("Choose the project's folder").blocking_pick_folder();
-    let Some(chosen) = chosen.map(|p| p.into_path().map_err(|e| e.to_string())).transpose()? else { return Ok(false) };
+    #[cfg(feature = "self-test")]
+    let given = crate::self_test::chosen();
+    #[cfg(not(feature = "self-test"))]
+    let given: Option<PathBuf> = None;
+    let chosen = match given {
+        Some(p) => Some(p),
+        None => app.dialog().file().set_parent(&window).set_title("Choose the project's folder").blocking_pick_folder().map(|p| p.into_path().map_err(|e| e.to_string())).transpose()?,
+    };
+    let Some(chosen) = chosen else { return Ok(false) };
     projects.with(|s| s.relocate(&id, &chosen))?;
     show_in(&app, &window, &projects, Some(&id))?;
     Ok(true)

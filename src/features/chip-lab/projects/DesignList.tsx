@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/Button";
@@ -27,12 +27,20 @@ export function DesignList({
   onChanged,
   compact = false,
   currentId,
+  search = rows.length > 5,
+  about,
+  actions,
 }: {
   rows: DesignListRow[];
   /** Called after a change, with the id of a new design (duplicate) if there is one. */
   onChanged: (newId?: string) => void;
   compact?: boolean;
   currentId?: string;
+  /** Whether the list has its own search field. */
+  search?: boolean;
+  /** What the application adds to a row, and its own actions there. */
+  about?: (row: DesignListRow) => ReactNode;
+  actions?: (row: DesignListRow) => ReactNode;
 }) {
   // In the Open dialog the page is already a design page, so links load the page afresh (the id is read once).
   const NameLink = compact ? "a" : Link;
@@ -61,7 +69,7 @@ export function DesignList({
 
   return (
     <div className="space-y-3">
-      {rows.length > 5 && (
+      {search && (
         <input
           type="search"
           value={query}
@@ -92,6 +100,7 @@ export function DesignList({
                 {HDL_LABEL[r.language] ?? r.language} · version {r.version_number}
                 {r.origin === "browser-import" ? " · imported from this browser" : r.origin === "shared-copy" ? " · copied from a shared link" : ""} · changed {when(r.updated_at)}
               </p>
+              {about?.(r)}
             </div>
             <div className="flex flex-wrap gap-1.5">
               {compact ? (
@@ -124,6 +133,7 @@ export function DesignList({
                   <Button variant="ghost" size="sm" onClick={() => setDeleting(r)} data-testid="design-delete">
                     Delete
                   </Button>
+                  {actions?.(r)}
                 </>
               )}
             </div>

@@ -4,6 +4,8 @@
  * design. Which files were open is remembered the same way (paths only, never file contents: unsaved text is in the
  * browser draft, and the account holds the saved copy).
  */
+import { keepTabs } from "../platform/device";
+
 export type StudioTheme = "auto" | "light" | "dark";
 export type LeftView = "files" | "search";
 export type RightView = "project" | "outline" | "editor";
@@ -127,6 +129,7 @@ export function loadOpenTabs(designId: string): OpenTabs | null {
 }
 
 export function saveOpenTabs(tabs: OpenTabs): void {
+  keepTabs(tabs);
   try {
     const rest = readTabs(localStorage.getItem(TABS_KEY)).filter((t) => t.id !== tabs.id);
     localStorage.setItem(TABS_KEY, JSON.stringify([tabs, ...rest].slice(0, TABS_KEPT)));

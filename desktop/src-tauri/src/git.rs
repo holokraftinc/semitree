@@ -488,13 +488,15 @@ fn merge_commit(repo: &Repository, other: &Commit, name: &str) -> Result<&'stati
     o.safe().allow_conflicts(true).conflict_style_merge(true).our_label("yours").their_label(name);
     repo.merge(&[&from], None, Some(&mut o))?;
     let mut index = repo.index()?;
+    let into = branch_name(repo).unwrap_or_else(|| "HEAD".into());
+    let message = format!("Merge {name} into {into}\n");
     if index.has_conflicts() {
+        std::fs::write(repo.path().join("MERGE_MSG"), message).map_err(|e| Failure::new("git", e.to_string()))?;
         return Ok("conflicts");
     }
     let tree = repo.find_tree(index.write_tree()?)?;
     let head = head_commit(repo)?.ok_or_else(|| Failure::new("git", "There is no commit to merge into."))?;
-    let into = branch_name(repo).unwrap_or_else(|| "HEAD".into());
-    repo.commit(Some("HEAD"), &me, &me, &format!("Merge {name} into {into}\n"), &tree, &[&head, other])?;
+    repo.commit(Some("HEAD"), &me, &me, &message, &tree, &[&head, other])?;
     repo.cleanup_state()?;
     Ok("merged")
 }

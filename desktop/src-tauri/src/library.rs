@@ -189,7 +189,7 @@ impl Store {
                 if name == ".git" || name == ".DS_Store" || known.contains(&rel) || !folder::is_inside(&rel) {
                     continue;
                 }
-                if kind.is_dir() && !folder::is_output_folder(&entry.path(), &name) {
+                if kind.is_dir() && (rel == folder::RESULTS_FOLDER || !folder::is_output_folder(&entry.path(), &name)) {
                     todo.push((entry.path(), format!("{rel}/")));
                 } else if kind.is_file() {
                     out.push(json!({ "path": rel, "bytes": entry.metadata().map_or(0, |m| m.len()) }));

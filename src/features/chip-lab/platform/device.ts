@@ -23,7 +23,7 @@ export const setFileSaver = (s: FileSaver) => void (saver = s);
 export const saveBlob: FileSaver = (name, data) => saver(name, data);
 
 /** What the application's menu can ask of an open project. */
-export type WorkspaceCommand = "save" | "compile" | "simulate" | "export" | "reload" | "rtl-studio" | "simulation-studio";
+export type WorkspaceCommand = "save" | "compile" | "simulate" | "export" | "reload" | "changed-outside" | "rtl-studio" | "simulation-studio";
 const COMMAND = "semitree:workspace-command";
 /** Answers whether an open project took the command. */
 export const sendWorkspaceCommand = (c: WorkspaceCommand): boolean => !window.dispatchEvent(new CustomEvent(COMMAND, { detail: c, cancelable: true }));
@@ -33,6 +33,33 @@ export function onWorkspaceCommand(run: (c: WorkspaceCommand) => boolean): () =>
   window.addEventListener(COMMAND, listen);
   return () => window.removeEventListener(COMMAND, listen);
 }
+
+/**
+ * Keeps what is unsaved in the open project now, before something else changes its files (Git, in the Mac app).
+ * Answers whether nothing is left unsaved.
+ */
+let saveNow: (() => Promise<boolean>) | null = null;
+export function onSaveNow(save: () => Promise<boolean>): () => void {
+  saveNow = save;
+  return () => void (saveNow === save && (saveNow = null));
+}
+export const saveOpenWork = async (): Promise<boolean> => (saveNow ? saveNow().catch(() => false) : true);
+
+/** Shows something in the open project's workspace: one of its files, or a waveform (a VCD's bytes). */
+export type Shown = { file: string } | { wave: string; bytes: Uint8Array };
+let shower: ((what: Shown) => void) | null = null;
+export function onShow(show: (what: Shown) => void): () => void {
+  shower = show;
+  return () => void (shower === show && (shower = null));
+}
+/** Answers whether a workspace was there to show it. */
+export const showInWorkspace = (what: Shown): boolean => (shower ? (shower(what), true) : false);
+
+/** Where open tabs are kept besides this browser: the Mac app's records. */
+type OpenTabs = { id: string; open: string[]; active: string | null };
+let tabsKeeper: ((tabs: OpenTabs) => void) | null = null;
+export const setTabsKeeper = (k: (tabs: OpenTabs) => void) => void (tabsKeeper = k);
+export const keepTabs = (tabs: OpenTabs) => tabsKeeper?.(tabs);
 
 /** Work to finish before the application closes a window (it can't ask through beforeunload). */
 const beforeClose = new Set<() => Promise<unknown>>();

@@ -23,13 +23,24 @@ events() { osascript -e "tell application \"System Events\" to tell process \"se
 menus=$(events 'get name of menu bar items of menu bar 1')
 echo "  menus: $menus"
 check "the menu bar has its menus" '( for m in File Edit View Run Window Help; do [[ "$menus" == *"$m"* ]] || exit 1; done )'
-events 'click menu item "Open Folder…" of menu "File" of menu bar 1' > /dev/null
+events 'click menu item "Open Folder in Place…" of menu "File" of menu bar 1' > /dev/null
 sleep 3
 sheets=$(events 'get (count of windows) + (count of sheets of window 1)')
 screencapture -x "$out/open-folder.png"
 check "Open Folder shows the Mac's own dialog ($sheets)" '[ "$sheets" -ge 2 ] 2>/dev/null'
 events 'key code 53' > /dev/null
 sleep 1
+check "Finder offers it for folders, sources and ZIPs" '( all=$(plutil -convert json -o - "$app/Contents/Info.plist"); for t in public.folder public.zip-archive \"sv\"; do [[ "$all" == *"$t"* ]] || exit 1; done )'
+# As "Open With" in Finder does.
+mkdir -p "$out/finder/chip" && printf 'module from_finder; endmodule\n' > "$out/finder/from_finder.v" && cp "$out/finder/from_finder.v" "$out/finder/chip/"
+open -a "$app" "$out/finder/from_finder.v"
+sleep 6
+title=$(events 'get name of window 1')
+check "a source file opened from Finder is a project ($title)" '[[ "$title" == *from_finder* ]]'
+open -a "$app" "$out/finder/chip"
+sleep 4
+screencapture -x "$out/finder-folder.png"
+check "one app took both" '[ "$(pgrep -x semitree-chip-lab | wc -l)" -eq 1 ]'
 events 'click menu item "Quit Semitree Chip Lab" of menu "Semitree Chip Lab" of menu bar 1' > /dev/null
 for _ in $(seq 15); do pgrep -x semitree-chip-lab > /dev/null || break; sleep 1; done
 check "Quit ends it" '! pgrep -x semitree-chip-lab > /dev/null'

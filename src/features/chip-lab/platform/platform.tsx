@@ -21,6 +21,8 @@ export interface Platform {
   cloud: boolean;
   /** The bar above a project page; null for the page's own. */
   Header: ComponentType | null;
+  /** Exports a project in the application's own way, instead of the page's dialog. */
+  exportProject?: (id: string) => void;
   /** Told when a project is open on the page, and when it is renamed. */
   onProject?: (project: { id: string; name: string }) => void;
 }

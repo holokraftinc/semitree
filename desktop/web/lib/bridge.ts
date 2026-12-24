@@ -19,6 +19,11 @@ export type AppEvent =
   | "new-project"
   | "open-files"
   | "open-folder"
+  | "import-folder"
+  | "import-zip"
+  | "clone"
+  | "git"
+  | "activity"
   | "save"
   | "export"
   | "home"
@@ -33,6 +38,10 @@ export type AppEvent =
   | "sign-in"
   | "account"
   | "dropped"
+  /** The open project's files, its repository or its folder changed on the disk. */
+  | "files-changed"
+  | "git-changed"
+  | "folder-changed"
   | "closing";
 
 export function onAppEvent(run: (e: AppEvent) => void): () => void {

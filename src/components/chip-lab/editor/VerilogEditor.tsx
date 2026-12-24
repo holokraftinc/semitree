@@ -34,7 +34,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
-import { onBeforeClose, onWorkspaceCommand, saveBlob } from "@/features/chip-lab/platform/device";
+import { onBeforeClose, onSaveNow, onWorkspaceCommand, saveBlob } from "@/features/chip-lab/platform/device";
 import { place } from "@/features/chip-lab/platform/words";
 import { sameFiles } from "./design-files";
 import { draftBaseFields, isStaleDraft, staleDraftText, type DraftBase, type DraftBaseFields } from "./draft-base";
@@ -346,6 +346,15 @@ export default function VerilogEditor({ storageKey, saved, savedAt, getBase, onS
       onBeforeClose(async () => {
         await saverRef.current?.flush();
         if (autosaveOnRef.current && (statusRef.current.kind === "unsaved" || statusRef.current.kind === "draft")) await persistRef.current("auto");
+      }),
+    [],
+  );
+
+  useEffect(
+    () =>
+      onSaveNow(async () => {
+        if (statusRef.current.kind === "unsaved" || statusRef.current.kind === "draft") await persistRef.current("auto");
+        return statusRef.current.kind === "saved";
       }),
     [],
   );

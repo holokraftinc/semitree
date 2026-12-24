@@ -39,7 +39,7 @@ mod store {
     static MEMORY: Mutex<Option<HashMap<String, Vec<u8>>>> = Mutex::new(None);
 
     fn file(name: &str) -> Option<PathBuf> {
-        cfg!(feature = "self-test").then(|| std::env::var_os("SEMITREE_TEST_KEYCHAIN")).flatten().map(|d| PathBuf::from(d).join(name))
+        cfg!(feature = "self-test").then(|| std::env::var_os("SEMITREE_TEST_KEYCHAIN")).flatten().map(|d| PathBuf::from(d).join(name.replace('/', "_")))
     }
     fn with<T>(f: impl FnOnce(&mut HashMap<String, Vec<u8>>) -> T) -> T {
         f(MEMORY.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_default())
