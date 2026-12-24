@@ -200,7 +200,9 @@
     addEventListener("unhandledrejection", (e) => (state.errors.push(String(e.reason)), keep()));
     addEventListener("securitypolicyviolation", (e) => {
       // The two tries at the internet are meant to be refused.
-      if (!/semitree\.in|googleapis/.test(e.blockedURI)) state.errors.push(`blocked: ${e.violatedDirective} ${e.blockedURI}`), keep();
+      if (/semitree\.in|googleapis/.test(e.blockedURI)) return;
+      state.errors.push(`blocked: ${e.violatedDirective} ${e.blockedURI}`);
+      keep();
     });
     while (state.at < steps.length) {
       const [name, run, moves] = steps[state.at];

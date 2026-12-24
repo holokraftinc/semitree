@@ -35,7 +35,7 @@ import type { EditorSaveOutcome, SaveStatus } from "@/components/chip-lab/editor
 import { planFormat, type FormatPlan } from "@/components/chip-lab/editor/format";
 import { chipLabLanguage, type ChipLabEditorMode } from "@/components/chip-lab/editor/verilog-language";
 import { onBeforeClose, onWorkspaceCommand, type WorkspaceCommand } from "@/features/chip-lab/platform/device";
-import { place } from "@/features/chip-lab/platform/words";
+import { keys, place } from "@/features/chip-lab/platform/words";
 import { Dialog } from "../projects/Dialog";
 import { ConfirmDialog } from "../projects/DesignDialogs";
 import { createAutosaver, downloadName, saveToDevice, zipBaseName, type Autosaver, type SaveOutcome } from "../projects/DesignStorage";
@@ -1767,7 +1767,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
 
   const saveNode = (
     <>
-      <Button size="sm" onClick={() => void persist("manual")} disabled={status.kind === "saving" || (!dirtyAny && status.kind === "saved")} data-testid="ws-save" title={`Save to ${place.home} (Ctrl+S)`}>
+      <Button size="sm" onClick={() => void persist("manual")} disabled={status.kind === "saving" || (!dirtyAny && status.kind === "saved")} data-testid="ws-save" title={keys(`Save to ${place.home} (Ctrl+S)`)}>
         Save
       </Button>
       <span className={cn("text-xs", status.kind === "conflict" || status.kind === "error" || failed ? "text-danger" : status.kind === "saved" ? "text-muted-foreground" : "text-warning")} data-testid="ws-save-status" data-kind={status.kind} data-failed={failed ? "true" : undefined} role="status">
@@ -2010,7 +2010,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
                 })}
               </div>
               <div className="flex shrink-0 items-center gap-0.5 px-1.5">
-                <button type="button" className="rounded px-2 py-1 text-xs hover:bg-muted disabled:opacity-40" disabled={!active} onClick={() => viewRef.current && openSearchPanel(viewRef.current)} data-testid="ws-find" title="Find and replace (Ctrl+F)">
+                <button type="button" className="rounded px-2 py-1 text-xs hover:bg-muted disabled:opacity-40" disabled={!active} onClick={() => viewRef.current && openSearchPanel(viewRef.current)} data-testid="ws-find" title={keys("Find and replace (Ctrl+F)")}>
                   Find
                 </button>
                 <button type="button" className="rounded px-2 py-1 text-xs hover:bg-muted disabled:opacity-40" disabled={!active || !isHdl(active)} onClick={() => openDialog({ kind: "snippets" })} data-testid="ws-snippets" title="Insert a piece of code at the cursor">

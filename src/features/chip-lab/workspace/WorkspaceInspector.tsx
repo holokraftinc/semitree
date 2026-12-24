@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils/cn";
+import { place } from "@/features/chip-lab/platform/words";
 import { LANGUAGE_LABEL, languageOf, PROJECT_TYPES, ROLE_LABEL, roleOf, type ProjectConfig, type ProjectType } from "./project-files";
 import { CompilerProfile, LanguageSupport, SourceSelection } from "../engine/CompileConfigFields";
 import type { ProjectCheck, ProjectModule } from "./project-build";
@@ -145,7 +146,7 @@ export function WorkspaceInspector(p: WorkspaceInspectorProps) {
           <dt className="text-muted-foreground">Owner</dt>
           <dd data-testid="inspector-owner">{p.owner}</dd>
           <dt className="text-muted-foreground">Visibility</dt>
-          <dd>Private, except through share links you make</dd>
+          <dd>{place.visibility}</dd>
         </dl>
         {p.checks.length > 0 && (
           <ul className="space-y-1 text-xs" aria-label="Project checks" data-testid="ws-project-checks">

@@ -1,19 +1,40 @@
-# Chip Lab for macOS
+# Semitree Chip Lab for macOS
 
-Phase 1 of the Mac app: a proof, not the product. It is a Tauri 2 window that runs the website's own compiler,
-simulator and synthesis code and engine files, all packed inside the app.
+The website's Chip Lab as a Mac app. How it is put together: [docs/CHIP_LAB_MAC_APP.md](../docs/CHIP_LAB_MAC_APP.md).
 
-- `proof/`: the page that runs the checks.
-- `src-tauri/`: the Rust side. One command, no file, shell or network access for the page.
-- `build-proof.mjs`: bundles the page, the three workers and the engine files into `dist/`.
+## Build it on a Mac
 
-From the repository root, on a Mac with Apple's Command Line Tools, Node 22 and Rust:
+You need, once:
 
-    npm ci
-    node desktop/build-proof.mjs
-    cd desktop && npx tauri build --bundles app
+1. Apple's Command Line Tools: `xcode-select --install`
+2. Node 22 or later: <https://nodejs.org>
+3. Rust: <https://rustup.rs>
 
-`.github/workflows/mac-proof.yml` does the same on GitHub's Apple Silicon and Intel Macs and runs the checks twice with
-the network blocked. The build is only ad-hoc signed, so macOS warns before opening a downloaded copy.
+Then, in the repository's folder:
 
-The engines include GPL software: its licence and full source are inside the app, linked from the window.
+```sh
+npm ci
+npm run desktop:web      # the pages and engines, into desktop/dist (about a minute)
+npm run desktop:build    # the app (10 to 20 minutes the first time, then about 1)
+open "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app"
+```
+
+`npm run desktop:dev` builds the pages and starts a debug build with the web inspector. After a change to the pages, run it again.
+
+The app is ad-hoc signed: it runs on the Mac that built it. A copy downloaded from GitHub is blocked by macOS until you allow it
+under System Settings, Privacy & Security, Open Anyway. A Developer ID certificate and notarization (a later phase) remove that step.
+
+## Test it
+
+```sh
+(cd desktop/src-tauri && cargo test)     # projects, versions, files and limits
+npm run desktop:build:self-test          # a separate app that drives itself
+desktop/test-app.sh "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results
+desktop/check-app.sh "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app" results
+```
+
+`.github/workflows/mac-app.yml` does all of this on an Apple Silicon and an Intel Mac for every pull request that touches Chip Lab, with
+the internet blocked while the app is driven, and keeps the app and pictures of it for two weeks.
+
+On Linux the same self-test runs with `libwebkit2gtk-4.1-dev`: build with `npx tauri build --no-bundle --features self-test --config
+src-tauri/tauri.self-test.conf.json` in `desktop/`, then run `test-app.sh` under `xvfb-run -a dbus-run-session`.

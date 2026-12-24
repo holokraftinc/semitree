@@ -149,7 +149,7 @@ export function SimulationConfigPanel({ sim, issues, engine, sources, chosen, te
           </label>
           <select id="sim-engine" className={field} value={sim.engine} onChange={(e) => set({ engine: e.target.value })} data-testid="sim-engine">
             {sim.engine !== engine.id && <option value={sim.engine}>Not available here</option>}
-            <option value={engine.id}>{engine.label}, {place.draftsIn}</option>
+            <option value={engine.id}>{engine.label}, {place.enginesIn}</option>
           </select>
           <Issues issues={issues} of="engine" />
         </div>

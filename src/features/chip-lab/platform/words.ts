@@ -27,8 +27,13 @@ const WEB = {
   fetch: "download",
   /** Where the engines run. */
   runsIn: "in your browser",
+  enginesIn: "in this browser",
   /** Whether projects can be read and saved with no internet connection. */
   offline: false,
+  /** Who can see a project. */
+  visibility: "Private, except through share links you make",
+  /** What the editor's automatic colours follow. */
+  sameColours: "Same as the site (follows this device)",
 };
 
 export type PlaceWords = typeof WEB;
@@ -48,7 +53,14 @@ const MAC: PlaceWords = {
   fetching: "loading",
   fetch: "load",
   runsIn: "on this Mac",
+  enginesIn: "on this Mac",
   offline: true,
+  visibility: "Only on this Mac",
+  sameColours: "Same as this Mac",
 };
 
 export const place: PlaceWords = process.env.NEXT_PUBLIC_CHIP_LAB_PLACE === "mac" ? MAC : WEB;
+
+/** Keys as this place writes them: Ctrl+S on the website (which serves every system), ⌘S in the Mac app. */
+export const keys = (text: string): string =>
+  place === MAC ? text.replace(/Ctrl\+(?!Space)/g, "⌘").replace(/⌘Shift\+/g, "⇧⌘").replace(/Shift\+/g, "⇧").replace(/Alt\+/g, "⌥") : text;

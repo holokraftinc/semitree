@@ -518,7 +518,7 @@ export function ChipLabDesign() {
     <>
       {Header ? <Header /> : <ChipLabHeader />}
       {/* The workspace has side panels: it may use a wide screen. */}
-      <Container className={cn("space-y-4 py-6 sm:py-8", inWorkspace && "!max-w-[120rem]")}>
+      <Container className={cn(Header ? "space-y-3 py-4" : "space-y-4 py-6 sm:py-8", inWorkspace && "!max-w-[120rem]")}>
         <div className="space-y-1">
           <h1 className="text-xl font-bold tracking-tight sm:text-2xl" data-testid="design-title">
             {row.name}
