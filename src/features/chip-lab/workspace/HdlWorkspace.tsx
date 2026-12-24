@@ -1000,14 +1000,27 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     return out;
   }, [problems, support]);
 
+  /** Scrolls to the cursor and focuses the editor once it is drawn. The cursor itself is moved at once by the callers:
+   *  moved a frame late, it would undo what was typed or clicked in between. */
+  const showCursorSoon = useCallback((path: string) => {
+    requestAnimationFrame(() => {
+      const view = viewRef.current;
+      if (!view || activeRef.current !== path) return;
+      view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.from, { y: "center" }) });
+      view.focus();
+    });
+  }, []);
+
   const jump = useCallback(
     (path: string, line: number) => {
       if (!(path in textsRef.current)) return;
       openFile(path, false);
       const view = viewRef.current;
-      if (view) requestAnimationFrame(() => revealLine(view, line));
+      if (!view) return;
+      revealLine(view, line, false);
+      showCursorSoon(path);
     },
-    [openFile],
+    [openFile, showCursorSoon],
   );
 
   // ------------------------------------------------------------------------------------------- RTL Studio
@@ -1048,15 +1061,13 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     (to: { file: string; at: number; length: number }) => {
       if (!(to.file in textsRef.current)) return;
       openFile(to.file, false);
-      requestAnimationFrame(() => {
-        const view = viewRef.current;
-        if (!view || activeRef.current !== to.file) return;
-        const from = Math.min(to.at, view.state.doc.length);
-        view.dispatch({ selection: { anchor: from, head: Math.min(from + to.length, view.state.doc.length) }, effects: EditorView.scrollIntoView(from, { y: "center" }) });
-        view.focus();
-      });
+      const view = viewRef.current;
+      if (!view || activeRef.current !== to.file) return;
+      const from = Math.min(to.at, view.state.doc.length);
+      view.dispatch({ selection: { anchor: from, head: Math.min(from + to.length, view.state.doc.length) } });
+      showCursorSoon(to.file);
     },
-    [openFile],
+    [openFile, showCursorSoon],
   );
 
   const freshIndex = () => (indexRef.current = indexProject(currentFiles(), configRef.current.includeDirs));
