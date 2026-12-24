@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-run-assertions"
+description = "Enables the run_assertions command without any pre-configured scope."
+commands.allow = ["run_assertions"]
+
+[[permission]]
+identifier = "deny-run-assertions"
+description = "Denies the run_assertions command without any pre-configured scope."
+commands.deny = ["run_assertions"]

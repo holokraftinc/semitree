@@ -2,8 +2,7 @@
  * Types shared by the HDL workspace (Chip Lab Phase 1 of the design and verification environment) and the design
  * page that hosts it.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/supabase/database.types";
+import type { ProjectStore } from "../platform/project-store";
 import type { DraftBase, DraftBaseFields } from "@/components/chip-lab/editor/draft-base";
 import type { EditorSaveOutcome } from "@/components/chip-lab/editor/editor-types";
 import type { SimulationResult } from "../simulation/simulation-types";
@@ -28,7 +27,7 @@ export interface WorkspaceController {
 }
 
 export interface HdlWorkspaceProps {
-  db: SupabaseClient<Database>;
+  store: ProjectStore;
   userId: string;
   designId: string;
   projectName: string;

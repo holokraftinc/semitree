@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-run-coverage"
+description = "Enables the run_coverage command without any pre-configured scope."
+commands.allow = ["run_coverage"]
+
+[[permission]]
+identifier = "deny-run-coverage"
+description = "Denies the run_coverage command without any pre-configured scope."
+commands.deny = ["run_coverage"]

@@ -4,6 +4,7 @@
 import { useDeferredValue, useMemo, useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
+import { place } from "@/features/chip-lab/platform/words";
 import { MAX_HITS, searchProject, type HdlSymbol, type HdlUnit, type ProjectIndex, type SearchHit, type SymbolKind } from "./hdl-index";
 import { resolveInclude } from "./project-build";
 import { plainSnippet, snippetsFor, snippetText, type HdlSnippet } from "./hdl-snippets";
@@ -358,7 +359,7 @@ export function PreferencesPanel({ prefs, onChange, autosave }: { prefs: StudioP
       <Button size="sm" variant="outline" onClick={() => onChange({ fontSize, tabSize, wordWrap, theme, suggestions, autosaveDelay })} data-testid="pref-reset">
         Use the defaults
       </Button>
-      <p className="text-[11px] leading-snug text-muted-foreground">Kept in this browser. They never change your files.</p>
+      <p className="text-[11px] leading-snug text-muted-foreground">Kept {place.draftsIn}. They never change your files.</p>
       <h2 className={cn(heading, "border-t border-border pt-3")}>Keyboard</h2>
       <dl className="space-y-1 text-xs">
         {SHORTCUTS.map(([k, v]) => (

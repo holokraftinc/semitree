@@ -1,6 +1,42 @@
 {
+  "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "The app's own commands only: no plugin or core permissions.",
-  "windows": ["main"],
-  "permissions": []
+  "description": "What the app's own pages may call: its project commands and nothing else. No file system, shell, dialog, window or network permission is given to the pages.",
+  "windows": [
+    "main",
+    "window-*"
+  ],
+  "local": true,
+  "permissions": [
+    "allow-list-projects",
+    "allow-get-project",
+    "allow-project-revision",
+    "allow-create-project",
+    "allow-save-project",
+    "allow-rename-project",
+    "allow-duplicate-project",
+    "allow-trash-project",
+    "allow-purge-project",
+    "allow-list-versions",
+    "allow-get-version",
+    "allow-restore-version",
+    "allow-put-run-file",
+    "allow-record-run",
+    "allow-list-runs",
+    "allow-get-run",
+    "allow-run-assertions",
+    "allow-run-coverage",
+    "allow-read-run-file",
+    "allow-delete-run",
+    "allow-open-folder",
+    "allow-open-files",
+    "allow-open-dropped",
+    "allow-take-archive",
+    "allow-save-file",
+    "allow-show-project",
+    "allow-show-logs",
+    "allow-app-info",
+    "allow-project-open",
+    "allow-close-ready"
+  ]
 }

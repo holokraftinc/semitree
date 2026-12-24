@@ -4,13 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { useAuth } from "@/components/auth/context";
 import { editorLanguage, splitDesignFiles } from "@/components/chip-lab/editor/design-files";
 import { EDITOR_FILE_KINDS, EDITOR_FILE_LABELS, type EditorFileKind } from "@/components/chip-lab/editor/editor-types";
 import { cn } from "@/lib/utils/cn";
+import { place } from "@/features/chip-lab/platform/words";
 import { ReadOnlyCode } from "../sharing/ReadOnlyCode";
 import { Dialog } from "./Dialog";
-import { getVersion, listVersions, VERSION_REASON_TEXT, type VersionListRow, type VersionRow } from "./DesignRepository";
+import { usePlatform } from "../platform/platform";
+import { VERSION_REASON_TEXT, type VersionListRow, type VersionRow } from "./DesignRepository";
 import { designZip, saveToDevice, zipBaseName } from "./DesignStorage";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
@@ -35,7 +36,7 @@ export function VersionHistory({
   /** Restores the version; resolves an error message, or null on success (the page closes the dialog). */
   onRestore: (v: VersionListRow) => Promise<string | null>;
 }) {
-  const { db } = useAuth();
+  const { store } = usePlatform();
   const [rows, setRows] = useState<VersionListRow[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [picked, setPicked] = useState<VersionRow | null>(null);
@@ -45,11 +46,11 @@ export function VersionHistory({
   const lang = editorLanguage(language);
 
   const load = useCallback(async () => {
-    if (!db) return;
-    const { data, error } = await listVersions(db, designId);
+    if (!store) return;
+    const { data, error } = await store.listVersions(designId);
     setLoadError(!!error);
     setRows((data as VersionListRow[] | null) ?? []);
-  }, [db, designId]);
+  }, [store, designId]);
 
   useEffect(() => {
     if (!open) return;
@@ -59,9 +60,9 @@ export function VersionHistory({
   }, [open, load]);
 
   const pick = async (v: VersionListRow) => {
-    if (!db) return;
+    if (!store) return;
     setError(null);
-    const { data } = await getVersion(db, v.id);
+    const { data } = await store.getVersion(v.id);
     setPicked(data ?? null);
     setTab("design");
   };
@@ -73,7 +74,7 @@ export function VersionHistory({
       <p className="mb-3 text-sm text-muted-foreground">
         Each Save adds a version; autosave adds one at most every 10 minutes. The newest 30 are kept. Restoring brings back a version&apos;s files as a new version, so nothing is lost.
       </p>
-      {loadError && <Alert variant="warning">The history couldn&apos;t be loaded. Check your connection and try again.</Alert>}
+      {loadError && <Alert variant="warning">The history couldn&apos;t be loaded. {place.check}</Alert>}
       {error && (
         <Alert variant="danger" className="mb-3">
           {error}

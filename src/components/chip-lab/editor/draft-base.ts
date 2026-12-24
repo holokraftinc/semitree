@@ -2,6 +2,8 @@
  * Which saved copy a browser draft was written from. Both editors keep it with their drafts: a draft whose copy is no
  * longer the one in the account must go through the page's conflict choices, never straight over the newer copy.
  */
+import { place } from "@/features/chip-lab/platform/words";
+
 export interface DraftBase {
   revision: number;
   updatedAt: string | null;
@@ -31,4 +33,4 @@ export function isStaleDraft(draft: DraftBaseFields, account: DraftBase): boolea
   return new Date(draft.baseUpdatedAt).getTime() !== new Date(account.updatedAt).getTime();
 }
 
-export const staleDraftText = (time: string) => `Restored your unsaved draft from ${time}. Your account has a newer copy, so nothing is saved until you choose which one to keep.`;
+export const staleDraftText = (time: string) => `Restored your unsaved draft from ${time}. ${place.homeStart} has a newer copy, so nothing is saved until you choose which one to keep.`;

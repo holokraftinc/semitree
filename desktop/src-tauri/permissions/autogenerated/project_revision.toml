@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-project-revision"
+description = "Enables the project_revision command without any pre-configured scope."
+commands.allow = ["project_revision"]
+
+[[permission]]
+identifier = "deny-project-revision"
+description = "Denies the project_revision command without any pre-configured scope."
+commands.deny = ["project_revision"]

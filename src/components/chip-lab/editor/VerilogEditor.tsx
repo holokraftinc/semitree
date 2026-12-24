@@ -34,6 +34,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
+import { onBeforeClose, onWorkspaceCommand, saveBlob } from "@/features/chip-lab/platform/device";
+import { place } from "@/features/chip-lab/platform/words";
 import { sameFiles } from "./design-files";
 import { draftBaseFields, isStaleDraft, staleDraftText, type DraftBase, type DraftBaseFields } from "./draft-base";
 import { createDraftSaver, deleteDraft, loadDraft, writeDraft, type DraftSaver } from "./editor-storage";
@@ -134,15 +136,15 @@ const statusText = (s: SaveStatus, dirtyName: boolean, savedText?: string): stri
     case "loading":
       return "Loading…";
     case "saved":
-      return dirtyName ? "Unsaved changes" : (savedText ?? (s.auto ? "Autosaved to your account" : "Saved to your account"));
+      return dirtyName ? "Unsaved changes" : (savedText ?? (s.auto ? `Autosaved to ${place.home}` : `Saved to ${place.home}`));
     case "unsaved":
       return "Unsaved changes";
     case "draft":
-      return "Unsaved · draft kept in this browser";
+      return `Unsaved · draft kept ${place.draftsIn}`;
     case "saving":
-      return s.auto ? "Autosaving…" : "Saving to your account…";
+      return s.auto ? "Autosaving…" : `Saving to ${place.home}…`;
     case "conflict":
-      return "Not saved · changed on another device or tab";
+      return `Not saved · changed ${place.elsewhere}`;
     case "error":
       return "Unsaved · couldn't keep a browser draft";
   }
@@ -283,7 +285,7 @@ export default function VerilogEditor({ storageKey, saved, savedAt, getBase, onS
       try {
         draft = await loadDraft(storageKey);
       } catch {
-        if (!cancelled) setNotice({ variant: "warning", text: "This browser won't keep drafts (private browsing or storage turned off). Save to your account to keep your work." });
+        if (!cancelled) setNotice({ variant: "warning", text: `${place.host} won't keep drafts (private browsing or storage turned off). Save to ${place.home} to keep your work.` });
       }
       if (cancelled || !hostRef.current) return;
       const base = savedRef.current;
@@ -328,6 +330,25 @@ export default function VerilogEditor({ storageKey, saved, savedAt, getBase, onS
     // The editor is created once per design; props that change later are read through refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey]);
+
+  // The Mac app's menu, and its wait for unsaved work before it closes a window.
+  useEffect(
+    () =>
+      onWorkspaceCommand((c) => {
+        if (c !== "save") return false;
+        saveRef.current();
+        return true;
+      }),
+    [],
+  );
+  useEffect(
+    () =>
+      onBeforeClose(async () => {
+        await saverRef.current?.flush();
+        if (autosaveOnRef.current && (statusRef.current.kind === "unsaved" || statusRef.current.kind === "draft")) await persistRef.current("auto");
+      }),
+    [],
+  );
 
   // Autosave switched off: drop a pending one. Switched on with unsaved work: schedule one.
   useEffect(() => {
@@ -422,14 +443,7 @@ export default function VerilogEditor({ storageKey, saved, savedAt, getBase, onS
     const files = currentFiles();
     if (!files) return;
     const f = files[activeRef.current];
-    const url = URL.createObjectURL(new Blob([f.text], { type: "text/plain" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = f.path.split("/").pop() || "design.v";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveBlob(f.path.split("/").pop() || "design.v", new Blob([f.text], { type: "text/plain" }));
   };
 
   const onOpenFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -513,7 +527,7 @@ export default function VerilogEditor({ storageKey, saved, savedAt, getBase, onS
       else states[k] = tr.state;
     }
     afterEditRef.current();
-    setNotice({ variant: "info", text: "Draft discarded: showing the copy saved in your account. Undo brings the draft back in each tab." });
+    setNotice({ variant: "info", text: `Draft discarded: showing the copy saved ${place.inHome}. Undo brings the draft back in each tab.` });
   };
 
   const insert = (text: string) => {
@@ -795,7 +809,7 @@ export default function VerilogEditor({ storageKey, saved, savedAt, getBase, onS
 
       {!keyboardMode && (
         <p className="hidden border-t border-border px-3 py-1.5 text-xs text-muted-foreground md:block">
-          Ctrl/⌘+F find and replace · Ctrl/⌘+Z undo · Ctrl/⌘+Shift+Z redo · Ctrl/⌘+S save a version · {autosave ? "autosave is on" : "drafts are kept in this browser until you save"}
+          Ctrl/⌘+F find and replace · Ctrl/⌘+Z undo · Ctrl/⌘+Shift+Z redo · Ctrl/⌘+S save a version · {autosave ? "autosave is on" : `drafts are kept ${place.draftsIn} until you save`}
         </p>
       )}
 

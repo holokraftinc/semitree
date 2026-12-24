@@ -1,8 +1,0 @@
-:root { color-scheme: light dark; font: 15px/1.5 -apple-system, system-ui, sans-serif; }
-body { max-width: 44rem; margin: 2rem auto; padding: 0 1.5rem; }
-h1 { font-size: 1.4rem; }
-ul { list-style: none; padding: 0; }
-li { padding: 0.35rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
-.ok { color: light-dark(#14713a, #6fd796); }
-.bad { color: light-dark(#b3261e, #ff9a92); }
-#summary { font-weight: 600; }

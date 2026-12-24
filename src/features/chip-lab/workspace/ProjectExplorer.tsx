@@ -6,6 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils/cn";
+import { place } from "@/features/chip-lab/platform/words";
 import { buildTree, isHdl, isHeader, languageOf, roleOf, ROLE_LABEL, type TreeNode } from "./project-files";
 import type { RunListRow } from "./run-history";
 
@@ -190,7 +191,7 @@ export function ProjectExplorer({ projectName, paths, folders, active, dirty, pr
             >
               {closed.size ? "⊞" : "⊟"}
             </button>
-            <button type="button" className={small} onClick={onRefresh} data-testid="explorer-refresh" title="Check your account for a newer copy" aria-label="Refresh">
+            <button type="button" className={small} onClick={onRefresh} data-testid="explorer-refresh" title={`Check ${place.home} for a newer copy`} aria-label="Refresh">
               ↻
             </button>
           </div>

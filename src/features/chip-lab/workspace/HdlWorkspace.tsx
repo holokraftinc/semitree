@@ -26,6 +26,7 @@ import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from
 import { EditorState, Prec, type Extension, type StateEffect } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, type ViewUpdate } from "@codemirror/view";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "@/components/auth/context";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
@@ -33,6 +34,8 @@ import { chipLabEditorTheme } from "@/components/chip-lab/editor/editor-theme";
 import type { EditorSaveOutcome, SaveStatus } from "@/components/chip-lab/editor/editor-types";
 import { planFormat, type FormatPlan } from "@/components/chip-lab/editor/format";
 import { chipLabLanguage, type ChipLabEditorMode } from "@/components/chip-lab/editor/verilog-language";
+import { onBeforeClose, onWorkspaceCommand, type WorkspaceCommand } from "@/features/chip-lab/platform/device";
+import { place } from "@/features/chip-lab/platform/words";
 import { Dialog } from "../projects/Dialog";
 import { ConfirmDialog } from "../projects/DesignDialogs";
 import { createAutosaver, downloadName, saveToDevice, zipBaseName, type Autosaver, type SaveOutcome } from "../projects/DesignStorage";
@@ -91,7 +94,7 @@ import {
 import type { SupportIssue } from "./sv-support";
 import type { AssertionResult } from "./assertions";
 import { testbenchText } from "./testbench-template";
-import { deleteRun, listDesignCoverage, listRunAssertions, listRunCoverage, listRuns, readRunInputs, readRunLog, readRunWave, recordRun, RUN_LIST_COLUMNS, type NewRun, type RunCoverageRow, type RunFiles, type RunListRow } from "./run-history";
+import type { NewRun, RunCoverageRow, RunFiles, RunListRow } from "./run-history";
 import { assertionCoverage, coverageFromRows, type CoverageResult } from "./coverage";
 import { openWave, type OpenedWave, type WaveSource } from "./wave-client";
 import { draftBaseFields, isStaleDraft, staleDraftText } from "@/components/chip-lab/editor/draft-base";
@@ -185,15 +188,15 @@ const statusText = (s: SaveStatus, savedText?: string): string => {
     case "loading":
       return "Loading…";
     case "saved":
-      return savedText ?? (s.auto ? "Autosaved to your account" : "Saved to your account");
+      return savedText ?? (s.auto ? `Autosaved to ${place.home}` : `Saved to ${place.home}`);
     case "unsaved":
       return "Unsaved changes";
     case "draft":
-      return "Unsaved · draft kept in this browser";
+      return `Unsaved · draft kept ${place.draftsIn}`;
     case "saving":
-      return s.auto ? "Autosaving…" : "Saving to your account…";
+      return s.auto ? "Autosaving…" : `Saving to ${place.home}…`;
     case "conflict":
-      return "Not saved · changed on another device or tab";
+      return `Not saved · changed ${place.elsewhere}`;
     case "error":
       return "Unsaved · couldn't keep a browser draft";
   }
@@ -235,7 +238,9 @@ type FileDialog =
   | { kind: "new-file"; folder: string } | { kind: "new-folder"; parent: string } | { kind: "rename"; path: string; type: "file" | "folder" } | { kind: "delete"; path: string; type: "file" | "folder" } | null;
 
 export default function HdlWorkspace(props: HdlWorkspaceProps) {
-  const { db, userId, designId, storageKey, saved, savedAt, autosave, controllerRef } = props;
+  /** Only the Git panel talks to the account directly; it is off where there is no account. */
+  const { db } = useAuth();
+  const { store, userId, designId, storageKey, saved, savedAt, autosave, controllerRef } = props;
 
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -599,7 +604,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       try {
         draft = await loadWorkspaceDraft(storageKey);
       } catch {
-        if (!cancelled) setNotice({ variant: "warning", text: "This browser won't keep drafts (private browsing or storage turned off). Save to your account to keep your work." });
+        if (!cancelled) setNotice({ variant: "warning", text: `${place.host} won't keep drafts (private browsing or storage turned off). Save to ${place.home} to keep your work.` });
       }
       if (cancelled || !hostRef.current) return;
       viewRef.current = new EditorView({ state: emptyStateRef.current!, parent: hostRef.current });
@@ -650,7 +655,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   }, [autosave]);
 
   useEffect(() => {
-    if (!CHIP_LAB_GIT_ENABLED) return;
+    if (!CHIP_LAB_GIT_ENABLED || !db) return;
     let cancelled = false;
     void readLink(db, designId).then((l) => !cancelled && setGitLink(l));
     return () => {
@@ -667,21 +672,21 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   }, []);
 
   const refreshRuns = useCallback(async () => {
-    const { data, error } = await listRuns(db, designId);
+    const { data, error } = await store.listRuns(designId);
     setRuns(error ? [] : ((data as RunListRow[] | null) ?? []));
-  }, [db, designId]);
+  }, [store, designId]);
   useEffect(() => void refreshRuns(), [refreshRuns]);
   /** Reads the history again if another tab or device has added a run. */
   const newestRunRef = useRef<string | undefined>(undefined);
   newestRunRef.current = runs?.[0]?.id;
   const refreshNewRuns = useCallback(async () => {
-    const { data, error } = await db.from("chip_lab_runs").select("id").eq("design_id", designId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (!error && data?.id !== newestRunRef.current) await refreshRuns();
-  }, [db, designId, refreshRuns]);
+    const { data, error } = await store.latestRunId(designId);
+    if (!error && (data ?? undefined) !== newestRunRef.current) await refreshRuns();
+  }, [store, designId, refreshRuns]);
   const refreshCoverage = useCallback(async () => {
-    const { data, error } = await listDesignCoverage(db, designId);
+    const { data, error } = await store.listDesignCoverage(designId);
     setCovHistory(error ? [] : ((data as RunCoverageRow[] | null) ?? []));
-  }, [db, designId]);
+  }, [store, designId]);
   useEffect(() => void refreshCoverage(), [refreshCoverage]);
 
   const showWave = useCallback((src: WaveSource | null, key: string | null, error: string | null = null) => {
@@ -702,9 +707,9 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         return;
       }
       setWaveState({ key, busy: true, error: null });
-      const gz = await readRunWave(db, run.wave_path);
+      const gz = await store.readRunWave(run.wave_path);
       if (!gz) {
-        setWaveState({ key, busy: false, error: "The stored waveform couldn't be downloaded. Check your connection and try again." });
+        setWaveState({ key, busy: false, error: `The stored waveform couldn't be downloaded. ${place.check}` });
         return;
       }
       try {
@@ -716,7 +721,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         setWaveState({ key, busy: false, error: e instanceof Error ? e.message : String(e) });
       }
     },
-    [db, waveSrc, showWave, showOutput],
+    [store, waveSrc, showWave, showOutput],
   );
   // Opened from the project workspace's Results ("Open waveform"): ?run=<id> shows that run's stored waveform.
   const openedFromUrl = useRef(false);
@@ -725,17 +730,11 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     openedFromUrl.current = true;
     const rid = new URLSearchParams(window.location.search).get("run");
     if (!rid || !/^[0-9a-f-]{36}$/.test(rid)) return;
-    void db
-      .from("chip_lab_runs")
-      .select(RUN_LIST_COLUMNS)
-      .eq("id", rid)
-      .eq("design_id", designId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (data) void openRunWave(data as RunListRow);
-        else showOutput("history");
-      });
-  }, [db, designId, openRunWave, showOutput]);
+    void store.getRun(designId, rid).then(({ data }) => {
+      if (data) void openRunWave(data);
+      else showOutput("history");
+    });
+  }, [store, designId, openRunWave, showOutput]);
   // Links from the Chip Lab home page: ?show=files, compile or history opens that part.
   useEffect(() => {
     const show = new URLSearchParams(window.location.search).get("show");
@@ -749,10 +748,10 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
   const loadRunCoverage = useCallback(
     async (runId: string): Promise<CoverageResult[]> => {
       if (coverage?.runId === runId) return coverage.results;
-      const { data } = await listRunCoverage(db, runId);
+      const { data } = await store.listRunCoverage(runId);
       return coverageFromRows((data as RunCoverageRow[] | null)?.map((r) => ({ ...r, items: r.items ?? [] })) ?? []);
     },
-    [db, coverage],
+    [store, coverage],
   );
 
   // ------------------------------------------------------------------------------------------- save
@@ -881,7 +880,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     const onClick = (e: MouseEvent) => {
       if (!dirtyAllRef.current || leavingRef.current || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
-      if (!a || a.target === "_blank" || a.hasAttribute("download") || !/^https?:$/.test(a.protocol)) return;
+      if (!a || a.target === "_blank" || a.hasAttribute("download") || !/^(https?|tauri):$/.test(a.protocol)) return;
       if (a.origin === location.origin && a.pathname === location.pathname && a.search === location.search) return;
       e.preventDefault();
       e.stopPropagation();
@@ -904,12 +903,25 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     };
   }, [saveBeforeLeaving]);
 
+  // The Mac app closes a window only after its work is kept, and its menu commands work wherever the focus is.
+  useEffect(
+    () =>
+      onBeforeClose(async () => {
+        if (!dirtyAllRef.current) return;
+        await saverRef.current?.flush();
+        if (autosaveOnRef.current && statusRef.current.kind !== "conflict") await saveBeforeLeaving();
+      }),
+    [saveBeforeLeaving],
+  );
+  const commandRef = useRef<(c: WorkspaceCommand) => boolean>(() => false);
+  useEffect(() => onWorkspaceCommand((c) => commandRef.current(c)), []);
+
   // Back at this window after a while: another tab or device may have saved a newer copy. It is loaded if nothing here
   // is unsaved; otherwise the page says so, and saving still refuses to replace it.
   useEffect(() => {
     let last = Date.now();
     const check = () => {
-      if (document.visibilityState !== "visible" || Date.now() - last < ELSEWHERE_CHECK_MS || !navigator.onLine) return;
+      if (document.visibilityState !== "visible" || Date.now() - last < ELSEWHERE_CHECK_MS || (!place.offline && !navigator.onLine)) return;
       if (savingRef.current || runningRef.current || statusRef.current.kind === "loading" || statusRef.current.kind === "conflict") return;
       last = Date.now();
       void propsRef.current.onRefresh();
@@ -1089,7 +1101,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
 
   const record = async (run: NewRun, log: string, id?: string, files: RunFiles = {}) => {
     const { wave: waveGz } = files;
-    const res = await recordRun(db, userId, designId, run, log, id, files);
+    const res = await store.recordRun(designId, run, log, id, files);
     if (!res.ok) setOutNotice(`This run couldn't be added to the run history (${res.message}). Its output is still shown here.`);
     else if (res.storageFull) setOutNotice("Your Chip Lab storage is full, so this run's log and files weren't kept. Its result is in the history. Delete old runs or documents to make room.");
     else if (!res.logSaved) setOutNotice("The run was added to the history, but its log couldn't be stored.");
@@ -1305,8 +1317,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     if (runningRef.current || !run.inputs_path) return;
     setOutNotice(null);
     try {
-      const gz = await readRunInputs(db, run.inputs_path);
-      if (!gz) throw new Error("That run's stored files couldn't be downloaded. Check your connection and try again.");
+      const gz = await store.readRunInputs(run.inputs_path);
+      if (!gz) throw new Error(`That run's stored files couldn't be downloaded. ${place.check}`);
       const kept = readSimulation(run);
       const inputs = await unpackSnapshot(gz, { runId: run.id, designSha256: kept?.designSha256, testbenchSha256: kept?.testbenchSha256 });
       await simulate({ again: { run, inputs }, note: `Rerun of the run from ${new Date(run.created_at).toISOString()} with its own files and settings.` });
@@ -1363,25 +1375,25 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
 
   const downloadRunFile = async (run: RunListRow, what: RunFileKind): Promise<string | null> => {
     const base = `simulation-${run.id.slice(0, 8)}`;
-    const failed = "That file couldn't be downloaded. Check your connection and try again.";
+    const failed = `That file couldn't be downloaded. ${place.check}`;
     if (what === "report") {
       const { summary, config: settings, ...row } = run;
       saveToDevice(`${base}.json`, `${JSON.stringify({ format: "semitree.simulation-report", version: 1, projectId: designId, project: propsRef.current.projectName, simulation: readSimulation(run), run: { ...row, summary, configuration: settings } }, null, 2)}\n`, "application/json");
       return null;
     }
     if (what === "log") {
-      const text = run.log_path ? await readRunLog(db, run.log_path) : null;
+      const text = run.log_path ? await store.readRunLog(run.log_path) : null;
       if (text === null) return failed;
       saveToDevice(`${base}.log`, text);
       return null;
     }
     if (what === "waveform") {
-      const gz = run.wave_path ? await readRunWave(db, run.wave_path) : null;
+      const gz = run.wave_path ? await store.readRunWave(run.wave_path) : null;
       if (!gz) return failed;
       saveToDevice(`${base}.vcd.gz`, gz, "application/gzip");
       return null;
     }
-    const gz = run.inputs_path ? await readRunInputs(db, run.inputs_path) : null;
+    const gz = run.inputs_path ? await store.readRunInputs(run.inputs_path) : null;
     if (!gz) return failed;
     const kept = readSimulation(run);
     try {
@@ -1500,11 +1512,11 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     async (run: RunListRow, inStudio = false) => {
       if (!inStudio) showOutput("history");
       setOpenRun({ run, text: "loading", assertions: null });
-      const text = run.log_path ? await readRunLog(db, run.log_path) : null;
-      const { data } = run.kind === "simulate" ? await listRunAssertions(db, run.id) : { data: [] };
+      const text = run.log_path ? await store.readRunLog(run.log_path) : null;
+      const { data } = run.kind === "simulate" ? await store.listRunAssertions(run.id) : { data: [] };
       setOpenRun((cur) => (cur?.run.id === run.id ? { run, text, assertions: (data as AssertionResult[] | null) ?? [] } : cur));
     },
-    [db, showOutput],
+    [store, showOutput],
   );
 
   // ------------------------------------------------------------------------------------------- file dialogs
@@ -1681,8 +1693,16 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
 
   const refresh = async () => {
     const r = await props.onRefresh();
-    if (r === "same") setNotice({ variant: "info", text: dirtyAllRef.current ? "Your account has no newer copy. Your latest changes here aren't saved yet." : "This is the latest copy in your account." });
-    else if (r === "error") setNotice({ variant: "warning", text: "Couldn't reach your account to check for a newer copy. Check your connection and try again." });
+    if (r === "same") setNotice({ variant: "info", text: dirtyAllRef.current ? `${place.homeStart} has no newer copy. Your latest changes here aren't saved yet.` : `This is the latest copy ${place.inHome}.` });
+    else if (r === "error") setNotice({ variant: "warning", text: `Couldn't ${place.reachHome} to check for a newer copy. ${place.check}` });
+  };
+
+  commandRef.current = (c) => {
+    if (c === "save" || c === "compile" || c === "simulate") actionsRef.current[c]();
+    else if (c === "reload") void refresh();
+    else if (c === "rtl-studio" || c === "simulation-studio") setStudio(c === "rtl-studio" ? "rtl" : "sim");
+    else return false;
+    return true;
   };
 
   /** "+ Testbench": the new-file dialog with a testbench for the design top filled in. */
@@ -1747,11 +1767,11 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
 
   const saveNode = (
     <>
-      <Button size="sm" onClick={() => void persist("manual")} disabled={status.kind === "saving" || (!dirtyAny && status.kind === "saved")} data-testid="ws-save" title="Save to your account (Ctrl+S)">
+      <Button size="sm" onClick={() => void persist("manual")} disabled={status.kind === "saving" || (!dirtyAny && status.kind === "saved")} data-testid="ws-save" title={`Save to ${place.home} (Ctrl+S)`}>
         Save
       </Button>
       <span className={cn("text-xs", status.kind === "conflict" || status.kind === "error" || failed ? "text-danger" : status.kind === "saved" ? "text-muted-foreground" : "text-warning")} data-testid="ws-save-status" data-kind={status.kind} data-failed={failed ? "true" : undefined} role="status">
-        {failed ? `Couldn't save to your account · draft kept in this browser${autosave ? " · trying again" : ", press Save to try again"}` : statusText(status, props.savedText)}
+        {failed ? `Couldn't save to ${place.home} · draft kept ${place.draftsIn}${autosave ? " · trying again" : ", press Save to try again"}` : statusText(status, props.savedText)}
       </span>
     </>
   );
@@ -1832,7 +1852,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         </Alert>
       )}
 
-      {CHIP_LAB_GIT_ENABLED && gitOpen && status.kind !== "loading" && (
+      {CHIP_LAB_GIT_ENABLED && db && gitOpen && status.kind !== "loading" && (
         <section className="rounded-xl border border-border bg-card p-3 shadow-card" aria-label="Source control" data-testid="ws-git">
           <GitPanel
             db={db}
@@ -1895,7 +1915,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
           }
           onDownload={downloadRunFile}
           onDelete={async (r) => {
-            await deleteRun(db, r);
+            await store.deleteRun(r);
             setOpenRun(null);
             await Promise.all([refreshRuns(), refreshCoverage()]);
           }}
@@ -2095,7 +2115,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
             openRun={openRun}
             onOpenRun={(r) => void openRunLog(r)}
             onDeleteRun={async (r) => {
-              await deleteRun(db, r);
+              await store.deleteRun(r);
               setOpenRun(null);
               await Promise.all([refreshRuns(), refreshCoverage()]);
             }}
@@ -2250,7 +2270,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         {dialog?.kind === "close-tab" && (
           <>
             <p className="text-sm text-muted-foreground">
-              <span className="font-mono text-foreground">{dialog.path}</span> has changes that aren&apos;t saved to your account yet. Closing its tab doesn&apos;t remove them: they stay in the project{autosave ? " and are saved with it" : " until you save it"}.
+              <span className="font-mono text-foreground">{dialog.path}</span> has changes that aren&apos;t saved to {place.home} yet. Closing its tab doesn&apos;t remove them: they stay in the project{autosave ? " and are saved with it" : " until you save it"}.
             </p>
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <Button variant="ghost" onClick={() => setDialog(null)} data-testid="ws-close-cancel">
@@ -2292,7 +2312,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
           dialog?.kind === "delete" ? (
             <>
               <span className="font-mono">{dialog.path}</span>
-              {dialog.type === "folder" ? ` and the ${deleteCount} file${deleteCount === 1 ? "" : "s"} in it` : ""} will be removed from the project. Nothing changes in your account until you save, and earlier versions stay in the history.
+              {dialog.type === "folder" ? ` and the ${deleteCount} file${deleteCount === 1 ? "" : "s"} in it` : ""} will be removed from the project. Nothing changes {place.inHome} until you save, and earlier versions stay in the history.
               {warnings.length > 0 && (
                 <Alert variant="warning" className="mt-3" data-testid="ws-delete-warnings">
                   <p className="font-medium">Other parts of the project depend on {dialog.type === "folder" ? "it" : "this file"}:</p>
@@ -2325,8 +2345,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       />
       <Dialog open={dialog?.kind === "leave"} onClose={() => setDialog(null)} title="Leave with unsaved changes?" testId="ws-leave-dialog">
         <p className="text-sm text-muted-foreground">
-          {autosave ? "Your latest changes couldn't be saved to your account." : "Your latest changes aren't saved to your account (autosave is off)."} They are kept as a draft in this browser and come back when you open the project here again, but not on
-          other devices.
+          {autosave ? `Your latest changes couldn't be saved to ${place.home}.` : `Your latest changes aren't saved to ${place.home} (autosave is off).`} They are kept as a draft {place.draftsIn} and come back when you open the project here again, but not {place.notThere}.
         </p>
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           <Button

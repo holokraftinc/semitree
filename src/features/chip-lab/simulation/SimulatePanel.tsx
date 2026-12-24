@@ -13,6 +13,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
+import { place } from "@/features/chip-lab/platform/words";
+import { saveBlob } from "../platform/device";
 import type { TabFile, TabKind } from "../compiler/compile-files";
 import { buildRequest } from "../compiler/compile-files";
 import { LICENCES_PATH, PRODUCT } from "../branding";
@@ -107,12 +109,7 @@ export function SimulatePanel({ getFiles, top, language, onJump, onLoadExample, 
   const download = async () => {
     const got = await svcRef.current?.downloadVcd();
     if (!got) return;
-    const url = URL.createObjectURL(new Blob([new Uint8Array(got.bytes)], { type: "text/plain" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = got.name.endsWith(".vcd") ? got.name : `${got.name}.vcd`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveBlob(got.name.endsWith(".vcd") ? got.name : `${got.name}.vcd`, new Blob([new Uint8Array(got.bytes)], { type: "text/plain" }));
   };
 
   if (language === "vhdl") {
@@ -129,7 +126,7 @@ export function SimulatePanel({ getFiles, top, language, onJump, onLoadExample, 
   const statusText = running
     ? PHASE_TEXT[phase as Exclude<RunPhase, "idle">]
     : !r
-      ? `Compiles both tabs and runs the testbench on the ${PRODUCT.simulator}, in your browser.`
+      ? `Compiles both tabs and runs the testbench on the ${PRODUCT.simulator}, ${place.runsIn}.`
       : r.outcome === "cancelled"
         ? "Simulation stopped"
         : r.outcome === "compile-failed"
@@ -257,7 +254,7 @@ export function SimulatePanel({ getFiles, top, language, onJump, onLoadExample, 
           )}
 
           <p className="text-xs text-muted-foreground">
-            {PRODUCT.simulator}, in your browser · {Math.max(1, Math.round(r.durationMs))} ms · limits: {SIM_LIMITS.runTimeoutMs / 1000} s,{" "}
+            {PRODUCT.simulator}, {place.runsIn} · {Math.max(1, Math.round(r.durationMs))} ms · limits: {SIM_LIMITS.runTimeoutMs / 1000} s,{" "}
             {SIM_LIMITS.maxValueChanges.toLocaleString("en")} signal changes, {SIM_LIMITS.maxMemoryBytes / 1024 / 1024} MB ·{" "}
             <a className="underline underline-offset-2" href={LICENCES_PATH} target="_blank" rel="noopener">
               licences

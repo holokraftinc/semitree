@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-record-run"
+description = "Enables the record_run command without any pre-configured scope."
+commands.allow = ["record_run"]
+
+[[permission]]
+identifier = "deny-record-run"
+description = "Denies the record_run command without any pre-configured scope."
+commands.deny = ["record_run"]

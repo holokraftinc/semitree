@@ -5,11 +5,10 @@ import { useMemo, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/Button";
-import { useAuth } from "@/components/auth/context";
 import { ROUTES } from "@/lib/auth/routes";
 import { HDL_LABEL } from "@/lib/chip-lab/designs";
-import { duplicateDesign, renameDesign, type DesignListRow } from "./DesignRepository";
-import { trashProject } from "../project-workspace/project-data";
+import { usePlatform } from "../platform/platform";
+import type { DesignListRow } from "./DesignRepository";
 import { ConfirmDialog, RenameDialog } from "./DesignDialogs";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
@@ -37,7 +36,7 @@ export function DesignList({
 }) {
   // In the Open dialog the page is already a design page, so links load the page afresh (the id is read once).
   const NameLink = compact ? "a" : Link;
-  const { db } = useAuth();
+  const { store, cloud } = usePlatform();
   const [query, setQuery] = useState("");
   const [renaming, setRenaming] = useState<DesignListRow | null>(null);
   const [deleting, setDeleting] = useState<DesignListRow | null>(null);
@@ -50,10 +49,10 @@ export function DesignList({
   }, [rows, query]);
 
   const duplicate = async (r: DesignListRow) => {
-    if (!db) return;
+    if (!store) return;
     setBusyId(r.id);
     setMsg(null);
-    const { data, error } = await duplicateDesign(db, r.id);
+    const { data, error } = await store.duplicateDesign(r.id);
     setBusyId(null);
     if (error || !data) return setMsg({ ok: false, text: error?.message?.includes("200 designs") ? "You can keep up to 200 designs. Delete one first." : "The design couldn't be duplicated. Please try again." });
     setMsg({ ok: true, text: `Made "Copy of ${r.name}".` });
@@ -111,9 +110,11 @@ export function DesignList({
                       Simulate
                     </ButtonLink>
                   )}
-                  <ButtonLink href={projectPageHref(r.id)} variant="ghost" size="sm" data-testid="design-project">
-                    Project
-                  </ButtonLink>
+                  {cloud && (
+                    <ButtonLink href={projectPageHref(r.id)} variant="ghost" size="sm" data-testid="design-project">
+                      Project
+                    </ButtonLink>
+                  )}
                   <Button variant="ghost" size="sm" onClick={() => setRenaming(r)} data-testid="design-rename">
                     Rename
                   </Button>
@@ -137,8 +138,8 @@ export function DesignList({
         description={renaming?.description ?? ""}
         onClose={() => setRenaming(null)}
         onRename={async (name, description) => {
-          if (!db || !renaming) return "Not signed in.";
-          const res = await renameDesign(db, renaming.id, name, description);
+          if (!store || !renaming) return "Not signed in.";
+          const res = await store.renameDesign(renaming.id, name, description);
           if (res.status !== "saved") return "The design couldn't be renamed. Please try again.";
           setRenaming(null);
           setMsg({ ok: true, text: `Renamed to "${name}".` });
@@ -151,7 +152,7 @@ export function DesignList({
         title="Move this design to the trash?"
         body={
           <>
-            &ldquo;{deleting?.name}&rdquo; goes to the trash with everything in it (files, versions, specifications, results). Its share links stop working while it is there. You can restore it from the trash, or delete it forever there. A linked GitHub repository is never changed.
+            &ldquo;{deleting?.name}&rdquo; goes to the trash with everything in it ({cloud ? "files, versions, specifications, results" : "files, versions, results"}). {cloud && "Its share links stop working while it is there. "}You can restore it from the trash, or delete it forever there. {cloud ? "A linked GitHub repository is never changed." : "A folder you opened from this Mac is never deleted."}
           </>
         }
         confirmLabel="Move to trash"
@@ -159,8 +160,8 @@ export function DesignList({
         testId="delete-dialog"
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
-          if (!db || !deleting) return;
-          const error = await trashProject(db, deleting.id, true);
+          if (!store || !deleting) return;
+          const error = await store.trashDesign(deleting.id, true);
           setDeleting(null);
           setMsg(error ? { ok: false, text: "The design couldn't be moved to the trash. Please try again." } : { ok: true, text: "Moved to the trash. You can restore it from the trash below." });
           onChanged();

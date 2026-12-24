@@ -4,7 +4,7 @@
  * Upload files or a ZIP, with a preview of what each file will do before anything is added.
  * "into": adds to the open project (an unsaved change like any other edit). "new": makes a new project.
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -23,6 +23,8 @@ export interface ImportDialogProps {
   folders: string[];
   /** Folder chosen in the explorer when the dialog was opened ("" = none). */
   folder?: string;
+  /** Files already chosen (dropped on the window, or picked from the Mac app's menu). */
+  initial?: File[];
   /** Does the import. Returns why it failed, or null. */
   onImport: (result: AppliedImport, project: { name: string; type: ProjectType }) => Promise<string | null> | string | null;
 }
@@ -47,7 +49,7 @@ export function ImportDialog(p: ImportDialogProps) {
   );
 }
 
-function ImportForm({ mode, existing, folders, folder = "", onClose, onImport }: ImportDialogProps) {
+function ImportForm({ mode, existing, folders, folder = "", initial, onClose, onImport }: ImportDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<{ candidates: Candidate[]; outer: string | null; zip: boolean; label: string } | null>(null);
   const [busy, setBusy] = useState<null | "reading" | "importing">(null);
@@ -57,7 +59,7 @@ function ImportForm({ mode, existing, folders, folder = "", onClose, onImport }:
   const [clash, setClash] = useState<ClashChoice>("keep-both");
   const [name, setName] = useState("");
 
-  const pick = async (list: FileList | null) => {
+  const pick = async (list: ArrayLike<File> | null) => {
     if (!list?.length) return;
     const files = Array.from(list);
     setError(null);
@@ -83,6 +85,8 @@ function ImportForm({ mode, existing, folders, folder = "", onClose, onImport }:
     setBusy(null);
     if (inputRef.current) inputRef.current.value = "";
   };
+  const pickRef = useRef(pick);
+  useEffect(() => void pickRef.current(initial ?? null), [initial]);
 
   const plan = useMemo(
     () => (picked ? planImport(picked.candidates, { existing, folders, folder: target === AUTO ? null : target, strip: strip ? picked.outer : null, takeSettings: mode === "new" }) : null),

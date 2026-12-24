@@ -1,5 +1,6 @@
 "use client";
 
+import { place } from "@/features/chip-lab/platform/words";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
 
@@ -8,7 +9,7 @@ export type ToolbarAction = "new" | "open" | "save" | "undo" | "redo" | "format"
 const ACTIONS: { id: ToolbarAction; label: string; title: string }[] = [
   { id: "new", label: "New", title: "Replace this file with an empty module (Undo brings it back)" },
   { id: "open", label: "Open file", title: "Open a .v, .sv or .vhd file from your device into this tab" },
-  { id: "save", label: "Save", title: "Save both files to your account as a new version (Ctrl+S)" },
+  { id: "save", label: "Save", title: `Save both files to ${place.home} as a new version (Ctrl+S)` },
   { id: "undo", label: "Undo", title: "Undo (Ctrl+Z)" },
   { id: "redo", label: "Redo", title: "Redo (Ctrl+Shift+Z or Ctrl+Y)" },
   { id: "format", label: "Format", title: "Tidy the indentation. Shows what changes before applying" },
