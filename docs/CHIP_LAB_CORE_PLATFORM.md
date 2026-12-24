@@ -34,8 +34,8 @@ One project is one row of `chip_lab_designs`. There is no second project store.
 | Storage `chip-lab-logs`, `chip-lab-waves`, `chip-lab-sim-inputs` | Full output, waveform, and the exact files and settings of a run, at `<user>/<project>/<run>.…` |
 | Browser (IndexedDB, localStorage) | Recovery draft, open tabs, preferences. Only for this browser, never read by another client |
 
-The account is the source of truth. A browser draft is offered back only when it is newer than the stored row, and it
-is never sent anywhere by itself.
+The account is the source of truth. A browser draft comes back when its text differs from the stored row. If the row has
+changed since the draft was written, that is a conflict: nothing is saved until the person chooses which copy to keep.
 
 ## When a result is out of date
 
