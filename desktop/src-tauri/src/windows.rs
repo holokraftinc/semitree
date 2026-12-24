@@ -1,7 +1,10 @@
 //! Windows and their life: opening, keeping work before closing, quitting, and where links may go.
-use crate::{commands::AppState, menu};
+use crate::{
+    commands::{AppState, Pending, Workspace},
+    menu,
+};
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     path::Path,
     process::Command,
     sync::{
@@ -10,6 +13,7 @@ use std::{
     },
     time::Duration,
 };
+use uuid::Uuid;
 use tauri::{webview::NewWindowResponse, AppHandle, DragDropEvent, Manager, Runtime, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent};
 
 /// How long a page may take to save its work before its window closes anyway. Every keystroke is already in its draft.
@@ -23,7 +27,14 @@ pub struct Windows {
     closing: Mutex<HashSet<String>>,
     /// Windows with a project open.
     projects: Mutex<HashSet<String>>,
+    /// The account each window was opened for.
+    accounts: Mutex<HashMap<String, Option<Uuid>>>,
+    /// Waits for every window to close, then opens another account's projects.
+    change: Mutex<Option<Change>>,
+    /// From then until the new window is open: having no window isn't the end of the app.
+    changing: AtomicBool,
 }
+type Change = Box<dyn FnOnce(&AppHandle) + Send>;
 
 fn is_own(url: &Url) -> bool {
     url.scheme() == "tauri" || (url.scheme() == "http" && url.host_str() == Some("tauri.localhost")) || url.scheme() == "blob" || url.as_str() == "about:blank"
@@ -37,6 +48,18 @@ fn open_outside(url: &Url) {
     let program = if cfg!(target_os = "macos") { "/usr/bin/open" } else { "xdg-open" };
     if let Err(e) = Command::new(program).arg(url.as_str()).spawn() {
         log::warn!("a link couldn't be opened: {e}");
+    }
+}
+
+/// Opens the sign-in page. The address isn't logged.
+pub fn show_sign_in(url: &Url) {
+    #[cfg(feature = "self-test")]
+    if crate::self_test::browse(url) {
+        return;
+    }
+    // http only ever for the self-test's own server.
+    if url.scheme() == "https" {
+        open_outside(url);
     }
 }
 
@@ -57,7 +80,15 @@ pub fn open(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let state = app.state::<Windows>();
     let n = state.opened.fetch_add(1, Ordering::Relaxed);
     let label = if n == 0 { "main".to_owned() } else { format!("window-{n}") };
+    let account = app.state::<AppState>().workspace().account;
+    state.accounts.lock().unwrap_or_else(|e| e.into_inner()).insert(label.clone(), account);
     let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()));
+    // Drafts, open tabs and preferences that the pages keep are apart for each account too.
+    let builder = match account {
+        Some(id) if cfg!(target_os = "macos") => builder.profile_identifier(*id.as_bytes()),
+        Some(id) => builder.data_directory(app.path().app_local_data_dir()?.join("pages").join(id.to_string())),
+        None => builder,
+    };
     #[cfg(feature = "self-test")]
     let builder = builder.initialization_script(crate::self_test::script());
     let window = builder
@@ -89,6 +120,71 @@ pub fn open(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 pub fn tell<R: Runtime>(window: &WebviewWindow<R>, name: &'static str) {
     if let Err(e) = window.eval(format!("window.dispatchEvent(new CustomEvent('semitree:app', {{ detail: '{name}' }}))")) {
         log::warn!("a window didn't get {name}: {e}");
+    }
+}
+
+pub fn tell_all(app: &AppHandle, name: &'static str) {
+    app.webview_windows().values().for_each(|w| tell(w, name));
+}
+
+/// The account a window was opened for (None inside: no account), or None if there is no such window.
+pub fn account_of(app: &AppHandle, label: &str) -> Option<Option<Uuid>> {
+    app.state::<Windows>().accounts.lock().unwrap_or_else(|e| e.into_inner()).get(label).copied()
+}
+
+/// After the browser, brings the app back in front.
+pub fn come_forward(app: &AppHandle) {
+    if let Some(w) = app.webview_windows().into_values().next() {
+        let _ = w.set_focus();
+    }
+}
+
+/// Opens another account's projects: every window keeps its work and closes, the projects change, `then` runs, and one new
+/// window opens. No page of one account is ever shown with another's projects.
+pub fn change_workspace(app: &AppHandle, to: Workspace, then: impl FnOnce(&AppHandle) + Send + 'static) {
+    let change: Change = Box::new(move |app| {
+        *app.state::<AppState>().workspace() = to;
+        *app.state::<AppState>().pending() = Pending::default();
+        then(app);
+        if let Err(e) = open(app) {
+            log::error!("a window couldn't be opened: {e}");
+        }
+        app.state::<Windows>().changing.store(false, Ordering::Relaxed);
+    });
+    app.state::<Windows>().changing.store(true, Ordering::Relaxed);
+    let windows = app.webview_windows();
+    if windows.is_empty() {
+        return change(app);
+    }
+    *app.state::<Windows>().change.lock().unwrap_or_else(|e| e.into_inner()) = Some(change);
+    for w in windows.into_values() {
+        let _ = w.close();
+    }
+}
+
+pub fn is_changing(app: &AppHandle) -> bool {
+    app.state::<Windows>().changing.load(Ordering::Relaxed)
+}
+
+/// Deletes what the pages kept for an account that is being removed. Its windows are closed.
+pub fn forget_pages(app: &AppHandle, id: Uuid) {
+    #[cfg(target_os = "macos")]
+    {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            // WebKit lets go of a closed window's data a moment later.
+            for wait in [1, 5, 20] {
+                let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(Duration::from_secs(wait))).await;
+                if app.remove_profile(*id.as_bytes()).await.is_ok() {
+                    return;
+                }
+            }
+            log::warn!("the pages' own data of a removed account couldn't be deleted");
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
+    if let Ok(d) = app.path().app_local_data_dir() {
+        let _ = std::fs::remove_dir_all(d.join("pages").join(id.to_string()));
     }
 }
 
@@ -155,11 +251,17 @@ pub fn on_event(window: &Window, event: &WindowEvent) {
         WindowEvent::Destroyed => {
             state.closing.lock().unwrap_or_else(|e| e.into_inner()).remove(&label);
             state.projects.lock().unwrap_or_else(|e| e.into_inner()).remove(&label);
+            state.accounts.lock().unwrap_or_else(|e| e.into_inner()).remove(&label);
             log::info!("window {label} closed");
             if app.webview_windows().is_empty() {
                 menu::project_commands(app, false);
+                let change = state.change.lock().unwrap_or_else(|e| e.into_inner()).take();
                 if is_quitting(app) {
                     app.exit(0);
+                } else if let Some(change) = change {
+                    let app = app.clone();
+                    // Not on this thread: opening a window from inside an event would wait for itself.
+                    std::thread::spawn(move || change(&app));
                 }
             }
         }

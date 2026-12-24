@@ -7,6 +7,7 @@ import { autosavePreference, setAutosavePreference } from "@/features/chip-lab/p
 import { PreferencesPanel } from "@/features/chip-lab/workspace/StudioPanels";
 import { loadPreferences, savePreferences, type StudioPreferences } from "@/features/chip-lab/workspace/studio-preferences";
 import { ROUTES } from "@/lib/auth/routes";
+import { AccountSection } from "../../components/AccountSection";
 import { call, type AppInfo } from "../../lib/bridge";
 
 const card = "space-y-3 rounded-xl border border-border bg-card p-4";
@@ -23,6 +24,7 @@ export default function Settings() {
   return (
     <Container className="max-w-2xl space-y-6 py-6">
       <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+      <AccountSection />
       <section className={card} data-testid="settings-saving">
         <label className="flex items-center gap-2 text-sm font-medium">
           <input
@@ -54,8 +56,8 @@ export default function Settings() {
       <section className={card}>
         <h2 className="font-semibold">Where your projects are</h2>
         <p className="text-sm text-muted-foreground">
-          New and imported projects are kept in the app&apos;s own folder on this Mac{info?.data && <span className="break-all font-mono text-xs"> ({info.data})</span>}. Files and folders you open stay where they are, and saving writes to them. This version has no sign-in and doesn&apos;t sync with your
-          Semitree account.
+          New and imported projects are kept in the app&apos;s own folder on this Mac{info?.data && <span className="break-all font-mono text-xs"> ({info.data})</span>}. Files and folders you open stay where they are, and saving writes to them. Each account&apos;s projects are in a folder of their
+          own. They are ordinary files: someone who can use your macOS login can read them.
         </p>
       </section>
       <section className={card}>

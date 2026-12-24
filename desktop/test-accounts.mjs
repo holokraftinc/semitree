@@ -1,0 +1,107 @@
+/**
+ * Tests sign-in against a throwaway copy of the website's accounts: the real migrations and Row Level Security in a local
+ * PostgreSQL, with stand-ins for Google and email (scripts/e2e/mock-supabase.cjs).
+ *
+ *   node desktop/test-accounts.mjs [cargo test arguments]          the native side's own tests
+ *   node desktop/test-accounts.mjs --app <program> <folder>        drives the self-test app: two accounts, then a launch
+ *                                                                  with no connection; reports go into the folder
+ *
+ * Needs PostgreSQL's programs (PG_BIN names their folder). On Linux run --app under xvfb-run and dbus-run-session.
+ */
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import net from "node:net";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const { startMockSupabase } = createRequire(import.meta.url)("../scripts/e2e/mock-supabase.cjs");
+const here = fileURLToPath(new URL(".", import.meta.url));
+const run = (program, args, options) => new Promise((r) => spawn(program, args, options).on("exit", (code) => r(code ?? 1)));
+const server = await startMockSupabase(0);
+
+let failed = false;
+if (process.argv[2] === "--app") await testApp(resolve(process.argv[3]), resolve(process.argv[4]));
+else failed = (await run("cargo", ["test", ...process.argv.slice(2)], { cwd: join(here, "src-tauri"), stdio: "inherit", env: { ...process.env, SEMITREE_TEST_SUPABASE_URL: server.url } })) !== 0;
+await server.stop();
+process.exit(failed ? 1 : 0);
+
+function check(name, ok, note = "") {
+  console.log(`  ${ok ? "✓" : "✗"} ${name}${note ? ` (${note})` : ""}`);
+  failed ||= !ok;
+}
+
+async function testApp(program, out) {
+  const home = join(out, "home");
+  const keychain = join(out, "keychain");
+  const network = join(out, "network");
+  rmSync(out, { recursive: true, force: true });
+  for (const d of [home, keychain]) mkdirSync(d, { recursive: true });
+
+  // The app reaches the server through this door, which really closes when the test goes offline.
+  const sockets = new Set();
+  const door = net.createServer((from) => {
+    const to = net.connect(new URL(server.url).port, "127.0.0.1");
+    for (const [a, b] of [[from, to], [to, from]]) {
+      sockets.add(a);
+      a.pipe(b);
+      a.on("error", () => b.destroy()).on("close", () => (sockets.delete(a), b.destroy()));
+    }
+  });
+  const open = (port = 0) => new Promise((r) => door.listen(port, "127.0.0.1", r));
+  await open();
+  const { port } = door.address();
+  const watch = setInterval(() => {
+    const want = existsSync(network) ? readFileSync(network, "utf8") : "up";
+    if (want === "down" && door.listening) {
+      door.close();
+      sockets.forEach((s) => s.destroy());
+    } else if (want === "up" && !door.listening) void open(port);
+  }, 50);
+
+  const env = { ...process.env, HOME: home, SEMITREE_TEST_SUPABASE_URL: `http://127.0.0.1:${port}`, SEMITREE_TEST_SUPABASE_KEY: "test-anon-key", SEMITREE_TEST_NETWORK: network, SEMITREE_TEST_KEYCHAIN: keychain, SEMITREE_SELF_TEST_SCRIPT: join(here, "self-test/driver.js") };
+  for (const name of ["XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"]) delete env[name];
+  if (process.platform === "darwin") {
+    // A Keychain of the test home's own, so the person's is never touched.
+    mkdirSync(join(home, "Library/Keychains"), { recursive: true });
+    mkdirSync(join(home, "Library/Preferences"), { recursive: true });
+    for (const args of [["create-keychain", "-p", "", "login.keychain-db"], ["default-keychain", "-s", "login.keychain-db"], ["unlock-keychain", "-p", "", "login.keychain-db"]]) execFileSync("security", args, { env, stdio: "inherit" });
+  }
+
+  for (const phase of ["accounts", "offline"]) {
+    const report = join(out, `report-${phase}.json`);
+    const code = await run(program, [], { env: { ...env, SEMITREE_SELF_TEST: phase, SEMITREE_SELF_TEST_REPORT: report }, stdio: "ignore" });
+    let r;
+    try {
+      r = JSON.parse(readFileSync(report, "utf8"));
+    } catch {
+      check(`${phase}: a report`, false, `exit code ${code}`);
+      break;
+    }
+    for (const s of r.results) check(s.name, s.ok, s.note);
+    for (const e of r.errors) check(`page error: ${e}`, false);
+    check(`${r.passed} of ${r.total} steps on the ${phase} launch`, r.passed === r.total && code === 0, `exit code ${code}`);
+    // Between the launches the account is signed in, so its session has to be somewhere: only in the Keychain.
+    lookForSecrets(home, await (await fetch(`${server.url}/__test/issued`)).json(), phase);
+  }
+  const left = files(home).filter((f) => f.includes("/accounts/"));
+  check("only the other account's folder is left", new Set(left.map((f) => f.split("/accounts/")[1].split("/")[0])).size === 1);
+  clearInterval(watch);
+  if (door.listening) door.close();
+  sockets.forEach((s) => s.destroy());
+}
+
+function files(dir) {
+  return readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name));
+}
+
+/** No token or one-time code may be in anything the app wrote: its records, logs, or the pages' own storage. */
+function lookForSecrets(home, issued, phase) {
+  const all = files(home).filter((f) => !f.includes("/Library/Keychains/"));
+  const found = all.filter((f) => {
+    const bytes = readFileSync(f);
+    return issued.some((t) => bytes.includes(t) || bytes.includes(Buffer.from(t, "utf16le")));
+  });
+  const logs = all.filter((f) => f.endsWith(".log"));
+  check(`no token or code in ${all.length} files after the ${phase} launch, ${logs.length} of them logs`, issued.length > 0 && logs.length > 0 && !found.length, found.join(", "));
+}

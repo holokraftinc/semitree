@@ -15,8 +15,21 @@ fn setting(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.is_empty())
 }
 
+/// Stands in for the person's browser: follows the sign-in page's redirects back to the app. False without a test account.
+pub fn browse(url: &tauri::Url) -> bool {
+    if url.host_str() != Some("127.0.0.1") {
+        return false;
+    }
+    let url = url.to_string();
+    std::thread::spawn(move || ureq::get(url).call().map(|_| ()));
+    true
+}
+
+/// The script's place and results. Here and not in a page, because signing in opens a new window.
+static KEPT: std::sync::Mutex<Value> = std::sync::Mutex::new(Value::Null);
+
 /// What the page script may ask of the test: press a menu item, drop the test folder, or finish.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn self_test_report(app: AppHandle, window: WebviewWindow, action: String, value: Value) -> Result<Value, String> {
     match action.as_str() {
         "phase" => return Ok(json!(setting("SEMITREE_SELF_TEST").unwrap_or_default())),
@@ -29,6 +42,14 @@ pub fn self_test_report(app: AppHandle, window: WebviewWindow, action: String, v
         "new-window" => drop(windows::open(&app).map_err(|e| e.to_string())?),
         "close-others" => app.webview_windows().into_values().filter(|w| w.label() != window.label()).for_each(|w| drop(w.close())),
         "windows" => return Ok(json!(app.webview_windows().len())),
+        "keep" => *KEPT.lock().unwrap_or_else(|e| e.into_inner()) = value,
+        "recall" => return Ok(KEPT.lock().unwrap_or_else(|e| e.into_inner()).clone()),
+        // desktop/test-accounts.mjs takes the test copy of Semitree off the network and back.
+        "network" => std::fs::write(setting("SEMITREE_TEST_NETWORK").ok_or("no network file")?, value.as_str().unwrap_or_default()).map_err(|e| e.to_string())?,
+        "server" => {
+            let url = format!("{}{}", setting("SEMITREE_TEST_SUPABASE_URL").ok_or("no server")?, value["path"].as_str().unwrap_or_default());
+            return ureq::post(url).send_json(&value["body"]).and_then(|mut r| r.body_mut().read_json()).map_err(|e| e.to_string());
+        }
         "title" => return Ok(json!(window.title().map_err(|e| e.to_string())?)),
         "done" => {
             let path = setting("SEMITREE_SELF_TEST_REPORT").ok_or("no report path")?;

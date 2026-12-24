@@ -1,10 +1,10 @@
 # Builds Semitree Chip Lab for macOS (desktop/), checks the parts, and drives the real app with the internet blocked.
-# Needs no secrets and publishes nothing: the app is a signed-in GitHub user's download for two weeks, ad-hoc signed.
+# Publishes nothing, and its only settings are the public address and key that the website gives every visitor: the app is a signed-in GitHub user's download for two weeks, ad-hoc signed.
 name: Mac app
 
 on:
   pull_request:
-    paths: ["desktop/**", "src/features/chip-lab/**", "src/components/chip-lab/**", "package-lock.json", ".github/workflows/mac-app.yml"]
+    paths: ["desktop/**", "src/features/chip-lab/**", "src/components/chip-lab/**", "src/lib/auth/**", "supabase/migrations/**", "scripts/e2e/mock-supabase.cjs", "package-lock.json", ".github/workflows/mac-app.yml"]
   workflow_dispatch:
 
 permissions:
@@ -38,13 +38,24 @@ jobs:
           key: mac-app-${{ matrix.chip }}-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
       - run: npm ci
       - run: npm run desktop:web
-      - run: cargo test --release --locked
-        working-directory: desktop/src-tauri
+      - name: PostgreSQL, for the test copy of the website's accounts
+        run: |
+          brew install --quiet postgresql@17
+          echo "PG_BIN=$(brew --prefix postgresql@17)/bin" >> "$GITHUB_ENV"
+          echo "$(brew --prefix postgresql@17)/bin" >> "$GITHUB_PATH"
+      - name: Test the native side
+        run: node desktop/test-accounts.mjs --release --locked -- --nocapture
+        env:
+          SEMITREE_LIVE_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SEMITREE_LIVE_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
       - name: Build the self-test app and keep it aside
         run: |
           npm run desktop:build:self-test
           mv "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app" "$RUNNER_TEMP/"
       - run: npm run desktop:build
+        env:
+          SEMITREE_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SEMITREE_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
       - name: Drive the app with the internet blocked
         run: |
           sw_vers
@@ -53,6 +64,7 @@ jobs:
           printf 'set skip on lo0\nblock drop out all\n' | sudo pfctl -ef - 2>/dev/null
           if curl -s -m 5 -o /dev/null https://github.com; then echo "::error::the network isn't blocked"; exit 1; fi
           desktop/test-app.sh "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results
+          node desktop/test-accounts.mjs --app "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/accounts
       - name: Launch the app people get, and look at it
         run: desktop/check-app.sh "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app" results
       - run: ditto -c -k --keepParent "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app" semitree-chip-lab.zip
@@ -63,6 +75,7 @@ jobs:
           path: |
             semitree-chip-lab.zip
             results/*.json
+            results/accounts/*.json
             results/*.log
             results/*.png
           retention-days: 14
