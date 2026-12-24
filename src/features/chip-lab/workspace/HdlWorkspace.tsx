@@ -94,6 +94,7 @@ import { testbenchText } from "./testbench-template";
 import { deleteRun, listDesignCoverage, listRunAssertions, listRunCoverage, listRuns, readRunInputs, readRunLog, readRunWave, recordRun, RUN_LIST_COLUMNS, type NewRun, type RunCoverageRow, type RunFiles, type RunListRow } from "./run-history";
 import { assertionCoverage, coverageFromRows, type CoverageResult } from "./coverage";
 import { openWave, type OpenedWave, type WaveSource } from "./wave-client";
+import { draftBaseFields, isStaleDraft, staleDraftText } from "@/components/chip-lab/editor/draft-base";
 import { createWorkspaceDraftSaver, deleteWorkspaceDraft, loadWorkspaceDraft, sameFileMap, writeWorkspaceDraft, type WorkspaceDraft } from "./workspace-storage";
 import { ImportDialog } from "./ImportDialog";
 import { readFiles, type AppliedImport } from "./project-import";
@@ -412,11 +413,15 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     }
     // The same object while nothing changes, so typing doesn't draw the whole workspace again.
     setStatus((s) => (s.kind === "saving" || s.kind === "conflict" || s.kind === "draft" || s.kind === "unsaved" ? s : { kind: "unsaved" }));
-    saver.schedule({ version: 1, key: storageKey, files, open: tabsRef.current, active: activeRef.current, updatedAt: Date.now(), baseUpdatedAt: savedAt });
+    saver.schedule({ version: 1, key: storageKey, files, open: tabsRef.current, active: activeRef.current, updatedAt: Date.now(), ...draftBaseFields(propsRef.current.getBase()) });
     if (autosaveOnRef.current && statusRef.current.kind !== "conflict") autosaverRef.current?.touch();
-  }, [currentFiles, storageKey, savedAt]);
+  }, [currentFiles, storageKey]);
   const afterEditRef = useRef(afterEdit);
   afterEditRef.current = afterEdit;
+  // The saved copy moved on under unsaved edits (a rename here): the stored draft follows.
+  useEffect(() => {
+    if (dirtyAllRef.current) afterEditRef.current();
+  }, [savedAt]);
 
   const refreshCursor = useCallback((st: EditorState) => {
     const head = st.selection.main.head;
@@ -600,16 +605,17 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       viewRef.current = new EditorView({ state: emptyStateRef.current!, parent: hostRef.current });
       const useDraft = !!draft && !sameFileMap(draft.files, savedRef.current);
       if (useDraft && draft) {
+        const stale = isStaleDraft(draft, propsRef.current.getBase());
+        // Before anything is written: the draft must keep its own base, not take the newer copy's.
+        if (stale) propsRef.current.onStaleDraft(draft);
         replaceAll(draft.files, false, draft.open, draft.active);
-        const newer = !!(savedAt && draft.baseUpdatedAt && new Date(savedAt) > new Date(draft.baseUpdatedAt));
-        setStatus({ kind: "draft", at: draft.updatedAt });
-        setNotice({
-          variant: newer ? "warning" : "info",
-          text: newer
-            ? `Restored your unsaved draft from ${timeText(draft.updatedAt)}. This design was saved again since then (perhaps on another device). Saving now replaces that version.`
-            : `Restored your unsaved draft from ${timeText(draft.updatedAt)}.`,
-          discard: true,
-        });
+        if (stale) {
+          setStatus({ kind: "conflict" });
+          setNotice({ variant: "warning", text: staleDraftText(timeText(draft.updatedAt)) });
+        } else {
+          setStatus({ kind: "draft", at: draft.updatedAt });
+          setNotice({ variant: "info", text: `Restored your unsaved draft from ${timeText(draft.updatedAt)}.`, discard: true });
+        }
       } else {
         if (draft) void deleteWorkspaceDraft(storageKey).catch(() => {});
         const last = loadOpenTabs(designId);
@@ -793,7 +799,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       } else if (outcome === "conflict") {
         autosaverRef.current?.cancel();
         setStatus({ kind: "conflict" });
-        saverRef.current?.schedule({ version: 1, key: storageKey, files: currentFiles(), open: tabsRef.current, active: activeRef.current, updatedAt: Date.now(), baseUpdatedAt: savedAt });
+        saverRef.current?.schedule({ version: 1, key: storageKey, files: currentFiles(), open: tabsRef.current, active: activeRef.current, updatedAt: Date.now(), ...draftBaseFields(propsRef.current.getBase()) });
       } else {
         setStatus({ kind: "unsaved" });
         afterEditRef.current();
@@ -804,7 +810,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       }
       return outcome;
     },
-    [currentFiles, storageKey, savedAt],
+    [currentFiles, storageKey],
   );
   persistRef.current = persist;
 

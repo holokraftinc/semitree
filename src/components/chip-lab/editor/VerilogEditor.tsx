@@ -35,6 +35,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
 import { sameFiles } from "./design-files";
+import { draftBaseFields, isStaleDraft, staleDraftText, type DraftBase, type DraftBaseFields } from "./draft-base";
 import { createDraftSaver, deleteDraft, loadDraft, writeDraft, type DraftSaver } from "./editor-storage";
 import { chipLabEditorTheme } from "./editor-theme";
 import {
@@ -72,6 +73,10 @@ export interface VerilogEditorProps {
   saved: EditorFiles;
   /** The saved design's updated_at, to spot a newer save from another device. */
   savedAt: string | null;
+  /** The saved copy the editor's text is based on (kept with each browser draft). */
+  getBase: () => DraftBase;
+  /** A restored draft was written from an older copy than the account's: the page asks what to keep. */
+  onStaleDraft: (draft: DraftBaseFields) => void;
   language: EditorLanguage;
   /** Top module name, used by New and Reset. */
   top: string;
@@ -145,7 +150,7 @@ const statusText = (s: SaveStatus, dirtyName: boolean, savedText?: string): stri
 
 const timeText = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export default function VerilogEditor({ storageKey, saved, savedAt, language, top, externalDirty = false, onSave, autosave = false, controllerRef, onSimulationResult, savedText }: VerilogEditorProps) {
+export default function VerilogEditor({ storageKey, saved, savedAt, getBase, onStaleDraft, language, top, externalDirty = false, onSave, autosave = false, controllerRef, onSimulationResult, savedText }: VerilogEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const statesRef = useRef<Record<EditorFileKind, EditorState> | null>(null);
@@ -153,6 +158,10 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
   const savedRef = useRef(saved);
   const pathsRef = useRef({ design: saved.design.path, testbench: saved.testbench.path });
   const saverRef = useRef<DraftSaver | null>(null);
+  const getBaseRef = useRef(getBase);
+  getBaseRef.current = getBase;
+  const onStaleDraftRef = useRef(onStaleDraft);
+  onStaleDraftRef.current = onStaleDraft;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const saveRef = useRef<() => void>(() => {});
   /** Gate diagram: called with a Design-tab line when the learner clicks a line or moves to another line. */
@@ -211,12 +220,17 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
     }
     // A conflict stays on screen until the learner chooses what to keep.
     setStatus((s) => (s.kind === "saving" || s.kind === "conflict" ? s : { kind: "unsaved" }));
-    saver.schedule({ version: 1, key: storageKey, files, active: activeRef.current, updatedAt: Date.now(), baseUpdatedAt: savedAt });
+    saver.schedule({ version: 1, key: storageKey, files, active: activeRef.current, updatedAt: Date.now(), ...draftBaseFields(getBaseRef.current()) });
     if (autosaveOnRef.current && statusRef.current.kind !== "conflict") autosaverRef.current?.touch();
-  }, [currentFiles, storageKey, savedAt]);
+  }, [currentFiles, storageKey]);
 
   const afterEditRef = useRef(afterEdit);
   afterEditRef.current = afterEdit;
+  // The saved copy moved on under unsaved edits (a rename here): the stored draft follows.
+  useEffect(() => {
+    const files = currentFiles();
+    if (files && !sameFiles(files, savedRef.current)) afterEditRef.current();
+  }, [savedAt, currentFiles]);
 
   // Create the editor once, after reading any browser draft.
   useEffect(() => {
@@ -282,15 +296,14 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
       setActive(first);
       viewRef.current = new EditorView({ state: statesRef.current[first], parent: hostRef.current });
       if (useDraft && draft) {
-        const newerElsewhere = !!(savedAt && draft.baseUpdatedAt && new Date(savedAt) > new Date(draft.baseUpdatedAt));
-        setStatus({ kind: "draft", at: draft.updatedAt });
-        setNotice({
-          variant: newerElsewhere ? "warning" : "info",
-          text: newerElsewhere
-            ? `Restored your unsaved draft from ${timeText(draft.updatedAt)}. This design was saved again since then (perhaps on another device). Saving now replaces that version.`
-            : `Restored your unsaved draft from ${timeText(draft.updatedAt)}.`,
-          discard: true,
-        });
+        if (isStaleDraft(draft, getBaseRef.current())) {
+          onStaleDraftRef.current(draft);
+          setStatus({ kind: "conflict" });
+          setNotice({ variant: "warning", text: staleDraftText(timeText(draft.updatedAt)) });
+        } else {
+          setStatus({ kind: "draft", at: draft.updatedAt });
+          setNotice({ variant: "info", text: `Restored your unsaved draft from ${timeText(draft.updatedAt)}.`, discard: true });
+        }
       } else {
         if (draft) void deleteDraft(storageKey).catch(() => {});
         setStatus({ kind: "saved" });
@@ -386,7 +399,7 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
         setStatus({ kind: "conflict" });
         // Keep the work as a browser draft while the learner decides.
         const now = currentFiles();
-        if (now) saverRef.current?.schedule({ version: 1, key: storageKey, files: now, active: activeRef.current, updatedAt: Date.now(), baseUpdatedAt: savedAt });
+        if (now) saverRef.current?.schedule({ version: 1, key: storageKey, files: now, active: activeRef.current, updatedAt: Date.now(), ...draftBaseFields(getBaseRef.current()) });
       } else {
         setStatus({ kind: "unsaved" });
         afterEditRef.current();
@@ -397,7 +410,7 @@ export default function VerilogEditor({ storageKey, saved, savedAt, language, to
       }
       return outcome;
     },
-    [currentFiles, storageKey, savedAt],
+    [currentFiles, storageKey],
   );
   persistRef.current = persist;
   const save = useCallback(async () => {

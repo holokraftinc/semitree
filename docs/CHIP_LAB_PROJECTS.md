@@ -100,6 +100,10 @@ offers:
 - **Load the other version**: puts the saved copy in the editor as undoable edits (Undo brings the student's back).
 - **Save mine as a new design**: Save As.
 
+A browser draft keeps the revision it was written from (`editor/draft-base.ts`). If the account has a different one when
+the draft is restored, the same choices appear at once, and saves keep carrying the draft's own revision, so they are
+refused until the student chooses. Drafts from before this (24 December 2026) are compared by `updated_at`.
+
 ## Share links
 
 **Decision (Ankur's brief): unlisted, public, read-only links for the beta.**
