@@ -53,7 +53,20 @@ impl From<rusqlite::Error> for Trouble {
     }
 }
 
+/// These name people and projects, so other users of the Mac have no business with them. SQLite gives its side files the same rights.
+#[cfg(unix)]
+fn only_mine(file: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    fs::OpenOptions::new().append(true).create(true).mode(0o600).open(file)?;
+    fs::set_permissions(file, fs::Permissions::from_mode(0o600))
+}
+#[cfg(not(unix))]
+fn only_mine(_: &Path) -> std::io::Result<()> {
+    Ok(())
+}
+
 fn connect(file: &Path) -> std::result::Result<Connection, Trouble> {
+    only_mine(file).map_err(|e| Trouble::Other(io(e)))?;
     let db = Connection::open(file)?;
     db.busy_timeout(std::time::Duration::from_secs(5))?;
     db.pragma_update(None, "journal_mode", "WAL")?;
@@ -119,7 +132,7 @@ pub fn copy(db: &Connection, file: &Path, to: &Path, why: &str) -> Result<PathBu
     let part = target.with_extension("part");
     let _ = fs::remove_file(&part);
     db.execute("vacuum into ?", [part.to_str()]).map_err(|e| format!("A backup couldn't be made: {e}"))?;
-    fs::rename(&part, &target).map_err(io)?;
+    only_mine(&part).and_then(|()| fs::rename(&part, &target)).map_err(io)?;
     for old in copies(file, to).into_iter().skip(COPIES) {
         let _ = fs::remove_file(old);
     }
@@ -179,6 +192,21 @@ mod tests {
 
     fn first(db: &Connection) -> String {
         db.query_row("select x from a", [], |r| r.get(0)).unwrap()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_the_owner_can_read_records_and_copies() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.sqlite3");
+        let step: Step = |db| db.execute_batch("create table t (x)");
+        let db = open(&file, &dir.path().join("copies"), &[step]).unwrap().db;
+        db.execute_batch("insert into t values (1)").unwrap();
+        let made = copy(&db, &file, &dir.path().join("copies"), "test").unwrap();
+        for f in [file.clone(), dir.path().join("a.sqlite3-wal"), made] {
+            assert_eq!(fs::metadata(&f).unwrap().permissions().mode() & 0o777, 0o600, "{f:?}");
+        }
     }
 
     #[test]
