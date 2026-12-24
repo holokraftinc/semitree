@@ -10,6 +10,7 @@ import { PlatformContext, type Platform } from "@/features/chip-lab/platform/pla
 import { designHref, simulationHref } from "@/features/chip-lab/projects/DesignList";
 import { ROUTES } from "@/lib/auth/routes";
 import { cn } from "@/lib/utils/cn";
+import { STATE_LABEL, callAccount, type AccountStatus } from "../lib/account";
 import { call, goTo, messageOf, onAppEvent, type AppEvent, type Opened } from "../lib/bridge";
 import { localStore, type LocalRow } from "../lib/local-store";
 
@@ -22,6 +23,9 @@ interface Desktop {
   reload: () => void;
   run: (e: AppEvent) => void;
   importArchive: () => void;
+  /** Null until the app has answered. */
+  account: AccountStatus | null;
+  refreshAccount: () => void;
 }
 const DesktopContext = createContext<Desktop | null>(null);
 export function useDesktop(): Desktop {
@@ -44,6 +48,7 @@ const ICON = {
   projects: "M3 6h7l2 2h9v11H3z",
   rtl: "M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14",
   sim: "M2 16h4V8h5v8h5V8h6",
+  account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-3.5 3.5-6 8-6s8 2.5 8 6",
   settings: "M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5",
 };
 
@@ -86,7 +91,16 @@ export function Shell({ children }: { children: ReactNode }) {
   const [narrow, setNarrow] = useState(inDesign);
   const [studio, setStudio] = useState<"rtl" | "sim">("rtl");
   const [ready, setReady] = useState(false);
+  const [account, setAccount] = useState<AccountStatus | null>(null);
   const busyRef = useRef(false);
+
+  const refreshAccount = useCallback(() => {
+    void callAccount<AccountStatus>("account_status").then(({ data }) => {
+      if (!data) return;
+      setAccount(data);
+      if (data.note) setNotice({ variant: "warning", text: data.note });
+    });
+  }, []);
 
   const reload = useCallback(() => {
     void localStore.listDesigns().then(({ data, error }) => {
@@ -104,6 +118,7 @@ export function Shell({ children }: { children: ReactNode }) {
         .catch((e) => setNotice({ variant: "danger", text: messageOf(e) }));
     });
     reload();
+    refreshAccount();
     window.addEventListener("focus", reload);
     const choice = localStorage.getItem(RAIL);
     if (choice) setNarrow(choice === "narrow");
@@ -115,7 +130,7 @@ export function Shell({ children }: { children: ReactNode }) {
     if (!openProjectId()) void call("project_open", { open: false }).catch(() => {});
     setReady(true);
     return () => window.removeEventListener("focus", reload);
-  }, [reload]);
+  }, [reload, refreshAccount]);
 
   // The studio is kept in the address by the workspace, without a page load.
   useEffect(() => {
@@ -165,6 +180,10 @@ export function Shell({ children }: { children: ReactNode }) {
           return goTo("/projects/?new=1");
         case "settings":
           return goTo("/settings/");
+        case "sign-in":
+          return goTo(account?.account && account.state !== "expired" ? "/settings/" : "/sign-in/");
+        case "account":
+          return refreshAccount();
         case "licences":
           return goTo(ROUTES.chipLabLicences);
         case "show-in-finder": {
@@ -185,7 +204,7 @@ export function Shell({ children }: { children: ReactNode }) {
           if (!sendWorkspaceCommand(e)) setNotice({ variant: "info", text: openProjectId() ? "That command works in the workspace view. Choose Workspace view above the editor." : "Open a project first." });
       }
     },
-    [open, latest],
+    [open, latest, account, refreshAccount],
   );
   const runRef = useRef(run);
   runRef.current = run;
@@ -195,7 +214,7 @@ export function Shell({ children }: { children: ReactNode }) {
     () => ({
       store: localStore,
       userId: "local",
-      owner: "You, on this Mac",
+      owner: account?.account ? account.account.name || account.account.email : "You, on this Mac",
       cloud: false,
       Header: NoHeader,
       onProject: ({ name }) => {
@@ -203,9 +222,9 @@ export function Shell({ children }: { children: ReactNode }) {
         void call("project_open", { open: true }).catch(() => {});
       },
     }),
-    [],
+    [account],
   );
-  const desktop = useMemo<Desktop>(() => ({ projects, loadError, reload, run, importArchive: () => (setArchive(null), setImporting(true)) }), [projects, loadError, reload, run]);
+  const desktop = useMemo<Desktop>(() => ({ projects, loadError, reload, run, importArchive: () => (setArchive(null), setImporting(true)), account, refreshAccount }), [projects, loadError, reload, run, account, refreshAccount]);
 
   const toggle = () => {
     setNarrow(!narrow);
@@ -229,8 +248,20 @@ export function Shell({ children }: { children: ReactNode }) {
             <Item icon="rtl" label="RTL Studio" onClick={() => run("rtl-studio")} active={inDesign && studio === "rtl"} disabled={noStudio} narrow={narrow} title={noStudio ? "Create or open a project first" : latest && !inDesign ? `Open ${latest.name}` : undefined} testId="nav-rtl" />
             <Item icon="sim" label="Simulation Studio" onClick={() => run("simulation-studio")} active={inDesign && studio === "sim"} disabled={noStudio} narrow={narrow} title={noStudio ? "Create or open a project first" : latest && !inDesign ? `Open ${latest.name}` : undefined} testId="nav-sim" />
             <div className="mt-auto space-y-1">
+              {account && (
+                <Item
+                  icon="account"
+                  label={account.account ? account.account.name || account.account.email : "Sign in"}
+                  href={account.account && account.state !== "expired" ? "/settings/" : "/sign-in/"}
+                  active={path.startsWith("/sign-in")}
+                  narrow={narrow}
+                  title={`${account.account?.email ?? "Semitree account"}: ${STATE_LABEL[account.state]}`}
+                  testId="nav-account"
+                />
+              )}
               <Item icon="settings" label="Settings" href="/settings/" active={path.startsWith("/settings")} narrow={narrow} testId="nav-settings" />
               <p className={cn("px-2.5 pb-1 text-xs text-muted-foreground", narrow && "sr-only")} data-testid="storage-state">
+                {account?.account && account.state !== "online" ? `${STATE_LABEL[account.state]}. ` : ""}
                 Projects are kept on this Mac. They are not synced to your Semitree account.
               </p>
             </div>

@@ -3,7 +3,8 @@
   "identifier": "self-test",
   "description": "Used only by the self-test build (tauri.self-test.conf.json); the real app does not list it.",
   "windows": [
-    "main"
+    "main",
+    "window-*"
   ],
   "local": true,
   "permissions": [

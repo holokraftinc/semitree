@@ -49,7 +49,7 @@ async function startDatabase() {
     path.join(ROOT, "supabase/seed/course_content.sql"),
   ];
   for (const f of files) {
-    const r = spawnSync("psql", [url, "-v", "ON_ERROR_STOP=1", "-q", "-X", "-f", f], { encoding: "utf8" });
+    const r = spawnSync(process.env.PG_BIN ? path.join(bin, "psql") : "psql", [url, "-v", "ON_ERROR_STOP=1", "-q", "-X", "-f", f], { encoding: "utf8" });
     if (r.status !== 0) throw new Error(`migration ${path.basename(f)} failed: ${r.stderr}`);
   }
   const pool = new Pool({ host: work, port, user: "postgres", database: "postgres", max: 8 });
@@ -109,6 +109,7 @@ const otps = new Map(); // email or phone -> { code, at, tries }
 const texts = []; // { to, code } SMS stand-in (phone sign-in is off on the site unless switched on)
 const unconfirmed = new Set(); // user ids
 const authLog = [];
+const issued = []; // every token and one-time code given out, to look for where they must not be
 // Edge Functions a test runs for real (name -> async (Request, { userIdFor, rpc }) => Response). See registerFunction.
 const functions = new Map();
 
@@ -164,6 +165,7 @@ function createServer(pool, { confirmEmail = true } = {}) {
     const access_token = jwt({ sub: userId, role: "authenticated", aud: "authenticated", email: u.email, exp, session_id: sid });
     const refresh_token = b64u(crypto.randomBytes(16));
     refreshTokens.set(refresh_token, sid);
+    issued.push(access_token, refresh_token);
     return { access_token, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token, user: await userJson(userId) };
   }
   async function createUser(email, password, meta, providers) {
@@ -176,6 +178,7 @@ function createServer(pool, { confirmEmail = true } = {}) {
   const issueCode = (userId, challenge, type) => {
     const code = crypto.randomUUID();
     codes.set(code, { userId, challenge, type });
+    issued.push(code);
     return code;
   };
   const withQuery = (url, params) => {
@@ -649,6 +652,12 @@ function createServer(pool, { confirmEmail = true } = {}) {
         reused.clear();
         return send(res, 200, {});
       }
+      if (url.pathname === "/__test/age-codes") {
+        // As if every emailed code had been sent an hour ago.
+        for (const o of otps.values()) o.at -= 60 * 60 * 1000;
+        return send(res, 200, {});
+      }
+      if (url.pathname === "/__test/issued") return send(res, 200, issued);
       if (url.pathname === "/__test/sql" && req.method === "POST") {
         const r = await pool.query(json(raw).sql);
         return send(res, 200, r.rows);
@@ -672,7 +681,7 @@ async function startMockSupabase(port, opts) {
   const server = createServer(db.pool, opts);
   await new Promise((r) => server.listen(port, "127.0.0.1", r));
   return {
-    url: `http://127.0.0.1:${port}`,
+    url: `http://127.0.0.1:${server.address().port}`,
     emails,
     debug: () => JSON.stringify({ sessions: sessions.size, log: authLog.slice(-12) }),
     pool: db.pool,

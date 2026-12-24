@@ -1,6 +1,7 @@
 //! Everything the pages can ask of the Mac. There is no general file, shell or network command: files are named by
 //! project and run id, folders are chosen in the Mac's own dialogs, and every argument is checked here or in store.rs.
 use crate::{
+    account::{Failure, Session},
     folder,
     store::{NewProject, Patch, RunFile, SaveMode, Store},
     windows,
@@ -13,10 +14,11 @@ use std::{
     sync::Mutex,
 };
 use tauri::{
-    ipc::{InvokeBody, Request, Response},
-    AppHandle, Manager, State, WebviewWindow,
+    ipc::{CommandArg, CommandItem, InvokeBody, InvokeError, Request, Response},
+    AppHandle, Manager, State, WebviewWindow, Wry,
 };
 use tauri_plugin_dialog::DialogExt;
+use uuid::Uuid;
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -28,69 +30,97 @@ pub struct Pending {
     archive: HashMap<String, PathBuf>,
 }
 
+/// The projects that are open: one account's, or those made without an account.
+pub struct Workspace {
+    pub store: Store,
+    pub account: Option<Uuid>,
+}
+
 pub struct AppState {
-    pub store: Mutex<Store>,
+    pub workspace: Mutex<Workspace>,
     pub pending: Mutex<Pending>,
 }
 
 impl AppState {
-    fn with<T>(&self, f: impl FnOnce(&Store) -> Result<T>) -> Result<T> {
-        let store = self.store.lock().unwrap_or_else(|e| e.into_inner());
-        f(&store).inspect_err(|e| log::warn!("{e}"))
+    pub fn workspace(&self) -> std::sync::MutexGuard<'_, Workspace> {
+        self.workspace.lock().unwrap_or_else(|e| e.into_inner())
     }
     pub fn pending(&self) -> std::sync::MutexGuard<'_, Pending> {
         self.pending.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
 
+/// The projects as one window may use them. A window belongs to the account it was opened for: once another account's
+/// projects are open, a late request from it is refused, never carried out on them.
+pub struct Projects<'a> {
+    state: &'a AppState,
+    account: Option<Uuid>,
+}
+impl Projects<'_> {
+    fn with<T>(&self, f: impl FnOnce(&Store) -> Result<T>) -> Result<T> {
+        let open = self.state.workspace();
+        if open.account != self.account {
+            return Err("Another account's projects are open now.".into());
+        }
+        f(&open.store).inspect_err(|e| log::warn!("{e}"))
+    }
+}
+impl<'a> CommandArg<'a, Wry> for Projects<'a> {
+    fn from_command(item: CommandItem<'a, Wry>) -> std::result::Result<Self, InvokeError> {
+        let view = item.message.webview_ref();
+        let account = windows::account_of(view.app_handle(), view.label()).ok_or_else(|| InvokeError::from("This window is closing."))?;
+        Ok(Self { state: view.state::<AppState>().inner(), account })
+    }
+}
+
 // Async, so that disk work never holds up the window.
 #[tauri::command(async)]
-pub fn list_projects(state: State<AppState>, trash: bool) -> Result<Vec<Value>> {
-    state.with(|s| s.list(trash))
+pub fn list_projects(projects: Projects, trash: bool) -> Result<Vec<Value>> {
+    projects.with(|s| s.list(trash))
 }
 #[tauri::command(async)]
-pub fn get_project(state: State<AppState>, id: String) -> Result<Option<Value>> {
-    state.with(|s| s.get(&id))
+pub fn get_project(projects: Projects, id: String) -> Result<Option<Value>> {
+    projects.with(|s| s.get(&id))
 }
 #[tauri::command(async)]
-pub fn project_revision(state: State<AppState>, id: String) -> Result<Option<i64>> {
-    state.with(|s| s.revision(&id))
+pub fn project_revision(projects: Projects, id: String) -> Result<Option<i64>> {
+    projects.with(|s| s.revision(&id))
 }
 #[tauri::command(async)]
-pub fn create_project(state: State<AppState>, project: NewProject) -> Result<String> {
-    state.with(|s| s.create(project))
+pub fn create_project(projects: Projects, project: NewProject) -> Result<String> {
+    projects.with(|s| s.create(project))
 }
 #[tauri::command(async)]
-pub fn save_project(state: State<AppState>, id: String, expected: i64, mode: SaveMode, patch: Patch) -> Result<Value> {
-    state.with(|s| s.save(&id, expected, mode, patch))
+pub fn save_project(projects: Projects, id: String, expected: i64, mode: SaveMode, patch: Patch) -> Result<Value> {
+    projects.with(|s| s.save(&id, expected, mode, patch))
 }
 #[tauri::command(async)]
-pub fn rename_project(state: State<AppState>, id: String, name: String, description: Option<String>) -> Result<Value> {
-    state.with(|s| s.rename(&id, &name, description))
+pub fn rename_project(projects: Projects, id: String, name: String, description: Option<String>) -> Result<Value> {
+    projects.with(|s| s.rename(&id, &name, description))
 }
 #[tauri::command(async)]
-pub fn duplicate_project(state: State<AppState>, id: String) -> Result<Option<String>> {
-    state.with(|s| s.duplicate(&id))
+pub fn duplicate_project(projects: Projects, id: String) -> Result<Option<String>> {
+    projects.with(|s| s.duplicate(&id))
 }
 #[tauri::command(async)]
-pub fn trash_project(state: State<AppState>, id: String, trash: bool) -> Result<()> {
-    state.with(|s| s.trash(&id, trash))
+pub fn trash_project(projects: Projects, id: String, trash: bool) -> Result<()> {
+    projects.with(|s| s.trash(&id, trash))
 }
 #[tauri::command(async)]
-pub fn purge_project(state: State<AppState>, id: String, confirm: String) -> Result<()> {
-    state.with(|s| s.purge(&id, &confirm))
+pub fn purge_project(projects: Projects, id: String, confirm: String) -> Result<()> {
+    projects.with(|s| s.purge(&id, &confirm))
 }
 #[tauri::command(async)]
-pub fn list_versions(state: State<AppState>, id: String) -> Result<Vec<Value>> {
-    state.with(|s| s.versions(&id))
+pub fn list_versions(projects: Projects, id: String) -> Result<Vec<Value>> {
+    projects.with(|s| s.versions(&id))
 }
 #[tauri::command(async)]
-pub fn get_version(state: State<AppState>, id: String) -> Result<Option<Value>> {
-    state.with(|s| s.version(&id))
+pub fn get_version(projects: Projects, id: String) -> Result<Option<Value>> {
+    projects.with(|s| s.version(&id))
 }
 #[tauri::command(async)]
-pub fn restore_version(state: State<AppState>, id: String, expected: i64) -> Result<Value> {
-    state.with(|s| s.restore(&id, expected))
+pub fn restore_version(projects: Projects, id: String, expected: i64) -> Result<Value> {
+    projects.with(|s| s.restore(&id, expected))
 }
 
 // ---------------------------------------------------------------------------------------------------- runs
@@ -110,38 +140,38 @@ fn run_file(kind: &str) -> Result<RunFile> {
 
 /// The body is the file; project, run and kind are headers.
 #[tauri::command(async)]
-pub fn put_run_file(state: State<AppState>, request: Request) -> Result<()> {
+pub fn put_run_file(projects: Projects, request: Request) -> Result<()> {
     let kind = run_file(header(&request, "kind")?)?;
-    state.with(|s| s.put_run_file(header(&request, "project")?, header(&request, "run")?, kind, body(&request)?))
+    projects.with(|s| s.put_run_file(header(&request, "project")?, header(&request, "run")?, kind, body(&request)?))
 }
 #[tauri::command(async)]
-pub fn record_run(state: State<AppState>, project: String, run: String, record: Map<String, Value>) -> Result<()> {
-    state.with(|s| s.record_run(&project, &run, record))
+pub fn record_run(projects: Projects, project: String, run: String, record: Map<String, Value>) -> Result<()> {
+    projects.with(|s| s.record_run(&project, &run, record))
 }
 #[tauri::command(async)]
-pub fn list_runs(state: State<AppState>, project: String, limit: i64) -> Result<Vec<Value>> {
-    state.with(|s| s.runs(&project, limit))
+pub fn list_runs(projects: Projects, project: String, limit: i64) -> Result<Vec<Value>> {
+    projects.with(|s| s.runs(&project, limit))
 }
 #[tauri::command(async)]
-pub fn get_run(state: State<AppState>, id: String) -> Result<Option<Value>> {
-    state.with(|s| s.run(&id))
+pub fn get_run(projects: Projects, id: String) -> Result<Option<Value>> {
+    projects.with(|s| s.run(&id))
 }
 #[tauri::command(async)]
-pub fn run_assertions(state: State<AppState>, id: String) -> Result<Value> {
-    state.with(|s| s.assertions(&id))
+pub fn run_assertions(projects: Projects, id: String) -> Result<Value> {
+    projects.with(|s| s.assertions(&id))
 }
 #[tauri::command(async)]
-pub fn run_coverage(state: State<AppState>, project: Option<String>, run: Option<String>) -> Result<Vec<Value>> {
-    state.with(|s| s.coverage(project.as_deref(), run.as_deref()))
+pub fn run_coverage(projects: Projects, project: Option<String>, run: Option<String>) -> Result<Vec<Value>> {
+    projects.with(|s| s.coverage(project.as_deref(), run.as_deref()))
 }
 /// The file's bytes; none at all if it isn't kept any more.
 #[tauri::command(async)]
-pub fn read_run_file(state: State<AppState>, id: String, kind: RunFile) -> Result<Response> {
-    state.with(|s| s.read_run_file(&id, kind)).map(|b| Response::new(b.unwrap_or_default()))
+pub fn read_run_file(projects: Projects, id: String, kind: RunFile) -> Result<Response> {
+    projects.with(|s| s.read_run_file(&id, kind)).map(|b| Response::new(b.unwrap_or_default()))
 }
 #[tauri::command(async)]
-pub fn delete_run(state: State<AppState>, id: String) -> Result<()> {
-    state.with(|s| s.delete_run(&id))
+pub fn delete_run(projects: Projects, id: String) -> Result<()> {
+    projects.with(|s| s.delete_run(&id))
 }
 
 // ---------------------------------------------------------------------------------------------------- files
@@ -155,18 +185,18 @@ pub struct Opened {
     archive: bool,
 }
 
-fn open_paths(window: &WebviewWindow, state: &AppState, paths: Vec<PathBuf>) -> Result<Opened> {
+fn open_paths(window: &WebviewWindow, projects: &Projects, paths: Vec<PathBuf>) -> Result<Opened> {
     let is_zip = |p: &Path| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip"));
     let (project, skipped) = match paths.as_slice() {
         [] => return Ok(Opened::default()),
-        [dir] if dir.is_dir() => state.with(|s| s.open_folder(dir, None))?,
+        [dir] if dir.is_dir() => projects.with(|s| s.open_folder(dir, None))?,
         [zip] if is_zip(zip) => {
-            state.pending().archive.insert(window.label().into(), zip.clone());
+            projects.state.pending().archive.insert(window.label().into(), zip.clone());
             return Ok(Opened { archive: true, ..Opened::default() });
         }
         _ => {
             let (dir, names) = folder::siblings(&paths)?;
-            state.with(|s| s.open_folder(&dir, Some(names)))?
+            projects.with(|s| s.open_folder(&dir, Some(names)))?
         }
     };
     log::info!("opened {} item(s) from this Mac", paths.len());
@@ -175,33 +205,33 @@ fn open_paths(window: &WebviewWindow, state: &AppState, paths: Vec<PathBuf>) -> 
 
 /// Shows the Mac's Open dialog for a folder. Nothing is opened if it is cancelled.
 #[tauri::command(async)]
-pub fn open_folder(app: AppHandle, window: WebviewWindow, state: State<AppState>) -> Result<Opened> {
+pub fn open_folder(app: AppHandle, window: WebviewWindow, projects: Projects) -> Result<Opened> {
     let chosen = app.dialog().file().set_parent(&window).set_title("Open a folder of HDL files").blocking_pick_folder();
     let paths = chosen.into_iter().map(|p| p.into_path().map_err(|e| e.to_string())).collect::<Result<_>>()?;
-    open_paths(&window, &state, paths)
+    open_paths(&window, &projects, paths)
 }
 
 /// Shows the Mac's Open dialog for HDL files (edited where they are) or one ZIP (imported after a preview).
 #[tauri::command(async)]
-pub fn open_files(app: AppHandle, window: WebviewWindow, state: State<AppState>) -> Result<Opened> {
+pub fn open_files(app: AppHandle, window: WebviewWindow, projects: Projects) -> Result<Opened> {
     let mut kinds = folder::EXTENSIONS.to_vec();
     kinds.push("zip");
     let chosen = app.dialog().file().set_parent(&window).set_title("Open HDL files or a project ZIP").add_filter("HDL files and ZIP", &kinds).blocking_pick_files();
     let paths = chosen.unwrap_or_default().into_iter().map(|p| p.into_path().map_err(|e| e.to_string())).collect::<Result<_>>()?;
-    open_paths(&window, &state, paths)
+    open_paths(&window, &projects, paths)
 }
 
 /// Opens what was dropped on this window. The page only learns that something was dropped, never its path.
 #[tauri::command(async)]
-pub fn open_dropped(window: WebviewWindow, state: State<AppState>) -> Result<Opened> {
-    let paths = state.pending().dropped.remove(window.label()).unwrap_or_default();
-    open_paths(&window, &state, paths)
+pub fn open_dropped(window: WebviewWindow, projects: Projects) -> Result<Opened> {
+    let paths = projects.state.pending().dropped.remove(window.label()).unwrap_or_default();
+    open_paths(&window, &projects, paths)
 }
 
 /// The chosen ZIP's bytes, once.
 #[tauri::command(async)]
-pub fn take_archive(window: WebviewWindow, state: State<AppState>) -> Result<Response> {
-    let path = state.pending().archive.remove(window.label()).ok_or("No ZIP was chosen.")?;
+pub fn take_archive(window: WebviewWindow, projects: Projects) -> Result<Response> {
+    let path = projects.state.pending().archive.remove(window.label()).ok_or("No ZIP was chosen.")?;
     let size = std::fs::metadata(&path).map_err(|e| e.to_string())?.len();
     if size > 10 * 1024 * 1024 {
         return Err("This archive is too big (10 MB at most).".into());
@@ -221,11 +251,99 @@ pub fn save_file(app: AppHandle, window: WebviewWindow, request: Request) -> Res
     std::fs::write(&path, bytes).map(|()| true).map_err(|e| format!("The file couldn't be saved: {e}"))
 }
 
+// ---------------------------------------------------------------------------------------------------- the account
+
+type Account<T> = std::result::Result<T, Failure>;
+
+#[tauri::command(async)]
+pub fn account_status(session: State<Session>) -> Value {
+    session.status()
+}
+
+/// Opens the person's browser and waits for it. Answers once they are signed in; the windows then open again with the
+/// account's own projects, unless those were open already.
+#[tauri::command(async)]
+pub fn sign_in_google(app: AppHandle, session: State<Session>) -> Account<()> {
+    let tokens = session.google(windows::show_sign_in)?;
+    windows::come_forward(&app);
+    signed_in(&app, &session, tokens)
+}
+#[tauri::command(async)]
+pub fn cancel_sign_in(session: State<Session>) {
+    session.cancel();
+}
+/// `create` is true only when the person asked for a new account.
+#[tauri::command(async)]
+pub fn send_code(session: State<Session>, email: String, create: bool) -> Account<()> {
+    session.send_code(&email, create)
+}
+#[tauri::command(async)]
+pub fn verify_code(app: AppHandle, session: State<Session>, email: String, code: String) -> Account<()> {
+    session.cancel();
+    let tokens = session.verify_code(&email, &code)?;
+    signed_in(&app, &session, tokens)
+}
+fn signed_in(app: &AppHandle, session: &Session, tokens: crate::account::cloud::Tokens) -> Account<()> {
+    match session.adopt(tokens)? {
+        Some((id, store)) => windows::change_workspace(app, Workspace { store, account: Some(id) }, |_| {}),
+        None => windows::tell_all(app, "account"),
+    }
+    Ok(())
+}
+#[tauri::command(async)]
+pub fn check_session(app: AppHandle, session: State<Session>) -> Value {
+    if session.check(true) {
+        windows::tell_all(&app, "account");
+    }
+    session.status()
+}
+/// The account's projects stay on this Mac, closed.
+#[tauri::command(async)]
+pub fn sign_out(app: AppHandle, session: State<Session>) -> Account<()> {
+    let store = session.sign_out()?;
+    windows::change_workspace(&app, Workspace { store, account: None }, |_| {});
+    Ok(())
+}
+/// Deletes an account's projects from this Mac, signing it out first if it is in use. `confirm` is its address, typed.
+#[tauri::command(async)]
+pub fn remove_account(app: AppHandle, session: State<Session>, id: Uuid, confirm: String) -> Account<()> {
+    session.confirm_removal(id, &confirm)?;
+    if session.workspace().0 != Some(id) {
+        session.remove(id)?;
+        windows::forget_pages(&app, id);
+        windows::tell_all(&app, "account");
+        return Ok(());
+    }
+    let store = session.sign_out()?;
+    windows::change_workspace(&app, Workspace { store, account: None }, move |app| {
+        let session = app.state::<Session>();
+        match session.remove(id) {
+            Ok(()) => windows::forget_pages(app, id),
+            Err(e) => session.note(format!("Signed out, but not everything was deleted. {}", e.message)),
+        }
+    });
+    Ok(())
+}
+/// Moves the projects made without an account into the open account. Only ever on the person's request.
+#[tauri::command(async)]
+pub fn move_projects_here(projects: Projects, session: State<Session>) -> Result<usize> {
+    if projects.account.is_none() {
+        return Err("Sign in first.".into());
+    }
+    let from = Store::open(&session.root())?;
+    projects.with(|s| s.take_all(&from))
+}
+/// The projects in the person's Semitree account, as a list. The database decides which those are.
+#[tauri::command(async)]
+pub fn cloud_projects(projects: Projects, session: State<Session>) -> Account<Value> {
+    session.projects(projects.account)
+}
+
 // ---------------------------------------------------------------------------------------------------- application
 
 #[tauri::command(async)]
-pub fn show_project(state: State<AppState>, id: String) -> Result<()> {
-    let path = state.with(|s| s.location(&id))?;
+pub fn show_project(projects: Projects, id: String) -> Result<()> {
+    let path = projects.with(|s| s.location(&id))?;
     windows::reveal(&path)
 }
 
