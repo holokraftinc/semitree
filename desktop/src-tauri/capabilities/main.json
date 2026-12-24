@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "The app's own commands only: no plugin or core permissions.",
+  "windows": ["main"],
+  "permissions": []
+}
