@@ -128,17 +128,25 @@ export function GitPanel({ id }: { id: string }) {
   const { progress, run, stop } = useJob();
   const alive = useRef(true);
 
-  const refresh = useCallback(async () => {
-    const s = await callAccount<Status>("git_status", { id });
-    if (!alive.current) return;
-    if (s.failure) return setFailure(s.failure);
-    setStatus(s.data);
-    if (!s.data.repository) return;
-    const [b, l] = await Promise.all([callAccount<{ branches: Branch[] }>("git_branches", { id }), callAccount<Commit[]>("git_log", { id, from: 0 })]);
-    if (!alive.current) return;
-    setBranches(b.data?.branches ?? []);
-    setCommits(l.data ?? []);
-    setMore((l.data?.length ?? 0) === 100);
+  /** Several readings can be under way at once. Only the last one started shows what it found; the others wait for it. */
+  const latest = useRef<Promise<void> | null>(null);
+  const refresh = useCallback((): Promise<void> => {
+    const current = (): boolean => alive.current && latest.current === reading;
+    const read = async () => {
+      const s = await callAccount<Status>("git_status", { id });
+      if (!current()) return;
+      if (s.failure) return setFailure(s.failure);
+      setStatus(s.data);
+      if (!s.data.repository) return;
+      const [b, l] = await Promise.all([callAccount<{ branches: Branch[] }>("git_branches", { id }), callAccount<Commit[]>("git_log", { id, from: 0 })]);
+      if (!current()) return;
+      setBranches(b.data?.branches ?? []);
+      setCommits(l.data ?? []);
+      setMore((l.data?.length ?? 0) === 100);
+    };
+    const reading: Promise<void> = read().then(() => (alive.current && latest.current !== reading ? latest.current! : undefined));
+    latest.current = reading;
+    return reading;
   }, [id]);
   useEffect(() => {
     alive.current = true;
@@ -163,8 +171,8 @@ export function GitPanel({ id }: { id: string }) {
       }
       const r = await callAccount<T>(command, { id, ...args });
       if (r.failure) setFailure(r.failure);
-      else setSaid(done?.(r.data) ?? null);
       await refresh();
+      if (!r.failure) setSaid(done?.(r.data) ?? null);
       return r.failure;
     } finally {
       setBusy(false);
