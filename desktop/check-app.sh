@@ -2,9 +2,10 @@
 # Checks the finished .app on a Mac: its signature and identity, that it starts, shows a window, has its menus, opens the
 # folder dialog, and quits when asked. Usage: desktop/check-app.sh <Semitree Chip Lab.app> <folder for screenshots>
 set -uo pipefail
-app=$1
-out=$2
-mkdir -p "$out"
+# Full paths: `open -a` takes any other for an app's name.
+app=$(cd "$1" && pwd) || exit 1
+mkdir -p "$2"
+out=$(cd "$2" && pwd)
 failed=0
 check() { if eval "$2"; then echo "  ✓ $1"; else echo "  ✗ $1"; failed=1; fi; }
 plist() { /usr/libexec/PlistBuddy -c "Print $1" "$app/Contents/Info.plist"; }
@@ -37,7 +38,7 @@ open -a "$app" "$out/finder/from_finder.v"
 sleep 6
 title=$(events 'get name of window 1')
 check "a source file opened from Finder is a project ($title)" '[[ "$title" == *from_finder* ]]'
-open -a "$app" "$out/finder/chip"
+check "it takes a folder too" 'open -a "$app" "$out/finder/chip"'
 sleep 4
 screencapture -x "$out/finder-folder.png"
 check "one app took both" '[ "$(pgrep -x semitree-chip-lab | wc -l)" -eq 1 ]'

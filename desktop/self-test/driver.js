@@ -49,7 +49,8 @@
 
   /** desktop/test-projects.mjs plays the other apps on the Mac: it changes files, folders and disks behind the app's back. */
   const outside = async (op, args = {}) => (await ask("server", { path: `/${op}`, body: args })).answer;
-  const shot = (name) => outside("shot", { name });
+  /** The page is given time to be drawn: what is in the document may not be on the screen yet. */
+  const shot = (name) => new Promise((r) => setTimeout(r, 1500)).then(() => outside("shot", { name }));
   const type = (area, text) => {
     const proto = area instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, "value").set.call(area, text);
@@ -481,8 +482,11 @@
         await shot("large");
         return `open in ${opened} ms, compiled in ${Date.now() - from} ms`;
       }],
-      ["a project on a removable disk", async () => {
+      ["a removable disk is put in", async () => {
         vars.disk = await outside("attach");
+        return vars.disk ?? "not tried: only on a Mac";
+      }],
+      ["a project on it opens in place", async () => {
         if (!vars.disk) return go("/projects/");
         await ask("drop", vars.disk);
         await press("folder-in-place");
