@@ -4,12 +4,15 @@ mod account;
 mod bookmark;
 mod commands;
 mod db;
+mod engine;
 mod folder;
 mod git;
 mod jobs;
 mod library;
 mod local;
 mod menu;
+mod offline;
+mod process;
 mod schema;
 #[cfg(feature = "self-test")]
 mod self_test;
@@ -43,9 +46,11 @@ fn main() {
     let builder = tauri::Builder::default()
         .plugin(log)
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_window_state::Builder::default().with_filter(|label| !label.starts_with(engine::PREFIX)).build())
         .manage(windows::Windows::default())
         .manage(jobs::Jobs::default())
+        .manage(engine::Engines::default())
+        .manage(offline::Checked::default())
         .manage(Mutex::<transfer::Plans>::default())
         .manage(watch::Watch::default())
         .menu(menu::build)
@@ -65,6 +70,8 @@ fn main() {
                     windows::open(app.handle())?;
                     watch_session(app.handle().clone());
                     watch::Watch::start(app.handle());
+                    engine::watch(app.handle().clone());
+                    offline::check_at_start(app.handle().clone());
                     #[cfg(feature = "self-test")]
                     self_test::start(app.handle());
                 }
@@ -77,6 +84,14 @@ fn main() {
             }
             Ok(())
         });
+    // An engine's process that ended is a failed run. A page's is loaded again: every keystroke is in its draft.
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_web_content_process_terminate(|view| {
+        if !engine::process_ended(view.app_handle(), view.label()) {
+            log::warn!("the page of {} ended and is loaded again", view.label());
+            let _ = view.reload();
+        }
+    });
     let builder = builder.invoke_handler(tauri::generate_handler![
         commands::list_projects,
         commands::get_project,
@@ -155,6 +170,15 @@ fn main() {
         local::git_clone,
         local::git_sign_in,
         local::git_sign_out,
+        local::read_wave_file,
+        engine::engine_start,
+        engine::engine_post,
+        engine::engine_end,
+        engine::engine_jobs,
+        engine::engine_ready,
+        engine::engine_reply,
+        engine::engine_failed,
+        offline::offline_check,
         #[cfg(feature = "self-test")]
         self_test::self_test_report,
     ]);

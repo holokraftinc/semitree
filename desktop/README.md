@@ -34,6 +34,7 @@ For sign-in, set `SEMITREE_SUPABASE_URL` and `SEMITREE_SUPABASE_ANON_KEY` before
 node desktop/test-accounts.mjs           # the same, sign-in, and Git with a server (needs git and PostgreSQL: brew install postgresql@17)
 npm run desktop:build:self-test          # a separate app that drives itself
 desktop/test-app.sh "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results
+node desktop/test-engines.mjs "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/engines
 node desktop/test-projects.mjs "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/projects
 node desktop/test-accounts.mjs --app "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/accounts
 desktop/check-app.sh "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app" results

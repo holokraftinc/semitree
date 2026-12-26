@@ -12,7 +12,13 @@ export default function Page() {
       <SiteLicences />
       <Container className="max-w-3xl space-y-3 pb-10 text-sm">
         <h2 className="text-lg font-semibold">Libraries in the Mac app</h2>
-        <p className="text-muted-foreground">The app&apos;s frame is built with Tauri and the {packages.length} Rust libraries below, unmodified.</p>
+        <p className="text-muted-foreground">
+          The app&apos;s frame is built with Tauri and the {packages.length} Rust libraries below, unmodified.{" "}
+          <a href="/licences/libraries.txt" className="text-brand underline underline-offset-2">
+            The licence text of every library
+          </a>{" "}
+          is in the app.
+        </p>
         <p className="text-muted-foreground" data-testid="libgit2-licence">
           Git support is libgit2 1.9.8, © the libgit2 contributors, unmodified and linked into the app. It is under the GNU General Public License version 2 with a linking exception, which allows that. Its{" "}
           <a href="/licences/libgit2.txt" className="text-brand underline underline-offset-2">

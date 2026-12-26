@@ -5,6 +5,7 @@
  * program, so only the first run downloads and compiles it; every run still gets a fresh module instance, because
  * Emscripten programs keep global state after main returns.
  */
+import { place } from "@/features/chip-lab/platform/words";
 import type { ModuleFactory, ModuleOptions } from "./compile-core";
 import { enlargeStack } from "./wasm-stack";
 
@@ -24,7 +25,7 @@ export interface ToolLoader {
 
 async function compileWasm(url: string): Promise<WebAssembly.Module> {
   const res = await fetch(url, { credentials: "omit" });
-  if (!res.ok) throw new Error(`Couldn't download ${url} (HTTP ${res.status}).`);
+  if (!res.ok) throw new Error(`Couldn't ${place.fetch} ${url} (HTTP ${res.status}).`);
   if (WebAssembly.compileStreaming && (res.headers.get("content-type") || "").includes("application/wasm")) {
     return WebAssembly.compileStreaming(res);
   }

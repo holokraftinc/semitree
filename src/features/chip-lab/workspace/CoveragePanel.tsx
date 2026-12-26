@@ -7,6 +7,7 @@
  * measured, says plainly which metrics it can't measure, lists the items behind each number, compares a run with an
  * earlier one metric by metric, keeps a per-run history, and exports JSON or CSV. There is no combined percentage.
  */
+import { place } from "@/features/chip-lab/platform/words";
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils/cn";
 import { saveToDevice } from "../projects/DesignStorage";
@@ -167,7 +168,7 @@ export function CoveragePanel({ current, history, runs, loadRunCoverage }: Cover
                   ))
                 ) : (
                   <p className="text-muted-foreground" data-testid="cov-not-measured">
-                    {cat === "functional" ? "Not available on the browser engine (covergroups and cover properties can't run here)." : cat === "code" ? "Not measured for this run (no waveform)." : "No countable assertions in this run."}
+                    {cat === "functional" ? `Not available on ${place.engine} (covergroups and cover properties can't run here).` : cat === "code" ? "Not measured for this run (no waveform)." : "No countable assertions in this run."}
                   </p>
                 )}
               </div>
@@ -299,7 +300,7 @@ function ItemTable({ r, onlyMissing }: { r: CoverageResult; onlyMissing: boolean
 function NotMeasured() {
   return (
     <details className="rounded-lg border border-border" data-testid="cov-unavailable">
-      <summary className="cursor-pointer px-2 py-1 font-semibold">Not measured by the browser engine ({NOT_MEASURED.length})</summary>
+      <summary className="cursor-pointer px-2 py-1 font-semibold">Not measured by {place.engine} ({NOT_MEASURED.length})</summary>
       <ul className="space-y-0.5 px-2 pb-2">
         {NOT_MEASURED.map((m) => (
           <li key={m.metric} data-testid="cov-unavailable-item" data-metric={m.metric}>

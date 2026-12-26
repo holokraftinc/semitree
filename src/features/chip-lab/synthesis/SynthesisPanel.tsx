@@ -24,8 +24,10 @@ import { explainSynth } from "./synthesis-explainer";
 import { buildSynthesisRequest } from "./synthesis-files";
 import { flowSteps } from "./yosys-flow";
 import type { EditorProbe } from "../diagram/editor-crossprobe";
+import type { RunKeeper, SynthesisShown } from "../platform/run-keeper";
+import type { RunListRow } from "../workspace/run-history";
 import { LICENCES_PATH, PRODUCT } from "../branding";
-import { type CellClass, type SynthDiagnostic, type SynthesisResult, type SynthStep } from "./synthesis-types";
+import { type CellClass, type SynthDiagnostic, type SynthStep } from "./synthesis-types";
 
 export interface SynthesisPanelProps {
   getFiles: () => TabFile[] | null;
@@ -36,6 +38,8 @@ export interface SynthesisPanelProps {
   service?: YosysService;
   /** Editor hooks for source <-> gate cross-probing in the gate diagram. */
   probe?: EditorProbe;
+  /** Keeps results and opens earlier ones, where they are kept. */
+  keep?: RunKeeper | null;
 }
 
 /** The gate diagram (and the worker with ELK it creates) loads only when the learner opens it. */
@@ -78,18 +82,15 @@ function getService(): Promise<YosysService> {
   return sharedService;
 }
 
+const when = (at: string) => new Date(at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 const mb = (n: number) => `${(n / 1e6).toFixed(1)} MB`;
 
-interface Shown {
-  result: SynthesisResult;
-  tabs: Record<string, TabKind>;
-  top: string;
-  /** The Design tab's text as synthesized, and the file name Yosys saw it as (for the diagram's source links). */
-  designText: string;
-  designFile: string;
-}
+type Shown = SynthesisShown & {
+  /** When an earlier result was made, if this is one. */
+  from?: string;
+};
 
-export function SynthesisPanel({ getFiles, top, language, onJump, service, probe }: SynthesisPanelProps) {
+export function SynthesisPanel({ getFiles, top, language, onJump, service, probe, keep }: SynthesisPanelProps) {
   const [diagramOpen, setDiagramOpen] = useState(false);
   const [phase, setPhase] = useState<SynthPhase>({ step: "idle" });
   const [shown, setShown] = useState<Shown | null>(null);
@@ -109,6 +110,18 @@ export function SynthesisPanel({ getFiles, top, language, onJump, service, probe
   const topModule = chosenTop && modules.includes(chosenTop) ? chosenTop : modules.includes(top) ? top : modules[0] ?? top;
 
   useEffect(() => () => svcRef.current?.cancel(), []);
+
+  const [earlier, setEarlier] = useState<RunListRow[]>([]);
+  const [earlierNote, setEarlierNote] = useState<string | null>(null);
+  const listEarlier = useCallback(() => void keep?.listSynthesis().then(setEarlier), [keep]);
+  useEffect(() => listEarlier(), [listEarlier]);
+  const openEarlier = async (run: RunListRow) => {
+    const got = await keep?.openSynthesis(run);
+    setEarlierNote(got ? null : "That result can't be read any more.");
+    if (!got) return;
+    setView("none");
+    setShown({ ...got, from: run.created_at });
+  };
 
   const synthesize = useCallback(async () => {
     const files = getFiles();
@@ -139,9 +152,11 @@ export function SynthesisPanel({ getFiles, top, language, onJump, service, probe
     }
     const result = await svc.synthesize(built.request, { onPhase: setPhase });
     setPhase({ step: "idle" });
-    setShown({ result, tabs: built.tabs, top: built.request.top, designText, designFile });
+    const now = { result, tabs: built.tabs, top: built.request.top, designText, designFile };
+    setShown(now);
+    void keep?.synthesis(built.request, now).then(listEarlier);
     if (result.outcome === "failed" && result.diagnostics.length === 0) setView("log");
-  }, [getFiles, running, topModule, language]);
+  }, [getFiles, running, topModule, language, keep, listEarlier]);
 
   const cancel = () => svcRef.current?.cancel();
 
@@ -220,6 +235,11 @@ export function SynthesisPanel({ getFiles, top, language, onJump, service, probe
 
       {r && !running && (
         <div className="max-h-[50vh] overflow-y-auto border-t border-border px-3 py-2 text-sm" data-testid="synth-output">
+          {shown!.from && (
+            <p className="mb-2 text-xs text-muted-foreground" data-testid="synth-from">
+              An earlier result, from {when(shown!.from)}. The code may have changed since.
+            </p>
+          )}
           {r.message && (
             <p className={cn("mb-2", r.outcome === "cancelled" ? "text-muted-foreground" : "text-danger")} data-testid="synth-message">
               {r.message}
@@ -339,12 +359,37 @@ export function SynthesisPanel({ getFiles, top, language, onJump, service, probe
 
           <p className="mt-2 text-xs text-muted-foreground" data-testid="synth-footer" data-asset-source={r.assetSource ?? ""} data-load-ms={r.loadMs} data-duration-ms={r.durationMs}>
             {PRODUCT.synthesis}, {place.runsIn} · {Math.max(1, Math.round(r.durationMs))} ms
-            {r.loadMs > 0 ? ` (+ ${(r.loadMs / 1000).toFixed(1)} s loading${r.assetSource === "cache" ? " from this browser's cache" : r.assetSource === "network" ? ", downloaded" : ""})` : ""} · limit {SYNTHESIS_LIMITS.synthTimeoutMs / 1000} s ·{" "}
+            {r.loadMs > 0 ? ` (+ ${(r.loadMs / 1000).toFixed(1)} s loading${place.offline ? "" : r.assetSource === "cache" ? " from this browser's cache" : r.assetSource === "network" ? ", downloaded" : ""})` : ""} · limit {SYNTHESIS_LIMITS.synthTimeoutMs / 1000} s ·{" "}
             <a className="underline underline-offset-2" href={LICENCES_PATH} target="_blank" rel="noopener">
               licences
             </a>
           </p>
         </div>
+      )}
+
+      {keep && earlier.length > 0 && !running && (
+        <details className="border-t border-border px-3 py-1.5 text-xs" data-testid="synth-earlier">
+          <summary className="cursor-pointer text-muted-foreground">Kept results ({earlier.length})</summary>
+          {earlierNote && <p className="mt-1 text-danger">{earlierNote}</p>}
+          <ul className="mt-1 max-h-48 space-y-1 overflow-y-auto">
+            {earlier.map((e) => {
+              const n = (e.summary ?? {}) as { gates?: number; flipFlops?: number };
+              return (
+                <li key={e.id} className="flex flex-wrap items-center gap-x-3" data-testid="synth-earlier-run">
+                  <span className="text-foreground">{when(e.created_at)}</span>
+                  <span className="font-mono">{e.top_module}</span>
+                  <span className="text-muted-foreground">{e.status === "success" ? `${n.gates} gates, ${n.flipFlops} flip-flops` : `not synthesized (${e.status})`}</span>
+                  <button type="button" className="ml-auto text-brand underline underline-offset-2" onClick={() => void openEarlier(e)} data-testid="synth-earlier-open">
+                    Open
+                  </button>
+                  <button type="button" className="text-muted-foreground underline underline-offset-2" onClick={() => void keep.remove(e).then((bad) => (setEarlierNote(bad), listEarlier()))} data-testid="synth-earlier-delete">
+                    Delete
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
       )}
 
       {/* Phase 6: the gate diagram, drawn from this netlist. Another view of the result, never the only one. */}

@@ -204,6 +204,8 @@ pub enum RunFile {
     Log,
     Wave,
     Inputs,
+    /// What synthesis wrote: the netlist, and the two the gate diagram traces it with.
+    Netlist,
 }
 impl RunFile {
     fn name(self) -> &'static str {
@@ -211,6 +213,7 @@ impl RunFile {
             Self::Log => "run.log",
             Self::Wave => "wave.vcd.gz",
             Self::Inputs => "inputs.json.gz",
+            Self::Netlist => "netlist.json.gz",
         }
     }
     fn column(self) -> &'static str {
@@ -218,23 +221,27 @@ impl RunFile {
             Self::Log => "log_path",
             Self::Wave => "wave_path",
             Self::Inputs => "inputs_path",
+            Self::Netlist => "netlist_path",
         }
     }
     fn max(self) -> usize {
         match self {
             Self::Log => MAX_LOG_BYTES,
-            Self::Wave => 8 * 1024 * 1024,
+            Self::Wave => 32 * 1024 * 1024,
             Self::Inputs => 1024 * 1024,
+            Self::Netlist => 16 * 1024 * 1024,
         }
     }
 }
 
 /// Every column the shared history reads, so a missing value is null and not absent.
-const RUN_COLUMNS: [&str; 36] = [
+const RUN_COLUMNS: [&str; 38] = [
     "design_revision", "kind", "engine", "engine_version", "status", "verdict", "top_module", "exit_code", "duration_ms", "errors", "warnings", "summary",
     "config", "files_sha256", "log_bytes", "testbench", "wave_bytes", "git_repo", "git_branch", "git_commit", "git_dirty", "started_at", "finished_at",
     "config_name", "design_top", "design_sha256", "testbench_sha256", "sim_state", "functional_status", "stages", "environment", "rerun_of", "inputs_bytes",
-    "log_path", "wave_path", "inputs_path",
+    "log_path", "wave_path", "inputs_path", "netlist_path",
+    // Only on this Mac: what the execution manager measured (engine.rs).
+    "execution",
 ];
 
 impl Store {
@@ -248,6 +255,7 @@ impl Store {
             s.note.set(Some(if found > 0 { format!("{note} {found} project(s) made since then were found by their files.") } else { note }));
         }
         s.tidy()?;
+        s.sweep_runs()?;
         if let Err(e) = db::copy_daily(&s.db, &file, &root.join("backups")) {
             log::warn!("{e}");
         }
@@ -969,6 +977,25 @@ impl Store {
         fs::write(dir.join(kind.name()), bytes).map_err(io)
     }
 
+    /// Whether the records can be written: a transaction that changes nothing.
+    pub fn can_write(&self) -> Result<()> {
+        self.db.execute_batch("begin immediate; rollback").map_err(sql)
+    }
+
+    /// Deletes the files of runs that were never recorded: the app ended in the middle. A day old, so none that is being written.
+    fn sweep_runs(&self) -> Result<()> {
+        let old = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age.as_secs() > 86_400);
+        for project in fs::read_dir(self.root.join("projects")).map_err(io)?.flatten() {
+            for run in fs::read_dir(project.path().join("runs")).into_iter().flatten().flatten() {
+                let Ok(id) = checked_id(&run.file_name().to_string_lossy()) else { continue };
+                if old(&run.path()) && self.run(&id)?.is_none() {
+                    let _ = fs::remove_dir_all(run.path());
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn record_run(&self, project: &str, run: &str, mut record: Map<String, Value>) -> Result<()> {
         let project = self.find(project)?.ok_or("No such design")?.id;
         let run = checked_id(run)?;
@@ -987,8 +1014,8 @@ impl Store {
             }
         }
         let path = |k: RunFile| dir.join(k.name()).is_file().then(|| format!("{project}/{run}"));
-        let (log, wave, inputs) = (path(RunFile::Log), path(RunFile::Wave), path(RunFile::Inputs));
-        for (k, p) in [("log_path", &log), ("wave_path", &wave), ("inputs_path", &inputs)] {
+        let (log, wave, inputs, netlist) = (path(RunFile::Log), path(RunFile::Wave), path(RunFile::Inputs), path(RunFile::Netlist));
+        for (k, p) in [("log_path", &log), ("wave_path", &wave), ("inputs_path", &inputs), ("netlist_path", &netlist)] {
             row.insert(k.into(), json!(p));
         }
         row.insert("id".into(), json!(run));
@@ -999,7 +1026,7 @@ impl Store {
             return Err("That run record isn't valid".into());
         }
         self.db
-            .execute("insert into runs values (?, ?, ?, ?, ?, ?, ?, ?, ?)", params![run, project, at, row, assertions.to_string(), coverage.to_string(), log, wave, inputs])
+            .execute("insert into runs values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", params![run, project, at, row, assertions.to_string(), coverage.to_string(), log, wave, inputs, netlist])
             .map_err(sql)?;
         for old in self.run_ids(&project, "wave_path is not null", MAX_WAVES)? {
             let _ = fs::remove_file(self.run_dir(&project, &old)?.join(RunFile::Wave.name()));
@@ -1024,9 +1051,16 @@ impl Store {
         Ok(v)
     }
 
-    pub fn runs(&self, project: &str, limit: i64) -> Result<Vec<Value>> {
-        let mut q = self.db.prepare("select * from runs where project_id = ? order by created_at desc, rowid desc limit ?").map_err(sql)?;
-        let rows = q.query_map(params![checked_id(project)?, limit.clamp(1, MAX_RUNS)], Self::run_json).map_err(sql)?;
+    /// Newest first: the compiles and simulations, or with `kind` only the runs of that kind ("all" for every one).
+    pub fn runs(&self, project: &str, limit: i64, kind: Option<&str>) -> Result<Vec<Value>> {
+        const KIND: &str = "json_extract(row, '$.kind')";
+        let which = match kind {
+            None => format!("{KIND} is not 'synthesize'"),
+            Some("all") => "?2 is not null".into(),
+            Some(_) => format!("{KIND} = ?2"),
+        };
+        let mut q = self.db.prepare(&format!("select * from runs where project_id = ?1 and {which} and coalesce(?2, '') is not null order by created_at desc, rowid desc limit ?3")).map_err(sql)?;
+        let rows = q.query_map(params![checked_id(project)?, kind, limit.clamp(1, MAX_RUNS)], Self::run_json).map_err(sql)?;
         rows.map(|r| r.map_err(sql)).collect()
     }
 
@@ -1203,6 +1237,53 @@ mod tests {
     }
 
     #[test]
+    fn synthesis_runs_are_kept_apart_from_the_others() {
+        let (_d, s) = store();
+        let id = s.create(new(&[("a.v", "one")])).unwrap();
+        let ids: Vec<String> = ["compile", "synthesize", "simulate"]
+            .iter()
+            .map(|kind| {
+                let run = Uuid::new_v4().to_string();
+                if *kind == "synthesize" {
+                    s.put_run_file(&id, &run, RunFile::Netlist, b"cells").unwrap();
+                }
+                let record = json!({ "kind": kind, "status": "success", "execution": { "peakMemory": 5 }, "unknown": 1 });
+                s.record_run(&id, &run, record.as_object().unwrap().clone()).unwrap();
+                run
+            })
+            .collect();
+        let kinds = |k: Option<&str>| s.runs(&id, 10, k).unwrap().iter().map(|r| r["kind"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
+        assert_eq!(kinds(None), ["simulate", "compile"]);
+        assert_eq!(kinds(Some("synthesize")), ["synthesize"]);
+        assert_eq!(kinds(Some("all")).len(), 3);
+        let row = s.run(&ids[1]).unwrap().unwrap();
+        assert_eq!((row["execution"]["peakMemory"].as_i64(), row["unknown"].is_null(), row["netlist_path"].is_null()), (Some(5), true, false));
+        assert_eq!(s.read_run_file(&ids[1], RunFile::Netlist).unwrap().unwrap(), b"cells");
+        assert_eq!(s.read_run_file(&ids[0], RunFile::Netlist).unwrap(), None);
+        let count = |view: &str| s.db.query_row(&format!("select count(*) from {view}"), [], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!((count("compile_history"), count("simulation_history"), count("synthesis_history")), (1, 1, 1));
+        s.can_write().unwrap();
+    }
+
+    #[test]
+    fn files_of_a_run_that_was_never_recorded_go_after_a_day() {
+        let (d, s) = store();
+        let id = s.create(new(&[("a.v", "one")])).unwrap();
+        let (kept, fresh, stale) = (Uuid::new_v4().to_string(), Uuid::new_v4().to_string(), Uuid::new_v4().to_string());
+        for run in [&kept, &fresh, &stale] {
+            s.put_run_file(&id, run, RunFile::Log, b"log").unwrap();
+        }
+        s.record_run(&id, &kept, Map::new()).unwrap();
+        let yesterday = std::time::SystemTime::now() - std::time::Duration::from_secs(90_000);
+        for run in [&kept, &stale] {
+            fs::File::open(s.run_dir(&id, run).unwrap()).unwrap().set_modified(yesterday).unwrap();
+        }
+        drop(s);
+        let s = Store::open(d.path()).unwrap();
+        assert_eq!([&kept, &fresh, &stale].map(|r| s.run_dir(&id, r).unwrap().exists()), [true, true, false]);
+    }
+
+    #[test]
     fn keeps_runs_within_their_limits() {
         let (_d, s) = store();
         let id = s.create(new(&[("a.v", "one")])).unwrap();
@@ -1217,7 +1298,7 @@ mod tests {
             let record = json!({ "kind": "simulate", "log_path": "/etc/passwd", "assertions": [{ "file": "a.v" }], "coverage": [{ "metric": "toggle", "items": [1] }] });
             s.record_run(&id, &run, record.as_object().unwrap().clone()).unwrap();
         }
-        let runs = s.runs(&id, 100).unwrap();
+        let runs = s.runs(&id, 100, None).unwrap();
         assert_eq!(runs.len(), 100);
         assert_eq!(runs.iter().filter(|r| !r["wave_path"].is_null()).count(), 20);
         let last = runs[0]["id"].as_str().unwrap();
@@ -1250,7 +1331,7 @@ mod tests {
         assert_eq!(a.get(&id).unwrap().unwrap()["files"]["a.v"], "two");
         assert_eq!((a.versions(&id).unwrap().len(), a.read_run_file(&run, RunFile::Log).unwrap().unwrap()), (2, b"log".to_vec()));
         assert_eq!((Store::count_in(dir.path()), Store::count_in(&a.root), Store::count_in(&b.root)), (0, 1, 0));
-        assert!(none.get(&id).unwrap().is_none() && none.runs(&id, 5).unwrap().is_empty());
+        assert!(none.get(&id).unwrap().is_none() && none.runs(&id, 5, None).unwrap().is_empty());
         assert!(a.location(&id).unwrap().starts_with(dir.path().join("accounts/a")));
         assert_eq!(a.take_all(&none).unwrap(), 0);
     }

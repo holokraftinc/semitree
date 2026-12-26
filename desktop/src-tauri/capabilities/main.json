@@ -84,6 +84,12 @@
     "allow-git-sync",
     "allow-git-clone",
     "allow-git-sign-in",
-    "allow-git-sign-out"
+    "allow-git-sign-out",
+    "allow-read-wave-file",
+    "allow-engine-start",
+    "allow-engine-post",
+    "allow-engine-end",
+    "allow-engine-jobs",
+    "allow-offline-check"
   ]
 }

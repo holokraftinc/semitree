@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-engine-post"
+description = "Enables the engine_post command without any pre-configured scope."
+commands.allow = ["engine_post"]
+
+[[permission]]
+identifier = "deny-engine-post"
+description = "Denies the engine_post command without any pre-configured scope."
+commands.deny = ["engine_post"]

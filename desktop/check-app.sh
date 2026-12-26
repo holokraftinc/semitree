@@ -12,6 +12,12 @@ plist() { /usr/libexec/PlistBuddy -c "Print $1" "$app/Contents/Info.plist"; }
 check "signature is intact" 'codesign --verify --deep --strict "$app"'
 check "identity is in.semitree.chiplab" '[ "$(plist CFBundleIdentifier)" = in.semitree.chiplab ]'
 check "no self-test code is in it" '! grep -aq SEMITREE_SELF_TEST "$app/Contents/MacOS/semitree-chip-lab"'
+program="$app/Contents/MacOS/semitree-chip-lab"
+check "it is for this Mac's processor and no other ($(lipo -archs "$program"))" '[ "$(lipo -archs "$program")" = "$(uname -m)" ]'
+others=$(find "$app" -type f ! -path "$program" -exec file {} + | grep Mach-O)
+check "there is no other program or library in it" '[ -z "$others" ]'
+needs=$(otool -L "$program" | tail -n +2 | awk '{print $1}' | grep -v -e '^/System/Library/' -e '^/usr/lib/')
+check "it needs only what is part of macOS" '[ -z "$needs" ]'
 echo "  version $(plist CFBundleShortVersionString), $(du -sh "$app" | cut -f1)"
 
 open -n "$app"

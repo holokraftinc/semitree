@@ -15,7 +15,8 @@
     }
   };
   const need = (id, ms) => wait(id, () => el(id), ms);
-  const press = async (id) => (await wait(`${id} to be ready`, () => el(id) && !el(id).disabled && el(id))).click();
+  // A page's buttons are in its HTML before they do anything: the frame says when they do.
+  const press = async (id) => (await wait(`${id} to be ready`, () => el("app-frame")?.dataset.ready !== "false" && el(id) && !el(id).disabled && el(id))).click();
   const fill = (input, value) => {
     const proto = input instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, "value").set.call(input, value);
@@ -71,13 +72,216 @@
     (await wait(path, row)).click();
     await wait(`${path} to open`, () => document.querySelector("[data-active-tab=true]")?.textContent.includes(path.split("/").pop()));
   };
+  // Given by desktop/test-engines.mjs, so they are the ones of the website's tests.
+  let COUNTER, COUNTER_TB;
   const ALU = (op) => `\`include "defs.svh"\nmodule alu(input logic [\`W-1:0] a, b, output logic [\`W-1:0] y);\n  assign y = a ${op} b;\nendmodule\n`;
 
   /** Kept from one step to later ones. */
   let vars = {};
 
+  const jobs = () => call("engine_jobs");
+  const lastRun = async (kind) => (await call("list_runs", { project: projectId(), limit: 1, kind }))[0];
+  const mb = (n) => `${Math.round(n / 2 ** 20)} MB`;
+  /** A testbench that never lets time move on. */
+  const ENDLESS = "`timescale 1ns/1ps\nmodule counter_tb;\n    reg clk = 0, rst_n = 0, en = 0;\n    wire [3:0] count;\n    integer n = 0;\n    counter dut (.clk(clk), .rst_n(rst_n), .en(en), .count(count));\n    initial begin\n        $display(\"entering the loop\");\n        while (1) n = n + 1;\n    end\nendmodule\n";
+  const setTestbench = async (text) => {
+    await openFile("tb/counter_tb.v");
+    const v = editor();
+    v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text }, userEvent: "input.type" });
+  };
+
   /** Steps marked `moves` end by leaving the page; the next one starts on the new page. */
   const PHASES = {
+    engines: [
+      ["everything the app needs offline is inside it, as it was built", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        const s = await call("offline_check", { again: true });
+        assert(s.ready, JSON.stringify(s.rows.filter((r) => !r.ok)));
+        for (const id of ["compiler", "simulator", "synthesis", "waveforms", "diagram", "editor", "templates", "licences", "pages", "folder", "space"]) assert(s.rows.some((r) => r.id === id), `${id} was not checked`);
+        assert(!el("app-broken"), "it warns");
+        return `${s.system}, ${s.ms} ms`;
+      }],
+      ["a project of two files", async () => {
+        vars.id = await call("create_project", { project: { name: "Offline counter", language: "verilog", files: { "rtl/counter.v": COUNTER, "tb/counter_tb.v": COUNTER_TB }, top: "counter" } });
+        vars.testbench = COUNTER_TB;
+      }],
+      ["it opens", () => go(`/chip-lab/design/?id=${vars.id}`), true],
+      ["a compile runs in a process of its own, and its record says which", async () => {
+        await wait("the editor", editor, 60000);
+        await compiles();
+        const { execution: x } = await lastRun("compile");
+        assert(x && x.end === "finished" && x.outcome === "success" && x.process > 0 && x.peakMemory > 1e6, JSON.stringify(x));
+        const { app, engine } = await outside("processes", { engine: x.process });
+        assert(engine && engine !== app, "the engine has no process of its own");
+        return `process ${x.process}, ${x.loadMs} ms to load, ${x.runMs} ms to run, ${mb(x.peakMemory)} at most`;
+      }],
+      ["a simulation finds its checks passed, and is kept with its waveform", async () => {
+        await ask("menu", "simulate");
+        const run = await wait("the run", () => lastRun("simulate"), 90000);
+        assert(run.status === "completed" && run.verdict === "PASS" && run.wave_path && run.inputs_path && run.files_sha256, JSON.stringify(run));
+        assert(run.execution.end === "finished", JSON.stringify(run.execution));
+        return `${run.execution.loadMs} ms to load, ${run.execution.runMs} ms to run, ${mb(run.execution.peakMemory)} at most`;
+      }],
+      ["an engine's page can reach no project, no file and no internet", async () => {
+        localStorage.setItem("engine-check", "the page's");
+        await ask("in-engine", `(async () => {
+          const T = window.__TAURI_INTERNALS__, said = {};
+          for (const [c, a] of [["list_projects", { trash: false }], ["get_project", { id: "${vars.id}" }], ["save_file", {}], ["engine_start", { kind: "compiler" }], ["account_status", {}], ["plugin:shell|execute", {}], ["plugin:fs|read_text_file", {}]])
+            said[c] = await T.invoke(c, a).then(() => "ALLOWED", (e) => (/not allowed|not found/i.test(String(e)) ? "refused" : String(e)));
+          for (const u of ["https://semitree.in/", "http://127.0.0.1:1/"]) said[u] = await fetch(u).then(() => "REACHED", () => "refused");
+          said.storage = localStorage.getItem("engine-check") === null ? "refused" : "SHARED";
+          await T.invoke("self_test_report", { action: "engine-says", value: said });
+        })()`);
+        const said = await wait("its answer", () => ask("engine-said"));
+        assert(Object.values(said).every((v) => v === "refused"), JSON.stringify(said));
+        return Object.keys(said).join(", ");
+      }],
+      ["the page answers while a simulation uses the processor", async () => {
+        await setTestbench(ENDLESS);
+        await ask("menu", "simulate");
+        await wait("the loop", async () => (await jobs()).now.some((e) => e.busy && e.runningMs > 1500));
+        let [last, most] = [performance.now(), 0];
+        await new Promise((done) => {
+          const t = setInterval(() => {
+            const now = performance.now();
+            most = Math.max(most, now - last);
+            last = now;
+          }, 10);
+          setTimeout(() => (clearInterval(t), done()), 1500);
+        });
+        assert(most < 500, `it stood still for ${Math.round(most)} ms`);
+        return `never more than ${Math.round(most)} ms late`;
+      }],
+      ["Stop ends it at once", async () => {
+        const from = Date.now();
+        await press("ws-stop");
+        await wait("the engine to go", async () => !(await jobs()).now.some((e) => e.busy), 5000);
+        const took = Date.now() - from;
+        const run = await wait("its record", async () => (await lastRun("simulate"))?.status === "cancelled" && lastRun("simulate"));
+        assert(run.execution?.end === "stopped" && run.verdict !== "PASS", JSON.stringify(run));
+        return `${took} ms`;
+      }],
+      ["an engine whose process dies is said, and takes nothing with it", async () => {
+        await ask("menu", "simulate");
+        await wait("the loop", async () => (await jobs()).now.some((e) => e.busy && e.runningMs > 1500));
+        const page = performance.timeOrigin;
+        assert(await ask("crash-engine"), "no engine was busy");
+        const run = await wait("its record", async () => (await lastRun("simulate"))?.status === "crashed" && lastRun("simulate"));
+        assert(run.execution?.end === "crashed" && run.verdict !== "PASS", JSON.stringify(run));
+        assert(performance.timeOrigin === page && editor().state.doc.length > 0, "the page went with it");
+        await setTestbench(vars.testbench);
+        await compiles();
+        await ask("menu", "save");
+        await saved();
+        return `process ${run.execution.process} ended, and the next compile worked`;
+      }],
+      ["a project whose folder has a large waveform", async () => {
+        await ask("drop", "bench");
+        await press("folder-in-place");
+      }, true],
+      ["the large waveform opens, zooms and scrolls", async () => {
+        await wait("the editor", editor, 60000);
+        await press("nav-git");
+        await press("drawer-files");
+        const row = await wait("the file", () => [...document.querySelectorAll('[data-testid="other-file"]')].find((b) => b.textContent.includes("large.vcd")));
+        const from = performance.now();
+        row.click();
+        await wait("the waveform", () => el("wx-canvas") || el("ws-wave-error"), 90000);
+        assert(!el("ws-wave-error"), el("ws-wave-error")?.textContent);
+        const took = performance.now() - from;
+        await wait("signals", () => document.querySelectorAll('[data-testid="wx-row"]').length > 3 && Number(el("wx-root").dataset.loaded) > 3);
+        const view = () => el("wx-view").textContent;
+        const [all, zoom] = [view(), performance.now()];
+        await press("wx-zoom-in");
+        await wait("the zoom", () => view() !== all);
+        const zoomed = view();
+        await press("wx-pan-right");
+        await wait("the move", () => view() !== zoomed);
+        const both = performance.now() - zoom;
+        await shot("large-waveform");
+        return `${mb((await call("other_files", { id: projectId() })).find((f) => f.path === "large.vcd").bytes)} in ${Math.round(took)} ms, a zoom and a move in ${Math.round(both)} ms, ${view()}`;
+      }],
+      ["back to the counter", () => go(`/chip-lab/design/?id=${vars.id}`), true],
+      ["leaving a page ends its engines", async () => {
+        await wait("the editor", editor, 60000);
+        const { now } = await jobs();
+        assert(now.every((e) => e.kind === "analysis"), JSON.stringify(now));
+      }],
+      ["the first simulation's waveform opens again", async () => {
+        await ask("menu", "simulation-studio");
+        await need("sim-studio");
+        await press("sim-previous");
+        const rows = await wait("the history", () => document.querySelectorAll('[data-testid="sim-history-open"]').length >= 3 && [...document.querySelectorAll('[data-testid="sim-history-open"]')]);
+        rows.at(-1).click();
+        await press("sim-run-wave");
+        await need("wx-canvas");
+        await shot("waveform");
+      }],
+      ["synthesis gives a netlist and a gate diagram, and is kept", async () => {
+        await ask("menu", "rtl-studio");
+        await press("design-view-toggle");
+        await wait("the simple editor", () => !el("ws-editor") && document.querySelector(".cm-content")?.cmTile?.view?.state.doc.length);
+        await press("synth-button");
+        await wait("gates", () => el("synth-ffs"), 90000);
+        assert(el("synth-ffs").textContent.trim() === "4", el("synth-summary").textContent);
+        await press("gd-open");
+        await wait("the diagram", () => el("gd-content")?.querySelectorAll("path, rect").length > 10, 30000);
+        el("synth-panel").scrollIntoView();
+        await shot("synthesis");
+        const run = await wait("the record", () => lastRun("synthesize"));
+        assert(run.netlist_path && run.status === "success" && run.summary.flipFlops === 4 && run.execution.end === "finished", JSON.stringify(run));
+        await need("synth-earlier-open");
+        return `${run.execution.loadMs} ms to load, ${run.execution.runMs} ms to run, ${mb(run.execution.peakMemory)} at most`;
+      }],
+      ["the simple view's compile and simulation are kept as well", async () => {
+        const was = (await call("list_runs", { project: vars.id, limit: 50 })).length;
+        await press("compile-button");
+        await wait("the compile's record", async () => (await call("list_runs", { project: vars.id, limit: 50 })).length === was + 1, 60000);
+        await press("simulate-button");
+        await wait("the simulation's record", async () => (await call("list_runs", { project: vars.id, limit: 50 })).length === was + 2, 60000);
+        const run = await lastRun("simulate");
+        assert(run.verdict === "PASS" && run.wave_path && run.execution, JSON.stringify(run));
+      }],
+      ["Settings, to test the engines on this machine", () => ask("menu", "settings"), true],
+      ["every engine gives the known answers", async () => {
+        await wait("ready", () => el("settings-offline")?.dataset.ready === "true");
+        await press("engines-test");
+        const box = await wait("all results", () => el("engines-results")?.dataset.done === "true" && el("engines-results"), 300000);
+        vars.cases = [...document.querySelectorAll('[data-testid="engine-case"]')].map((c) => ({ id: c.dataset.id, ok: c.dataset.ok === "true", ms: Number(c.dataset.ms), text: c.textContent, report: JSON.parse(c.dataset.report) }));
+        box.scrollIntoView({ block: "center" });
+        await shot("engine-tests");
+        const bad = vars.cases.filter((c) => !c.ok);
+        await outside("cases", { cases: vars.cases });
+        assert(!bad.length, bad.map((c) => c.text).join("; "));
+        return `${vars.cases.length} cases`;
+      }],
+      ["Settings shows what is ready", async () => {
+        el("settings-offline").scrollIntoView();
+        await shot("ready");
+      }],
+    ],
+    "engines-again": [
+      ["after a restart, every result is still there", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        const p = (await call("list_projects", { trash: false })).find((x) => x.name === "Offline counter");
+        const runs = await call("list_runs", { project: p.id, limit: 50, kind: "all" });
+        for (const [kind, status] of [["compile", "success"], ["simulate", "completed"], ["simulate", "cancelled"], ["simulate", "crashed"], ["synthesize", "success"]]) assert(runs.some((r) => r.kind === kind && r.status === status), `${kind} ${status}`);
+        assert(runs.every((r) => r.engine_version && r.log_path && r.files_sha256), "a record without its engine, log or sources");
+        go(`/chip-lab/design/?id=${p.id}`);
+      }, true],
+      ["the synthesis result opens again, with its diagram and no engine", async () => {
+        await wait("the page", () => el("design-view-toggle"), 60000);
+        if (el("design-view-toggle").dataset.view === "workspace") await press("design-view-toggle");
+        await need("synth-earlier");
+        el("synth-earlier").open = true;
+        await press("synth-earlier-open");
+        await need("synth-from");
+        assert(el("synth-ffs").textContent.trim() === "4", el("synth-summary").textContent);
+        await press("gd-open");
+        await wait("the diagram", () => el("gd-content")?.querySelectorAll("path, rect").length > 10, 30000);
+        assert(!(await jobs()).recent.some((j) => j.kind === "synthesis"), "it was synthesized again");
+      }],
+    ],
     accounts: [
       ["works without an account", async () => {
         await wait("the account", () => el("nav-account"));
@@ -710,7 +914,8 @@
         await wait("two windows", async () => (await ask("windows")) === 2);
         await new Promise((r) => setTimeout(r, 1000));
         await ask("close-others");
-        await wait("one window", async () => (await ask("windows")) === 1, 9000);
+        // A window whose page is still loading is given ten seconds to answer.
+        await wait("one window", async () => (await ask("windows")) === 1, 15000);
       }],
       ["RTL Studio in the menu opens the last project", () => ask("menu", "rtl-studio"), true],
       ["Quit keeps typing that was never saved", async () => {
@@ -746,6 +951,7 @@
     if (state.window && state.window !== me && (await ask("windows")) > 1) return;
     state.window = me;
     vars = state.vars;
+    if (phase === "engines") ({ COUNTER, COUNTER_TB } = await outside("sources"));
     const keep = () => ask("keep", state);
     addEventListener("error", (e) => (state.errors.push(String(e.message)), keep()));
     addEventListener("unhandledrejection", (e) => (state.errors.push(String(e.reason)), keep()));
@@ -770,9 +976,9 @@
       try {
         state.results.push({ name, ok: true, note: (await run()) ?? "", ms: Date.now() - from });
       } catch (e) {
-        const page = [el("git-failure"), el("app-notice"), el("git-sign-in")].map((x) => x?.textContent).filter(Boolean).join(" | ");
-        state.results.push({ name, ok: false, note: `${e?.message ?? e}${page ? ` [${page}]` : ""}`, ms: Date.now() - from });
-        if (phase === "projects" || phase === "again") await shot("failed").catch(() => {});
+        const page = [el("git-failure"), el("app-notice"), el("git-sign-in")].map((x) => x?.textContent).filter(Boolean).join(" | ") || `${location.pathname}: ${document.body.innerText.replace(/\s+/g, " ").slice(0, 400)}`;
+        state.results.push({ name, ok: false, note: `${e?.message ?? e} [${page}]`, ms: Date.now() - from });
+        if (phase === "projects" || phase === "again" || phase.startsWith("engines")) await shot("failed").catch(() => {});
         await keep();
         break;
       }
