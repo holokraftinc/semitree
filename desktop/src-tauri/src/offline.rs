@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
     collections::HashSet,
-    path::Path,
+    path::{Path, PathBuf},
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -87,7 +87,13 @@ fn check(app: &AppHandle, workspace: &Path, records: Result<(), String>) -> Valu
             for p in &m.parts {
                 let faults = faults(&p.files, &have, |path| assets.get(path.into()).map(|a| a.bytes().to_vec()));
                 let bytes: usize = p.files.iter().map(|f| f.bytes).sum();
-                let detail = format!("{}{} files, {:.1} MB, all as built", p.version.as_ref().map_or(String::new(), |v| format!("Version {v}. ")), p.files.len(), bytes as f64 / 1e6);
+                let detail = format!(
+                    "{}{} {}, {}, all as built",
+                    p.version.as_ref().map_or(String::new(), |v| format!("Version {v}. ")),
+                    p.files.len(),
+                    if p.files.len() == 1 { "file" } else { "files" },
+                    if bytes < 100_000 { format!("{} KB", bytes.div_ceil(1000)) } else { format!("{:.1} MB", bytes as f64 / 1e6) }
+                );
                 rows.push(row(&p.id, &p.label, (!faults.is_empty()).then(|| format!("{}. Install Chip Lab again", faults.join(", "))), detail));
                 if let Some(v) = &p.version {
                     versions.insert(p.id.clone(), json!(v));
@@ -104,31 +110,40 @@ fn check(app: &AppHandle, workspace: &Path, records: Result<(), String>) -> Valu
     json!({ "ready": ready, "rows": rows, "versions": versions, "at": crate::store::now(), "system": format!("{} {}", std::env::consts::OS, std::env::consts::ARCH), "ms": started.elapsed().as_millis() as u64 })
 }
 
-/// The answer from the start of the app, or a new one with `again`.
-#[tauri::command(async)]
-pub fn offline_check(app: AppHandle, projects: Projects, checked: State<Checked>, again: bool) -> Result<Value, String> {
+/// One check at a time: it reads every file of the app, and several windows and pages may ask together.
+static CHECKING: Mutex<()> = Mutex::new(());
+
+/// The answer there is, or a new one if there is none yet or `again` asks for it.
+fn answer(app: &AppHandle, checked: &Checked, again: bool, workspace: impl FnOnce() -> Result<(PathBuf, Result<(), String>), String>) -> Result<Value, String> {
+    let _one = CHECKING.lock().unwrap_or_else(|e| e.into_inner());
     if !again {
         if let Some(v) = &*checked.0.lock().unwrap_or_else(|e| e.into_inner()) {
             return Ok(v.clone());
         }
     }
-    let (root, records) = projects.with(|s| Ok((s.root.clone(), s.can_write())))?;
-    let found = check(&app, &root, records);
+    let (root, records) = workspace()?;
+    let found = check(app, &root, records);
     *checked.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(found.clone());
     Ok(found)
+}
+
+#[tauri::command(async)]
+pub fn offline_check(app: AppHandle, projects: Projects, checked: State<Checked>, again: bool) -> Result<Value, String> {
+    answer(&app, &checked, again, || projects.with(|s| Ok((s.root.clone(), s.can_write()))))
 }
 
 pub fn check_at_start(app: AppHandle) {
     std::thread::spawn(move || {
         // After the window: this reads every engine file.
         std::thread::sleep(Duration::from_secs(2));
-        let (root, records) = {
-            let open = app.state::<AppState>().inner().workspace();
-            (open.store.root.clone(), open.store.can_write())
-        };
-        let found = check(&app, &root, records);
-        *app.state::<Checked>().0.lock().unwrap_or_else(|e| e.into_inner()) = Some(found);
-        windows::tell_all(&app, "offline-checked");
+        let state = app.state::<AppState>();
+        let found = answer(&app, &app.state::<Checked>(), false, || {
+            let open = state.inner().workspace();
+            Ok((open.store.root.clone(), open.store.can_write()))
+        });
+        if found.is_ok() {
+            windows::tell_all(&app, "offline-checked");
+        }
     });
 }
 

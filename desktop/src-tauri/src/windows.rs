@@ -231,13 +231,16 @@ pub fn focused(app: &AppHandle) -> Option<WebviewWindow> {
 }
 
 pub fn set_project_open(window: &WebviewWindow, open: bool) {
-    let state = window.state::<Windows>();
-    let mut projects = state.projects.lock().unwrap_or_else(|e| e.into_inner());
-    if open {
-        projects.insert(window.label().into());
-    } else {
-        projects.remove(window.label());
+    {
+        let state = window.state::<Windows>();
+        let mut projects = state.projects.lock().unwrap_or_else(|e| e.into_inner());
+        if open {
+            projects.insert(window.label().into());
+        } else {
+            projects.remove(window.label());
+        }
     }
+    // Without the lock: this asks the main thread, which may be waiting for the lock because a window came to the front.
     if window.is_focused().unwrap_or(false) || pages(window.app_handle()).len() == 1 {
         menu::project_commands(window.app_handle(), open);
     }
@@ -309,7 +312,8 @@ pub fn on_event(window: &Window, event: &WindowEvent) {
             }
         }
         WindowEvent::Focused(true) => {
-            menu::project_commands(app, state.projects.lock().unwrap_or_else(|e| e.into_inner()).contains(&label));
+            let open = state.projects.lock().unwrap_or_else(|e| e.into_inner()).contains(&label);
+            menu::project_commands(app, open);
         }
         WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) if !paths.is_empty() => {
             app.state::<AppState>().pending().dropped.insert(label.clone(), paths.clone());

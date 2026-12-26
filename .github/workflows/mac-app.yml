@@ -70,10 +70,12 @@ jobs:
           trap unblock EXIT
           printf 'set skip on lo0\nblock drop out all\n' | sudo pfctl -ef - 2>/dev/null
           if curl -s -m 5 -o /dev/null https://github.com; then echo "::error::the network isn't blocked"; exit 1; fi
-          desktop/test-app.sh "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results
-          node desktop/test-engines.mjs "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/engines
-          node desktop/test-projects.mjs "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/projects
-          node desktop/test-accounts.mjs --app "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/accounts
+          failed=0
+          desktop/test-app.sh "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results || failed=1
+          node desktop/test-engines.mjs "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/engines || failed=1
+          node desktop/test-projects.mjs "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/projects || failed=1
+          node desktop/test-accounts.mjs --app "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/accounts || failed=1
+          exit $failed
       - name: Launch the app people get, and look at it
         run: desktop/check-app.sh "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app" results
       - run: ditto -c -k --keepParent "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app" semitree-chip-lab.zip
@@ -87,6 +89,7 @@ jobs:
             results/accounts/*.json
             results/engines/*.json
             results/engines/*.log
+            results/projects/*.log
             results/engines/shots/*.png
             results/projects/*.json
             results/projects/shots/*.png

@@ -225,6 +225,7 @@
         assert(el("synth-ffs").textContent.trim() === "4", el("synth-summary").textContent);
         await press("gd-open");
         await wait("the diagram", () => el("gd-content")?.querySelectorAll("path, rect").length > 10, 30000);
+        el("synth-panel").scrollIntoView();
         await shot("synthesis");
         const run = await wait("the record", () => lastRun("synthesize"));
         assert(run.netlist_path && run.status === "success" && run.summary.flipFlops === 4 && run.execution.end === "finished", JSON.stringify(run));
@@ -912,7 +913,8 @@
         await wait("two windows", async () => (await ask("windows")) === 2);
         await new Promise((r) => setTimeout(r, 1000));
         await ask("close-others");
-        await wait("one window", async () => (await ask("windows")) === 1, 9000);
+        // A window whose page is still loading is given ten seconds to answer.
+        await wait("one window", async () => (await ask("windows")) === 1, 15000);
       }],
       ["RTL Studio in the menu opens the last project", () => ask("menu", "rtl-studio"), true],
       ["Quit keeps typing that was never saved", async () => {
@@ -973,8 +975,8 @@
       try {
         state.results.push({ name, ok: true, note: (await run()) ?? "", ms: Date.now() - from });
       } catch (e) {
-        const page = [el("git-failure"), el("app-notice"), el("git-sign-in")].map((x) => x?.textContent).filter(Boolean).join(" | ");
-        state.results.push({ name, ok: false, note: `${e?.message ?? e}${page ? ` [${page}]` : ""}`, ms: Date.now() - from });
+        const page = [el("git-failure"), el("app-notice"), el("git-sign-in")].map((x) => x?.textContent).filter(Boolean).join(" | ") || `${location.pathname}: ${document.body.innerText.replace(/\s+/g, " ").slice(0, 400)}`;
+        state.results.push({ name, ok: false, note: `${e?.message ?? e} [${page}]`, ms: Date.now() - from });
         if (phase === "projects" || phase === "again" || phase.startsWith("engines")) await shot("failed").catch(() => {});
         await keep();
         break;

@@ -6,7 +6,7 @@
  */
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, chmodSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, chmodSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -137,7 +137,9 @@ const files = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }
 for (const phase of ["projects", "again"]) {
   const report = join(out, `report-${phase}.json`);
   rmSync(report, { force: true });
-  const code = await new Promise((r) => spawn(program, [], { env: { ...env, SEMITREE_SELF_TEST: phase, SEMITREE_SELF_TEST_REPORT: report }, stdio: "ignore" }).on("exit", (c) => r(c ?? 1)));
+  const said = join(out, `app-${phase}.log`);
+  const log = openSync(said, "w");
+  const code = await new Promise((r) => spawn(program, [], { env: { ...env, SEMITREE_SELF_TEST: phase, SEMITREE_SELF_TEST_REPORT: report }, stdio: ["ignore", log, log] }).on("exit", (c) => r(c ?? 1)));
   let r;
   try {
     r = JSON.parse(readFileSync(report, "utf8"));
@@ -148,7 +150,10 @@ for (const phase of ["projects", "again"]) {
   for (const s of r.results) check(s.name, s.ok, s.note);
   for (const e of r.errors) check(`page error: ${e}`, false);
   check(`${r.passed} of ${r.total} steps on the ${phase} launch`, r.passed === r.total && code === 0, `exit code ${code}`);
-  if (r.passed !== r.total) break;
+  if (r.passed !== r.total) {
+    console.log(readFileSync(said, "utf8").split("\n").slice(-25).join("\n"));
+    break;
+  }
 }
 const holding = [...files(home).filter((f) => !f.includes("/Library/Keychains/")), ...files(work)].filter((f) => readFileSync(f).includes("token-of-the-test"));
 check("the Git token is in no file outside the Keychain", !holding.length, holding.join(", "));

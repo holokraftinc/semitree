@@ -110,7 +110,10 @@ for (const phase of ["engines", "engines-again"]) {
   for (const s of r.results) check(s.name, s.ok, s.note);
   for (const e of r.errors) check(`page error: ${e}`, false);
   check(`${r.passed} of ${r.total} steps on the ${phase} launch`, r.passed === r.total && code === 0, `exit code ${code}`);
-  if (r.passed !== r.total) break;
+  if (r.passed !== r.total) {
+    console.log(readFileSync(join(out, `app-${phase}.log`), "utf8").split("\n").slice(-25).join("\n"));
+    break;
+  }
 }
 const files = readdirSync(home, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name));
 try {
