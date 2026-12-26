@@ -710,11 +710,23 @@ export default function VerilogEditor({ storageKey, saved, savedAt, getBase, onS
 
   const { store } = usePlatform();
   const [designId, designName] = [design?.id, design?.name];
-  const [keep, setKeep] = useState<RunKeeper | null>(null);
-  useEffect(() => {
+  const keep = useMemo<RunKeeper | null>(() => {
     // The website keeps none of this, and doesn't load the code for it.
-    if (!store?.synthesis || !designId) return;
-    void import("@/features/chip-lab/platform/run-keeper").then((m) => setKeep(m.runKeeper(store, { id: designId, name: designName ?? "", revision: () => getBaseRef.current().revision ?? 0 }, (text) => setNotice({ variant: "warning", text }))));
+    if (!store?.synthesis || !designId) return null;
+    // There at once, so that a run started before the code has loaded is kept too.
+    let loading: Promise<RunKeeper> | null = null;
+    const keeper = () =>
+      (loading ??= import("@/features/chip-lab/platform/run-keeper").then(
+        (m) => m.runKeeper(store, { id: designId, name: designName ?? "", revision: () => getBaseRef.current().revision ?? 0 }, (text) => setNotice({ variant: "warning", text }))!,
+      ));
+    return {
+      compile: async (...a) => (await keeper()).compile(...a),
+      simulate: async (...a) => (await keeper()).simulate(...a),
+      synthesis: async (...a) => (await keeper()).synthesis(...a),
+      listSynthesis: async () => (await keeper()).listSynthesis(),
+      openSynthesis: async (run) => (await keeper()).openSynthesis(run),
+      remove: async (run) => (await keeper()).remove(run),
+    };
   }, [store, designId, designName]);
 
   const dirty = status.kind === "unsaved" || status.kind === "draft" || status.kind === "error" || status.kind === "conflict";
