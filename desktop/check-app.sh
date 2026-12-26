@@ -17,7 +17,7 @@ check "it is for this Mac's processor and no other ($(lipo -archs "$program"))" 
 others=$(find "$app" -type f ! -path "$program" -exec file {} + | grep Mach-O)
 check "there is no other program or library in it" '[ -z "$others" ]'
 needs=$(otool -L "$program" | tail -n +2 | awk '{print $1}' | grep -v -e '^/System/Library/' -e '^/usr/lib/')
-check "it needs only what is part of macOS" '[ -z "$needs" ]'
+check "it needs only what is part of macOS${needs:+, but also $needs}" '[ -z "$needs" ]'
 echo "  version $(plist CFBundleShortVersionString), $(du -sh "$app" | cut -f1)"
 
 open -n "$app"

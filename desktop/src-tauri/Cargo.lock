@@ -2984,6 +2984,7 @@ dependencies = [
  "getrandom 0.4.4",
  "git2",
  "libc",
+ "libz-sys",
  "log",
  "notify",
  "objc2",

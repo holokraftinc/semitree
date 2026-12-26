@@ -77,6 +77,7 @@ Third-party licences, and open without the internet.
 | PDF.js (notices only, the reader itself is not used offline) | Apache-2.0 | Notice: `/chip-lab/pdf-text/` |
 | Pictures of template layouts (SkyWater Sky130) | Apache-2.0 | Licences page |
 | libgit2 1.9.8 | GPL-2.0 with linking exception | Licence and where the source is: `/licences/libgit2.txt` |
+| zlib, for libgit2 | zlib licence | Notice: in `/licences/libgit2.txt` |
 | SQLite | Public domain | nothing |
 | Tauri and 250 Rust libraries, React, Next.js | mostly MIT or Apache-2.0; five are MPL-2.0 | The licence text of every library, collected from its own package at each build: `/licences/libraries.txt` |
 | Templates, test designs, waveform viewer, icons | Semitree's own | nothing |
@@ -102,9 +103,10 @@ Version 1 supports **both**, as two separate apps, on **macOS 14 or later**.
 
 - There is one program in each app and no helper program, so an ARM program can't end up in an Intel app by mistake. The build checks this:
   `check-app.sh` reads the processor of the finished program (`lipo`), looks for any other program or library inside the app, and lists what it links.
-- It links only libraries that are part of macOS.
-- A universal app (one download for both) is possible: only the 10 MB program would double, not the engines. It wasn't made, so that each
-  build is tested on the processor it is for.
+- It links only libraries that are part of macOS. The same script checks that. It found that the app could need Homebrew's copy of zlib, because the
+  build machine has one; zlib is now built in.
+- The app is about 35 MB: pages and engines are inside its program, compressed. A universal app (one download for both) is possible and would be
+  about twice that. It wasn't made, so that each build is small and tested on the processor it is for.
 - **Signing**: both are signed ad hoc, so macOS asks for confirmation the first time (System Settings, Privacy & Security, Open Anyway). Developer
   ID and notarization need an Apple Developer account and are a later phase. WebAssembly runs in Apple's own WebKit process, so the app itself needs no
   JIT entitlement for the hardened runtime.
@@ -143,7 +145,18 @@ signing in to an account, and Git with a server.
 `.github/workflows/mac-app.yml` builds the app on an Apple Silicon and an Intel Mac. The internet is then blocked by the system's firewall,
 the workflow checks that it really is, and the app is driven through its own windows.
 
-@@EVIDENCE@@
+The complete run on both processors, with the internet blocked, on macOS 15.8.3 (26 December 2026, commit `aae692d`):
+
+| | Apple Silicon | Intel |
+| --- | --- | --- |
+| Native side: records, files, Git, limits, readiness check | 70 of 70 | 70 of 70 |
+| Create, edit, compile, simulate, synthesize in the app; quit and open again | 22 of 22, 2 of 2 | 22 of 22, 2 of 2 |
+| Engines, waveforms, Stop, crash, readiness; open again | 19 of 19, 2 of 2 | 19 of 19, 2 of 2 |
+| Designs with known answers (one of those steps) | 46 of 46 | 46 of 46 |
+| Projects, Finder and Git; open again | 35 of 35, 5 of 5 | 35 of 35, 5 of 5 |
+| Accounts; working offline when signed in | 20 of 20, 8 of 8 | 20 of 20, 8 of 8 |
+
+The Git and accounts rows use test servers on the same Mac. The website's own suites, 18 in a browser and 1,261 unit tests, pass unchanged.
 
 **Designs with known answers.** They run in the app through the same code as the editor's buttons.
 
@@ -179,7 +192,23 @@ Run the tests: `node desktop/test-engines.mjs` (see [desktop/README.md](../deskt
 Measured by the test above, in milliseconds from pressing the button to the answer on the page. "First" includes starting the process and
 loading the engine; later runs reuse it. GitHub's Macs are virtual machines with few processors; a MacBook should be faster.
 
-@@TIMES@@
+| | Intel (Core i7-8700B, GitHub) | Apple Silicon (virtual M1, GitHub) |
+| --- | --- | --- |
+| First compile | 570 | 325 |
+| A small compile after that (median) | 39 | 45 |
+| Compile of 402 files, 2 MB | 1167 | 534 |
+| First simulation, with its compile | 886 | 510 |
+| A small simulation after that (median) | 107 | 52 |
+| The same 402 files simulated | 1509 | 478 |
+| First synthesis | 4139 | 2079 |
+| A small synthesis after that (median) | 513 | 215 |
+| Stop, until the engine's process is gone | 86 | 151 |
+| Opening a 95 MB waveform | 9,697 | 4,510 |
+| Longest the page was late during a busy simulation | 14 | 13 |
+| Reading and comparing every bundled file | 879 | 351 |
+
+Highest memory of an engine's process: compiler 175 MB, simulator 165 MB, synthesis 475 MB, all well under the limits. The first synthesis varies:
+2 to 14 seconds in the runs so far, nearly all of it loading. `engine-cases.json` of each run has every case.
 
 ## 7. Execution security
 
