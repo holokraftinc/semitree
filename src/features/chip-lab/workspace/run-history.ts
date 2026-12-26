@@ -8,6 +8,7 @@
  * saved (the workspace says so instead).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { place } from "@/features/chip-lab/platform/words";
 import type { AssertionResult } from "./assertions";
 import type { CoverageResult } from "./coverage";
 import type { Database, Json, Tables } from "@/lib/supabase/database.types";
@@ -23,15 +24,16 @@ export const LOG_BUCKET = "chip-lab-logs";
 /** Same as the bucket's size limit (2 MB); a longer log is cut, and says so. */
 export const MAX_LOG_BYTES = 2 * 1024 * 1024;
 export const WAVE_BUCKET = "chip-lab-waves";
-/** Same as the waveform bucket's size limit (8 MB of gzip); a bigger waveform isn't stored, and the run says so. */
-export const MAX_WAVE_GZ_BYTES = 8 * 1024 * 1024;
+/** Same as the waveform bucket's size limit (8 MB of gzip), and as much as a run can make on a Mac. A bigger waveform isn't stored, and the run says so. */
+export const MAX_WAVE_GZ_BYTES = (place.offline ? 32 : 8) * 1024 * 1024;
 
 export const INPUTS_BUCKET = "chip-lab-sim-inputs";
 /** Same as the bucket's size limit (1 MB of gzip). */
 export const MAX_INPUTS_BYTES = 1024 * 1024;
 
 export interface NewRun {
-  kind: "compile" | "simulate";
+  /** "synthesize" only where the store keeps synthesis results (project-store.ts). */
+  kind: "compile" | "simulate" | "synthesize";
   engine: string;
   engine_version: string;
   status: string;
@@ -68,6 +70,8 @@ export interface RunFiles {
   wave?: Uint8Array | null;
   /** The exact files and settings the run used (sim-studio/snapshot.ts), gzipped. */
   inputs?: Uint8Array | null;
+  /** What synthesis wrote (platform/run-keeper.ts), gzipped. Only where the store keeps synthesis results. */
+  netlist?: Uint8Array | null;
 }
 
 export function cutLog(text: string): string {

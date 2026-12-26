@@ -123,7 +123,7 @@ pub fn on_event(app: &AppHandle, event: MenuEvent) {
 /// A page command. With no window open, one opens and shows Home.
 pub fn run(app: &AppHandle, id: &str) {
     let Some((name, ..)) = PAGE_COMMANDS.into_iter().find(|c| c.0 == id) else { return };
-    match windows::focused(app).or_else(|| app.webview_windows().into_values().next()) {
+    match windows::focused(app).or_else(|| windows::pages(app).into_values().next()) {
         Some(w) => windows::tell(&w, name),
         None => {
             let _ = windows::open(app);

@@ -450,7 +450,7 @@ impl Store {
             for (n, run) in o.results.iter().enumerate() {
                 let row = self.run(run)?.filter(|r| r["design_id"] == json!(p.id)).ok_or("One of the chosen results isn't here any more.")?;
                 let dir = format!("{RESULTS}{:02}-{}/", taken + n + 1, row["kind"].as_str().unwrap_or("run"));
-                for (kind, file) in [(RunFile::Log, "run.log"), (RunFile::Wave, "wave.vcd"), (RunFile::Inputs, "inputs.json")] {
+                for (kind, file) in [(RunFile::Log, "run.log"), (RunFile::Wave, "wave.vcd"), (RunFile::Inputs, "inputs.json"), (RunFile::Netlist, "netlist.json")] {
                     if let Some(mut bytes) = self.read_run_file(run, kind)? {
                         if !matches!(kind, RunFile::Log) {
                             let mut plain = vec![];

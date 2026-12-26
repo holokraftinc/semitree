@@ -1,8 +1,25 @@
+import { writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
+
+/** Writes which packages the pages are made of to .next/packages.json, for their licence texts (desktop/build-web.mjs). */
+const listPackages = {
+  apply(compiler) {
+    const folders = new Set();
+    compiler.hooks.compilation.tap("packages", (compilation) =>
+      compilation.hooks.finishModules.tap("packages", (modules) => {
+        for (const m of modules) {
+          const folder = /^.*[\\/]node_modules[\\/](@[^\\/]+[\\/])?[^\\/]+/.exec(m.resource ?? "")?.[0];
+          if (folder) folders.add(folder);
+        }
+      }),
+    );
+    compiler.hooks.afterEmit.tap("packages", () => writeFileSync(resolve(here, ".next/packages.json"), JSON.stringify([...folders].sort())));
+  },
+};
 
 /**
  * The Mac app's pages: the website's Chip Lab (../../src) in the app's own frame, exported as static files that Tauri
@@ -29,8 +46,9 @@ const nextConfig = {
     NEXT_PUBLIC_SUPABASE_URL: "",
     NEXT_PUBLIC_SUPABASE_ANON_KEY: "",
   },
-  webpack(config) {
+  webpack(config, { isServer }) {
     config.resolve.alias["@"] = resolve(root, "src");
+    if (!isServer) config.plugins.push(listPackages);
     return config;
   },
 };

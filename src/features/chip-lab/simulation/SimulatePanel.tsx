@@ -21,6 +21,7 @@ import { LICENCES_PATH, PRODUCT } from "../branding";
 import { explain } from "../compiler/error-explainer";
 import type { RunPhase, SimulationService } from "./simulation-service";
 import { SIM_LIMITS } from "./simulation-limits";
+import type { RunKeeper } from "../platform/run-keeper";
 import type { RuntimeNote, SimulationResult, WaveData } from "./simulation-types";
 import type { CheckResult, Verdict } from "./test-result";
 import { EXAMPLE_LIST, type SimExample } from "./examples";
@@ -34,6 +35,8 @@ export interface SimulatePanelProps {
   onJump: (kind: TabKind, line: number) => void;
   /** Replace both tabs with an example (undoable). Omit to hide the examples menu. */
   onLoadExample?: (example: SimExample) => void;
+  /** Keeps finished runs, where they are kept. */
+  keep?: RunKeeper | null;
   /** For tests: a service to use instead of the lazily created one. */
   service?: SimulationService;
   /** Called with each finished run's result (Chip Lab Phase 7 keeps a short summary with the design). */
@@ -68,7 +71,7 @@ const VERDICT_STYLE: Record<Verdict, string> = {
   INCOMPLETE: "border-warning/40 bg-warning/10 text-warning",
 };
 
-export function SimulatePanel({ getFiles, top, language, onJump, onLoadExample, service, onResult }: SimulatePanelProps) {
+export function SimulatePanel({ getFiles, top, language, onJump, onLoadExample, service, onResult, keep }: SimulatePanelProps) {
   const [phase, setPhase] = useState<RunPhase>("idle");
   const [shown, setShown] = useState<Shown | null>(null);
   const [showOutput, setShowOutput] = useState(true);
@@ -102,7 +105,8 @@ export function SimulatePanel({ getFiles, top, language, onJump, onLoadExample, 
     setShown({ result, runId, tabs: built.tabs, sources: Object.fromEntries(built.request.files.map((f) => [f.name, f.text])) });
     setShowWave(true);
     onResult?.(result);
-  }, [getFiles, running, top, language, onResult]);
+    if (keep) void keep.simulate(built.request, result, result.vcdBytes ? ((await svc.downloadVcd())?.bytes ?? null) : null);
+  }, [getFiles, running, top, language, onResult, keep]);
 
   const stop = () => svcRef.current?.cancel();
 

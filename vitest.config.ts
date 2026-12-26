@@ -11,7 +11,7 @@ export default defineConfig({
   // renderToStaticMarkup) don't need React in scope. Inert for non-JSX tests.
   esbuild: { jsx: "automatic" },
   test: {
-    include: ["src/**/*.test.ts", "supabase/functions/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "supabase/functions/**/*.test.ts", "desktop/web/lib/**/*.test.ts"],
     environment: "node",
     // Content tests check the full article/newsletter/opportunities data, so run them with
     // the hidden sections switched on (see src/lib/features.ts).

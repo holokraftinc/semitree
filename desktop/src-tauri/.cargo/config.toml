@@ -1,0 +1,6 @@
+# libgit2's Rust package names OpenSSL as something to link with, though on a Mac libgit2 uses the Mac's own TLS and nothing calls OpenSSL. Linked as a
+# library file, Homebrew's copy on the machine that builds the app would have to be on every Mac that starts it. As an archive, what nothing calls is left out.
+# check-app.sh looks at what the finished app needs.
+[env]
+AARCH64_APPLE_DARWIN_OPENSSL_STATIC = "1"
+X86_64_APPLE_DARWIN_OPENSSL_STATIC = "1"

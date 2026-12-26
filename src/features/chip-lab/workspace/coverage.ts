@@ -10,6 +10,7 @@
  *   - Assertion coverage: of the immediate assertions the engine can count, how many were exercised at least once
  *     (passed or failed). Assertions it can't run or count are listed apart, not counted as covered or uncovered.
  */
+import { place } from "@/features/chip-lab/platform/words";
 import type { WaveData } from "../simulation/simulation-types";
 import { BIT_0, BIT_1 } from "../simulation/simulation-types";
 import type { AssertionResult } from "./assertions";
@@ -50,12 +51,12 @@ export interface CoverageResult {
 
 /** Metrics this engine can't measure, with the reason shown in the Coverage tab. */
 export const NOT_MEASURED: { category: CoverageCategory; metric: CoverageMetric; label: string; reason: string }[] = [
-  { category: "code", metric: "line", label: "Line (statement) coverage", reason: "Needs a simulator that instruments each statement. The browser engine doesn't." },
-  { category: "code", metric: "branch", label: "Branch coverage", reason: "Needs branch instrumentation, which the browser engine doesn't have." },
-  { category: "code", metric: "expression", label: "Expression / condition coverage", reason: "Needs expression instrumentation, which the browser engine doesn't have." },
-  { category: "code", metric: "fsm", label: "FSM coverage", reason: "Needs state-machine extraction and state/transition counting, which the browser engine doesn't have." },
-  { category: "functional", metric: "covergroup", label: "Covergroups (functional coverage)", reason: "The browser engine can't run covergroup, coverpoint or bins. A design using them is refused before the run." },
-  { category: "functional", metric: "cover-property", label: "Cover properties", reason: "Concurrent cover property statements can't run on the browser engine." },
+  { category: "code", metric: "line", label: "Line (statement) coverage", reason: `Needs a simulator that instruments each statement. ${place.engineStart} doesn't.` },
+  { category: "code", metric: "branch", label: "Branch coverage", reason: `Needs branch instrumentation, which ${place.engine} doesn't have.` },
+  { category: "code", metric: "expression", label: "Expression / condition coverage", reason: `Needs expression instrumentation, which ${place.engine} doesn't have.` },
+  { category: "code", metric: "fsm", label: "FSM coverage", reason: `Needs state-machine extraction and state/transition counting, which ${place.engine} doesn't have.` },
+  { category: "functional", metric: "covergroup", label: "Covergroups (functional coverage)", reason: `${place.engineStart} can't run covergroup, coverpoint or bins. A design using them is refused before the run.` },
+  { category: "functional", metric: "cover-property", label: "Cover properties", reason: `Concurrent cover property statements can't run on ${place.engine}.` },
 ];
 
 export const METRIC_LABEL: Record<CoverageMetric, string> = {

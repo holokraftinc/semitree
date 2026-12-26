@@ -35,7 +35,7 @@ SQLite, in the app's folder. No password, token or key is ever written to it.
 | `file_revisions` | Each change: added, modified, renamed or deleted, who made it (`app`, `outside`, `import`, `restore`, `git`, `cloud`), and the Git commit when it is known. The last 50 for each file |
 | `texts` | Each text once, under its SHA-256 |
 | `versions` | The last 30 versions of each project |
-| `runs` | Compiles and simulations, with their Git branch and commit. The views `compile_history` and `simulation_history` read them |
+| `runs` | Compiles, simulations and syntheses, with their Git branch and commit. The views `compile_history` and `simulation_history` read them |
 | `project_history` | Imported, exported, renamed, archived, committed, switched and so on |
 | `editor_tabs`, `recent_files` | What was open |
 | `conflicts` | Files changed on two sides: both texts, and which one was kept |

@@ -5,9 +5,12 @@ import { cutLog, MAX_INPUTS_BYTES, MAX_WAVE_GZ_BYTES, type RunCoverageRow, type 
 import { loadOpenTabs, saveOpenTabs } from "@/features/chip-lab/workspace/studio-preferences";
 import { starterFiles } from "@/lib/chip-lab/designs";
 import { call, messageOf } from "./bridge";
+import { takeReport } from "./native-engine";
 
 /** Rows on this Mac say more than the account's: when a project was last opened, and the folder it lives in. */
 export type LocalRow = DesignListRow & { opened_at: string | null; folder: string | null; single_files: boolean; file_count: number; pinned_at: string | null; archived_at: string | null };
+/** The most src-tauri/src/store.rs takes. */
+const MAX_NETLIST_GZ_BYTES = 16 * 1024 * 1024;
 type Tabs = { open: string[]; active: string | null };
 
 async function answer<T>(p: Promise<T>): Promise<Answer<T>> {
@@ -21,7 +24,7 @@ const saving = (p: Promise<SaveResult>): Promise<SaveResult> => p.catch((e) => (
 /** A run's stored files are named "<project>/<run>". */
 const runOf = (path: string) => path.split("/").pop() ?? "";
 
-async function readRunFile(path: string, kind: "log" | "wave" | "inputs"): Promise<Uint8Array | null> {
+async function readRunFile(path: string, kind: "log" | "wave" | "inputs" | "netlist"): Promise<Uint8Array | null> {
   const bytes = await call<ArrayBuffer>("read_run_file", { id: runOf(path), kind }).catch(() => null);
   return bytes?.byteLength ? new Uint8Array(bytes) : null;
 }
@@ -69,10 +72,17 @@ export const localStore: Omit<ProjectStore, "listDesigns"> & { listDesigns(): Pr
     const put = async (kind: string, bytes: Uint8Array | null | undefined, max: number) =>
       !!bytes && bytes.length <= max && !(await answer(call("put_run_file", bytes, { headers: { project: designId, run: id, kind } }))).error;
     const text = new TextEncoder().encode(cutLog(log));
-    const [logSaved, waveSaved, inputsSaved] = await Promise.all([put("log", text, Infinity), put("wave", files.wave, MAX_WAVE_GZ_BYTES), put("inputs", files.inputs, MAX_INPUTS_BYTES)]);
+    const [execution, logSaved, waveSaved, inputsSaved, netlistSaved] = await Promise.all([
+      takeReport(({ compile: "compiler", simulate: "simulator", synthesize: "synthesis" } as const)[run.kind]),
+      put("log", text, Infinity),
+      put("wave", files.wave, MAX_WAVE_GZ_BYTES),
+      put("inputs", files.inputs, MAX_INPUTS_BYTES),
+      put("netlist", files.netlist, MAX_NETLIST_GZ_BYTES),
+    ]);
+    if (files.netlist && !netlistSaved) return { ok: false, message: "its netlist is too big to keep, or the disk is full" };
     const { columns, ...row } = run;
     const coverage = (run.coverage ?? []).map((c) => ({ category: c.category, metric: c.metric, covered: c.covered, total: c.total, source: c.source, items: c.items }));
-    const record = { ...columns, ...row, coverage, log_bytes: logSaved ? text.length : null, inputs_bytes: inputsSaved ? files.inputs!.length : null };
+    const record = { ...columns, ...row, execution, coverage, log_bytes: logSaved ? text.length : null, inputs_bytes: inputsSaved ? files.inputs!.length : null };
     const { error } = await answer(call("record_run", { project: designId, run: id, record }));
     if (error) return { ok: false, message: error.message };
     return { ok: true, id, logSaved, waveSaved: files.wave ? waveSaved : null, inputsSaved: files.inputs ? inputsSaved : null, storageFull: false };
@@ -89,5 +99,9 @@ export const localStore: Omit<ProjectStore, "listDesigns"> & { listDesigns(): Pr
   },
   readRunWave: (path) => readRunFile(path, "wave"),
   readRunInputs: (path) => readRunFile(path, "inputs"),
+  synthesis: {
+    list: (project) => answer(call<RunListRow[]>("list_runs", { project, limit: 50, kind: "synthesize" })),
+    readNetlist: (id) => readRunFile(id, "netlist"),
+  },
   deleteRun: async (run) => ({ error: (await answer(call("delete_run", { id: run.id }))).error }),
 };

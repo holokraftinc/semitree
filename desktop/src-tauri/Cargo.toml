@@ -20,6 +20,9 @@ getrandom = "0.4.4"
 # libgit2, built in: the app needs no Git on the Mac, and it runs no hooks, filters or helpers a repository names. 0.21 uses the Mac's own TLS and trusted
 # certificates; 0.22 needs a copy of OpenSSL in the app.
 git2 = { version = "0.21", default-features = false, features = ["https", "vendored-libgit2"] }
+# libgit2's zlib, built in too, so that a build machine's own copy is never needed to start the app. OpenSSL: see .cargo/config.toml.
+libz-sys = { version = "1", features = ["static"] }
+libc = "0.2"
 log = "0.4"
 notify = { version = "9", default-features = false, features = ["macos_fsevent"] }
 percent-encoding = "2"
@@ -43,4 +46,5 @@ strip = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = "3.7.0"
+objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSError", "NSString", "NSURL"] }

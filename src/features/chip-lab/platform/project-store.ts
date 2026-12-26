@@ -25,7 +25,17 @@ export interface DesignPatch {
   label?: string;
 }
 
+/** Synthesis results, where they are kept. */
+export interface SynthesisHistory {
+  /** Newest first. */
+  list(designId: string): Promise<Answer<RunListRow[]>>;
+  readNetlist(runId: string): Promise<Uint8Array | null>;
+}
+
 export interface ProjectStore {
+  /** Only the Mac app keeps synthesis results, and the runs of the simple view (run-keeper.ts). The account's tables hold neither. */
+  synthesis?: SynthesisHistory;
+
   listDesigns(): Promise<Answer<DesignListRow[]>>;
   listTrash(): Promise<Answer<TrashRow[]>>;
   getDesign(id: string): Promise<Answer<DesignRow>>;

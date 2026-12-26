@@ -1,7 +1,7 @@
 //! Windows and their life: opening, keeping work before closing, quitting, and where links may go.
 use crate::{
     commands::{AppState, Pending, Workspace},
-    menu,
+    engine, menu,
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 use uuid::Uuid;
-use tauri::{webview::NewWindowResponse, AppHandle, DragDropEvent, Manager, Runtime, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent};
+use tauri::{webview::{NewWindowResponse, PageLoadEvent}, AppHandle, DragDropEvent, Manager, Runtime, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent};
 
 /// How long a page may take to save its work before its window closes anyway. Every keystroke is already in its draft.
 const CLOSE_WAIT: Duration = Duration::from_secs(10);
@@ -36,7 +36,7 @@ pub struct Windows {
 }
 type Change = Box<dyn FnOnce(&AppHandle) + Send>;
 
-fn is_own(url: &Url) -> bool {
+pub fn is_own(url: &Url) -> bool {
     url.scheme() == "tauri" || (url.scheme() == "http" && url.host_str() == Some("tauri.localhost")) || url.scheme() == "blob" || url.as_str() == "about:blank"
 }
 
@@ -102,6 +102,12 @@ pub fn open(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             }
             own
         })
+        // Another page has nobody to answer to for what this one started.
+        .on_page_load(|window, load| {
+            if load.event() == PageLoadEvent::Started {
+                engine::end_all_of(window.app_handle(), window.label());
+            }
+        })
         .on_new_window(|url, _| {
             if !is_own(&url) {
                 open_outside(&url);
@@ -116,6 +122,13 @@ pub fn open(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     Ok(window)
 }
 
+/// The windows people see. The engines' windows (engine.rs) are not among them.
+pub fn pages(app: &AppHandle) -> HashMap<String, WebviewWindow> {
+    let mut all = app.webview_windows();
+    all.retain(|label, _| !label.starts_with(engine::PREFIX));
+    all
+}
+
 /// Sends one of the app's own events to a page. `name` is always a word from the source code, never outside text.
 pub fn tell<R: Runtime>(window: &WebviewWindow<R>, name: &'static str) {
     if let Err(e) = window.eval(format!("window.dispatchEvent(new CustomEvent('semitree:app', {{ detail: '{name}' }}))")) {
@@ -124,7 +137,7 @@ pub fn tell<R: Runtime>(window: &WebviewWindow<R>, name: &'static str) {
 }
 
 pub fn tell_all(app: &AppHandle, name: &'static str) {
-    app.webview_windows().values().for_each(|w| tell(w, name));
+    pages(app).values().for_each(|w| tell(w, name));
 }
 
 /// The account a window was opened for (None inside: no account), or None if there is no such window.
@@ -134,7 +147,7 @@ pub fn account_of(app: &AppHandle, label: &str) -> Option<Option<Uuid>> {
 
 /// After the browser, brings the app back in front.
 pub fn come_forward(app: &AppHandle) {
-    if let Some(w) = app.webview_windows().into_values().next() {
+    if let Some(w) = pages(app).into_values().next() {
         let _ = w.set_focus();
     }
 }
@@ -152,7 +165,7 @@ pub fn change_workspace(app: &AppHandle, to: Workspace, then: impl FnOnce(&AppHa
         app.state::<Windows>().changing.store(false, Ordering::Relaxed);
     });
     app.state::<Windows>().changing.store(true, Ordering::Relaxed);
-    let windows = app.webview_windows();
+    let windows = pages(app);
     if windows.is_empty() {
         return change(app);
     }
@@ -200,7 +213,7 @@ pub fn opened(app: &AppHandle, paths: Vec<std::path::PathBuf>) {
             }
             std::thread::sleep(Duration::from_millis(100));
         }
-        let window = match focused(&app).or_else(|| app.webview_windows().into_values().next()) {
+        let window = match focused(&app).or_else(|| pages(&app).into_values().next()) {
             Some(w) => w,
             None => match open(&app) {
                 Ok(w) => w,
@@ -214,18 +227,21 @@ pub fn opened(app: &AppHandle, paths: Vec<std::path::PathBuf>) {
 }
 
 pub fn focused(app: &AppHandle) -> Option<WebviewWindow> {
-    app.webview_windows().into_values().find(|w| w.is_focused().unwrap_or(false))
+    pages(app).into_values().find(|w| w.is_focused().unwrap_or(false))
 }
 
 pub fn set_project_open(window: &WebviewWindow, open: bool) {
-    let state = window.state::<Windows>();
-    let mut projects = state.projects.lock().unwrap_or_else(|e| e.into_inner());
-    if open {
-        projects.insert(window.label().into());
-    } else {
-        projects.remove(window.label());
+    {
+        let state = window.state::<Windows>();
+        let mut projects = state.projects.lock().unwrap_or_else(|e| e.into_inner());
+        if open {
+            projects.insert(window.label().into());
+        } else {
+            projects.remove(window.label());
+        }
     }
-    if window.is_focused().unwrap_or(false) || window.app_handle().webview_windows().len() == 1 {
+    // Without the lock: this asks the main thread, which may be waiting for the lock because a window came to the front.
+    if window.is_focused().unwrap_or(false) || pages(window.app_handle()).len() == 1 {
         menu::project_commands(window.app_handle(), open);
     }
 }
@@ -240,7 +256,7 @@ pub fn finish_close(window: &WebviewWindow) {
 /// Asks every page to keep its work; the app ends when the last window has gone.
 pub fn quit(app: &AppHandle) {
     app.state::<Windows>().quitting.store(true, Ordering::Relaxed);
-    let windows = app.webview_windows();
+    let windows = pages(app);
     if windows.is_empty() {
         return app.exit(0);
     }
@@ -257,6 +273,9 @@ pub fn on_event(window: &Window, event: &WindowEvent) {
     let app = window.app_handle();
     let state = app.state::<Windows>();
     let label = window.label().to_owned();
+    if label.starts_with(engine::PREFIX) {
+        return;
+    }
     match event {
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
@@ -278,8 +297,9 @@ pub fn on_event(window: &Window, event: &WindowEvent) {
             state.projects.lock().unwrap_or_else(|e| e.into_inner()).remove(&label);
             state.accounts.lock().unwrap_or_else(|e| e.into_inner()).remove(&label);
             app.state::<crate::watch::Watch>().show(&label, None);
+            engine::end_all_of(app, &label);
             log::info!("window {label} closed");
-            if app.webview_windows().is_empty() {
+            if pages(app).is_empty() {
                 menu::project_commands(app, false);
                 let change = state.change.lock().unwrap_or_else(|e| e.into_inner()).take();
                 if is_quitting(app) {
@@ -292,7 +312,8 @@ pub fn on_event(window: &Window, event: &WindowEvent) {
             }
         }
         WindowEvent::Focused(true) => {
-            menu::project_commands(app, state.projects.lock().unwrap_or_else(|e| e.into_inner()).contains(&label));
+            let open = state.projects.lock().unwrap_or_else(|e| e.into_inner()).contains(&label);
+            menu::project_commands(app, open);
         }
         WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) if !paths.is_empty() => {
             app.state::<AppState>().pending().dropped.insert(label.clone(), paths.clone());

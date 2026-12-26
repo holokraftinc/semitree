@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "engine",
+  "description": "What a processing engine's own process may call: take its work and give back its result. No project, file, account or window command.",
+  "windows": ["engine-*"],
+  "local": true,
+  "permissions": ["allow-engine-ready", "allow-engine-reply", "allow-engine-failed"]
+}

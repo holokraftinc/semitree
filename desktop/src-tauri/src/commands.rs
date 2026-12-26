@@ -152,8 +152,8 @@ pub fn record_run(projects: Projects, project: String, run: String, record: Map<
     projects.with(|s| s.record_run(&project, &run, record))
 }
 #[tauri::command(async)]
-pub fn list_runs(projects: Projects, project: String, limit: i64) -> Result<Vec<Value>> {
-    projects.with(|s| s.runs(&project, limit))
+pub fn list_runs(projects: Projects, project: String, limit: i64, kind: Option<String>) -> Result<Vec<Value>> {
+    projects.with(|s| s.runs(&project, limit, kind.as_deref()))
 }
 #[tauri::command(async)]
 pub fn get_run(projects: Projects, id: String) -> Result<Option<Value>> {

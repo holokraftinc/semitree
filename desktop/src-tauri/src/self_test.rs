@@ -38,6 +38,7 @@ pub fn browse(url: &tauri::Url) -> bool {
 
 /// The script's place and results. Here and not in a page, because signing in opens a new window.
 static KEPT: std::sync::Mutex<Value> = std::sync::Mutex::new(Value::Null);
+static SAID: std::sync::Mutex<Value> = std::sync::Mutex::new(Value::Null);
 
 /// What the page script may ask of the test: press a menu item, drop the test folder, or finish.
 #[tauri::command(async)]
@@ -52,8 +53,17 @@ pub fn self_test_report(app: AppHandle, window: WebviewWindow, action: String, v
             windows::tell(&window, "dropped");
         }
         "new-window" => drop(windows::open(&app).map_err(|e| e.to_string())?),
-        "close-others" => app.webview_windows().into_values().filter(|w| w.label() != window.label()).for_each(|w| drop(w.close())),
-        "windows" => return Ok(json!(app.webview_windows().len())),
+        "close-others" => windows::pages(&app).into_values().filter(|w| w.label() != window.label()).for_each(|w| drop(w.close())),
+        "windows" => return Ok(json!(windows::pages(&app).len())),
+        // The execution manager: ends the busy engine's process, or runs a line of the test in an engine's page.
+        "crash-engine" => return Ok(json!(crate::engine::crash(&app))),
+        "in-engine" => {
+            let engine = crate::engine::any(&app).ok_or("no engine")?;
+            engine.eval(value.as_str().unwrap_or_default()).map_err(|e| e.to_string())?;
+        }
+        // What such a line found out, for the page that asked.
+        "engine-says" => *SAID.lock().unwrap_or_else(|e| e.into_inner()) = value,
+        "engine-said" => return Ok(SAID.lock().unwrap_or_else(|e| e.into_inner()).take()),
         "keep" => *KEPT.lock().unwrap_or_else(|e| e.into_inner()) = value,
         "recall" => return Ok(KEPT.lock().unwrap_or_else(|e| e.into_inner()).clone()),
         // desktop/test-accounts.mjs takes the test copy of Semitree off the network and back.

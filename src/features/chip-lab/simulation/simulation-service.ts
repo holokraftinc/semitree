@@ -9,6 +9,7 @@
  * - The waveform arrives as typed arrays and is kept here (`wave`), outside React state; components read it by
  *   run id. The raw VCD stays in the worker until downloadVcd() asks for it.
  */
+import { startEngine } from "@/features/chip-lab/platform/engines";
 import { place } from "@/features/chip-lab/platform/words";
 import { COMPILER_BASE_PATH } from "../compiler/compiler-types";
 import { validateSimRequest } from "./simulate-core";
@@ -41,8 +42,7 @@ export interface RunOutput {
   result: SimulationResult;
 }
 
-const defaultWorker = (): SimWorkerLike =>
-  new Worker(new URL("./simulation.worker.ts", import.meta.url), { type: "module", name: "chip-lab-simulator" }) as unknown as SimWorkerLike;
+const defaultWorker = (): SimWorkerLike => startEngine("simulator");
 
 export function emptyResult(outcome: SimulationResult["outcome"], message: string, durationMs: number, extra: Partial<SimulationResult> = {}): SimulationResult {
   return {
@@ -169,7 +169,7 @@ export class SimulationService {
       try {
         worker = this.ensureWorker();
       } catch (e) {
-        finish(emptyResult("crashed", `${place.host} couldn't start the simulator (Web Workers or the browser-based processing engine unavailable).`, elapsed(), { stdout: String(e) }), null);
+        finish(emptyResult("crashed", `${place.host} couldn't start the simulator${place.offline ? "" : " (Web Workers or the browser-based processing engine unavailable)"}.`, elapsed(), { stdout: String(e) }), null);
         return;
       }
       worker.onmessage = (e: MessageEvent<SimWorkerResponse>) => {

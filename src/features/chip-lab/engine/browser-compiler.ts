@@ -4,6 +4,7 @@
  * This is the only file of the engine layer that knows which program does the work. Compiling and elaborating happen
  * in one run of that program; it announces each stage, so the two outcomes are still reported separately.
  */
+import { place } from "@/features/chip-lab/platform/words";
 import { PRODUCT } from "../branding";
 import { validateRequest } from "../compiler/compile-core";
 import type { CompilerService } from "../compiler/compiler-service";
@@ -32,7 +33,7 @@ export function browserCompiler(service: () => Promise<Pick<CompilerService, "co
         if (stopped) return ended("cancelled", "Compile cancelled. Nothing was compiled.");
         return await svc.compile(job, { onPhase: (p) => p in PHASES && onPhase?.(PHASES[p]) });
       } catch {
-        return ended("crashed", "The compiler couldn't be loaded. Check the connection and try again.");
+        return ended("crashed", `The compiler couldn't be loaded. ${place.check}`);
       } finally {
         stopped = false;
       }

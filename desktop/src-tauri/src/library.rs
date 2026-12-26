@@ -205,18 +205,25 @@ impl Store {
 
     /// One of those files, to look at. `None`: it isn't text.
     pub fn read_other(&self, id: &str, rel: &str) -> Result<Option<String>> {
-        const MOST: u64 = 20 * 1024 * 1024;
+        self.other_bytes(id, rel, 20).map(|b| folder::decode(&b).map(|t| t.text))
+    }
+    pub fn read_wave(&self, id: &str, rel: &str) -> Result<Vec<u8>> {
+        if !rel.to_ascii_lowercase().ends_with(".vcd") {
+            return Err("That isn't a VCD waveform.".into());
+        }
+        self.other_bytes(id, rel, 256)
+    }
+    fn other_bytes(&self, id: &str, rel: &str, most_mb: u64) -> Result<Vec<u8>> {
         let p = self.find(id)?.ok_or("That project isn't here any more.")?;
         if !folder::is_inside(rel) || p.only.is_some() {
             return Err("That isn't a file of this project.".into());
         }
         let root = self.source_dir(&p);
         let meta = folder::plain_entry(&root, rel)?.ok_or_else(|| format!("{rel} isn't there any more."))?;
-        if meta.len() > MOST {
-            return Err(format!("{rel} is too big to show here (20 MB at most). Show it in Finder instead."));
+        if meta.len() > most_mb << 20 {
+            return Err(format!("{rel} is too big to show here ({most_mb} MB at most). Show it in Finder instead."));
         }
-        let bytes = std::fs::read(root.join(rel)).map_err(|e| folder::unreadable(&root.join(rel), &e))?;
-        Ok(folder::decode(&bytes).map(|t| t.text))
+        std::fs::read(root.join(rel)).map_err(|e| folder::unreadable(&root.join(rel), &e))
     }
 
     /// A folder that isn't the app's own records, or the reason it can't be used.

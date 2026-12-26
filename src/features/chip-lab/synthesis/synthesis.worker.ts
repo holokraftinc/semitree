@@ -8,6 +8,7 @@
  *
  * This worker only synthesizes. It never simulates and never receives the testbench.
  */
+import { place } from "@/features/chip-lab/platform/words";
 import { runFlow } from "./synth-core";
 import { IntegrityError } from "./wasm-cache";
 import { createYosysRuntime } from "./yosys-runtime";
@@ -44,7 +45,7 @@ self.onmessage = async (event: MessageEvent<SynthWorkerRequest>) => {
       script: "",
       message: integrity
         ? "A synthesis engine file didn't match its pinned checksum, so synthesis was not run. Reload the page and try again; if it keeps happening, the site's engine files need rebuilding."
-        : "The synthesis engine couldn't be loaded (the download failed, or this browser can't run it). The design was not synthesized.",
+        : `The synthesis engine couldn't be loaded${place.offline ? "" : " (the download failed, or this browser can't run it)"}. The design was not synthesized.`,
       durationMs: 0,
       loadMs: Date.now() - loadStarted,
       assetSource: null,

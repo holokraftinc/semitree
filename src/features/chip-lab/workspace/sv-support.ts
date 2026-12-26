@@ -17,6 +17,7 @@
  * Also: SystemVerilog-only keywords inside a .v file. Verilog files are compiled as Verilog; a SystemVerilog
  * keyword there is almost always a file that should be .sv.
  */
+import { place } from "@/features/chip-lab/platform/words";
 import { stripComments } from "../compiler/error-explainer";
 import { languageOf } from "./project-files";
 
@@ -37,7 +38,7 @@ interface Rule {
   level: "block" | "warn";
 }
 
-const ENGINE = "the browser simulator";
+const ENGINE = place.simulator;
 const RULES: Rule[] = [
   {
     re: /\b(assert|assume|cover|restrict)\s+property\b|\bproperty\s+[A-Za-z_]\w*\s*[;(]|\bendproperty\b|\bsequence\s+[A-Za-z_]\w*\s*[;(]|\bendsequence\b/,

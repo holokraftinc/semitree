@@ -8,6 +8,7 @@
  *   - assertions: counted by the engine-side counters described in assertions.ts.
  * There is no single "tests passed" number made up from mixed sources or from free text.
  */
+import { place } from "@/features/chip-lab/platform/words";
 import type { SimulationResult } from "../simulation/simulation-types";
 import type { CompileClass } from "./project-build";
 import { simulationStatusText } from "./project-build";
@@ -86,7 +87,7 @@ export function buildRunReport(o: {
     engineVersion: o.engineVersion,
     compileStatus: o.compileStatus,
     simulationStatus: r?.outcome ?? o.refusedStatus ?? "unsupported",
-    statusText: r ? simulationStatusText(r) : "Not run: the project uses constructs the browser simulator can't run correctly",
+    statusText: r ? simulationStatusText(r) : `Not run: the project uses constructs ${place.simulator} can't run correctly`,
     endReason: r?.endReason ?? null,
     exitCode: r?.exitCode ?? null,
     durationMs: Math.round(r?.durationMs ?? 0),
@@ -146,6 +147,6 @@ export function reportMarkdown(r: RunReport, assertions: AssertionResult[]): str
       out.push(`| ${a.label ? `${a.label} ` : ""}${a.file}:${a.line} | ${a.kind} | ${ASSERTION_STATUS_TEXT[a.status]} | ${a.pass_count} | ${a.fail_count} | ${(a.message ?? "").replace(/\|/g, "\\|")} |`);
   }
   if (r.errors.length) out.push("", "## Errors", "", ...r.errors.map((e) => `- ${e}`));
-  out.push("", "Assertion counts come from counters Chip Lab adds to the copy of the code it simulates; your files are unchanged. Concurrent and deferred assertions can't run on the browser engine and are listed as not supported, never as passed.", "");
+  out.push("", `Assertion counts come from counters Chip Lab adds to the copy of the code it simulates; your files are unchanged. Concurrent and deferred assertions can't run on ${place.engine} and are listed as not supported, never as passed.`, "");
   return out.join("\n");
 }

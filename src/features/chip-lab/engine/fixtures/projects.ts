@@ -1,6 +1,6 @@
 /**
- * Internal test projects for the compilation engine (the brief's Tests A to J, and a few more). Used only by the
- * automated tests; never shipped to the page or shown as starter templates.
+ * Internal test projects for the compilation engine (the brief's Tests A to J, and a few more). Used by the
+ * automated tests and by the Mac app's engine check (desktop/web/lib/engine-check.ts); the website never ships them.
  */
 import type { CompileClass } from "../../workspace/project-build";
 import type { ProjectConfig } from "../../workspace/project-files";

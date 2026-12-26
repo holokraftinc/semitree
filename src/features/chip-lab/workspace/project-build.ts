@@ -7,6 +7,7 @@
  * so messages name real project paths ("rtl/alu.v:12") and `include "defs.vh" resolves the way it would on a
  * desktop (the including file's folder first, then the include folders, then the project root).
  */
+import { place } from "@/features/chip-lab/platform/words";
 import type { CompileRequest, CompileResult, Diagnostic, SourceFile, VerilogGeneration } from "../compiler/compiler-types";
 import { stripComments } from "../compiler/error-explainer";
 import type { SimulationRequest, SimulationResult } from "../simulation/simulation-types";
@@ -562,7 +563,7 @@ export function runLogText(opts: {
     `Semitree Chip Lab ${opts.kind === "compile" ? "compile" : "simulation"} log`,
     `Project:   ${opts.project}`,
     `Time:      ${opts.when.toISOString()}`,
-    `Engine:    ${opts.engine} (${opts.engineVersion}), in the browser`,
+    `Engine:    ${opts.engine} (${opts.engineVersion}), ${place.ranIn}`,
     `Standard:  ${r.generation === "2012" ? "SystemVerilog (IEEE 1800-2012)" : "Verilog (IEEE 1364-2005)"}`,
     `Top:       ${r.top ?? "(automatic)"}`,
     `Files:     ${r.files.map((f) => f.name).join(", ")}`,

@@ -35,7 +35,8 @@ export const snapshotOf = (runId: string, projectId: string, b: SimulationJob): 
   testbench: b.testbenchFiles,
 });
 
-const through = async (bytes: Uint8Array, t: CompressionStream | DecompressionStream, max = Infinity): Promise<Uint8Array> => {
+/** Runs bytes through a compressor or decompressor, up to `max` bytes of result. */
+export const through = async (bytes: Uint8Array, t: CompressionStream | DecompressionStream, max = Infinity): Promise<Uint8Array> => {
   const reader = new Blob([bytes as BlobPart]).stream().pipeThrough(t as ReadableWritablePair<Uint8Array, Uint8Array>).getReader();
   const parts: Uint8Array[] = [];
   let size = 0;

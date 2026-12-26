@@ -95,7 +95,7 @@ import {
 import type { SupportIssue } from "./sv-support";
 import type { AssertionResult } from "./assertions";
 import { testbenchText } from "./testbench-template";
-import type { NewRun, RunCoverageRow, RunFiles, RunListRow } from "./run-history";
+import { MAX_WAVE_GZ_BYTES, type NewRun, type RunCoverageRow, type RunFiles, type RunListRow } from "./run-history";
 import { assertionCoverage, coverageFromRows, type CoverageResult } from "./coverage";
 import { openWave, type OpenedWave, type WaveSource } from "./wave-client";
 import { draftBaseFields, isStaleDraft, staleDraftText } from "@/components/chip-lab/editor/draft-base";
@@ -199,7 +199,7 @@ const statusText = (s: SaveStatus, savedText?: string): string => {
     case "conflict":
       return `Not saved · changed ${place.elsewhere}`;
     case "error":
-      return "Unsaved · couldn't keep a browser draft";
+      return `Unsaved · couldn't ${place.keepDraft}`;
   }
 };
 
@@ -576,7 +576,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     const saver = createWorkspaceDraftSaver({
       write: writeWorkspaceDraft,
       onWritten: (d) => setStatus((s) => (s.kind === "unsaved" ? { kind: "draft", at: d.updatedAt } : s)),
-      onError: () => setStatus({ kind: "error", message: "Browser storage refused the draft." }),
+      onError: () => setStatus({ kind: "error", message: `${place.draftStore} refused the draft.` }),
     });
     saverRef.current = saver;
     const autosaver = createAutosaver({ run: () => persistRef.current("auto"), delay: () => prefsRef.current.autosaveDelay * 1000 });
@@ -710,7 +710,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       setWaveState({ key, busy: true, error: null });
       const gz = await store.readRunWave(run.wave_path);
       if (!gz) {
-        setWaveState({ key, busy: false, error: `The stored waveform couldn't be downloaded. ${place.check}` });
+        setWaveState({ key, busy: false, error: `The stored waveform couldn't be read. ${place.check}` });
         return;
       }
       try {
@@ -1134,7 +1134,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     else if (res.storageFull) setOutNotice("Your Chip Lab storage is full, so this run's log and files weren't kept. Its result is in the history. Delete old runs or documents to make room.");
     else if (!res.logSaved) setOutNotice("The run was added to the history, but its log couldn't be stored.");
     else if (res.waveSaved === false)
-      setOutNotice(waveGz && waveGz.length > 8 * 1024 * 1024 ? "The waveform is too big to keep (over 8 MB compressed), so it can be viewed now but won't be in the run history." : "The run was added to the history, but its waveform couldn't be stored.");
+      setOutNotice(waveGz && waveGz.length > MAX_WAVE_GZ_BYTES ? `The waveform is too big to keep (over ${MAX_WAVE_GZ_BYTES >> 20} MB compressed), so it can be viewed now but won't be in the run history.` : "The run was added to the history, but its waveform couldn't be stored.");
     else setOutNotice(null);
     await Promise.all([refreshRuns(), refreshCoverage()]);
     return res;
@@ -1275,7 +1275,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         const ran = r.outcome === "completed" || r.outcome === "limit";
         setLastStatus(
           blocked.length
-            ? { text: "Not run: unsupported constructs for the browser simulator", tone: "bad" }
+            ? { text: `Not run: unsupported constructs for ${place.simulator}`, tone: "bad" }
             : { text: simulationStatusText(r), tone: ran ? (r.verdict.verdict === "PASS" ? "ok" : r.verdict.verdict === "FAIL" ? "bad" : "warn") : r.outcome === "cancelled" ? "info" : "bad" },
         );
         if (studioRef.current === "rtl") showOutput(r.outcome === "compile-failed" ? "problems" : "simulation");
@@ -1346,7 +1346,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     setOutNotice(null);
     try {
       const gz = await store.readRunInputs(run.inputs_path);
-      if (!gz) throw new Error(`That run's stored files couldn't be downloaded. ${place.check}`);
+      if (!gz) throw new Error(`That run's stored files couldn't be read. ${place.check}`);
       const kept = readSimulation(run);
       const inputs = await unpackSnapshot(gz, { runId: run.id, designSha256: kept?.designSha256, testbenchSha256: kept?.testbenchSha256 });
       await simulate({ again: { run, inputs }, note: `Rerun of the run from ${new Date(run.created_at).toISOString()} with its own files and settings.` });

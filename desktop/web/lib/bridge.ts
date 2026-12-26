@@ -42,6 +42,8 @@ export type AppEvent =
   | "files-changed"
   | "git-changed"
   | "folder-changed"
+  /** The check of the app's own parts is done (src-tauri/src/offline.rs). */
+  | "offline-checked"
   | "closing";
 
 export function onAppEvent(run: (e: AppEvent) => void): () => void {
@@ -54,6 +56,16 @@ export interface Opened {
   project: string | null;
   skipped: string[];
   archive: boolean;
+}
+
+/** What the check of everything Chip Lab needs without the internet found. */
+export interface OfflineState {
+  ready: boolean;
+  rows: { id: string; label: string; ok: boolean; detail: string }[];
+  versions: Record<string, string>;
+  at: string;
+  system: string;
+  ms: number;
 }
 
 export interface AppInfo {

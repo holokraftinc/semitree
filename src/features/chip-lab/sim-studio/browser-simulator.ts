@@ -5,6 +5,7 @@
  * elaborates and executes; the engine announces each stage as it starts. Its files live in memory, made for that job
  * alone, and are gone with it.
  */
+import { place } from "@/features/chip-lab/platform/words";
 import { PRODUCT } from "../branding";
 import { COMPILE_LIMITS, COMPILER_VERSION } from "../compiler/compiler-types";
 import { validateSimRequest } from "../simulation/simulate-core";
@@ -43,7 +44,7 @@ export function browserSimulator(service: () => Promise<Pick<SimulationService, 
       maxMemoryBytes: SIM_LIMITS.maxMemoryBytes,
       maxWaveformBytes: SIM_LIMITS.maxVcdBytes,
     },
-    environment: () => `browser: ${typeof navigator === "undefined" ? "none" : browserName(navigator.userAgent)}`,
+    environment: () => (place.offline ? "the Mac app" : `browser: ${typeof navigator === "undefined" ? "none" : browserName(navigator.userAgent)}`),
     validate: validateSimRequest,
     async run(job, { runTimeoutMs, onPhase, onOutput }) {
       if (running) return emptyResult("rejected", "A simulation is already running.", 0);
@@ -55,7 +56,7 @@ export function browserSimulator(service: () => Promise<Pick<SimulationService, 
         if (stopped) return emptyResult("cancelled", "Simulation stopped before it started.", 0);
         return (await svc.run({ ...job, waveToPage: false }, (p) => p in PHASES && onPhase?.(PHASES[p]), { runTimeoutMs, onOutput })).result;
       } catch {
-        return emptyResult("crashed", "The simulator couldn't be loaded. Check the connection and try again.", 0);
+        return emptyResult("crashed", `The simulator couldn't be loaded. ${place.check}`, 0);
       } finally {
         running = false;
       }
