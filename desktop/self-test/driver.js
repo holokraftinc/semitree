@@ -15,7 +15,8 @@
     }
   };
   const need = (id, ms) => wait(id, () => el(id), ms);
-  const press = async (id) => (await wait(`${id} to be ready`, () => el(id) && !el(id).disabled && el(id))).click();
+  // A page's buttons are in its HTML before they do anything: the frame says when they do.
+  const press = async (id) => (await wait(`${id} to be ready`, () => el("app-frame")?.dataset.ready !== "false" && el(id) && !el(id).disabled && el(id))).click();
   const fill = (input, value) => {
     const proto = input instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, "value").set.call(input, value);
