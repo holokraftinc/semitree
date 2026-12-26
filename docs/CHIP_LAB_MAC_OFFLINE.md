@@ -103,8 +103,9 @@ Version 1 supports **both**, as two separate apps, on **macOS 14 or later**.
 
 - There is one program in each app and no helper program, so an ARM program can't end up in an Intel app by mistake. The build checks this:
   `check-app.sh` reads the processor of the finished program (`lipo`), looks for any other program or library inside the app, and lists what it links.
-- It links only libraries that are part of macOS. The same script checks that. It found that the app could need Homebrew's copy of zlib, because the
-  build machine has one; zlib is now built in.
+- It links only libraries that are part of macOS. The same script checks that. It found a real mistake: since Phase 3 the
+  app was linked with Homebrew's OpenSSL, which nothing in it uses, so it could not have started on a Mac without Homebrew. The build machine has
+  Homebrew, so every other test passed. OpenSSL is no longer linked, and zlib is built in (`desktop/src-tauri/.cargo/config.toml`, `Cargo.toml`).
 - The app is about 35 MB: pages and engines are inside its program, compressed. A universal app (one download for both) is possible and would be
   about twice that. It wasn't made, so that each build is small and tested on the processor it is for.
 - **Signing**: both are signed ad hoc, so macOS asks for confirmation the first time (System Settings, Privacy & Security, Open Anyway). Developer
