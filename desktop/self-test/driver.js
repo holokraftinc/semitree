@@ -280,6 +280,9 @@
         await press("gd-open");
         await wait("the diagram", () => el("gd-content")?.querySelectorAll("path, rect").length > 10, 30000);
         assert(!(await jobs()).recent.some((j) => j.kind === "synthesis"), "it was synthesized again");
+        // On a Mac what the pages remember outlives a test's home folder, and the next test expects the workspace.
+        await press("design-view-toggle");
+        await wait("the editor", editor);
       }],
     ],
     accounts: [
