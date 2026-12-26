@@ -27,7 +27,16 @@ const WEB = {
   fetch: "download",
   /** Where the engines run. */
   runsIn: "in your browser",
+  /** The same, in a run's log. */
+  ranIn: "in the browser",
   enginesIn: "in this browser",
+  /** The engines, by where they run. */
+  engine: "the browser engine",
+  engineStart: "The browser engine",
+  simulator: "the browser simulator",
+  /** Where unsaved typing is kept. */
+  draftStore: "Browser storage",
+  keepDraft: "keep a browser draft",
   /** Whether projects can be read and saved with no internet connection. */
   offline: false,
   /** Who can see a project. */
@@ -53,7 +62,13 @@ const MAC: PlaceWords = {
   fetching: "loading",
   fetch: "load",
   runsIn: "on this Mac",
+  ranIn: "on this Mac",
   enginesIn: "on this Mac",
+  engine: "Chip Lab's engine",
+  engineStart: "Chip Lab's engine",
+  simulator: "Chip Lab's simulator",
+  draftStore: "The app's draft storage",
+  keepDraft: "keep a draft",
   offline: true,
   visibility: "Only on this Mac",
   sameColours: "Same as this Mac",

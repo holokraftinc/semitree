@@ -1,5 +1,6 @@
 "use client";
 
+import { isTauri } from "@tauri-apps/api/core";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CloneDialog } from "./CloneDialog";
@@ -9,13 +10,15 @@ import { ProjectDrawer, type DrawerPart } from "./ProjectDrawer";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { finishBeforeClose, sendWorkspaceCommand, setFileSaver, setTabsKeeper } from "@/features/chip-lab/platform/device";
+import { setEngineStarter } from "@/features/chip-lab/platform/engines";
 import { PlatformContext, type Platform } from "@/features/chip-lab/platform/platform";
 import { designHref, simulationHref } from "@/features/chip-lab/projects/DesignList";
 import { ROUTES } from "@/lib/auth/routes";
 import { cn } from "@/lib/utils/cn";
 import { STATE_LABEL, callAccount, type AccountStatus } from "../lib/account";
-import { call, goTo, messageOf, onAppEvent, type AppEvent, type Opened } from "../lib/bridge";
+import { call, goTo, messageOf, onAppEvent, type AppEvent, type OfflineState, type Opened } from "../lib/bridge";
 import { localStore, type LocalRow } from "../lib/local-store";
+import { NativeEngine } from "../lib/native-engine";
 
 type Notice = { variant: "success" | "warning" | "danger" | "info"; text: string } | null;
 
@@ -84,8 +87,16 @@ function Item({ icon, label, href, onClick, active, disabled, narrow, title, tes
   );
 }
 
-/** The app's frame around every page: navigation, the platform the shared Chip Lab code runs on, and the menu's commands. */
+// Before any page does something: no engine may start inside a page of the app.
+if (typeof window !== "undefined" && isTauri()) setEngineStarter((kind) => new NativeEngine(kind));
+
+/** The app's frame around every page but the engines' own, which has nothing to show. */
 export function Shell({ children }: { children: ReactNode }) {
+  return usePathname().startsWith("/engine") ? children : <Frame>{children}</Frame>;
+}
+
+/** Navigation, the platform the shared Chip Lab code runs on, and the menu's commands. */
+function Frame({ children }: { children: ReactNode }) {
   const path = usePathname();
   const inDesign = path.startsWith(ROUTES.chipLabDesign);
   const [projects, setProjects] = useState<LocalRow[] | null>(null);
@@ -98,6 +109,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState<DrawerPart | null>(null);
   /** Why the open project's folder can't be reached. */
   const [trouble, setTrouble] = useState<string | null>(null);
+  /** What the app itself lacks to work without the internet. */
+  const [broken, setBroken] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [narrow, setNarrow] = useState(inDesign);
   const [studio, setStudio] = useState<"rtl" | "sim">("rtl");
@@ -139,6 +152,8 @@ export function Shell({ children }: { children: ReactNode }) {
       sessionStorage.removeItem(SKIPPED);
       setNotice({ variant: "warning", text: skipped });
     }
+    // Every page is loaded anew, so it asks for what the start of the app found.
+    runRef.current("offline-checked");
     void call<{ note: string | null }>("records_status").then((r) => r.note && setNotice({ variant: "warning", text: r.note }), () => {});
     setReady(true);
     return () => window.removeEventListener("focus", reload);
@@ -243,6 +258,8 @@ export function Shell({ children }: { children: ReactNode }) {
         }
         case "git-changed":
           return;
+        case "offline-checked":
+          return void call<OfflineState>("offline_check", { again: false }).then((s) => !s.ready && setBroken(s.rows.filter((r) => !r.ok).map((r) => `${r.label}: ${r.detail}.`).join(" ")), () => {});
         case "home":
           return goTo("/");
         case "projects":
@@ -349,6 +366,16 @@ export function Shell({ children }: { children: ReactNode }) {
                       Dismiss
                     </Button>
                   </div>
+                </Alert>
+              </div>
+            )}
+            {broken && (
+              <div className="sticky top-0 z-40 p-2">
+                <Alert variant="danger" className="shadow-card" data-testid="app-broken">
+                  Parts of Chip Lab are missing or damaged, so some of it may not work. Nothing is downloaded to replace them. {broken}{" "}
+                  <a href="/settings/" className="underline underline-offset-2">
+                    See Settings
+                  </a>
                 </Alert>
               </div>
             )}

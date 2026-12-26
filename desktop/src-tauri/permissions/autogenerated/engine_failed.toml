@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-engine-failed"
+description = "Enables the engine_failed command without any pre-configured scope."
+commands.allow = ["engine_failed"]
+
+[[permission]]
+identifier = "deny-engine-failed"
+description = "Denies the engine_failed command without any pre-configured scope."
+commands.deny = ["engine_failed"]

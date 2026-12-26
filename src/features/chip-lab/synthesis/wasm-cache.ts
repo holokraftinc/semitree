@@ -10,6 +10,7 @@
  * - Used only inside the synthesis worker. Without Cache Storage (an insecure origin, or a browser setting) files
  *   are still verified; they just come from the HTTP cache or the network each time.
  */
+import { place } from "@/features/chip-lab/platform/words";
 import { YOSYS_ASSETS, YOSYS_VERSION, type LoadProgress } from "./synthesis-types";
 
 export const CACHE_PREFIX = "semitree-yosys-";
@@ -73,7 +74,7 @@ export function createVerifiedLoader(opts: VerifiedLoaderOptions) {
 
   async function download(name: string, url: string): Promise<ArrayBuffer> {
     const res = await doFetch(url, { credentials: "omit", cache: "no-cache" });
-    if (!res.ok) throw new Error(`Couldn't download ${name} (HTTP ${res.status}).`);
+    if (!res.ok) throw new Error(`Couldn't ${place.fetch} ${name} (HTTP ${res.status}).`);
     if (!res.body) return res.arrayBuffer();
     const reader = res.body.getReader();
     const chunks: Uint8Array[] = [];

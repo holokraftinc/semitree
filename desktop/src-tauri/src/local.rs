@@ -13,7 +13,7 @@ use crate::{
 };
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri::{ipc::Response, AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use uuid::Uuid;
 
@@ -81,6 +81,12 @@ pub fn other_files(projects: Projects, id: String) -> Result<Vec<Value>> {
 #[tauri::command(async)]
 pub fn read_other_file(projects: Projects, id: String, path: String) -> Result<Option<String>> {
     projects.with(|s| s.read_other(&id, &path))
+}
+
+/// A waveform file of the project, as it is.
+#[tauri::command(async)]
+pub fn read_wave_file(projects: Projects, id: String, path: String) -> Result<Response> {
+    projects.with(|s| s.read_wave(&id, &path)).map(Response::new)
 }
 
 /// From now on, changes to this project's folder are told to this window.

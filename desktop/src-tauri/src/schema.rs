@@ -4,7 +4,7 @@ use rusqlite::{params, Connection};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
-pub const STEPS: [Step; 2] = [projects_versions_runs, local_workspace];
+pub const STEPS: [Step; 3] = [projects_versions_runs, local_workspace, synthesis_runs];
 
 pub fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
@@ -31,6 +31,16 @@ fn projects_versions_runs(db: &Connection) -> rusqlite::Result<()> {
 
 /// Each text is stored once, under its SHA-256; projects and versions name their files' texts. The rest is what a local
 /// workspace needs: file metadata and revisions, tabs, pins, history, conflicts, and the queue for synchronization.
+/// Synthesis results are runs too, with their netlists in a file of their own.
+fn synthesis_runs(db: &Connection) -> rusqlite::Result<()> {
+    db.execute_batch(
+        "alter table runs add column netlist_path text;
+         drop view compile_history;
+         create view compile_history as select id, project_id, created_at, json_extract(row, '$.status') as status, json_extract(row, '$.git_commit') as git_commit from runs where json_extract(row, '$.kind') = 'compile';
+         create view synthesis_history as select id, project_id, created_at, json_extract(row, '$.status') as status, json_extract(row, '$.top_module') as top_module, json_extract(row, '$.git_commit') as git_commit from runs where json_extract(row, '$.kind') = 'synthesize';",
+    )
+}
+
 fn local_workspace(db: &Connection) -> rusqlite::Result<()> {
     db.execute_batch(
         "create table texts (sha256 text primary key, text text not null) without rowid;

@@ -64,6 +64,8 @@ import type { TabFile, TabKind } from "@/features/chip-lab/compiler/compile-file
 import { compilerDiagnostics, revealLine, setFocusLine, setLineMarks, type LineMark } from "@/features/chip-lab/compiler/editor-diagnostics";
 import { crossProbe, scrollToLine, setMappedLines, setProbeLines, type EditorProbe } from "@/features/chip-lab/diagram/editor-crossprobe";
 import { SimulatePanel } from "@/features/chip-lab/simulation/SimulatePanel";
+import { usePlatform } from "@/features/chip-lab/platform/platform";
+import type { RunKeeper } from "@/features/chip-lab/platform/run-keeper";
 import type { SimExample } from "@/features/chip-lab/simulation/examples";
 import type { SimulationResult } from "@/features/chip-lab/simulation/simulation-types";
 import { createAutosaver, type Autosaver, type SaveOutcome } from "@/features/chip-lab/projects/DesignStorage";
@@ -96,6 +98,8 @@ export interface VerilogEditorProps {
   controllerRef?: React.MutableRefObject<EditorController | null>;
   /** A simulation finished, with the files it ran on (for the design's optional simulation summary). */
   onSimulationResult?: (result: SimulationResult, files: EditorFiles) => void;
+  /** Which design this is, for keeping what is run on it (where the store keeps it). */
+  design?: { id: string; name: string };
   /** Words for the "saved" status, e.g. "Saved · version 4". */
   savedText?: string;
 }
@@ -146,13 +150,13 @@ const statusText = (s: SaveStatus, dirtyName: boolean, savedText?: string): stri
     case "conflict":
       return `Not saved · changed ${place.elsewhere}`;
     case "error":
-      return "Unsaved · couldn't keep a browser draft";
+      return `Unsaved · couldn't ${place.keepDraft}`;
   }
 };
 
 const timeText = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export default function VerilogEditor({ storageKey, saved, savedAt, getBase, onStaleDraft, language, top, externalDirty = false, onSave, autosave = false, controllerRef, onSimulationResult, savedText }: VerilogEditorProps) {
+export default function VerilogEditor({ storageKey, saved, savedAt, getBase, onStaleDraft, language, top, externalDirty = false, onSave, autosave = false, controllerRef, onSimulationResult, design, savedText }: VerilogEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const statesRef = useRef<Record<EditorFileKind, EditorState> | null>(null);
@@ -240,7 +244,7 @@ export default function VerilogEditor({ storageKey, saved, savedAt, getBase, onS
     const saver = createDraftSaver({
       write: writeDraft,
       onWritten: (d) => setStatus((s) => (s.kind === "unsaved" ? { kind: "draft", at: d.updatedAt } : s)),
-      onError: () => setStatus({ kind: "error", message: "Browser storage refused the draft." }),
+      onError: () => setStatus({ kind: "error", message: `${place.draftStore} refused the draft.` }),
     });
     saverRef.current = saver;
     const autosaver = createAutosaver({ run: () => persistRef.current("auto") });
@@ -704,6 +708,15 @@ export default function VerilogEditor({ storageKey, saved, savedAt, getBase, onS
     if (simFilesRef.current) onSimRef.current?.(r, simFilesRef.current);
   }, []);
 
+  const { store } = usePlatform();
+  const [designId, designName] = [design?.id, design?.name];
+  const [keep, setKeep] = useState<RunKeeper | null>(null);
+  useEffect(() => {
+    // The website keeps none of this, and doesn't load the code for it.
+    if (!store?.synthesis || !designId) return;
+    void import("@/features/chip-lab/platform/run-keeper").then((m) => setKeep(m.runKeeper(store, { id: designId, name: designName ?? "", revision: () => getBaseRef.current().revision ?? 0 }, (text) => setNotice({ variant: "warning", text }))));
+  }, [store, designId, designName]);
+
   const dirty = status.kind === "unsaved" || status.kind === "draft" || status.kind === "error" || status.kind === "conflict";
   const shownStatus = statusText(status, externalDirty, savedText);
   const statusTone = status.kind === "saved" && !externalDirty ? "text-success" : status.kind === "error" || status.kind === "conflict" ? "text-danger" : "text-muted-foreground";
@@ -810,10 +823,10 @@ export default function VerilogEditor({ storageKey, saved, savedAt, getBase, onS
 
       {/* Kept mounted in keyboard mode (hidden) so a running compile and its result survive typing on a phone. */}
       <div className={keyboardMode ? "hidden" : undefined}>
-        <CompilePanel getFiles={compileFiles} top={top} language={language} onJump={jumpTo} onMarks={showMarks} />
-        <SimulatePanel getFiles={simulateFiles} top={top} language={language} onJump={jumpTo} onLoadExample={loadExample} onResult={simulationDone} />
+        <CompilePanel getFiles={compileFiles} top={top} language={language} onJump={jumpTo} onMarks={showMarks} keep={keep} />
+        <SimulatePanel getFiles={simulateFiles} top={top} language={language} onJump={jumpTo} onLoadExample={loadExample} onResult={simulationDone} keep={keep} />
         {/* Synthesis (Yosys) is separate from compiling and from simulation: it reads the Design tab only. */}
-        <SynthesisPanel getFiles={compileFiles} top={top} language={language} onJump={jumpTo} probe={probe} />
+        <SynthesisPanel getFiles={compileFiles} top={top} language={language} onJump={jumpTo} probe={probe} keep={keep} />
       </div>
 
       {!keyboardMode && (

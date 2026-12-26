@@ -1,11 +1,46 @@
 /** Builds the Mac app's pages into desktop/dist, with the engines and licence notices. Run from the repository root after npm ci. */
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const web = "desktop/web";
 const out = "desktop/dist";
 const node = (...args) => execFileSync(process.execPath, args, { stdio: "inherit" });
+
+const version = (name) => JSON.parse(readFileSync(`node_modules/${name}/package.json`, "utf8")).version;
+
+/**
+ * What the app needs to work without the internet, for its check at every start (src-tauri/src/offline.rs). The pages'
+ * own files are told apart by something only that part contains, so a part that is no longer bundled fails the build.
+ */
+function offlineManifest() {
+  const PARTS = [
+    { id: "compiler", label: "Compiler", path: /iverilog\/([^/]+)\/(ivl|ivlpp)\.(mjs|wasm)$/ },
+    { id: "simulator", label: "Simulator", path: /iverilog\/([^/]+)\/vvp\.(mjs|wasm)$/ },
+    { id: "synthesis", label: "Synthesis", path: /yosys\/([^/]+)\/(?!.*(LICENSE|COPYING|NOTICE))[^/]+\.(js|wasm|tar)$/ },
+    { id: "waveforms", label: "Waveforms", text: "That waveform is no longer open" },
+    { id: "diagram", label: "Gate diagram", text: "org.eclipse.elk.layered", version: version("elkjs") },
+    { id: "editor", label: "Code editor", text: "cm-content", version: version("@codemirror/view") },
+    { id: "templates", label: "Templates and their pictures", text: "Describe a logic gate with a continuous assignment", path: /chip-lab\/layouts\// },
+    { id: "licences", label: "Licences and sources", path: /^\/(licences\/|chip-lab\/(iverilog|yosys|diagram|pdf-text|licences)\/)/ },
+    { id: "pages", label: "Pages", path: /./ },
+  ].map((p) => ({ ...p, files: [] }));
+  for (const e of readdirSync(out, { recursive: true, withFileTypes: true })) {
+    if (!e.isFile()) continue;
+    const file = join(e.parentPath, e.name);
+    const path = file.slice(out.length);
+    const bytes = readFileSync(file);
+    const text = path.startsWith("/_next/") && path.endsWith(".js") ? bytes.toString() : null;
+    const part = PARTS.find((p) => p.path?.test(path) || (text !== null && p.text && text.includes(p.text)));
+    part.version ??= part.path?.exec(path)?.[1]?.match(/^s?\d.*/)?.[0];
+    part.files.push({ path, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") });
+  }
+  const empty = PARTS.filter((p) => !p.files.length).map((p) => p.id);
+  if (empty.length) throw new Error(`Nothing is bundled for: ${empty.join(", ")}`);
+  const app = JSON.parse(readFileSync("desktop/src-tauri/tauri.conf.json", "utf8")).version;
+  return { app, parts: PARTS.map(({ id, label, version, files }) => ({ id, label, version, files: files.sort((a, b) => (a.path < b.path ? -1 : 1)) })) };
+}
 
 /** The Rust libraries that end up in a Mac build, for the licences page. */
 function rustPackages() {
@@ -28,5 +63,12 @@ cpSync(`${web}/out`, out, { recursive: true });
 cpSync("src/app/icon.svg", `${out}/icon.svg`);
 for (const d of ["iverilog", "yosys", "diagram", "layouts", "pdf-text"]) if (existsSync(`public/chip-lab/${d}`)) cpSync(`public/chip-lab/${d}`, `${out}/chip-lab/${d}`, { recursive: true });
 
-const size = (d) => readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? size(join(d, e.name)) : statSync(join(d, e.name)).size), 0);
-console.log(`desktop/dist: ${(size(out) / 1e6).toFixed(1)} MB`);
+const manifest = offlineManifest();
+writeFileSync(`${out}/offline-manifest.json`, JSON.stringify(manifest));
+let total = 0;
+for (const p of manifest.parts) {
+  const bytes = p.files.reduce((n, f) => n + f.bytes, 0);
+  total += bytes;
+  console.log(`  ${p.label}${p.version ? ` ${p.version}` : ""}: ${p.files.length} files, ${(bytes / 1e6).toFixed(1)} MB`);
+}
+console.log(`desktop/dist: ${(total / 1e6).toFixed(1)} MB`);

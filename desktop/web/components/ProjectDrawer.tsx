@@ -54,9 +54,13 @@ function OtherFiles({ id }: { id: string }) {
     setProblem(null);
     if (/\.fst$/i.test(path)) return setProblem("Chip Lab can't read FST waveforms. Most simulators can also write VCD, which opens here.");
     try {
+      if (/\.vcd$/i.test(path)) {
+        // Its bytes go to the waveform worker as they are: a long simulation's file is far larger than any text here.
+        const bytes = new Uint8Array(await call<ArrayBuffer>("read_wave_file", { id, path }));
+        if (showInWorkspace({ wave: path, bytes })) return;
+      }
       const text = await call<string | null>("read_other_file", { id, path });
       if (text === null) return setProblem(`${path} isn't text, so it can't be shown here. Show it in Finder to open it with another app.`);
-      if (/\.vcd$/i.test(path) && showInWorkspace({ wave: path, bytes: new TextEncoder().encode(text) })) return;
       setShown({ path, text });
     } catch (e) {
       setProblem(messageOf(e));

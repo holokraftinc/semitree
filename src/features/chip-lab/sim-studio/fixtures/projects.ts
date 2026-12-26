@@ -1,6 +1,6 @@
 /**
- * Internal test projects for Simulation Studio (the brief's Fixtures A to L). Used only by the automated tests (the
- * unit tests and scripts/e2e), never shipped to the page or shown as starter templates.
+ * Internal test projects for Simulation Studio (the brief's Fixtures A to L). Used by the automated tests (the unit
+ * tests and scripts/e2e) and by the Mac app's engine check (desktop/web/lib/engine-check.ts); the website never ships them.
  *
  * Every self-checking fixture also has a `broken` design: the same testbench must report it as failed. That is what
  * shows the testbench really verifies something, rather than printing PASS whatever happens.

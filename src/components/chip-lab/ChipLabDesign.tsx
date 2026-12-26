@@ -696,6 +696,7 @@ export function ChipLabDesign() {
           savedFiles &&
           userId && (
             <ChipLabEditor
+              design={row}
               storageKey={draftKey(userId, row.id)}
               saved={savedFiles}
               savedAt={row.updated_at}

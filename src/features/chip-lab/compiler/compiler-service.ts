@@ -8,6 +8,7 @@
  * - If the worker dies (crash, out of memory), the compile resolves as "crashed" and the page carries on.
  * - Every path resolves with a CompileResult; nothing reports success unless the worker said so.
  */
+import { startEngine } from "@/features/chip-lab/platform/engines";
 import { place } from "@/features/chip-lab/platform/words";
 import { brandCompileResult } from "../branding";
 import { COMPILE_LIMITS, COMPILER_BASE_PATH, COMPILER_NAME, type CompileRequest, type CompileResult, type WorkerProgress, type WorkerRequest, type WorkerResponse } from "./compiler-types";
@@ -35,8 +36,7 @@ export interface CompilerServiceOptions {
   loadTimeoutMs?: number;
 }
 
-const defaultWorker = (): WorkerLike =>
-  new Worker(new URL("./compile.worker.ts", import.meta.url), { type: "module", name: "chip-lab-compiler" }) as unknown as WorkerLike;
+const defaultWorker = (): WorkerLike => startEngine("compiler");
 
 const blank = (outcome: CompileResult["outcome"], stage: CompileResult["stage"], message: string, durationMs: number, stderr = ""): CompileResult => ({
   outcome,
@@ -109,7 +109,7 @@ export class CompilerService {
       try {
         worker = this.ensureWorker();
       } catch (e) {
-        finish(blank("crashed", "load", `${place.host} couldn't start the compiler (Web Workers or the browser-based processing engine unavailable).`, elapsed(), String(e)));
+        finish(blank("crashed", "load", `${place.host} couldn't start the compiler${place.offline ? "" : " (Web Workers or the browser-based processing engine unavailable)"}.`, elapsed(), String(e)));
         return;
       }
       worker.onmessage = (e: MessageEvent<WorkerResponse>) => {

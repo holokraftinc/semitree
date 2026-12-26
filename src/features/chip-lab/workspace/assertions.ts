@@ -23,6 +23,7 @@
  *   disabled      never set by this engine (it has no $assertoff)
  */
 
+import { place } from "@/features/chip-lab/platform/words";
 import { decideVerdict, type CheckResult } from "../simulation/test-result";
 import type { SimulationResult } from "../simulation/simulation-types";
 
@@ -237,11 +238,11 @@ export function instrumentAssertions(files: InstrumentedFile[], opts: { instrume
       const base = { id: sites.length, file: f.name, line, label, keyword };
       if (next === "property" || next === "sequence") {
         const end = statementEnd(m, p) ?? p;
-        sites.push({ ...base, endLine: lineAt(text, end), kind: "concurrent", instrumented: false, reason: "Concurrent assertions can't run on the browser engine." });
+        sites.push({ ...base, endLine: lineAt(text, end), kind: "concurrent", instrumented: false, reason: `Concurrent assertions can't run on ${place.engine}.` });
         continue;
       }
       if (next === "final" || m[p] === "#") {
-        sites.push({ ...base, endLine: line, kind: "deferred", instrumented: false, reason: "Deferred assertions (assert final, assert #0) can't run on the browser engine." });
+        sites.push({ ...base, endLine: line, kind: "deferred", instrumented: false, reason: `Deferred assertions (assert final, assert #0) can't run on ${place.engine}.` });
         continue;
       }
       if (m[p] !== "(") continue; // not an assertion statement (e.g. a name in a string or macro)

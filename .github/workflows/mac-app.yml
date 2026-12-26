@@ -71,6 +71,7 @@ jobs:
           printf 'set skip on lo0\nblock drop out all\n' | sudo pfctl -ef - 2>/dev/null
           if curl -s -m 5 -o /dev/null https://github.com; then echo "::error::the network isn't blocked"; exit 1; fi
           desktop/test-app.sh "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results
+          node desktop/test-engines.mjs "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/engines
           node desktop/test-projects.mjs "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/projects
           node desktop/test-accounts.mjs --app "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/accounts
       - name: Launch the app people get, and look at it
@@ -84,6 +85,9 @@ jobs:
             semitree-chip-lab.zip
             results/*.json
             results/accounts/*.json
+            results/engines/*.json
+            results/engines/*.log
+            results/engines/shots/*.png
             results/projects/*.json
             results/projects/shots/*.png
             results/*.log

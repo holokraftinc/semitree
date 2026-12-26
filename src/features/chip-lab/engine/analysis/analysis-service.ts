@@ -2,6 +2,8 @@
  * Page-side handle on the analysis worker: created on first use, one analysis at a time, ended outright by Stop or a
  * time limit. Every path resolves with an AnalysisResult.
  */
+import { place } from "@/features/chip-lab/platform/words";
+import { startEngine } from "@/features/chip-lab/platform/engines";
 import { brandText } from "../../branding";
 import { YOSYS_BASE_PATH, type LoadProgress } from "../../synthesis/synthesis-types";
 import { validateAnalysis } from "./analysis-core";
@@ -54,9 +56,9 @@ export class AnalysisService {
         timer = setTimeout(() => finish(blank("timeout", message)), ms);
       };
       try {
-        this.worker ??= this.opts.createWorker?.() ?? (new Worker(new URL("./analysis.worker.ts", import.meta.url), { type: "module", name: "chip-lab-analysis" }) as unknown as AnalysisWorkerLike);
+        this.worker ??= this.opts.createWorker?.() ?? startEngine<AnalysisWorkerLike>("analysis");
       } catch (e) {
-        return finish(blank("crashed", "This browser couldn't start the analysis.", String(e)));
+        return finish(blank("crashed", `${place.host} couldn't start the analysis.`, String(e)));
       }
       const runMs = this.opts.runTimeoutMs ?? ANALYSIS_LIMITS.runTimeoutMs;
       this.worker.onmessage = ({ data: msg }) => {
@@ -69,7 +71,7 @@ export class AnalysisService {
         e.preventDefault?.();
         finish(blank("crashed", "The analysis stopped unexpectedly (it may have run out of memory).", e.message || "Worker error"));
       };
-      arm(this.opts.loadTimeoutMs ?? ANALYSIS_LIMITS.loadTimeoutMs, "The analysis engine didn't finish downloading. Check the connection and try again.");
+      arm(this.opts.loadTimeoutMs ?? ANALYSIS_LIMITS.loadTimeoutMs, `The analysis engine didn't finish ${place.fetching}. ${place.check}`);
       const baseUrl = this.opts.baseUrl ?? (typeof location !== "undefined" ? `${location.origin}${YOSYS_BASE_PATH}` : YOSYS_BASE_PATH);
       this.worker.postMessage({ type: "analyse", id, request, baseUrl });
     });
