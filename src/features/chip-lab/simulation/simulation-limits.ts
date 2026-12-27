@@ -1,3 +1,11 @@
+import { place } from "../platform/words";
+
+/** The Mac app runs people's own projects, on their own Mac. */
+const LARGE = place.offline;
+
+/** The longest real-time limit a project's settings can hold. The Mac app allows all of it; the website stops at its own limit and keeps the setting. */
+export const LONGEST_RUN_SECONDS = 1_800;
+
 /**
  * Every bound on a Chip Lab simulation, in one place.
  *
@@ -16,7 +24,7 @@ export const SIM_LIMITS = {
   /** Wall-clock time for compile + simulation, once the toolchain has downloaded. Catches zero-delay loops. */
   runTimeoutMs: 15_000,
   /** The longest wall-clock limit a learner can choose in the workspace's run settings. */
-  maxRunTimeoutMs: 60_000,
+  maxRunTimeoutMs: LARGE ? LONGEST_RUN_SECONDS * 1000 : 60_000,
   /** Time to download and start the toolchain (first run on a slow phone connection). */
   loadTimeoutMs: 120_000,
   /**
@@ -24,6 +32,8 @@ export const SIM_LIMITS = {
    * `timescale 1ns/1ps that is 1 ms of simulated time, about 100,000 cycles of a 100 MHz clock.
    */
   maxSimSteps: 1_000_000_000n,
+  /** The same, when the run's settings ask for more. On the Mac 1 s of simulated time in steps of 1 ps. */
+  maxChosenSimSteps: LARGE ? 1_000_000_000_000n : 1_000_000_000n,
   /** Value changes written to the waveform (one per signal change). */
   maxValueChanges: 2_000_000,
   /** Bytes of the waveform (VCD) file. */

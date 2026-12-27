@@ -26,7 +26,7 @@ const put = (path, text) => {
   mkdirSync(dirname(join(work, path)), { recursive: true });
   writeFileSync(join(work, path), text);
 };
-const config = (top) => JSON.stringify({ version: 1, includeDirs: ["rtl/include"], top });
+const config = (top) => JSON.stringify({ version: 1, includeDirs: ["rtl/include"], top, runTimeoutSec: 300 });
 
 // ---------------------------------------------------------------------------------------------------- the projects
 /** `lanes` lanes of `stages` stages each, every stage a file of its own. The testbench works out the same sums by itself. */

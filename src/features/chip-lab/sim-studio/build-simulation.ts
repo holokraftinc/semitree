@@ -142,7 +142,7 @@ export function buildSimulation(p: ProjectView, s: SimConfig, engine: SimulatorA
   const ownSeed = s.plusargs.some((a) => a.startsWith(`+${SEED_PLUSARG}=`));
   if (s.seed !== null && ownSeed) err("seed", `The seed is set twice: here and as a +${SEED_PLUSARG} plusarg. Remove one.`);
   if (s.seed !== null && testbenches.length && !readsSeed([...testbenches, ...fromTb].map((f) => files[f]))) warn("seed", `The testbench doesn't read the seed, so it changes nothing. Read it with $value$plusargs("${SEED_PLUSARG}=%d", seed), then use $random(seed).`);
-  if (s.runTimeoutSec > engine.limits.maxRunSeconds) err("limits", `A run can take ${engine.limits.maxRunSeconds} seconds at most.`);
+  if (s.runTimeoutSec > engine.limits.maxRunSeconds) warn("limits", `A run is stopped after ${engine.limits.maxRunSeconds} seconds here. This configuration allows ${s.runTimeoutSec}, which the Mac app can use.`);
   const secret = looksLikeSecret(s);
   if (secret) err("general", `${secret} looks like a real access key. Settings are saved with the project as plain text, so remove it.`);
 
@@ -171,7 +171,7 @@ export function buildSimulation(p: ProjectView, s: SimConfig, engine: SimulatorA
   const tbOnly = headers.filter((h) => fromTb.has(h) && !fromDesign.has(h));
   return {
     request,
-    resolved: { ...s, sources, testbenches, designTop: dTop, simTop, generation },
+    resolved: { ...s, runTimeoutSec: Math.min(s.runTimeoutSec, engine.limits.maxRunSeconds), sources, testbenches, designTop: dTop, simTop, generation },
     designFiles: [...sources, ...headers.filter((h) => !tbOnly.includes(h))].sort().map(file),
     testbenchFiles: [...testbenches, ...tbOnly].sort().map(file),
     issues,

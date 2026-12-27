@@ -24,7 +24,7 @@ yet. The installers made so far are test builds, named `UNSIGNED-TEST`, for the 
 | SystemVerilog | Complete with limitations | The part listed in [CHIP_LAB_LANGUAGE_SUPPORT.md](CHIP_LAB_LANGUAGE_SUPPORT.md) |
 | Compilation | Complete and tested | A single line of about 92,000 characters fails in the compiler |
 | Elaboration | Complete and tested | It is part of Compile, not a separate step |
-| Simulation | Complete with limitations | Limits on time, memory and output, shown when reached |
+| Simulation | Complete with limitations | 15 s by default and 30 minutes at most, 1 s of simulated time in steps of 1 ps, 32 MB of waveform. The app says which limit was reached |
 | Synthesis | Complete with limitations | Generic gates. No timing, no cell library, no layout. The result stays on the Mac |
 | Waveforms | Complete with limitations | VCD only, no FST |
 | Local Git | Complete with limitations | https with a token. No SSH, LFS or submodules. Never tried with a real GitHub or GitLab token |
@@ -46,10 +46,10 @@ Engines: Icarus Verilog `s20260301` and Yosys 0.70, both as WebAssembly inside t
 | --- | --- |
 | Architectures | Apple silicon and Intel, an installer for each |
 | macOS | 14 or later is required. **Only 15 was tested** |
-| Size | @@SIZE@@ |
+| Size | The disk image is 28.5 MB for Apple silicon and 28.9 MB for Intel. Installed, 42 MB |
 | Signing | Ad hoc. Hardened runtime on, no entitlements. **No Developer ID** |
 | Notarization | **Not done.** Ready in `desktop/release.mjs`, never run |
-| Gatekeeper | @@GATE@@ |
+| Gatekeeper | Refuses it, as it must with an app nobody signed (`spctl`: *rejected*). Nobody should be asked to go around that |
 | Updates | Signed with minisign, refused otherwise. Off in test builds |
 | Secrets | None found in the app, the website build or the logs |
 
@@ -57,7 +57,7 @@ Engines: Icarus Verilog `s20260301` and Yosys 0.70, both as WebAssembly inside t
 
 | Scenario | How it was checked | Result |
 | --- | --- | --- |
-| Installation | The disk image is mounted, copied to Applications, checked and started there | @@INSTALL@@ |
+| Installation | The disk image is mounted, copied to Applications, checked and started there | Passed on both kinds of Mac. An app **downloaded** by a person can't be tested until it is notarized |
 | Cloud | Sign in, import, turn on sync, edit in both places, results | Passed, with a test copy of the service |
 | Offline | The internet is blocked while the app creates, edits, compiles, simulates and shows waveforms; sync follows | Passed, as above |
 | Conflict | Both sides change one file offline; nothing is overwritten; each choice is tried | Passed |
@@ -69,7 +69,65 @@ Not checked by anybody: pulling the power plug (a kill stands in for it), a real
 
 ## Speed
 
-@@BENCH@@
+Measured on 2026-12-27 with version 1.0.0-beta.1 (commit `fe23af0`), Icarus Verilog `s20260301`, on macOS 15.8.3 (24H241). The projects are made by `desktop/test-bench.mjs`: *small* is a counter, *medium* has include files, *large* has 604 files, and *workload* checks 20,000 words against a model.
+
+**Apple silicon**: a virtual Mac with an M1, 3 cores and 7 GB
+
+| | |
+| --- | --- |
+| First start, file cache emptied | 8282 ms |
+| Start again, median of 5 | 876 ms (837 ms to 971 ms) |
+| A 100 MB waveform, until it is drawn | 4339 ms |
+| Files the app wrote for all of this | 4 MB |
+
+| | small | medium | large | workload |
+| --- | ---: | ---: | ---: | ---: |
+| Files, lines | 2, 16 | 28, 627 | 604, 13,875 | 20, 443 |
+| Import the folder | 2176 ms | 1027 ms | 2383 ms | 1318 ms |
+| Open the project | 856 ms | 896 ms | 1608 ms | 610 ms |
+| Search every file | 156 ms | 83 ms | 298 ms | 81 ms |
+| A key until the next picture, median | 20 ms | 18 ms | 25 ms | 20 ms |
+| A key until the next picture, 95 of 100 | 33 ms | 40 ms | 60 ms | 42 ms |
+| Save | 193 ms | 111 ms | 711 ms | 131 ms |
+| Compile and elaborate, first (loads the engine) | 504 ms | 872 ms | 1834 ms | 961 ms |
+| Compile and elaborate, again | 173 ms | 204 ms | 1097 ms | 201 ms |
+| Simulate, from pressing to the result | 839 ms | 989 ms | 4209 ms | 8294 ms |
+| Simulate, the engine alone | 138 ms | 548 ms | 3021 ms | 7527 ms |
+| Processor time of the simulation | 605 ms | 1558 ms | 6615 ms | 8913 ms |
+| Memory of the compiler at most | 73 MB | 149 MB | 161 MB | 145 MB |
+| Memory of the simulator at most | 84 MB | 167 MB | 204 MB | 165 MB |
+| Memory of the app's own process | 285 MB | 286 MB | 291 MB | 294 MB |
+
+**Intel**: a virtual Mac with a Core i7-8700B at 3.2 GHz, 4 cores and 14 GB
+
+| | |
+| --- | --- |
+| First start, file cache emptied | 18.4 s |
+| Start again, median of 5 | 1099 ms (820 ms to 2665 ms) |
+| A 100 MB waveform, until it is drawn | ¹ |
+| Files the app wrote for all of this | 3 MB |
+
+| | small | medium | large | workload |
+| --- | ---: | ---: | ---: | ---: |
+| Files, lines | 2, 16 | 28, 627 | 604, 13,875 | 20, 443 |
+| Import the folder | 6515 ms | 1136 ms | 4207 ms | ¹ |
+| Open the project | 3159 ms | 1132 ms | 2353 ms | ¹ |
+| Search every file | 690 ms | 128 ms | 598 ms | ¹ |
+| A key until the next picture, median | 33 ms | 33 ms | 33 ms | ¹ |
+| A key until the next picture, 95 of 100 | 249 ms | 158 ms | 68 ms | ¹ |
+| Save | 112 ms | 119 ms | 2135 ms | ¹ |
+| Compile and elaborate, first (loads the engine) | 3498 ms | 4864 ms | 9483 ms | ¹ |
+| Compile and elaborate, again | 183 ms | 1403 ms | 3320 ms | ¹ |
+| Simulate, from pressing to the result | 2957 ms | 5291 ms | 18.3 s | over 15 s ¹ |
+| Simulate, the engine alone | 817 ms | 2686 ms | 13.5 s | over 15 s ¹ |
+| Processor time of the simulation | 2800 ms | 7000 ms | 22.7 s | ¹ |
+| Memory of the compiler at most | 54 MB | 79 MB | 104 MB | ¹ |
+| Memory of the simulator at most | 64 MB | 102 MB | 110 MB | ¹ |
+| Memory of the app's own process | 91 MB | 91 MB | 95 MB | ¹ |
+
+¹ This simulation was stopped at the 15 seconds a run gets by default, which ended the measurement. A simulation could be given 60 seconds at most then; since then it can be given 30 minutes. The newest numbers of both Macs are in `bench.md` of each *Mac app* run on GitHub.
+
+Sync: 56 ms for a small project against a test copy of the service on the same computer. With the real service it is the internet that takes the time; that wasn't measured.
 
 These are single runs on shared virtual machines at GitHub. They show the order of size, not what another Mac does.
 

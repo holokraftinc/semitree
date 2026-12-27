@@ -96,7 +96,7 @@ The app names a feature it doesn't support, with its line, rather than giving a 
 
 A run is **passed** or **failed** when your testbench says so, with `$error`, `$fatal`, or a line that says PASS or FAIL. A run that merely ends is called finished, not passed.
 
-A run is stopped when it goes over the time, memory or output limit, and the app says which one. There are no delays from a cell library (SDF), and no VPI or DPI.
+A run is stopped when it goes over the time, memory or output limit, and the app says which one. A simulation gets 15 seconds, and 1 ms of simulated time with a precision of 1 ps. For a longer testbench, choose more in Simulation Studio, up to 30 minutes and 1 s. There are no delays from a cell library (SDF), and no VPI or DPI.
 
 ## Synthesis
 

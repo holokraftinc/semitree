@@ -108,7 +108,7 @@ simulation on a server.
 
 | Limit | Value |
 |---|---|
-| Runtime | 15 s by default, 5 to 60 s |
+| Runtime | 15 s by default, 5 to 60 s (30 minutes in the Mac app) |
 | Simulated time | 10⁹ steps of the time precision (1 ms at 1 ps) |
 | Printed output | 1,000,000 characters, 200,000 kept |
 | Waveform | 2,000,000 value changes, 32 MB |

@@ -7,6 +7,7 @@
  * password or key in it. looksLikeSecret() refuses the common kinds.
  */
 import { isSafePath } from "../compiler/compile-core";
+import { LONGEST_RUN_SECONDS } from "../simulation/simulation-limits";
 import type { Generation, ProjectConfig } from "../workspace/project-files";
 
 export const DEFAULT_SIMULATION_ID = "";
@@ -90,7 +91,7 @@ export function parseSimConfig(v: unknown): SimConfig | null {
     plusargs: Array.isArray(v.plusargs) ? v.plusargs.filter((x): x is string => typeof x === "string").slice(0, 32).map((x) => x.slice(0, 200)) : [],
     seed: seedOf(v.seed),
     simTimeLimit: unit && value ? { value, unit } : null,
-    runTimeoutSec: Math.min(60, Math.max(5, secs)),
+    runTimeoutSec: Math.min(LONGEST_RUN_SECONDS, Math.max(5, secs)),
     waveform: v.waveform !== false,
   };
 }

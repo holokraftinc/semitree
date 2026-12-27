@@ -251,9 +251,9 @@ export function SimulationConfigPanel({ sim, issues, engine, sources, chosen, te
             Maximum real time (runtime limit)
           </label>
           <select id="sim-timeout" className={field} value={sim.runTimeoutSec} onChange={(e) => set({ runTimeoutSec: Number(e.target.value) })} data-testid="sim-timeout">
-            {[...new Set([5, 10, 15, 30, 45, engine.limits.maxRunSeconds, sim.runTimeoutSec])].sort((a, b) => a - b).map((s) => (
+            {[...new Set([...[5, 10, 15, 30, 45, 60, 120, 300, 600].filter((s) => s < engine.limits.maxRunSeconds), engine.limits.maxRunSeconds, sim.runTimeoutSec])].sort((a, b) => a - b).map((s) => (
               <option key={s} value={s}>
-                {s} seconds
+                {s > 60 && s % 60 === 0 ? `${s / 60} minutes` : `${s} seconds`}
               </option>
             ))}
           </select>

@@ -183,7 +183,7 @@
           }
           from = performance.now();
           await ask("menu", "simulate");
-          const run = await wait("the simulation", () => lastRun("simulate"), 120000);
+          const run = await wait("the simulation", () => lastRun("simulate"), 200000);
           assert(run.verdict === "PASS", `${run.status} ${run.verdict}`);
           m.simulate = { wall: performance.now() - from, ...run.execution };
           await outside("measured", m);

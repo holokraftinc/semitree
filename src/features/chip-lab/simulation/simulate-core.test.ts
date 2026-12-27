@@ -41,7 +41,7 @@ const files = (design: string, tb: string) => [
   { name: "design.v", text: design },
   { name: "testbench.v", text: tb },
 ];
-const run = (design: string, tb: string, top: string, limits = {}) => simulateWith(tools, { files: files(design, tb), top, generation: "2005" }, { limits });
+const run = (design: string, tb: string, top: string, limits = {}, more = {}) => simulateWith(tools, { files: files(design, tb), top, generation: "2005", ...more }, { limits });
 
 describe.skipIf(!built)("real Icarus Verilog simulation (WebAssembly)", () => {
   it("AND gate: all four input combinations pass", async () => {
@@ -139,6 +139,14 @@ describe.skipIf(!built)("real Icarus Verilog simulation (WebAssembly)", () => {
     expect(result.stdout).not.toContain("__SEMITREE");
     expect(wave!.signals.map((s) => s.path)).toEqual(["t.clk"]);
     expect(wave!.endTime).toBe(1_000_000);
+  }, 60_000);
+
+  it("a longer simulated time is allowed when it is asked for, up to its own limit", async () => {
+    const tb = "`timescale 1ns/1ps\nmodule t; initial begin #5_000_000 $display(\"PASS\"); $finish; end endmodule\n";
+    const at = async (limits: Parameters<typeof run>[3], maxSimSeconds?: number) => (await run("module d; endmodule\n", tb, "t", limits, { maxSimSeconds })).result;
+    expect((await at({})).limit).toBe("sim-time");
+    expect((await at({ maxChosenSimSteps: 1_000_000_000_000n }, 0.01)).verdict.verdict).toBe("PASS");
+    expect((await at({ maxChosenSimSteps: 1_000_000_000n }, 0.01)).limit).toBe("sim-time");
   }, 60_000);
 
   it("stops at the value-change limit", async () => {
