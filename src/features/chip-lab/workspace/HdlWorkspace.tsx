@@ -127,6 +127,7 @@ import { activeSimulation, DEFAULT_SIMULATION_ID, defaultSimulation, withSimulat
 import { columnsForRow, configForRow, fitRow, readSimulation, recordForRow } from "../sim-studio/sim-record";
 import { SIM_PHASE_LABEL, type SimPhase } from "../sim-studio/sim-types";
 import { SimulationStudio, type FinishedSimulation, type LiveSimulation } from "../sim-studio/SimulationStudio";
+import { brandEngineIds } from "../branding";
 import type { RunFileKind } from "../sim-studio/SimulationHistory";
 import { testbenchUpload } from "../sim-studio/testbench-files";
 import { packSnapshot, snapshotOf, snapshotView, unpackSnapshot, type SimulationSnapshot } from "../sim-studio/snapshot";
@@ -1360,7 +1361,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     const failed = "That file couldn't be downloaded. Check your connection and try again.";
     if (what === "report") {
       const { summary, config: settings, ...row } = run;
-      saveToDevice(`${base}.json`, `${JSON.stringify({ format: "semitree.simulation-report", version: 1, projectId: designId, project: propsRef.current.projectName, simulation: readSimulation(run), run: { ...row, summary, configuration: settings } }, null, 2)}\n`, "application/json");
+      saveToDevice(`${base}.json`, `${JSON.stringify(brandEngineIds({ format: "semitree.simulation-report", version: 1, projectId: designId, project: propsRef.current.projectName, simulation: readSimulation(run), run: { ...row, summary, configuration: settings } }), null, 2)}\n`, "application/json");
       return null;
     }
     if (what === "log") {
@@ -1380,7 +1381,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     const kept = readSimulation(run);
     try {
       const inputs = await unpackSnapshot(gz, { runId: run.id, designSha256: kept?.designSha256, testbenchSha256: kept?.testbenchSha256 });
-      saveToDevice(`${base}.zip`, makeZip([...inputs.design, ...inputs.testbench, { name: "simulation-settings.json", text: `${JSON.stringify(inputs.config, null, 2)}\n` }]), "application/zip");
+      saveToDevice(`${base}.zip`, makeZip([...inputs.design, ...inputs.testbench, { name: "simulation-settings.json", text: `${JSON.stringify(brandEngineIds(inputs.config), null, 2)}\n` }]), "application/zip");
       return null;
     } catch (e) {
       return e instanceof Error ? e.message : failed;

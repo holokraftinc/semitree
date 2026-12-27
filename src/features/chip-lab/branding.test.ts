@@ -15,7 +15,7 @@ import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { BANNED_TERMS, brandCompileResult, brandSimulationResult, brandSynthesisResult, brandText, findBannedTerms, PRODUCT } from "./branding";
+import { BANNED_TERMS, brandCompileResult, brandEngineIds, brandSimulationResult, brandSynthesisResult, brandText, findBannedTerms, PRODUCT } from "./branding";
 import { compileWith, type ModuleFactory } from "./compiler/compile-core";
 import { COMPILER_VERSION } from "./compiler/compiler-types";
 import { simulateWith, type VvpFactory } from "./simulation/simulate-core";
@@ -67,6 +67,19 @@ describe("brandText", () => {
     expect(brandText(v)).toBe(v);
     const once = brandText("Yosys stopped; Icarus Verilog vvp too");
     expect(brandText(once)).toBe(once);
+  });
+
+  it("gives downloaded files the names learners know, and changes nothing else", () => {
+    const run = { id: "1", engine: PRODUCT.compiler, summary: { simulation: { engineId: "icarus-wasm", state: "completed" } }, configuration: { engine: "icarus-wasm", top: "tb" } };
+    const out = brandEngineIds(run);
+    expect(findBannedTerms(JSON.stringify(out))).toEqual([]);
+    expect(out).toEqual({ ...run, summary: { simulation: { engineId: PRODUCT.simulator, state: "completed" } }, configuration: { engine: PRODUCT.simulator, top: "tb" } });
+    expect(run.configuration.engine).toBe("icarus-wasm");
+  });
+
+  it("counts licence wording as a banned term, but not a lesson's licensed IP or the notices link", () => {
+    for (const t of ["licences", "Third-party licences", "Chip Lab uses third-party software.", "Powered by X"]) expect(findBannedTerms(t), t).toEqual(["licence wording"]);
+    for (const t of ["licensed IP cores", "Third-Party Notices"]) expect(findBannedTerms(t), t).toEqual([]);
   });
 
   it("has the same banned list as the build and browser checks", () => {
@@ -139,6 +152,7 @@ const SOURCE_DIRS = ["src/components/chip-lab", "src/features/chip-lab", "src/ap
  */
 const INTERNAL: Record<string, RegExp[]> = {
   "src/app/chip-lab/licences/page.tsx": [/.*/], // the legal page (allowlisted on purpose)
+  "src/lib/chip-lab/routes.ts": [/^\/chip-lab\/licences\/$/], // the legal page's address
   "src/features/chip-lab/branding.ts": [/.*/], // the rewrite rules themselves
   "src/features/chip-lab/compiler/compiler-types.ts": [/^\/chip-lab\/iverilog\/$/, /^Icarus Verilog$/],
   "src/features/chip-lab/compiler/compile.worker.ts": [/^ivl(pp)?$/],
