@@ -252,7 +252,8 @@ export function ChipLabDesign() {
       // The next save reads this before the page is drawn again. The settings of a classic view's other files go with it.
       rowRef.current = inWorkspace ? latest : { ...latest, files: files as DesignRow["files"] };
       setRow(rowRef.current);
-      setConflict(null);
+      // With "keep mine" the question stays until that is saved (keepMine), which also holds autosave back.
+      if (!prefer) setConflict(null);
       if (inWorkspace) wsRef.current?.rebase(files, saved, moved, text);
       else {
         const split = (m: Record<string, string>) => splitDesignFiles(m, editorLanguage(latest.language), latest.top_module || moduleName(latest.name));

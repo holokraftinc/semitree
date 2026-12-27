@@ -618,9 +618,13 @@ async function shot(page, name) {
     await page.waitForSelector("[data-testid=ws-save-status][data-kind=conflict]", { timeout: 10000 });
     await page.waitForTimeout(1500);
     assert(/Newer work/.test(await stored()), "Save replaced the newer copy without asking");
+    // On a slow connection too, the question stays until the answer is saved.
+    const slow = (route) => new Promise((r) => setTimeout(r, 1000)).then(() => route.continue());
+    await page.route("**/rpc/chip_lab_sync_commit*", slow);
     await page.click("[data-testid=conflict-keep-mine]");
     await page.waitForSelector("[data-testid=design-conflict]", { state: "detached", timeout: 10000 });
     assert(/one more edit/.test(await stored()), "my version wasn't kept");
+    await page.unroute("**/rpc/chip_lab_sync_commit*", slow);
     const kept = await sql("select files from public.chip_lab_design_versions where design_id = $1 and reason = 'before-overwrite'", [id]);
     assert(kept.some((v) => /Newer work/.test(v.files["docs/notes.md"])), "the other device's copy isn't in the history");
     await reopen();
