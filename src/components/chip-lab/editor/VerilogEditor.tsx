@@ -414,8 +414,9 @@ export default function VerilogEditor({ storageKey, saved, savedAt, getBase, onS
       await saverRef.current?.flush();
       setStatus({ kind: "saving", auto: mode === "auto" });
       const res = await onSaveRef.current(files, mode).catch((): EditorSaveOutcome => "error");
-      const outcome: SaveOutcome = res === true ? "saved" : res === false ? "error" : res;
       savingRef.current = false;
+      if (res === "rebased") return persistRef.current(mode);
+      const outcome: SaveOutcome = res === true ? "saved" : res === false ? "error" : res;
       if (outcome === "saved") {
         savedRef.current = files;
         saverRef.current?.cancel();

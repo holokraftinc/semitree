@@ -43,6 +43,7 @@ import { draftKey } from "./editor/editor-storage";
 import type { DraftBase, DraftBaseFields } from "./editor/draft-base";
 import type { EditorController, EditorFiles, EditorSaveOutcome } from "./editor/editor-types";
 import { ChipLabHeader } from "./ChipLabWorkspace";
+import type { MergeConflict } from "@/features/chip-lab/sync/merge";
 import { WorkspaceLoader } from "@/features/chip-lab/workspace/WorkspaceLoader";
 import { onWorkspaceCommand } from "@/features/chip-lab/platform/device";
 import { usePlatform } from "@/features/chip-lab/platform/platform";
@@ -69,7 +70,17 @@ function setViewPreference(v: View) {
 }
 
 type Msg = { ok: boolean; text: string } | null;
-type Conflict = { revision: number; updated_at: string; version_number: number };
+type Conflict = { revision: number; updated_at: string; version_number: number; files?: MergeConflict[] };
+
+/** What happened to a file on both sides, in words. */
+const CONFLICT_TEXT: Record<MergeConflict["kind"], string> = {
+  "changed-both": "changed in both copies",
+  "renamed-both": "renamed differently in each copy",
+  "deleted-there": "changed here, deleted in the other copy",
+  "deleted-here": "deleted here, changed in the other copy",
+  "same-name": "two different files with this name",
+};
+const listed = (names: string[]) => (names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", "));
 
 const isEditorFiles = (f: EditorFiles | Record<string, string>): f is EditorFiles =>
   typeof (f as EditorFiles).design === "object" && typeof (f as EditorFiles).testbench === "object";
@@ -133,6 +144,8 @@ export function ChipLabDesign() {
   viewRef.current = view;
   const [msg, setMsg] = useState<Msg>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
+  const conflictRef = useRef<Conflict | null>(null);
+  conflictRef.current = conflict;
   const [autosave, setAutosave] = useState(true);
   const [lastSave, setLastSave] = useState<{ auto: boolean; versionCreated: boolean } | null>(null);
   /** The latest simulation's summary, waiting to be saved with the design. */
@@ -209,6 +222,49 @@ export function ChipLabDesign() {
     return undefined;
   }, []);
 
+  /**
+   * The account has a newer copy than the one the editor started from: puts what changed there into the editor, next to the
+   * edits here, and goes on from that copy. "conflict": a file changed on both sides, so nothing was touched and the page
+   * asks. "none": the two can't be compared; the person chooses between whole copies. `prefer`: the person chose.
+   */
+  const rebase = useCallback(
+    async (prefer?: "mine", stillWanted: () => boolean = () => true): Promise<"done" | "conflict" | "none"> => {
+      const current = rowRef.current;
+      if (!store?.compare || !current) return "none";
+      const base = baseRef.current.revision;
+      const c = await store.compare(current.id, base).catch(() => null);
+      if (!c || base !== baseRef.current.revision || !stillWanted()) return "none";
+      // From here on without a pause, so nothing typed in between can be lost.
+      const inWorkspace = viewRef.current === "workspace";
+      const shown = controllerRef.current?.getFiles();
+      const map = inWorkspace ? wsRef.current?.getFiles() : shown && mergeDesignFiles(current.files, shown);
+      if (!map) return "none";
+      const { latest } = c;
+      const { files, conflicts, moved } = c.merge(map, prefer);
+      if (conflicts.length && !prefer) {
+        setConflict({ revision: latest.revision, updated_at: latest.updated_at, version_number: latest.version_number, files: conflicts });
+        return "conflict";
+      }
+      const saved = filesMap(latest.files);
+      const taken = [...new Set([...Object.keys(files), ...Object.keys(map)])].filter((p) => files[p] !== map[p] && !(p in moved)).sort();
+      const text = taken.length ? `Also changed ${place.elsewhere}, and put in here: ${listed(taken)}. Your edits are kept.` : undefined;
+      setBase(latest);
+      // The next save reads this before the page is drawn again. The settings of a classic view's other files go with it.
+      rowRef.current = inWorkspace ? latest : { ...latest, files: files as DesignRow["files"] };
+      setRow(rowRef.current);
+      setConflict(null);
+      if (inWorkspace) wsRef.current?.rebase(files, saved, moved, text);
+      else {
+        const split = (m: Record<string, string>) => splitDesignFiles(m, editorLanguage(latest.language), latest.top_module || moduleName(latest.name));
+        const [theirs, both] = [split(saved), split(files)];
+        controllerRef.current?.loadSaved({ design: { ...theirs.design, path: both.design.path }, testbench: { ...theirs.testbench, path: both.testbench.path } });
+        controllerRef.current?.loadFiles({ design: both.design.text, testbench: both.testbench.text }, text);
+      }
+      return "done";
+    },
+    [store],
+  );
+
   /** Save from the editor (Save, Ctrl+S or autosave): both files, with the revision the editor is based on. */
   const saveFromEditor = useCallback(
     async (files: EditorFiles, mode: "manual" | "auto"): Promise<EditorSaveOutcome> => {
@@ -231,7 +287,9 @@ export function ChipLabDesign() {
         return "saved";
       }
       if (res.status === "conflict") {
-        setConflict({ revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
+        const r = await rebase();
+        if (r === "done") return "rebased";
+        if (r === "none") setConflict({ revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
         return "conflict";
       }
       if (res.status === "not_found") {
@@ -241,7 +299,7 @@ export function ChipLabDesign() {
       if (mode === "manual") setMsg({ ok: false, text: `Couldn't save. Your changes are still kept as a draft ${place.draftsIn}. ${place.check}` });
       return "error";
     },
-    [store, summaryFor],
+    [store, summaryFor, rebase],
   );
 
   const onSimulationResult = useCallback(async (r: SimulationResult, files: EditorFiles) => {
@@ -291,7 +349,9 @@ export function ChipLabDesign() {
         return "saved";
       }
       if (res.status === "conflict") {
-        setConflict({ revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
+        const r = await rebase();
+        if (r === "done") return "rebased";
+        if (r === "none") setConflict({ revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
         return "conflict";
       }
       if (res.status === "not_found") {
@@ -302,7 +362,7 @@ export function ChipLabDesign() {
         setMsg({ ok: false, text: res.status === "error" && /64 text files|files can.t be saved|check/i.test(res.message) ? `Couldn't save: ${res.message}` : `Couldn't save. Your changes are still kept as a draft ${place.draftsIn}. ${place.check}` });
       return "error";
     },
-    [store, summaryFor, sendProject],
+    [store, summaryFor, sendProject, rebase],
   );
 
   /**
@@ -315,7 +375,9 @@ export function ChipLabDesign() {
     // Drafts from before revisions were kept in them: any revision but the current one is refused.
     baseRef.current = { revision: draft.baseRevision ?? current.revision - 1, updatedAt: draft.baseUpdatedAt };
     setConflict({ revision: current.revision, updated_at: current.updated_at, version_number: current.version_number });
-  }, []);
+    // If the two changed different files, there is nothing to choose.
+    if (draft.baseRevision !== undefined) void rebase();
+  }, [rebase]);
 
   const onProjectSimulation = useCallback(async (r: SimulationResult, files: Record<string, string>) => {
     setPendingSim(summarizeSimulation(r, await projectFingerprint(files), PRODUCT.simulator));
@@ -348,13 +410,26 @@ export function ChipLabDesign() {
     // "<": this page saved while the answer was on its way. A save still under way will settle it with its own check.
     if (data.revision <= baseRef.current.revision || wsRef.current?.saving) return "same";
     if (viewRef.current === "workspace" ? wsRef.current?.dirty : controllerRef.current?.dirty) {
+      const r = await rebase(undefined, () => !wsRef.current?.saving);
+      if (r === "done") return "updated";
+      if (r === "conflict") return "conflict";
+      // Saved while it was compared: that save has settled it.
+      if (data.revision <= baseRef.current.revision || wsRef.current?.saving) return "same";
       setConflict({ revision: data.revision, updated_at: data.updated_at, version_number: data.version_number });
       return "conflict";
     }
     // The copy just read, at once: a second read would leave time for an edit that loading it would drop.
     return (await reloadFromAccount(`Loaded the newer copy from ${place.home}.`, data)) ? "updated" : "error";
-  }, [store, reloadFromAccount]);
+  }, [store, reloadFromAccount, rebase]);
   refreshRef.current = refreshProject;
+
+  // Told that something changed elsewhere: looked up at once instead of at the next check.
+  useEffect(() => {
+    if (!store?.watch || !id) return;
+    return store.watch((p) => {
+      if (rowRef.current && !conflictRef.current && (!p || (p.id === id && p.revision > baseRef.current.revision))) void refreshRef.current();
+    });
+  }, [store, id]);
 
   if (row === undefined)
     return (
@@ -389,7 +464,7 @@ export function ChipLabDesign() {
   const currentMap = (): Record<string, string> | null => {
     if (inWorkspace) return wsRef.current?.getFiles() ?? null;
     const files = controllerRef.current?.getFiles();
-    return files ? mergeDesignFiles(row.files, files) : null;
+    return files ? mergeDesignFiles((rowRef.current ?? row).files, files) : null;
   };
 
   const switchView = async (next: View) => {
@@ -412,16 +487,27 @@ export function ChipLabDesign() {
   };
 
   const keepMine = async () => {
+    setBusy(true);
+    // What changed only in the other copy is taken over; where both changed a file, the one here is kept.
+    const merged3 = await rebase("mine");
+    setBusy(false);
     const map = currentMap();
     const files = inWorkspace ? map : controllerRef.current?.getFiles();
     if (!store || !files || !map) return;
     setBusy(true);
     const merged = map;
-    const res = await store.saveDesign(row.id, baseRef.current.revision, "overwrite", { files: merged, simulationSummary: await summaryFor(files), label: "Kept my version after a conflict" });
+    const res = await store.saveDesign(row.id, baseRef.current.revision, merged3 === "done" ? "save" : "overwrite", {
+      files: merged,
+      simulationSummary: await summaryFor(files),
+      label: "Kept my version after a conflict",
+      ...(merged3 === "done" ? { keepReplaced: true } : {}),
+    });
     setBusy(false);
+    // Saved elsewhere once more, just now.
+    if (res.status === "conflict") return setConflict({ revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
     if (res.status !== "saved") return setMsg({ ok: false, text: `Couldn't save your version. ${place.check}` });
     setBase(res);
-    setRow({ ...row, files: merged, revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
+    setRow({ ...(rowRef.current ?? row), files: merged, revision: res.revision, updated_at: res.updated_at, version_number: res.version_number });
     if (inWorkspace) wsRef.current?.markSaved(merged);
     else if (isEditorFiles(files)) controllerRef.current?.markSaved(files);
     setConflict(null);
@@ -629,6 +715,15 @@ export function ChipLabDesign() {
             <p className="mt-1">
               {place.elsewhereStart} saved version {conflict.version_number} at {when(conflict.updated_at)}. Nothing was overwritten, and your edits are kept {place.draftsIn}. Autosave is paused until you choose:
             </p>
+            {!!conflict.files?.length && (
+              <ul className="mt-1 list-disc pl-5" data-testid="conflict-files">
+                {conflict.files.map((f) => (
+                  <li key={f.path + f.kind}>
+                    <span className="font-mono text-xs">{f.path}</span>: {CONFLICT_TEXT[f.kind]}
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="mt-2 flex flex-wrap gap-2">
               <Button size="sm" disabled={busy} onClick={() => void keepMine()} data-testid="conflict-keep-mine">
                 Keep my version
@@ -722,8 +817,8 @@ export function ChipLabDesign() {
         onClose={() => setDialog(null)}
         onRename={async (name, description) => {
           if (!store) return "Not signed in.";
-          const res = await store.renameDesign(row.id, name, description);
-          if (res.status !== "saved") return "The design couldn't be renamed. Please try again.";
+          const res = await store.renameDesign(row.id, name, description, row.name);
+          if (res.status !== "saved") return res.status === "error" && /^It was renamed/.test(res.message) ? res.message : "The design couldn't be renamed. Please try again.";
           // A rename is a new revision too; the editor's files are unchanged, so carry on from it.
           if (baseRef.current.revision === res.revision - 1) setBase(res);
           setRow({ ...row, name: res.name, description, revision: res.revision, updated_at: res.updated_at });

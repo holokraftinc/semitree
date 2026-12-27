@@ -93,6 +93,8 @@ async function shot(page, name) {
   const go = (page, p) => page.goto(BASE + p, { waitUntil: "domcontentloaded" });
   const lastEmail = (to) => [...mock.emails].reverse().find((e) => e.to === to && e.kind === "otp");
   const mod = process.platform === "darwin" ? "Meta" : "Control";
+  /** What a save sends. */
+  const COMMIT = "**/rpc/chip_lab_sync_commit";
   const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
   const run = (name, fn) => (ONLY && !ONLY.test(name) ? Promise.resolve() : step(name, fn));
 
@@ -547,8 +549,8 @@ async function shot(page, name) {
     await autosave(page, true);
     await openFile(page, "docs/notes.md");
     let cut = 0;
-    await page.route("**/rpc/chip_lab_save_design", async (r) => {
-      if (cut++) return r.fallback();
+    await page.route(COMMIT, async (r) => {
+      if (cut++ >= 3) return r.fallback(); // The page repeats a request by itself twice before it says anything.
       await r.fetch(); // The save lands in the account ...
       await r.abort("internetdisconnected"); // ... but the page never hears about it.
     });
@@ -560,11 +562,11 @@ async function shot(page, name) {
     await page.waitForSelector("[data-testid=ws-save-status][data-kind=saved]", { timeout: 20000 });
     assert(!(await page.locator("[data-testid=design-conflict]").count()), "its own save was called a conflict");
     assert(/Second edit/.test((await designRow(id)).files["docs/notes.md"]), "second edit not saved");
-    await page.unroute("**/rpc/chip_lab_save_design");
+    await page.unroute(COMMIT);
   });
 
   await run("18b. offline: edits stay in a browser draft, survive a reload, and are saved when the connection returns", async () => {
-    await page.route("**/rpc/chip_lab_save_design", (r) => r.abort("internetdisconnected"));
+    await page.route(COMMIT, (r) => r.abort("internetdisconnected"));
     const before = await designRow(id);
     await setText(page, "# Processor\n\nWritten while offline.\n");
     await page.click("[data-testid=ws-save]");
@@ -579,7 +581,7 @@ async function shot(page, name) {
     assert(asked === "beforeunload", `the browser didn't ask before leaving (${asked})`);
     await openFile(page, "docs/notes.md");
     assert(/while offline/.test(await editorText(page)), "the draft was lost");
-    await page.unroute("**/rpc/chip_lab_save_design");
+    await page.unroute(COMMIT);
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await page.waitForSelector("[data-testid=ws-save-status][data-kind=saved]", { timeout: 15000 });
     assert(/while offline/.test((await designRow(id)).files["docs/notes.md"]), "not saved after reconnecting");

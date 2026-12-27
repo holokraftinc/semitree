@@ -603,7 +603,7 @@ async function shot(page, name) {
 
   await run("16. network interruption during a save: said, kept, and saved once the connection is back", async () => {
     await openFile(page, "rtl/blank.v");
-    await page.route("**/rpc/chip_lab_save_design", (r) => r.abort("internetdisconnected"));
+    await page.route("**/rpc/chip_lab_sync_commit", (r) => r.abort("internetdisconnected"));
     await page.keyboard.press(`${mod}+End`);
     await type("\n// typed while offline");
     await page.waitForSelector(`${T("ws-save-status")}[data-failed=true]`, { timeout: 15000 });
@@ -614,7 +614,7 @@ async function shot(page, name) {
     await ready(page);
     await openFile(page, "rtl/blank.v");
     assert(/typed while offline/.test(await editorText(page)), "lost after a reload");
-    await page.unroute("**/rpc/chip_lab_save_design");
+    await page.unroute("**/rpc/chip_lab_sync_commit");
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await page.waitForSelector(`${T("ws-save-status")}[data-kind=saved]`, { timeout: 15000 });
     assert(/typed while offline/.test((await designRow(id)).files["rtl/blank.v"]), "not saved");

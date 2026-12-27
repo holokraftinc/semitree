@@ -97,6 +97,8 @@ export function ChipLabHome() {
     setRows(data ?? []);
   }, [store]);
   useEffect(() => void load(), [load]);
+  // A design made or changed on another device shows up by itself. The connection's own first notice says nothing new.
+  useEffect(() => store?.watch?.((project) => project && void load()), [store, load]);
   useEffect(() => {
     if (db) void removeUnusedFiles(db);
   }, [db]);

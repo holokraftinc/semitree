@@ -475,8 +475,8 @@ const TB = (name, cycles) =>
     const zip = await download(page, "[data-testid=files-download-selected]");
     const zs = zip.bytes.toString("latin1");
     assert(zs.startsWith("PK") && zs.includes("rtl/counter.sv") && zs.includes("tb/count5_tb.sv") && zs.includes("always_ff") && !zs.includes("count12"), "zip contents wrong");
-    // A conflicting save (the editor saved meanwhile) is refused.
-    await sql("update public.chip_lab_designs set name = name, client_updated_at = now() where id = $1", [id]);
+    // A conflicting save (the editor saved the same file meanwhile) is refused.
+    await sql("update public.chip_lab_designs set files = jsonb_set(files, '{rtl/counter.sv}', to_jsonb((files ->> 'rtl/counter.sv') || '// from the editor' || chr(10))) where id = $1", [id]);
     await page.click(`[data-testid=file-row][data-path="rtl/counter.sv"] [data-testid=file-edit]`);
     await page.fill("[data-testid=file-edit-text]", "module stale; endmodule\n");
     await page.click("[data-testid=file-edit-save]");

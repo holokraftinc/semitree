@@ -9,7 +9,8 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { ConfirmDialog } from "../projects/DesignDialogs";
 import { Dialog } from "../projects/Dialog";
 import { designHref } from "../projects/DesignList";
-import { getVersion, saveDesign } from "../projects/DesignRepository";
+import { cloudStore } from "../platform/cloud-store";
+import { getVersion } from "../projects/DesignRepository";
 import { makeZip } from "../projects/zip";
 import { LANGUAGE_LABEL, MAX_FILE_CHARS, MAX_PROJECT_BYTES, MAX_PROJECT_FILES, projectBytes, PROJECT_FILE, ROLE_LABEL, isHeader, configAfterDelete, languageOf, movedConfig, parseConfig, pathProblem, renamePath, roleOf, serializeConfig } from "../workspace/project-files";
 import { deleteWarnings, includeDirsAfterMove } from "../workspace/project-build";
@@ -64,14 +65,22 @@ export function FilesSection({ db, userId, data, readOnly, reload }: { db: Clien
   }, [userId, data.design.id, files]);
 
   /** Saves a new files map, only if nobody saved the project in the meantime. */
-  const saveFiles = async (next: Record<string, string>, label: string): Promise<boolean> => {
+  const store = useMemo(() => cloudStore(db, userId), [db, userId]);
+  const saveFiles = async (next: Record<string, string>, label: string, renamed?: { from: string; to: string }): Promise<boolean> => {
     if (Object.keys(next).length > MAX_PROJECT_FILES) return setMsg({ ok: false, text: `A project can have at most ${MAX_PROJECT_FILES} files.` }), false;
     if (projectBytes(next) > MAX_PROJECT_BYTES) return setMsg({ ok: false, text: `The project's files together would be over ${MAX_PROJECT_BYTES.toLocaleString("en-IN")} bytes (about 1 MB), the most a project can hold.` }), false;
     setBusy(true);
-    const r = await saveDesign(db, data.design.id, data.design.revision, "save", { files: next, label });
+    if (renamed) store.noteRename?.(data.design.id, renamed.from, renamed.to);
+    let r = await store.saveDesign(data.design.id, data.design.revision, "save", { files: next, label });
+    if (r.status === "conflict") {
+      // Changes to other files, made elsewhere since this page loaded, are kept next to this one.
+      const c = await store.compare!(data.design.id, data.design.revision).catch(() => null);
+      const both = c?.merge(next);
+      if (c && both && !both.conflicts.length) r = await store.saveDesign(data.design.id, c.latest.revision, "save", { files: both.files, label });
+    }
     setBusy(false);
     if (r.status === "conflict") {
-      setMsg({ ok: false, text: "The project was saved somewhere else (another tab or the editor) since this page loaded. Nothing was overwritten. The page now shows the newer copy; make your change again." });
+      setMsg({ ok: false, text: "The project was saved somewhere else (another tab, the editor or another device) since this page loaded, and the same file was changed there. Nothing was overwritten. The page now shows the newer copy; make your change again." });
       await reload();
       return false;
     }
@@ -377,7 +386,7 @@ export function FilesSection({ db, userId, data, readOnly, reload }: { db: Clien
               const dirs = includeDirsAfterMove({ files, dirs: cfg.includeDirs }, { files: r.files, dirs: nextCfg.includeDirs });
               if (dirs.length) nextCfg = { ...nextCfg, includeDirs: [...nextCfg.includeDirs, ...dirs] };
               if (PROJECT_FILE in moved || dirs.length) moved[PROJECT_FILE] = serializeConfig(nextCfg);
-              if (await saveFiles(moved, `Renamed ${renaming.path} to ${to}`)) setRenaming(null);
+              if (await saveFiles(moved, `Renamed ${renaming.path} to ${to}`, { from: renaming.path, to })) setRenaming(null);
             }}
           >
             <Field label="New path" hint="Folders are separated by /.">

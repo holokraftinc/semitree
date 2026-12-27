@@ -15,6 +15,11 @@ export interface WorkspaceController {
   loadSaved(files: Record<string, string>, message?: string): void;
   /** Replaces the whole project as unsaved changes (e.g. "Reset to template"). */
   loadFiles(files: Record<string, string>, message?: string): void;
+  /**
+   * Puts in what changed in the account, keeping the edits here: `files` becomes the project, `saved` is the account's copy,
+   * and `moved` says which files got another name there ({ old: new }). Files that don't change keep their cursor and Undo.
+   */
+  rebase(files: Record<string, string>, saved: Record<string, string>, moved: Record<string, string>, message?: string): void;
   /** Marks these files as saved (the page saved them itself). */
   markSaved(files: Record<string, string>): void;
   /** Drops this project's browser draft and any pending autosave. */

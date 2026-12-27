@@ -457,7 +457,7 @@ async function shot(page, name) {
   });
 
   // ------------------------------------------------------------------------------------ other sessions and other clients
-  await run("another tab saves: this one takes the newer copy, and neither is overwritten when both have edits", async () => {
+  await run("another tab saves: other files are put together, and the same file is a conflict where neither copy is overwritten", async () => {
     const other = await ctx.newPage();
     other.setDefaultTimeout(15000);
     await openDesign(other, id);
@@ -466,13 +466,21 @@ async function shot(page, name) {
     await save(other);
     await studio(page, "rtl");
     await edit("rtl/register.sv", `// from this tab\n${REG}`);
+    await save(page);
+    const both = (await designRow(id)).files;
+    assert(both["rtl/adder.v"].startsWith("// from the other tab") && both["rtl/register.sv"].startsWith("// from this tab"), "one of the two changes is gone");
+    // Now the same file in both.
+    await studio(page, "rtl");
+    await edit("rtl/adder.v", `// from this tab too\n${ADDER}`);
+    await setText(other, `// from the other tab, again\n${ADDER}`);
+    await save(other);
     await page.click(T("ws-save"));
     await page.waitForSelector(T("design-conflict"));
-    assert((await designRow(id)).files["rtl/adder.v"].startsWith("// from the other tab"), "the other tab's copy was overwritten");
+    assert((await designRow(id)).files["rtl/adder.v"].startsWith("// from the other tab, again"), "the other tab's copy was overwritten");
     await page.click(T("conflict-keep-mine"));
     await page.waitForSelector(T("design-conflict"), { state: "detached" });
     const v = await sql("select files from public.chip_lab_design_versions where design_id = $1", [id]);
-    assert(v.some((x) => x.files["rtl/adder.v"].startsWith("// from the other tab")), "the other copy isn't in the history");
+    assert(v.some((x) => x.files["rtl/adder.v"].startsWith("// from the other tab, again")), "the other copy isn't in the history");
     await other.close();
   });
   await run("a client that writes to the table directly (as an older app may): nothing is lost, and the website notices", async () => {
@@ -486,7 +494,7 @@ async function shot(page, name) {
     assert(after.revision === before.revision + 1 && after.files["rtl/adder.v"].startsWith("// from another app"), "the write didn't arrive");
     const v = await sql("select reason, files from public.chip_lab_design_versions where design_id = $1", [id]);
     assert(v.some((x) => JSON.stringify(x.files) === JSON.stringify(before.files) || x.files["rtl/register.sv"] === before.files["rtl/register.sv"]), "the replaced copy isn't in the history");
-    await page.click(T("explorer-refresh"));
+    // The page is told, and looks by itself. (Refresh would do the same.)
     await page.waitForFunction(() => /newer copy/.test(document.querySelector("[data-testid=ws-notice]")?.textContent ?? ""));
     await openFile(page, "rtl/adder.v");
     assert((await editorText(page)).startsWith("// from another app"), "the newer copy isn't shown");

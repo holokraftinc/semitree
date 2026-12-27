@@ -56,8 +56,11 @@ export type SaveStatus =
 /** Largest file the Open button accepts. Matches the account's per-file limit. */
 export const MAX_OPEN_FILE_CHARS = 200_000;
 
-/** How a save to the account went (Chip Lab Phase 7). `true`/`false` are kept for older callers. */
-export type EditorSaveOutcome = "saved" | "conflict" | "error" | boolean;
+/**
+ * How a save to the account went (Chip Lab Phase 7). `true`/`false` are kept for older callers. "rebased": other files had
+ * changed elsewhere; the page has put them into the editor, and what is there now is still to be saved.
+ */
+export type EditorSaveOutcome = "saved" | "conflict" | "error" | "rebased" | boolean;
 
 /**
  * Lets the design page work with the editor's content (Chip Lab Phase 7): read both files for Save As and export,

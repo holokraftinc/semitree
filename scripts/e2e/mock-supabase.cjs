@@ -10,6 +10,8 @@
  *   with confirmation, password sign-in, PKCE code exchange, Google via a fake
  *   consent redirect, password recovery, user update, sign-out). Emails are not
  *   sent; the test reads the last link from /__test/emails.
+ * - Storage with resumable (TUS) uploads, and Realtime broadcasts on private topics.
+ * - Faults: POST /__test/faults [{ match, action, times }] loses requests or answers (see FAULTS), for sync tests.
  *
  * Not a security boundary and never used outside the test.
  */
@@ -133,7 +135,7 @@ function createServer(pool, { confirmEmail = true } = {}) {
   const pgError = (res, e) => {
     const code = e.code || "XX000";
     const status = code === "42501" ? 403 : code === "23505" ? 409 : code.startsWith("23") || code.startsWith("22") ? 400 : code === "P0001" ? 400 : 500;
-    return send(res, status, { code, message: e.message, details: e.detail ?? null, hint: null });
+    return send(res, status, { code, message: e.message, details: e.detail ?? null, hint: e.hint ?? null });
   };
 
   async function userRow(id) {
@@ -508,6 +510,49 @@ function createServer(pool, { confirmEmail = true } = {}) {
     }
     return null;
   }
+  // Resumable uploads (TUS 1.0, as Supabase Storage has them): POST opens one, PATCH adds up to 6 MB, HEAD says how far it is.
+  const uploads = new Map(); // id -> { bucket, name, type, size, data, owner, expires }
+  async function resumable(req, res, url, raw, claims) {
+    const tus = { "tus-resumable": "1.0.0" };
+    if (claims.role !== "authenticated") return send(res, 403, { statusCode: "403", error: "Unauthorized", message: "jwt expired" }, tus);
+    const id = url.pathname.split("/upload/resumable")[1].replace(/^\//, "");
+    if (req.method === "POST" && !id) {
+      const meta = Object.fromEntries((req.headers["upload-metadata"] || "").split(",").map((x) => x.trim().split(" ")).map(([k, v]) => [k, Buffer.from(v || "", "base64").toString()]));
+      const size = Number(req.headers["upload-length"]);
+      const b = (await pool.query("select file_size_limit, allowed_mime_types from storage.buckets where id = $1", [meta.bucketName])).rows[0];
+      if (!b) return send(res, 404, { message: "Bucket not found" }, tus);
+      if (b.allowed_mime_types && !b.allowed_mime_types.includes(meta.contentType)) return send(res, 415, { message: "mime type is not supported" }, tus);
+      if (b.file_size_limit && size > b.file_size_limit) return send(res, 413, { message: "Maximum size exceeded" }, tus);
+      if ((await pool.query("select 1 from storage.objects where bucket_id = $1 and name = $2", [meta.bucketName, meta.objectName])).rowCount) return send(res, 409, { message: "The resource already exists" }, tus);
+      // Whether the caller may store it is checked now, as the real service does, and again when it is complete.
+      try {
+        await asRole(claims, async (c) => {
+          await c.query("insert into storage.objects (bucket_id, name, owner) values ($1, $2, $3)", [meta.bucketName, meta.objectName, claims.sub]);
+          throw Object.assign(new Error("undo"), { code: "undo" });
+        });
+      } catch (e) {
+        if (e.code !== "undo") return send(res, 403, { statusCode: "403", error: "Unauthorized", message: e.message }, tus);
+      }
+      const uid = crypto.randomBytes(12).toString("hex");
+      uploads.set(uid, { bucket: meta.bucketName, name: meta.objectName, type: meta.contentType, size, data: Buffer.alloc(0), owner: claims.sub, expires: Date.now() + 86400000 });
+      return send(res, 201, undefined, { ...tus, location: `http://${req.headers.host}/storage/v1/upload/resumable/${uid}` });
+    }
+    const u = uploads.get(id);
+    if (!u || u.owner !== claims.sub || u.expires < Date.now()) return send(res, 404, { message: "The upload could not be found" }, tus);
+    if (req.method === "HEAD") return send(res, 200, undefined, { ...tus, "upload-offset": String(u.data.length), "upload-length": String(u.size), "cache-control": "no-store" });
+    if (req.method === "PATCH") {
+      if (Number(req.headers["upload-offset"]) !== u.data.length) return send(res, 409, { message: "Upload-Offset conflict" }, tus);
+      if (raw.length > 6 * 1024 * 1024) return send(res, 413, { message: "Chunk too large" }, tus);
+      u.data = Buffer.concat([u.data, raw]);
+      if (u.data.length === u.size) {
+        await asRole(claims, (c) => c.query("insert into storage.objects (bucket_id, name, owner, metadata) values ($1, $2, $3, $4)", [u.bucket, u.name, claims.sub, JSON.stringify({ size: u.size, mimetype: u.type })]));
+        files.set(`${u.bucket}/${u.name}`, { type: u.type, data: u.data });
+      }
+      return send(res, 204, undefined, { ...tus, "upload-offset": String(u.data.length) });
+    }
+    return send(res, 405, {}, tus);
+  }
+
   async function storage(req, res, url, raw, claims) {
     const p = decodeURIComponent(url.pathname.replace(/^\/storage\/v1\//, ""));
     try {
@@ -634,10 +679,37 @@ function createServer(pool, { confirmEmail = true } = {}) {
     res.writeHead(out.status, h).end(Buffer.from(await out.arrayBuffer()));
   }
 
-  return http.createServer(async (req, res) => {
+  // ---------------------------------------------------------------- faults
+  // What a network does: "lose-request" drops the connection before anything happened, "lose-answer" after it was done,
+  // "cut-body" when half of the request has arrived. "error" answers 503, "signed-out" 401.
+  const FAULTS = ["lose-request", "lose-answer", "cut-body", "error", "signed-out"];
+  let faults = [];
+  const faultFor = (url) => {
+    const f = faults.find((x) => x.times > 0 && url.includes(x.match));
+    if (f) f.times--;
+    return f?.action ?? null;
+  };
+
+  const server = http.createServer(async (req, res) => {
     if (req.method === "OPTIONS") return send(res, 204);
     const url = new URL(req.url, "http://mock");
+    if (url.pathname === "/__test/faults") {
+      faults = JSON.parse((await readBody(req)).toString() || "[]");
+      if (faults.some((f) => !FAULTS.includes(f.action))) return send(res, 400, { msg: "no such fault" });
+      return send(res, 200, {});
+    }
+    const fault = faults.length ? faultFor(`${req.method} ${req.url}`) : null;
+    if (fault === "lose-request" || fault === "cut-body") {
+      if (fault === "cut-body") await new Promise((r) => req.once("data", r));
+      return req.socket.destroy();
+    }
+    if (fault === "lose-answer") {
+      res.writeHead = () => res;
+      res.end = () => (req.socket.destroy(), res);
+    }
     const raw = await readBody(req);
+    if (fault === "error") return send(res, 503, { message: "Service unavailable" });
+    if (fault === "signed-out") return send(res, 401, { code: "PGRST301", message: "JWT expired" });
     try {
       if (url.pathname === "/__test/emails") return send(res, 200, emails);
       if (url.pathname === "/__test/geo" && req.method === "POST") {
@@ -664,6 +736,15 @@ function createServer(pool, { confirmEmail = true } = {}) {
       }
       if (url.pathname.startsWith("/auth/v1/")) return await auth(req, res, url, json(raw));
       if (url.pathname.startsWith("/rest/v1/")) return await rest(req, res, url, json(raw), claimsOf(req));
+      if (url.pathname === "/__test/expire-uploads") {
+        for (const u of uploads.values()) u.expires = 0;
+        return send(res, 200, {});
+      }
+      if (url.pathname === "/__test/drop-realtime") {
+        server.dropRealtime();
+        return send(res, 200, {});
+      }
+      if (url.pathname.startsWith("/storage/v1/upload/resumable")) return await resumable(req, res, url, raw, claimsOf(req));
       if (url.pathname.startsWith("/storage/v1/")) return await storage(req, res, url, raw, claimsOf(req));
       if (url.pathname === "/functions/v1/capture-location") return await captureLocation(req, res, json(raw), claimsOf(req));
       const fname = url.pathname.startsWith("/functions/v1/") ? url.pathname.slice("/functions/v1/".length).split("/")[0] : null;
@@ -674,6 +755,9 @@ function createServer(pool, { confirmEmail = true } = {}) {
       return send(res, 500, { msg: String(e.message || e) });
     }
   });
+  const realtime = require("./mock-realtime.cjs").attach(server, pool, { claimsOf, asRole });
+  server.dropRealtime = () => realtime.sockets.forEach((s) => s.destroy());
+  return server;
 }
 
 async function startMockSupabase(port, opts) {
@@ -686,6 +770,7 @@ async function startMockSupabase(port, opts) {
     debug: () => JSON.stringify({ sessions: sessions.size, log: authLog.slice(-12) }),
     pool: db.pool,
     async stop() {
+      server.dropRealtime();
       await new Promise((r) => server.close(r));
       await db.stop();
     },
