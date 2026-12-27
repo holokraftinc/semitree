@@ -24,7 +24,7 @@ jobs:
           - { runner: macos-15-intel, chip: intel, conda: osx-64, sha256: 0d6a447ffb45a422089b10da0ee284a975e3c511e8445d561ce527626c542324 }
     name: app (${{ matrix.runner }}, ${{ matrix.chip }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 75
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -59,8 +59,16 @@ jobs:
         run: |
           npm run desktop:build:self-test
           mv "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app" "$RUNNER_TEMP/"
-      - run: npm run desktop:build
+      - name: Build a newer self-test app, for the first one to update itself to
+        run: |
+          cd desktop
+          npx tauri build --bundles app --features self-test --config src-tauri/tauri.self-test.conf.json --config '{"version":"1.0.0-beta.99"}'
+          tar --no-mac-metadata -czf "$RUNNER_TEMP/newer.app.tar.gz" -C src-tauri/target/release/bundle/macos "Semitree Chip Lab Self Test.app"
+          rm -rf "src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app"
+      - name: Make the installer, a test build signed for nobody
+        run: node desktop/release.mjs release
         env:
+          SEMITREE_BUILD: ${{ github.run_number }}
           SEMITREE_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SEMITREE_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
       - name: Drive the app with the internet blocked
@@ -75,16 +83,27 @@ jobs:
           node desktop/test-engines.mjs "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/engines || failed=1
           node desktop/test-projects.mjs "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/projects || failed=1
           node desktop/test-accounts.mjs --app "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/accounts || failed=1
+          node desktop/test-release.mjs "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/release "$RUNNER_TEMP/newer.app.tar.gz" || failed=1
+          for d in results/accounts results/projects results/release; do node desktop/check-secrets.mjs "$d" --logs || failed=1; done
           exit $failed
-      - name: Launch the app people get, and look at it
-        run: desktop/check-app.sh "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app" results
-      - run: ditto -c -k --keepParent "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app" semitree-chip-lab.zip
+      - name: Install the app from its disk image as people do, and look at it
+        if: ${{ !cancelled() }}
+        run: desktop/check-release.sh release/*.dmg results
+      - name: Measure it
+        if: ${{ !cancelled() }}
+        run: node desktop/test-bench.mjs "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/bench
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: semitree-chip-lab-${{ matrix.chip }}
           path: |
-            semitree-chip-lab.zip
+            release/*
+            results/*.txt
+            results/bench/bench.*
+            results/bench/*.log
+            results/release/*.json
+            results/release/*.log
+            results/release/shots/*.png
             results/*.json
             results/accounts/*.json
             results/accounts/shots/*.png

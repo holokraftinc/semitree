@@ -169,7 +169,7 @@ After connecting, reconnecting or starting, a client compares revisions with `ch
 ### On the Mac
 
 A project is sent only after the person turns Sync on for it, or copies it from the account. Until then nothing leaves the Mac. Pause keeps both copies and remembers where
-they last agreed. The website's results can be read on the Mac. The Mac's own results stay there (section 10). Tokens stay in the native part, as in
+they last agreed. The website's results can be read on the Mac. The Mac's own results stay there unless the person sends them (section 10). Tokens stay in the native part, as in
 [CHIP_LAB_MAC_ACCOUNTS.md](CHIP_LAB_MAC_ACCOUNTS.md). The Mac's queue, long offline times, the conflict screen and storage are in [CHIP_LAB_MAC_SYNC.md](CHIP_LAB_MAC_SYNC.md).
 
 ## 2. Migration scripts
@@ -310,7 +310,7 @@ Nothing runs by itself. In this order:
 
 - **History grows.** Each autosave that changes a file stores its new text. 1,000 autosaves of a 20 kB file are about 20 MB before compression. Nothing thins it out by itself. Decide how long to keep it.
 - **Direct writes stay possible.** A client can still update `chip_lab_designs` directly, because the Windows app may do so. It is recorded, but such a write needn't state a base revision. Once it is known which tables that app uses, this can be closed.
-- **The Mac's results aren't sent.** The account's tables have no place for synthesis or the execution record. The website's results can be read on the Mac.
+- **The Mac's results are sent only when the person chooses** (since Phase 7, under Runs): compiles and simulations, without the execution record. The account's tables have no place for synthesis. The website's results can be read on the Mac.
 - **Large files don't open on the website.** They are kept, renamed and synchronized between Macs; the website's editor doesn't show them.
 - **Text on the Mac has plain line ends.** A file with Windows line ends keeps them in the account until it is edited on a Mac.
 - **Git isn't synchronized.** The repository stays on the Mac. Use a remote for it.

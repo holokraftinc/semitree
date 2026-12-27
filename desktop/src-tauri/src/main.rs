@@ -4,6 +4,7 @@ mod account;
 mod bookmark;
 mod commands;
 mod db;
+mod diagnostics;
 mod engine;
 mod folder;
 mod git;
@@ -13,6 +14,7 @@ mod local;
 mod menu;
 mod offline;
 mod process;
+mod release;
 mod schema;
 #[cfg(feature = "self-test")]
 mod self_test;
@@ -20,10 +22,14 @@ mod storage;
 mod store;
 mod sync;
 mod transfer;
+mod updates;
 mod watch;
 mod windows;
 
-use std::{sync::Mutex, time::Duration};
+use std::{
+    sync::{atomic::Ordering::Relaxed, Mutex},
+    time::Duration,
+};
 use tauri::{AppHandle, Manager, RunEvent};
 
 /// Confirms the session after the start, renews it before it runs out, and notices when the internet is back.
@@ -36,18 +42,68 @@ fn watch_session(app: AppHandle) {
     });
 }
 
+/// Opens the records and the first window. If they were last used by a newer version, the person can go on with the copy from
+/// before that update.
+fn open_projects(app: &AppHandle) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let data = app.path().app_data_dir()?;
+    let opened = account::Session::open(&data, &app.config().identifier, account::cloud::Cloud::from_build()).map_err(|e| e.message).and_then(|session| {
+        let (account, folder) = session.workspace();
+        Ok((session, commands::Workspace { store: store::Store::open(&folder)?, account }))
+    });
+    match opened {
+        Ok((session, workspace)) => {
+            app.manage(session);
+            app.manage(commands::AppState { workspace: Mutex::new(workspace), pending: Mutex::default() });
+            windows::open(app)?;
+            watch_session(app.clone());
+            watch::Watch::start(app);
+            sync::Sync::start(app);
+            updates::start(app);
+            engine::watch(app.clone());
+            offline::check_at_start(app.clone());
+            #[cfg(feature = "self-test")]
+            self_test::start(app);
+        }
+        Err(message) => {
+            use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+            log::error!("{message}");
+            let handle = app.clone();
+            let dialog = app.dialog().message(&message).title("Semitree Chip Lab can't open its projects").kind(MessageDialogKind::Error);
+            if !message.starts_with(db::NEWER) || db::GO_BACK.load(Relaxed) {
+                dialog.show(move |_| handle.exit(1));
+                return Ok(());
+            }
+            app.dialog()
+                .message(format!("{} This is version {}.\n\nYou can quit and install the newer version again. Or go on with this version and the copy of the app's records made before the update: your project files stay as they are now, and the newer records are kept beside them.", db::NEWER, app.package_info().version))
+                .title("Go back to an older version?")
+                .kind(MessageDialogKind::Warning)
+                .buttons(MessageDialogButtons::OkCancelCustom("Go On with This Version".into(), "Quit".into()))
+                .show(move |yes| {
+                    db::GO_BACK.store(yes, Relaxed);
+                    if !yes || open_projects(&handle).is_err() {
+                        handle.exit(1);
+                    }
+                });
+        }
+    }
+    Ok(())
+}
+
 fn main() {
     let log = tauri_plugin_log::Builder::new()
         .level(log::LevelFilter::Info)
         // Requests are never logged, whatever the level above.
         .level_for("ureq", log::LevelFilter::Off)
         .level_for("ureq_proto", log::LevelFilter::Off)
+        .level_for("reqwest", log::LevelFilter::Off)
         .max_file_size(1_000_000)
         .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepOne)
         .build();
     let builder = tauri::Builder::default()
         .plugin(log)
         .plugin(tauri_plugin_dialog::init())
+        // Its own commands are given to no page (capabilities/main.json); only updates.rs uses it.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_window_state::Builder::default().with_filter(|label| !label.starts_with(engine::PREFIX)).build())
         .manage(windows::Windows::default())
         .manage(jobs::Jobs::default())
@@ -56,37 +112,14 @@ fn main() {
         .manage(Mutex::<transfer::Plans>::default())
         .manage(watch::Watch::default())
         .manage(sync::Sync::default())
+        .manage(updates::Updates::default())
+        .manage(diagnostics::Shown::default())
         .menu(menu::build)
         .on_menu_event(menu::on_event)
         .on_window_event(windows::on_event)
         .setup(|app| {
-            log::info!("Semitree Chip Lab {} started", app.package_info().version);
-            let data = app.path().app_data_dir()?;
-            let opened = account::Session::open(&data, &app.config().identifier, account::cloud::Cloud::from_build()).map_err(|e| e.message).and_then(|session| {
-                let (account, folder) = session.workspace();
-                Ok((session, commands::Workspace { store: store::Store::open(&folder)?, account }))
-            });
-            match opened {
-                Ok((session, workspace)) => {
-                    app.manage(session);
-                    app.manage(commands::AppState { workspace: Mutex::new(workspace), pending: Mutex::default() });
-                    windows::open(app.handle())?;
-                    watch_session(app.handle().clone());
-                    watch::Watch::start(app.handle());
-                    sync::Sync::start(app.handle());
-                    engine::watch(app.handle().clone());
-                    offline::check_at_start(app.handle().clone());
-                    #[cfg(feature = "self-test")]
-                    self_test::start(app.handle());
-                }
-                Err(message) => {
-                    use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
-                    log::error!("{message}");
-                    let handle = app.handle().clone();
-                    app.dialog().message(message).title("Semitree Chip Lab can't open its projects").kind(MessageDialogKind::Error).show(move |_| handle.exit(1));
-                }
-            }
-            Ok(())
+            log::info!("Semitree Chip Lab {} (build {}, {}) started on {}", app.package_info().version, release::BUILD, release::CHANNEL, release::system());
+            open_projects(app.handle())
         });
     // An engine's process that ended is a failed run. A page's is loaded again: every keystroke is in its draft.
     #[cfg(target_os = "macos")]
@@ -206,6 +239,18 @@ fn main() {
         storage::storage_remove_artifacts,
         storage::storage_clear_caches,
         storage::storage_only_here,
+        updates::update_status,
+        updates::update_check,
+        updates::update_download,
+        updates::update_automatic,
+        updates::update_note_read,
+        updates::update_install,
+        diagnostics::diagnostics_preview,
+        diagnostics::diagnostics_save,
+        sync::results::run_history,
+        sync::results::send_run,
+        sync::results::set_storage_rule,
+        commands::close_window,
         #[cfg(feature = "self-test")]
         self_test::self_test_report,
     ]);

@@ -17,6 +17,11 @@ use tauri::{AppHandle, Manager, State};
 
 #[derive(Default)]
 pub struct Checked(Mutex<Option<Value>>);
+impl Checked {
+    pub fn found(&self) -> Option<Value> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+}
 
 #[derive(Deserialize)]
 struct Manifest {

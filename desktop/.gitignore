@@ -4,3 +4,4 @@ web/out/
 web/next-env.d.ts
 src-tauri/target/
 src-tauri/gen/
+release/

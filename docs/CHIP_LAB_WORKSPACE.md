@@ -51,7 +51,7 @@ anything malformed falls back to the default.
 | `simParameters` | Parameter overrides of the testbench top (Run), e.g. `dut.WIDTH=16`. |
 | `plusargs` | Run-time `+NAME=value` arguments. |
 | `simTimeLimit` | Simulated-time limit (ns, µs or ms), capped by the Chip Lab maximum. |
-| `runTimeoutSec` | Real-time limit for one run, 5–60 s. |
+| `runTimeoutSec` | Real-time limit for one run, 5 s to 30 minutes. The website stops at 60 s. |
 | `folders` | Empty folders to keep. |
 
 ## Compiling and simulating

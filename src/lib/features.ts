@@ -47,6 +47,13 @@ export const CHIP_LAB_ENABLED = process.env.NEXT_PUBLIC_CHIP_LAB_ENABLED === "tr
 export const CHIP_LAB_GIT_ENABLED = process.env.NEXT_PUBLIC_CHIP_LAB_GIT_ENABLED === "true" && CHIP_LAB_ENABLED;
 
 /**
+ * The Mac app's page with its installers (/chip-lab/mac/, docs/CHIP_LAB_MAC_RELEASE.md). Off, and out of the build, until a release is approved:
+ * NEXT_PUBLIC_CHIP_LAB_MAC=beta or stable names the channel whose installers it offers.
+ */
+const macChannel = process.env.NEXT_PUBLIC_CHIP_LAB_MAC;
+export const CHIP_LAB_MAC_CHANNEL: "beta" | "stable" | null = CHIP_LAB_ENABLED && (macChannel === "beta" || macChannel === "stable") ? macChannel : null;
+
+/**
  * Sign-in methods offered on the Chip Lab sign-in page (see src/lib/auth/provider.ts).
  * Email codes are on unless NEXT_PUBLIC_EMAIL_CODE_SIGNIN=false. Phone codes stay off until an SMS provider is
  * configured in Supabase and NEXT_PUBLIC_PHONE_OTP_ENABLED=true is set.

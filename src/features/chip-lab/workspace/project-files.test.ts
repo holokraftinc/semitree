@@ -47,7 +47,7 @@ describe("settings file", () => {
     const c = { ...DEFAULT_CONFIG, top: "alu", includeDirs: ["inc"], parameters: { N: "8" }, simParameters: { "dut.N": "8" }, simTimeLimit: { value: 5, unit: "us" as const } };
     expect(parseConfig(serializeConfig(c))).toEqual(c);
     expect(parseConfig("{nope")).toEqual(DEFAULT_CONFIG);
-    expect(parseConfig(JSON.stringify({ runTimeoutSec: 999, generation: "1995", folders: ["../x", "ok"] }))).toMatchObject({ runTimeoutSec: 60, generation: "auto", folders: ["ok"] });
+    expect(parseConfig(JSON.stringify({ runTimeoutSec: 9999, generation: "1995", folders: ["../x", "ok"] }))).toMatchObject({ runTimeoutSec: 1800, generation: "auto", folders: ["ok"] });
   });
 });
 

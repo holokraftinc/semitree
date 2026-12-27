@@ -21,7 +21,7 @@ export function limitNote(limit: LimitKind, timeoutMs: number = SIM_LIMITS.runTi
       return {
         level: "warning",
         title: "Stopped at the simulated-time limit",
-        text: `The simulation reached its simulated-time limit (${SIM_LIMITS.maxSimSteps.toLocaleString("en")} time steps at most) without finishing. A free-running clock (always #5 clk = ~clk) keeps a simulation going forever.`,
+        text: `The simulation reached its simulated-time limit (${SIM_LIMITS.maxSimSteps.toLocaleString("en")} time steps${SIM_LIMITS.maxChosenSimSteps > SIM_LIMITS.maxSimSteps ? " unless the simulation's settings say otherwise" : " at most"}) without finishing. A free-running clock (always #5 clk = ~clk) keeps a simulation going forever.`,
         raw: undefined,
       };
     case "events":
@@ -52,7 +52,7 @@ export function limitNote(limit: LimitKind, timeoutMs: number = SIM_LIMITS.runTi
       return {
         level: "error",
         title: "Stopped: took too long",
-        text: `The simulation ran for ${Math.round(timeoutMs / 1000)} seconds without finishing. If simulated time wasn't moving, look for a loop with no delay: an always block with no #delay or @(...) (always y = ~y;), or a while/forever loop without a delay inside.`,
+        text: `The simulation ran for ${Math.round(timeoutMs / 1000)} seconds without finishing. If simulated time wasn't moving, look for a loop with no delay: an always block with no #delay or @(...) (always y = ~y;), or a while/forever loop without a delay inside.${timeoutMs < SIM_LIMITS.maxRunTimeoutMs ? " If it only needs longer, choose a longer real-time limit in the simulation's settings." : ""}`,
       };
   }
 }

@@ -146,6 +146,7 @@ export const SEO_EXCLUDED_ROUTES: Record<string, string> = {
   "/account/sign-in": "private (noindex)",
   "/account/sign-up": "private (noindex)",
   "/account/import": "private: import work saved in this browser (noindex)",
+  "/chip-lab/mac": "The Mac app's installers: hidden until a release is approved (noindex)",
   "/chip-lab/licences": "Chip Lab third-party licences and source offers (noindex)",
   "/chip-lab/design": "private: a saved Chip Lab design (noindex)",
   "/chip-lab/project": "private: a Chip Lab project workspace, specs, files, results and reports (noindex)",

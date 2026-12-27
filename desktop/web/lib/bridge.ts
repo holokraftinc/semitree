@@ -48,6 +48,23 @@ export type AppEvent =
   | "sync-all"
   /** The check of the app's own parts is done (src-tauri/src/offline.rs). */
   | "offline-checked"
+  /** Something about updates of the app changed (src-tauri/src/updates.rs). */
+  | "updates"
+  | "check-updates"
+  | "quick-open"
+  | "runs"
+  | "help"
+  | "report-problem"
+  | "find"
+  | "replace"
+  | "find-in-project"
+  | "go-line"
+  | "next-problem"
+  | "declaration"
+  | "next-tab"
+  | "prev-tab"
+  | "close-tab"
+  | "project-settings"
   | "closing";
 
 export function onAppEvent(run: (e: AppEvent) => void): () => void {
@@ -74,6 +91,8 @@ export interface OfflineState {
 
 export interface AppInfo {
   version: string;
+  build: string;
+  channel: string;
   system: string;
   data: string | null;
 }

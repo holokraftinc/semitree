@@ -17,7 +17,7 @@ export const chipLabEditorTheme = EditorView.theme({
   },
   "&.cm-focused": { outline: "none" },
   // No ligatures: a font that draws "<=" as one "≤" glyph would hide that it is Verilog's non-blocking assignment.
-  ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.6", overscrollBehavior: "contain", fontVariantLigatures: "none", fontFeatureSettings: '"liga" 0, "calt" 0' },
+  ".cm-scroller": { fontFamily: "var(--chip-editor-family, var(--font-mono))", lineHeight: "1.6", overscrollBehavior: "contain", fontVariantLigatures: "none", fontFeatureSettings: '"liga" 0, "calt" 0' },
   ".cm-content": { caretColor: "rgb(var(--brand))", paddingBottom: "2rem" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: "rgb(var(--brand))", borderLeftWidth: "2px" },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection":

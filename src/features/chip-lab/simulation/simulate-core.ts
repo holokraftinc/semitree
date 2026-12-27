@@ -25,6 +25,7 @@ export interface SimToolchain extends Toolchain {
 
 export interface SimLimits {
   maxSimSteps: bigint;
+  maxChosenSimSteps: bigint;
   maxValueChanges: number;
   maxVcdBytes: number;
   maxStdoutChars: number;
@@ -79,7 +80,8 @@ const PROBE_BUDGET_MS = 1_000;
  * Did the program run out of things to do before the simulated-time limit? The watchdog is itself an event, so a
  * testbench without $finish always reaches the limit, whether a clock is still running or the last initial block
  * ended long ago. The simulator counts the time steps and events it handled: if the counts are the same however far
- * away the limit is, nothing but the watchdog was left.
+ * away the limit is, nothing but the watchdog was left. It must be the watchdog that ended each run: a single long delay
+ * before the last check gives the same counts, but there the testbench's own $finish comes first when the limit is far.
  */
 async function endsByItself(tools: SimToolchain, program: string, steps: bigint, args: string[], maxMemoryBytes: number): Promise<boolean> {
   const counts = async (limit: bigint): Promise<string | null> => {
@@ -101,7 +103,7 @@ async function endsByItself(tools: SimToolchain, program: string, steps: bigint,
       if (exitStatus(e) === null) return null;
     }
     const m = /(\d+) time steps[\s\S]*?(\d+) thread schedule events[\s\S]*?(\d+) assign events[\s\S]*?(\d+) other events/.exec(tail);
-    return m ? m.slice(1).join("/") : null;
+    return m && tail.includes(TIME_LIMIT_MARKER) ? m.slice(1).join("/") : null;
   };
   // Quiet in the second half first: only then is it cheap to look much further ahead.
   const full = await counts(steps);
@@ -174,11 +176,11 @@ export async function simulateWith(tools: SimToolchain, req: SimulationRequest, 
   const programText = new TextDecoder().decode(program);
   const precision = programPrecision(programText);
   const precisionSeconds = precision === null ? null : 10 ** precision;
-  // A shorter simulated-time limit chosen for this run (HDL workspace run settings), in the design's own steps.
+  // The simulated-time limit chosen for this run (HDL workspace run settings), in the design's own steps.
   let maxSteps = L.maxSimSteps;
   if (req.maxSimSeconds && req.maxSimSeconds > 0 && precisionSeconds) {
     const wanted = BigInt(Math.max(1, Math.min(Number.MAX_SAFE_INTEGER, Math.ceil(req.maxSimSeconds / precisionSeconds))));
-    if (wanted < maxSteps) maxSteps = wanted;
+    maxSteps = wanted < L.maxChosenSimSteps ? wanted : L.maxChosenSimSteps;
   }
   const guarded = addWatchdog(programText, maxSteps);
 

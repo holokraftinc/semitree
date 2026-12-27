@@ -8,20 +8,22 @@ import { cn } from "@/lib/utils/cn";
 import { call, messageOf, onAppEvent } from "../lib/bridge";
 import { GitPanel } from "./GitPanel";
 import { size } from "./ImportPreview";
+import { RunsPanel } from "./RunsPanel";
 import { SyncPanel } from "./SyncPanel";
 
-export type DrawerPart = "account" | "git" | "files" | "activity";
+export type DrawerPart = "account" | "runs" | "git" | "files" | "activity";
 const PARTS: { id: DrawerPart; label: string }[] = [
   { id: "account", label: "Sync" },
+  { id: "runs", label: "Runs" },
   { id: "git", label: "Git" },
-  { id: "files", label: "Other files" },
+  { id: "files", label: "Files" },
   { id: "activity", label: "Activity" },
 ];
 
 /** Beside an open project: its repository, the files the editor doesn't hold, and what happened to it. */
 export function ProjectDrawer({ id, part, onPart, onClose }: { id: string; part: DrawerPart; onPart: (p: DrawerPart) => void; onClose: () => void }) {
   return (
-    <aside aria-label="Project" className="flex w-[22rem] shrink-0 flex-col border-l border-border bg-card" data-testid="project-drawer">
+    <aside aria-label="Project" className="flex w-[23rem] shrink-0 flex-col border-l border-border bg-card" data-testid="project-drawer">
       <div className="flex items-center gap-1 border-b border-border p-2" role="tablist">
         {PARTS.map((p) => (
           <button key={p.id} type="button" role="tab" aria-selected={p.id === part} onClick={() => onPart(p.id)} data-testid={`drawer-${p.id}`} className={cn("rounded-md px-2.5 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", p.id === part ? "bg-brand/10 font-medium text-brand" : "hover:bg-muted")}>
@@ -32,7 +34,7 @@ export function ProjectDrawer({ id, part, onPart, onClose }: { id: string; part:
           ✕
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">{part === "account" ? <SyncPanel id={id} /> : part === "git" ? <GitPanel id={id} /> : part === "files" ? <OtherFiles id={id} /> : <Activity id={id} />}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">{part === "account" ? <SyncPanel id={id} /> : part === "runs" ? <RunsPanel id={id} /> : part === "git" ? <GitPanel id={id} /> : part === "files" ? <OtherFiles id={id} /> : <Activity id={id} />}</div>
     </aside>
   );
 }

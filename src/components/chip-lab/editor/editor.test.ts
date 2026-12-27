@@ -113,6 +113,18 @@ describe("drafts", () => {
     expect(writes).toEqual(["ab"]);
   });
 
+  it("writes every few seconds while the typing never pauses", async () => {
+    vi.useFakeTimers();
+    const writes: string[] = [];
+    const saver = createDraftSaver({ write: async (d) => void writes.push(d.files.design.text), delay: 500 });
+    for (let i = 1; i <= 50; i++) {
+      saver.schedule(draft("a".repeat(i)));
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(writes.map((w) => w.length)).toEqual([20, 40]);
+    saver.cancel();
+  });
+
   it("flushes at once and cancels", async () => {
     const writes: string[] = [];
     const saver = createDraftSaver({ write: async (d) => void writes.push(d.files.design.text), delay: 10_000 });

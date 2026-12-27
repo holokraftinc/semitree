@@ -23,6 +23,7 @@ export const CHIP_LAB_ROUTES: Record<string, ChipLabAccess> = {
   "/chip-lab/shared/": "share-link",
   "/chip-lab/sign-in/": "public",
   "/chip-lab/licences/": "public",
+  "/chip-lab/mac/": "public",
 };
 
 /** How a Chip Lab path is protected, or null when it isn't a Chip Lab page. Query and fragment are ignored. */

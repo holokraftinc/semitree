@@ -7,6 +7,7 @@
 //! - records.rs: what the project records know about it; every decision is made there, in one transaction
 //! - api.rs, upload.rs: the account's side: database functions, and resumable uploads of large files
 //! - notices.rs: hears that something changed in the account. A hint only: it says when to look
+//! - results.rs: compiles and simulations made here that the person wants in the account too
 //! - service.rs: the thread that keeps going, and what the pages can ask for
 //! - this file: one round for one project
 //!
@@ -17,12 +18,14 @@ pub mod merge;
 mod notices;
 mod queue;
 mod records;
+pub mod results;
 pub mod service;
 mod text_merge;
 mod upload;
 
 pub use queue::RECOVERY_DAYS;
 pub use service::{Nudge, Sync};
+use service::Later;
 
 use crate::{account::{health::Part, Failure}, store::Store};
 use api::{Answer, Remote};

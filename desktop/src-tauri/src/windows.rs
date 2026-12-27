@@ -155,10 +155,17 @@ pub fn come_forward(app: &AppHandle) {
 /// Opens another account's projects: every window keeps its work and closes, the projects change, `then` runs, and one new
 /// window opens. No page of one account is ever shown with another's projects.
 pub fn change_workspace(app: &AppHandle, to: Workspace, then: impl FnOnce(&AppHandle) + Send + 'static) {
-    let change: Change = Box::new(move |app| {
+    when_all_closed(app, move |app| {
         *app.state::<AppState>().workspace() = to;
         *app.state::<AppState>().pending() = Pending::default();
         then(app);
+    });
+}
+
+/// Lets every window keep its work and close, does the work, and opens one new window.
+pub fn when_all_closed(app: &AppHandle, work: impl FnOnce(&AppHandle) + Send + 'static) {
+    let change: Change = Box::new(move |app| {
+        work(app);
         if let Err(e) = open(app) {
             log::error!("a window couldn't be opened: {e}");
         }

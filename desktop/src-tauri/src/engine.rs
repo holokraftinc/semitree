@@ -31,8 +31,10 @@ const IDLE: Duration = Duration::from_secs(5 * 60);
 const READY_LIMIT: Duration = Duration::from_secs(15);
 const MAX_STARTS: u32 = 3;
 const LOAD_LIMIT: Duration = Duration::from_secs(4 * 60);
-/// The page ends a run at its own limit (60 s at most). This is for a page that can't.
+/// The page ends a run at the limit chosen for it. This is for a page that can't, and a little longer than what can be chosen
+/// (LONGEST_RUN_SECONDS in simulation-limits.ts; 60 s for everything but a simulation).
 const RUN_LIMIT: Duration = Duration::from_secs(75);
+const SIMULATION_LIMIT: Duration = Duration::from_secs(30 * 60 + 15);
 const LOOK_EVERY: Duration = Duration::from_millis(250);
 const MAX_MESSAGE: usize = 512 << 20;
 const MAX_RECENT: usize = 50;
@@ -151,7 +153,7 @@ impl Engine {
     /// What it is ended for, if anything.
     fn over(&self) -> Option<End> {
         match &self.job {
-            Some(j) if j.running.map_or(j.since.elapsed() > LOAD_LIMIT, |r| r.elapsed() > RUN_LIMIT) => Some(End::TooLong),
+            Some(j) if j.running.map_or(j.since.elapsed() > LOAD_LIMIT, |r| r.elapsed() > if self.kind == Kind::Simulator { SIMULATION_LIMIT } else { RUN_LIMIT }) => Some(End::TooLong),
             Some(j) if j.peak > self.kind.memory_limit() => Some(End::TooMuchMemory),
             // The simulator holds the last run's waveform, which may still be asked for.
             None if self.kind != Kind::Simulator && self.used.elapsed() > IDLE => Some(End::Idle),
@@ -172,6 +174,13 @@ pub struct Engines(Mutex<All>);
 impl Engines {
     fn all(&self) -> std::sync::MutexGuard<'_, All> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    pub fn is_busy(&self) -> bool {
+        self.all().engines.values().any(|e| e.job.is_some())
+    }
+    /// The last jobs, newest first.
+    pub fn recent(&self) -> Vec<Report> {
+        self.all().recent.iter().cloned().collect()
     }
 }
 
@@ -340,7 +349,7 @@ fn start_again(app: &AppHandle, id: u64) {
     if let Err(e) = open(app, id, start, kind) {
         log::error!("the {} couldn't be started: {e}", kind.name());
         end(app, id, End::Crashed);
-    } else if app.state::<Engines>().all().engines.get(&id).is_none() {
+    } else if !app.state::<Engines>().all().engines.contains_key(&id) {
         // Stopped while its window was being made.
         if let Some(w) = app.get_webview_window(&label(id, start)) {
             let _ = w.destroy();
@@ -519,7 +528,13 @@ mod tests {
         e.job = Some(job(ago(100), None, 0));
         assert_eq!(e.over(), None, "loading may take longer than running");
         e.job = Some(job(ago(100), Some(ago(80)), 0));
+        assert_eq!(e.over(), None, "a simulation may be given up to half an hour");
+        e.job = Some(job(ago(1900), Some(ago(1816)), 0));
         assert_eq!(e.over(), Some(End::TooLong));
+        e.kind = Kind::Compiler;
+        e.job = Some(job(ago(100), Some(ago(80)), 0));
+        assert_eq!(e.over(), Some(End::TooLong));
+        e.kind = Kind::Simulator;
         e.job = Some(job(ago(2), Some(ago(1)), 3 << 30));
         assert_eq!(e.over(), Some(End::TooMuchMemory));
         e.job = Some(job(ago(2), Some(ago(1)), 1 << 30));

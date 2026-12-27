@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-run-history"
+description = "Enables the run_history command without any pre-configured scope."
+commands.allow = ["run_history"]
+
+[[permission]]
+identifier = "deny-run-history"
+description = "Denies the run_history command without any pre-configured scope."
+commands.deny = ["run_history"]

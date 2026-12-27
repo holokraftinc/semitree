@@ -4,7 +4,8 @@
  * for a page that calls notFound(), and GitHub Pages would serve it with
  * status 200. For the temporarily hidden Opportunities section
  * (docs/OPPORTUNITIES_HIDDEN.md) this removes those files, so its old URLs get
- * the site's real 404 page.
+ * the site's real 404 page. The Mac app's page (docs/CHIP_LAB_MAC_RELEASE.md) is
+ * kept out the same way until NEXT_PUBLIC_CHIP_LAB_MAC names a channel.
  *
  *   node scripts/prune-hidden-pages.mjs [out]
  *
@@ -15,7 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const OUT = path.resolve(process.argv[2] ?? "out");
-const SECTIONS = ["opportunities", "projects/industry"];
+const SECTIONS = ["opportunities", "projects/industry", "chip-lab/mac"];
 
 let removed = 0;
 function prune(dir) {

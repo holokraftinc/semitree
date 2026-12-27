@@ -113,6 +113,18 @@
     "allow-storage-keep-offline",
     "allow-storage-remove-artifacts",
     "allow-storage-clear-caches",
-    "allow-storage-only-here"
+    "allow-storage-only-here",
+    "allow-update-status",
+    "allow-update-check",
+    "allow-update-download",
+    "allow-update-automatic",
+    "allow-update-note-read",
+    "allow-update-install",
+    "allow-diagnostics-preview",
+    "allow-diagnostics-save",
+    "allow-run-history",
+    "allow-send-run",
+    "allow-set-storage-rule",
+    "allow-close-window"
   ]
 }

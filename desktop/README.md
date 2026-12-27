@@ -1,6 +1,6 @@
 # Semitree Chip Lab for macOS
 
-The website's Chip Lab as a Mac app. How it is put together: [docs/CHIP_LAB_MAC_APP.md](../docs/CHIP_LAB_MAC_APP.md). Projects, folders and Git: [docs/CHIP_LAB_MAC_PROJECTS.md](../docs/CHIP_LAB_MAC_PROJECTS.md). Sync, conflicts and storage: [docs/CHIP_LAB_MAC_SYNC.md](../docs/CHIP_LAB_MAC_SYNC.md).
+The website's Chip Lab as a Mac app. How it is put together: [docs/CHIP_LAB_MAC_APP.md](../docs/CHIP_LAB_MAC_APP.md). Projects, folders and Git: [docs/CHIP_LAB_MAC_PROJECTS.md](../docs/CHIP_LAB_MAC_PROJECTS.md). Sync, conflicts and storage: [docs/CHIP_LAB_MAC_SYNC.md](../docs/CHIP_LAB_MAC_SYNC.md). Installers, signing, updates: [docs/CHIP_LAB_MAC_RELEASE.md](../docs/CHIP_LAB_MAC_RELEASE.md). What version 1 can do: [docs/CHIP_LAB_MAC_V1_REPORT.md](../docs/CHIP_LAB_MAC_V1_REPORT.md). For users: [docs/mac/USER_GUIDE.md](../docs/mac/USER_GUIDE.md).
 
 ## Build it on a Mac
 
@@ -21,8 +21,8 @@ open "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app"
 
 `npm run desktop:dev` builds the pages and starts a debug build with the web inspector. After a change to the pages, run it again.
 
-The app is ad-hoc signed: it runs on the Mac that built it. A copy downloaded from GitHub is blocked by macOS until you allow it
-under System Settings, Privacy & Security, Open Anyway. A Developer ID certificate and notarization (a later phase) remove that step.
+The app is ad-hoc signed: it runs on the Mac that built it. A copy downloaded from GitHub is blocked by
+macOS, as it should be with an app nobody signed. Installers for other people are signed and notarized: docs/CHIP_LAB_MAC_RELEASE.md.
 
 For sign-in, set `SEMITREE_SUPABASE_URL` and `SEMITREE_SUPABASE_ANON_KEY` before `desktop:build`; see
 [docs/CHIP_LAB_MAC_ACCOUNTS.md](../docs/CHIP_LAB_MAC_ACCOUNTS.md), which also has the one setting Google sign-in needs in Supabase.
@@ -37,8 +37,13 @@ desktop/test-app.sh "desktop/src-tauri/target/release/bundle/macos/Semitree Chip
 node desktop/test-engines.mjs "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/engines
 node desktop/test-projects.mjs "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/projects
 node desktop/test-accounts.mjs --app "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/accounts
+node desktop/test-release.mjs "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/release   # updates, crashes, a full disk, damaged records
+node desktop/test-bench.mjs "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/bench       # how long things take on this Mac
 desktop/check-app.sh "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app" results
+node desktop/release.mjs && desktop/check-release.sh desktop/release/*.dmg results                      # an installer; installs it in /Applications
 ```
+
+One at a time: on Linux the app takes the newest WebKit process for its engine's.
 
 With `--browser` instead of `--app`, `test-accounts.mjs` drives the app together with the website in a real browser (`npm run build:accounts-e2e` first).
 

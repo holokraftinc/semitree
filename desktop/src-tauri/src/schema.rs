@@ -4,7 +4,7 @@ use rusqlite::{params, Connection};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
-pub const STEPS: [Step; 5] = [projects_versions_runs, local_workspace, synthesis_runs, synchronization, offline_sync];
+pub const STEPS: [Step; 6] = [projects_versions_runs, local_workspace, synthesis_runs, synchronization, offline_sync, kept_results];
 
 pub fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
@@ -118,6 +118,18 @@ fn offline_sync(db: &Connection) -> rusqlite::Result<()> {
          create index deleted_files_by_project on deleted_files (project_id, id desc);
          create table downloads (sha256 text primary key, local_sha256 text not null, at text not null) without rowid;
          create table sync_settings (name text primary key, value text not null) without rowid;",
+    )
+}
+
+/// Which generated files a project keeps and sends (sync/results.rs). Without a row nothing generated leaves this Mac.
+fn kept_results(db: &Connection) -> rusqlite::Result<()> {
+    db.execute_batch(
+        "create table project_storage (
+           project_id text primary key references projects on delete cascade,
+           send text not null check (send in ('nothing', 'reports', 'waveforms')), keep_waves integer not null check (keep_waves between 0 and 20), updated_at text not null) without rowid;
+         create table run_uploads (
+           run_id text primary key references runs on delete cascade, wave integer not null, asked_at text not null, tries integer not null default 0,
+           done_at text, wave_sent integer, last_error text) without rowid;",
     )
 }
 

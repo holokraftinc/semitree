@@ -364,7 +364,9 @@ pub fn show_logs(app: AppHandle) -> Result<()> {
 pub fn app_info(app: AppHandle) -> Value {
     json!({
         "version": app.package_info().version.to_string(),
-        "system": format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
+        "build": crate::release::BUILD,
+        "channel": crate::release::CHANNEL,
+        "system": format!("{}, {}{}", crate::release::system(), if cfg!(target_arch = "aarch64") { "Apple silicon" } else { "Intel" }, if crate::release::is_translated() { " app through Rosetta" } else { "" }),
         "data": app.path().app_data_dir().ok(),
     })
 }
@@ -383,4 +385,10 @@ pub fn project_open(app: AppHandle, window: WebviewWindow, projects: Projects, i
 #[tauri::command]
 pub fn close_ready(window: WebviewWindow) {
     windows::finish_close(&window);
+}
+
+/// ⌘W with no file open, as Mac editors do.
+#[tauri::command]
+pub fn close_window(window: WebviewWindow) {
+    let _ = window.close();
 }

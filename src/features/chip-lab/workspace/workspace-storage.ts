@@ -6,6 +6,7 @@
  * Nothing here talks to a server: saving to the account is a separate, explicit action (or autosave).
  */
 import { parseDraftBase, type DraftBaseFields } from "@/components/chip-lab/editor/draft-base";
+import { DRAFT_MAX_WAIT_MS } from "@/components/chip-lab/editor/editor-storage";
 
 export const WORKSPACE_DB_NAME = "semitree-chip-lab-workspace";
 const STORE = "drafts";
@@ -97,15 +98,17 @@ export function sameFileMap(a: Record<string, string>, b: Record<string, string>
   return ka.every((k) => k in b && a[k] === b[k]);
 }
 
-/** A debounced writer; writes run one at a time, in order. */
+/** A debounced writer; writes run one at a time, in order. Someone who never pauses has a draft every few seconds too. */
 export function createWorkspaceDraftSaver(opts: { write: (d: WorkspaceDraft) => Promise<void>; delay?: number; onWritten?: (d: WorkspaceDraft) => void; onError?: (e: unknown) => void }) {
   const delay = opts.delay ?? WORKSPACE_DRAFT_DEBOUNCE_MS;
   let next: WorkspaceDraft | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  /** When the oldest typing that isn't in a draft yet came. */
+  let first: number | null = null;
   let chain: Promise<void> = Promise.resolve();
   const doWrite = (): Promise<void> => {
     if (timer) clearTimeout(timer);
-    timer = null;
+    timer = first = null;
     const d = next;
     next = null;
     if (!d) return chain;
@@ -121,12 +124,13 @@ export function createWorkspaceDraftSaver(opts: { write: (d: WorkspaceDraft) => 
     schedule(d: WorkspaceDraft) {
       next = d;
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => void doWrite(), delay);
+      first ??= Date.now();
+      timer = setTimeout(() => void doWrite(), Math.min(delay, Math.max(0, first + DRAFT_MAX_WAIT_MS - Date.now())));
     },
     flush: doWrite,
     cancel() {
       if (timer) clearTimeout(timer);
-      timer = null;
+      timer = first = null;
       next = null;
     },
   };

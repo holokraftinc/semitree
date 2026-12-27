@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils/cn";
 import { place } from "@/features/chip-lab/platform/words";
+import { SIM_LIMITS } from "@/features/chip-lab/simulation/simulation-limits";
 import { LANGUAGE_LABEL, languageOf, PROJECT_TYPES, ROLE_LABEL, roleOf, type ProjectConfig, type ProjectType } from "./project-files";
 import { CompilerProfile, LanguageSupport, SourceSelection } from "../engine/CompileConfigFields";
 import type { ProjectCheck, ProjectModule } from "./project-build";
@@ -327,10 +328,10 @@ export function WorkspaceInspector(p: WorkspaceInspectorProps) {
             id="ws-timeout"
             type="number"
             min={5}
-            max={60}
+            max={SIM_LIMITS.maxRunTimeoutMs / 1000}
             className={cn(field, "w-24")}
             value={c.runTimeoutSec}
-            onChange={(e) => set({ runTimeoutSec: Math.min(60, Math.max(5, Math.round(Number(e.target.value) || 15))) })}
+            onChange={(e) => set({ runTimeoutSec: Math.min(SIM_LIMITS.maxRunTimeoutMs / 1000, Math.max(5, Math.round(Number(e.target.value) || 15))) })}
             data-testid="ws-timeout"
           />
         </div>

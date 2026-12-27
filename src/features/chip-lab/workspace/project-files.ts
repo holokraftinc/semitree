@@ -17,6 +17,7 @@
  */
 import { isSafePath } from "../compiler/compile-core";
 import { DEFAULT_EXTRAS, movedSimulations, parseExtras, parseSimulations, type DefaultSimulationExtras, type SimConfig } from "../sim-studio/sim-config";
+import { LONGEST_RUN_SECONDS } from "../simulation/simulation-limits";
 import { place } from "../platform/words";
 import type { WarningLevel } from "../compiler/compiler-types";
 
@@ -258,7 +259,7 @@ export function parseConfig(text: string | undefined | null): ProjectConfig {
     simParameters: strMap(r.simParameters),
     plusargs: strList(r.plusargs, 32),
     simTimeLimit: unit && value ? { value, unit } : null,
-    runTimeoutSec: Math.min(60, Math.max(5, tmo)),
+    runTimeoutSec: Math.min(LONGEST_RUN_SECONDS, Math.max(5, tmo)),
   };
 }
 

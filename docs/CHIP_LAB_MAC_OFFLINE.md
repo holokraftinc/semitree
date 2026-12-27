@@ -231,8 +231,9 @@ Source code is treated as untrusted: a project from the internet must not be abl
 
 | | Compiler | Simulator | Synthesis and analysis |
 | --- | --- | --- | --- |
-| Time | 60 s | 15 s, up to 60 s if chosen | 60 s |
-| If the page itself hangs | 75 s | 75 s | 75 s |
+| Time | 60 s | 15 s, up to 30 minutes if chosen | 60 s |
+| Simulated time | | 1 ms in steps of 1 ps, up to 1 s if chosen | |
+| If the page itself hangs | 75 s | 30 minutes | 75 s |
 | Memory of the engine | 2 GB | 512 MB | 4 GB (WebAssembly's own limit) |
 | Memory of the process | 2 GB | 2 GB | half of the Mac's, between 2 and 4 GB |
 | Input | 1,000 files, 10 MB | the same | 8 files, 400,000 characters |
@@ -263,7 +264,7 @@ and two addresses (one on this Mac, one on the internet) are all refused.
 **Simulation and waveforms**
 - Waveforms are VCD. FST files are not written or read.
 - 32 MB of waveform from a run, and files up to 256 MB from disk. Files are read into memory, so a very large one needs time and memory.
-- Two-state speed of a compiled simulator can't be expected from an interpreter: long simulations of large designs run into the 60 s limit.
+- Two-state speed of a compiled simulator can't be expected from an interpreter: long simulations of large designs take minutes, and 30 minutes is the most.
 
 **Synthesis**
 - It works on the Design tab of the Simple view, as on the website, up to 8 files. The project workspace has no Synthesize button there or here.

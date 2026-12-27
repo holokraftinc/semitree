@@ -22,7 +22,7 @@
  */
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { bracketMatching, foldGutter, foldKeymap, indentOnInput } from "@codemirror/language";
-import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from "@codemirror/search";
+import { gotoLine, highlightSelectionMatches, openSearchPanel, search, searchKeymap } from "@codemirror/search";
 import { EditorState, Prec, type Extension, type StateEffect } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, type ViewUpdate } from "@codemirror/view";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -34,7 +34,7 @@ import { chipLabEditorTheme } from "@/components/chip-lab/editor/editor-theme";
 import type { EditorSaveOutcome, SaveStatus } from "@/components/chip-lab/editor/editor-types";
 import { planFormat, type FormatPlan } from "@/components/chip-lab/editor/format";
 import { chipLabLanguage, type ChipLabEditorMode } from "@/components/chip-lab/editor/verilog-language";
-import { onBeforeClose, onSaveNow, onShow, onWorkspaceCommand, type Shown, type WorkspaceCommand } from "@/features/chip-lab/platform/device";
+import { onBeforeClose, onListFiles, onSaveNow, onShow, onWorkspaceCommand, type Shown, type WorkspaceCommand } from "@/features/chip-lab/platform/device";
 import { keys, place } from "@/features/chip-lab/platform/words";
 import { Dialog } from "../projects/Dialog";
 import { ConfirmDialog } from "../projects/DesignDialogs";
@@ -115,7 +115,7 @@ import { createCursorStore } from "./studio-cursor";
 import { describe, insertSnippet, preferenceEffects, studioExtensions, type NavigationActions } from "./studio-editor";
 import { CursorText, Divider, FileSize, OutlinePanel, PanelTabs, PreferencesPanel, SearchPanel, SnippetList, type FoundPlaces } from "./StudioPanels";
 import { StudioToolbar, type TopState } from "./StudioToolbar";
-import { DEFAULT_PREFERENCES, loadOpenTabs, loadPreferences, PANEL_LIMITS, saveOpenTabs, savePreferences, type LeftView, type RightView, type StudioPreferences } from "./studio-preferences";
+import { fontFamily, indentsWithTabs, DEFAULT_PREFERENCES, loadOpenTabs, loadPreferences, PANEL_LIMITS, saveOpenTabs, savePreferences, type LeftView, type RightView, type StudioPreferences } from "./studio-preferences";
 import { WorkspaceInspector } from "./WorkspaceInspector";
 import { browserCompiler } from "../engine/browser-compiler";
 import { compileProject, sameJob } from "../engine/compile-project";
@@ -384,7 +384,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         compilerDiagnostics,
         EditorView.contentAttributes.of({ autocapitalize: "off", autocorrect: "off", spellcheck: "false" }),
         extraRef.current,
-        studioExtensions(path, prefsRef.current, readIndex, { definition: () => navRef.current.definition(), references: () => navRef.current.references(), definitionAt: (at) => navRef.current.definitionAt(at) }),
+        studioExtensions(path, prefsRef.current, readIndex, { definition: () => navRef.current.definition(), references: () => navRef.current.references(), definitionAt: (at) => navRef.current.definitionAt(at) }, doc),
         keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, ...foldKeymap]),
       ],
     });
@@ -737,8 +737,16 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     }
   };
   const showRef = useRef<(what: Shown) => void>(() => {});
-  showRef.current = (what) => ("file" in what ? openFile(what.file) : void openWaveFile(what.wave, what.bytes));
+  showRef.current = (what) => {
+    if ("wave" in what) return void openWaveFile(what.wave, what.bytes);
+    if ("run" in what) return void store.getRun(designId, what.run).then(({ data }) => data && void openRunWave(data));
+    setStudio("rtl");
+    // After the RTL Studio is shown, if the other one was.
+    requestAnimationFrame(() => (what.line ? (jumpRef.current(what.file, what.line), viewRef.current?.focus()) : openFile(what.file)));
+  };
+  const jumpRef = useRef<(path: string, line: number) => void>(() => {});
   useEffect(() => onShow((what) => showRef.current(what)), []);
+  useEffect(() => onListFiles(() => Object.keys(textsRef.current).filter((p) => p !== PROJECT_FILE).sort()), []);
   // Opened from the project workspace's Results ("Open waveform"): ?run=<id> shows that run's stored waveform.
   const openedFromUrl = useRef(false);
   useEffect(() => {
@@ -1072,6 +1080,8 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     [openFile, showCursorSoon],
   );
 
+  jumpRef.current = jump;
+
   // ------------------------------------------------------------------------------------------- RTL Studio
 
   const setPrefs = useCallback(
@@ -1080,9 +1090,9 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       prefsRef.current = next;
       setPrefsState(next);
       savePreferences(next);
-      if (!("tabSize" in patch || "wordWrap" in patch || "suggestions" in patch)) return;
-      for (const [p, st] of statesRef.current) if (p !== activeRef.current) statesRef.current.set(p, st.update({ effects: preferenceEffects(p, next, readIndex) }).state);
-      if (activeRef.current) viewRef.current?.dispatch({ effects: preferenceEffects(activeRef.current, next, readIndex) });
+      if (!("tabSize" in patch || "indent" in patch || "wordWrap" in patch || "suggestions" in patch)) return;
+      for (const [p, st] of statesRef.current) if (p !== activeRef.current) statesRef.current.set(p, st.update({ effects: preferenceEffects(p, next, readIndex, st.doc.sliceString(0, 40_000)) }).state);
+      if (activeRef.current) viewRef.current?.dispatch({ effects: preferenceEffects(activeRef.current, next, readIndex, viewRef.current.state.sliceDoc(0, 40_000)) });
     },
     [readIndex],
   );
@@ -1699,7 +1709,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     for (const [p, st] of statesRef.current) {
       const np = moved(p);
       if (!np) states.set(p, st);
-      else if (editorModeFor(np) === editorModeFor(p)) states.set(np, st.update({ effects: preferenceEffects(np, prefsRef.current, readIndex) }).state);
+      else if (editorModeFor(np) === editorModeFor(p)) states.set(np, st.update({ effects: preferenceEffects(np, prefsRef.current, readIndex, st.doc.sliceString(0, 40_000)) }).state);
       else states.set(np, makeState(np, st.doc.toString()));
     }
     statesRef.current = states;
@@ -1780,7 +1790,33 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     if (c === "save" || c === "compile" || c === "simulate") actionsRef.current[c]();
     else if (c === "reload") void refresh();
     else if (c === "rtl-studio" || c === "simulation-studio") setStudio(c === "rtl-studio" ? "rtl" : "sim");
-    else return false;
+    else if (c === "close-tab") {
+      if (dialog) return true;
+      if (studioRef.current === "sim" || !activeRef.current) return false;
+      closeTab(activeRef.current);
+    } else if (c === "changed-outside" || c === "export") return false;
+    else {
+      // What only the editor can do: with the RTL Studio in front, and not behind a dialog.
+      if (dialog) return true;
+      const wait = studioRef.current === "sim";
+      setStudio("rtl");
+      const go = () => {
+        const view = viewRef.current;
+        if (c === "find-in-project") openSearch();
+        else if (c === "project-settings") (setRightView("project"), setPrefs({ rightOpen: true }), setPanel("settings"));
+        else if (c === "next-problem") actionsRef.current.next(1);
+        else if (c === "next-tab" || c === "prev-tab") stepTab(c === "next-tab" ? 1 : -1);
+        else if (!view || !activeRef.current) setNotice({ variant: "info", text: "Open a file first." });
+        else if (c === "declaration") navRef.current.definition();
+        else if (c === "go-line") gotoLine(view);
+        else {
+          openSearchPanel(view);
+          if (c === "replace") view.dom.querySelector<HTMLInputElement>(".cm-search input[name=replace]")?.focus();
+        }
+      };
+      if (wait) requestAnimationFrame(go);
+      else go();
+    }
     return true;
   };
 
@@ -1834,6 +1870,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     // A tall view makes the studio taller instead of squeezing the editor.
     "--studio-extra": `${prefs.consoleOpen ? consolePx - prefs.consoleHeight : 0}px`,
     // Under 16px, a phone or tablet zooms in when the editor gets the focus.
+    "--chip-editor-family": fontFamily(prefs.font),
     "--chip-editor-font": `${touch ? Math.max(16, prefs.fontSize) : prefs.fontSize}px`,
   } as React.CSSProperties;
   const activeMode = active ? editorModeFor(active) : null;
@@ -2146,7 +2183,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
                 </span>
               )}
               {active && <CursorText store={cursor} />}
-              {active && <span>Spaces: {prefs.tabSize}</span>}
+              {active && <span data-testid="ws-indent">{indentsWithTabs(prefs, textsRef.current[active] ?? "") ? "Tabs" : "Spaces"}: {prefs.tabSize}</span>}
               <span className="ml-auto">{running ? phase : `Standard: ${resolved.generation === "2012" ? "SystemVerilog-2012" : "Verilog-2005"}`}</span>
             </div>
           </section>

@@ -264,6 +264,12 @@ impl Store {
         (self.root.join("chip-lab.sqlite3"), self.root.join("backups"))
     }
     pub fn records(&self) -> Value {
+        let mut out = self.records_quietly();
+        out["note"] = json!(self.note.take());
+        out
+    }
+    /// Without taking the note, which the person hasn't read yet.
+    pub(crate) fn records_quietly(&self) -> Value {
         let (file, kept) = self.files_of_records();
         let copies: Vec<_> = db::copies(&file, &kept)
             .iter()
@@ -272,7 +278,7 @@ impl Store {
                 Some(json!({ "name": p.file_name()?.to_str()?, "bytes": m.len(), "at": chrono::DateTime::<chrono::Utc>::from(m.modified().ok()?).to_rfc3339() }))
             })
             .collect();
-        json!({ "bytes": std::fs::metadata(&file).map_or(0, |m| m.len()), "backups": copies, "note": self.note.take() })
+        json!({ "bytes": std::fs::metadata(&file).map_or(0, |m| m.len()), "backups": copies })
     }
     pub fn back_up(&self) -> Result<PathBuf> {
         let (file, kept) = self.files_of_records();

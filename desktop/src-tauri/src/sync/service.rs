@@ -1,7 +1,7 @@
 //! The synchronization service: a thread of its own that doesn't depend on any page being open, and what the pages can ask
 //! of it. It only decides when to do something. What there is to do is in the records (queue.rs), so ending the app at any
 //! moment costs nothing but time.
-use super::{copy_here, lock, put_back, records::Decision, round, Remote, Result, Shelf, ONE};
+use super::{copy_here, lock, put_back, records::Decision, results, round, Remote, Result, Shelf, ONE};
 use crate::{
     account::{Failure, Session},
     commands::{AppState, Projects},
@@ -305,7 +305,8 @@ fn pass(app: &AppHandle, remote: &Remote, look: bool, later: &mut HashMap<String
             }
         }
     }
-    Ok(before != states()?)
+    let sent = results::send_waiting(&shelf, remote, later, MAX_BACKOFF)?;
+    Ok(sent || before != states()?)
 }
 
 /// Copies a project the person asked for. The wish is written down first, so it is carried out even after a restart.

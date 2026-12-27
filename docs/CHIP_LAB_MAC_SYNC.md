@@ -219,7 +219,8 @@ None of them changes anything in the account, and none deletes from a folder of 
 - **Clocks.** Times are shown as the devices gave them. No decision depends on them.
 - **The app has to be open.** Nothing is sent after it is closed. What waits goes out at the next start.
 - **Storage** doesn't count what macOS's WebKit keeps for the app's pages.
-- The Mac's results and Git stay on the Mac, as before ([CHIP_LAB_SYNC.md, section 10](CHIP_LAB_SYNC.md#10-known-limits-and-open-decisions)).
+- The Mac's results stay on the Mac unless the person chooses otherwise under Runs, for a project or one run: compiles and simulations with their log, and waveforms up to
+  8 MB. A run sent later carries the time it was sent. Syntheses can't be sent. Git always stays on the Mac ([CHIP_LAB_SYNC.md, section 10](CHIP_LAB_SYNC.md#10-known-limits-and-open-decisions)).
 
 ### Looking at it live
 

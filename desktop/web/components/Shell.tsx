@@ -7,6 +7,9 @@ import { CloneDialog } from "./CloneDialog";
 import { ExportDialog } from "./ExportDialog";
 import { FolderChooser, ImportPreview } from "./ImportPreview";
 import { ProjectDrawer, type DrawerPart } from "./ProjectDrawer";
+import { QuickOpen } from "./QuickOpen";
+import { SupportDialog } from "./SupportDialog";
+import { useUpdates } from "./UpdateSection";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { finishBeforeClose, sendWorkspaceCommand, setFileSaver, setTabsKeeper } from "@/features/chip-lab/platform/device";
@@ -60,6 +63,8 @@ const ICON = {
   account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-3.5 3.5-6 8-6s8 2.5 8 6",
   git: "M6 4v12M6 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18 8c0 5-4 6-12 8",
   sync: "M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5",
+  runs: "M5 4v16M5 6h9l-2 3 2 3H5M15 20l5-3.5-5-3.5z",
+  help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.8v.2",
   settings: "M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5",
 };
 
@@ -119,8 +124,11 @@ function Frame({ children }: { children: ReactNode }) {
   /** Why the open project's folder can't be reached. */
   const [trouble, setTrouble] = useState<string | null>(null);
   /** What the app itself lacks to work without the internet. */
-  const [broken, setBroken] = useState<string | null>(null);
+  const [broken, setBroken] = useState<{ parts: boolean; text: string } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [quick, setQuick] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const { s: update } = useUpdates();
   const [narrow, setNarrow] = useState(inDesign);
   const [studio, setStudio] = useState<"rtl" | "sim">("rtl");
   const [ready, setReady] = useState(false);
@@ -242,6 +250,14 @@ function Frame({ children }: { children: ReactNode }) {
     else if (d) void open("open_dropped");
   }, [importFrom, open]);
 
+  const checkParts = useCallback((again: boolean) => {
+    void call<OfflineState>("offline_check", { again }).then((s) => {
+      const wrong = s.rows.filter((r) => !r.ok);
+      // A full or locked disk is this Mac's trouble, not the app's, and it can pass.
+      setBroken(wrong.length ? { parts: wrong.some((r) => r.id !== "folder" && r.id !== "space"), text: wrong.map((r) => `${r.label}: ${r.detail}.`).join(" ") } : null);
+    }, () => {});
+  }, []);
+
   const run = useCallback(
     (e: AppEvent) => {
       switch (e) {
@@ -257,6 +273,22 @@ function Frame({ children }: { children: ReactNode }) {
           return void importFrom("zip");
         case "clone":
           return setCloning(true);
+        case "quick-open":
+          // Pressed again, it goes. It never opens over another dialog.
+          return setQuick((q) => !q && !document.querySelector("dialog[open]"));
+        case "check-updates":
+          void call("update_check").catch(() => {});
+          return goTo("/settings/#updates");
+        case "updates":
+          return;
+        case "help":
+          return goTo("/help/");
+        case "report-problem":
+          return setReporting(true);
+        case "close-tab":
+          // As Mac editors do: the file in front, and the window once there is none.
+          return void (sendWorkspaceCommand(e) || call("close_window").catch(() => {}));
+        case "runs":
         case "git":
         case "activity":
           return openProjectId() ? showDrawer(e) : setNotice({ variant: "info", text: "Open a project first." });
@@ -278,7 +310,7 @@ function Frame({ children }: { children: ReactNode }) {
         case "git-changed":
           return;
         case "offline-checked":
-          return void call<OfflineState>("offline_check", { again: false }).then((s) => !s.ready && setBroken(s.rows.filter((r) => !r.ok).map((r) => `${r.label}: ${r.detail}.`).join(" ")), () => {});
+          return void checkParts(false);
         case "home":
           return goTo("/");
         case "projects":
@@ -311,11 +343,18 @@ function Frame({ children }: { children: ReactNode }) {
           if (!sendWorkspaceCommand(e)) setNotice({ variant: "info", text: openProjectId() ? "That command works in the workspace view. Choose Workspace view above the editor." : "Open a project first." });
       }
     },
-    [open, latest, account, refreshAccount, takeDropped, importFrom, checkFolder, folderBack, reload],
+    [open, latest, account, refreshAccount, takeDropped, importFrom, checkFolder, checkParts, folderBack, reload],
   );
   const runRef = useRef(run);
   runRef.current = run;
   useEffect(() => onAppEvent((e) => runRef.current(e)), []);
+
+  // What an update did is said once, on whatever page is in front.
+  useEffect(() => {
+    if (!update?.note) return;
+    setNotice({ variant: "info", text: update.note });
+    void call("update_note_read").catch(() => {});
+  }, [update?.note]);
 
   const platform = useMemo<Platform>(
     () => ({
@@ -360,7 +399,8 @@ function Frame({ children }: { children: ReactNode }) {
             <p className={cn("mt-3 px-2.5 text-xs font-medium text-muted-foreground", narrow && "sr-only")}>Studios</p>
             <Item icon="rtl" label="RTL Studio" onClick={() => run("rtl-studio")} active={inDesign && studio === "rtl"} disabled={noStudio} narrow={narrow} title={noStudio ? "Create or open a project first" : latest && !inDesign ? `Open ${latest.name}` : undefined} testId="nav-rtl" />
             <Item icon="sim" label="Simulation Studio" onClick={() => run("simulation-studio")} active={inDesign && studio === "sim"} disabled={noStudio} narrow={narrow} title={noStudio ? "Create or open a project first" : latest && !inDesign ? `Open ${latest.name}` : undefined} testId="nav-sim" />
-            {inDesign && openId && <Item icon="git" label="Sync, Git and files" onClick={() => showDrawer(drawer ? null : "git")} active={!!drawer} narrow={narrow} testId="nav-git" />}
+            {inDesign && openId && <Item icon="runs" label="Runs" onClick={() => showDrawer(drawer === "runs" ? null : "runs")} active={drawer === "runs"} narrow={narrow} testId="nav-runs" />}
+            {inDesign && openId && <Item icon="git" label="Sync, Git and files" onClick={() => showDrawer(drawer ? null : "git")} active={!!drawer && drawer !== "runs"} narrow={narrow} testId="nav-git" />}
             <div className="mt-auto space-y-1">
               {account && (
                 <Item
@@ -373,6 +413,12 @@ function Frame({ children }: { children: ReactNode }) {
                   testId="nav-account"
                 />
               )}
+              {update && (update.stage === "available" || update.stage === "ready") && (
+                <a href="/settings/#updates" className={cn("block rounded-md bg-brand/10 px-2.5 py-1.5 text-xs font-medium text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", narrow && "text-center")} title={`Version ${update.latest?.version} is available`} data-testid="nav-update">
+                  {narrow ? "New" : `Version ${update.latest?.version} is available`}
+                </a>
+              )}
+              <Item icon="help" label="Help" href="/help/" active={path.startsWith("/help")} narrow={narrow} testId="nav-help" />
               <Item icon="settings" label="Settings" href="/settings/" active={path.startsWith("/settings")} narrow={narrow} testId="nav-settings" />
               <p className={cn("px-2.5 pb-1 text-xs text-muted-foreground", narrow && "sr-only")} data-testid="storage-state">
                 {account?.account && account.state !== "online" ? `${STATE_LABEL[account.state]}. ` : ""}
@@ -396,10 +442,13 @@ function Frame({ children }: { children: ReactNode }) {
             {broken && (
               <div className="sticky top-0 z-40 p-2">
                 <Alert variant="danger" className="shadow-card" data-testid="app-broken">
-                  Parts of Chip Lab are missing or damaged, so some of it may not work. Nothing is downloaded to replace them. {broken}{" "}
+                  {broken.parts ? "Parts of Chip Lab are missing or damaged, so some of it may not work. Nothing is downloaded to replace them." : "Chip Lab can't keep your work properly at the moment."} {broken.text}{" "}
                   <a href="/settings/" className="underline underline-offset-2">
                     See Settings
-                  </a>
+                  </a>{" "}
+                  <button type="button" onClick={() => checkParts(true)} className="underline underline-offset-2" data-testid="app-broken-again">
+                    Check again
+                  </button>
                 </Alert>
               </div>
             )}
@@ -435,6 +484,8 @@ function Frame({ children }: { children: ReactNode }) {
           {inDesign && openId && drawer && <ProjectDrawer id={openId} part={drawer} onPart={showDrawer} onClose={() => showDrawer(null)} />}
         </div>
         {importing && <ImportPreview onClose={() => setImporting(false)} />}
+        {quick && <QuickOpen openId={openId} onClose={() => setQuick(false)} />}
+        {reporting && <SupportDialog onClose={() => setReporting(false)} onSaved={(text) => setNotice({ variant: "success", text })} />}
         {cloning && <CloneDialog onClose={() => setCloning(false)} />}
         {exporting && <ExportDialog id={exporting} onClose={() => setExporting(null)} onDone={(text) => setNotice({ variant: "success", text })} />}
         {dropped !== null && (
