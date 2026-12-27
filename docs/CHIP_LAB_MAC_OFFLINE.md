@@ -64,8 +64,8 @@ Runs have the fields that the account's runs have, so a later phase can send the
 
 ## 2. Licences and redistribution
 
-Everything below may be given away inside an app, for money or not, under the terms named. The notices are in the app under Settings,
-Third-party licences, and open without the internet.
+Everything below may be given away inside an app, for money or not, under the terms named. The notices are in the app under Help,
+Legal Notices, and open without the internet.
 
 | Part | Licence | What it asks for, and where that is |
 | --- | --- | --- |
@@ -126,7 +126,7 @@ is empty.
 | Gate diagram | 0.12.2 | 1 | 1.5 MB |
 | Code editor | 6.44.3 | 2 | 0.2 MB |
 | Templates and their pictures | the app's | 23 | 2.0 MB |
-| Licences and sources | the app's | 14 | 2.8 MB |
+| Legal notices | the app's | 14 | 2.8 MB |
 | Pages | the app's | 73 | 2.2 MB |
 | **Together** | | | **92.1 MB** |
 

@@ -23,7 +23,7 @@ function offlineManifest() {
     { id: "diagram", label: "Gate diagram", text: "org.eclipse.elk.layered", version: version("elkjs") },
     { id: "editor", label: "Code editor", text: "cm-content", version: version("@codemirror/view") },
     { id: "templates", label: "Templates and their pictures", text: "Describe a logic gate with a continuous assignment", path: /chip-lab\/layouts\// },
-    { id: "licences", label: "Licences and sources", path: /^\/(licences\/|chip-lab\/(iverilog|yosys|diagram|pdf-text|licences)\/)/ },
+    { id: "licences", label: "Legal notices", path: /^\/(licences\/|chip-lab\/(iverilog|yosys|diagram|pdf-text|licences)\/)/ },
     { id: "pages", label: "Pages", path: /./ },
   ].map((p) => ({ ...p, files: [] }));
   for (const e of readdirSync(out, { recursive: true, withFileTypes: true })) {

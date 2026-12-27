@@ -10,7 +10,7 @@ A workspace for Verilog and SystemVerilog design on your Mac: edit, compile, sim
 | Mac | Apple Silicon (M1 or later) or Intel. Each has its own download |
 | Free space | 1 GB, and more for large waveforms |
 | Memory | 8 GB |
-| Anything else | Nothing. No Xcode, Homebrew, Git, Python or Icarus |
+| Anything else | Nothing. No Xcode, Homebrew, Git, Python or compiler |
 
 1. Open the disk image (`.dmg`) for your Mac. Apple menu ▸ About This Mac says which chip you have.
 2. Drag **Semitree Chip Lab** onto the **Applications** folder beside it.
