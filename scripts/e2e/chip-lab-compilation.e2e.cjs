@@ -376,7 +376,7 @@ async function shot(page, name) {
     return found.join(", ");
   });
 
-  await run("the interface doesn't name the engines, except on the licences page it links", async () => {
+  await run("the interface doesn't name the engines or talk about licences", async () => {
     await compile(page);
     let all = "";
     for (const t of ["summary", "errors", "warnings", "analysis", "files", "output", "configuration"]) {
@@ -387,7 +387,7 @@ async function shot(page, name) {
     all += await page.innerText("[data-testid=workspace-inspector]");
     const bad = findBanned(all);
     assert(!bad.length, bad.join());
-    assert(await page.locator("[data-testid=cr-configuration] a[href*='/chip-lab/licences']").count(), "no licences link");
+    assert(!(await page.locator("a[href*='/chip-lab/licences']").count()), "the workspace links to the notices");
   });
 
   await run("phone: compile, read the errors and open one, without sideways scrolling", async () => {

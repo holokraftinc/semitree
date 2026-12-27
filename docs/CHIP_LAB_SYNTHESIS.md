@@ -103,7 +103,7 @@ the real-device test below, and the decision is Ankur's.
 
 Yosys (ISC), the YoWASP package (ISC), ABC (University of California permissive licence), yosys-slang (ISC) and
 slang (MIT) are built into the WebAssembly; their notices are reproduced on `/chip-lab/yosys/`
-(`public/chip-lab/yosys/index.html`), linked from every result. The wasi-sdk C/C++ runtime (Apache-2.0 with LLVM
+(`public/chip-lab/yosys/index.html`), linked from the Third-Party Notices. The wasi-sdk C/C++ runtime (Apache-2.0 with LLVM
 exception, MIT), jco-generated glue (Apache-2.0 with LLVM exception) and `@yowasp/runtime` (ISC) are permissive. All
 are compatible with serving the unmodified files. **Ankur should review this** (manual task in the brief); the
 exact set of libraries slang vendors (for example fmt, Boost.Unordered) couldn't be confirmed from the container

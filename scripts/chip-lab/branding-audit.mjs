@@ -69,7 +69,9 @@ for (const f of files) {
   }
   // Licence texts shipped beside the engines (COPYING, SOURCE, checksums) are under the allowlisted folders above.
   const raw = readFileSync(f, "utf8");
-  const text = f.endsWith(".html") ? visible(raw) : raw;
+  let text = f.endsWith(".html") ? visible(raw) : raw;
+  // The privacy notice has the site's one link to the Third-Party Notices. Its words are checked, its address isn't.
+  if (urlPath.startsWith("/privacy/")) text = text.replaceAll("/chip-lab/licences/", "");
   checked++;
   for (const h of findBanned(text)) (mustPass(urlPath) ? failures : warnings).push(`${urlPath}: ${h.term} ("…${h.context}…")`);
 }
