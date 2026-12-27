@@ -27,6 +27,8 @@ const MAX_LOG_BYTES: usize = 2 * 1024 * 1024 + 1024;
 const MAX_SNAPSHOTS: i64 = 40;
 /// Changes of one file kept, besides those in the versions.
 const MAX_FILE_REVISIONS: i64 = 50;
+/// How long a downloaded content is kept that no project has taken in yet.
+const DOWNLOAD_DAYS: i64 = 7;
 
 pub type Result<T> = std::result::Result<T, String>;
 /// A project's files by the SHA-256 of their texts.
@@ -74,7 +76,7 @@ pub enum Source {
     Cloud,
 }
 impl Source {
-    fn word(self) -> &'static str {
+    pub(crate) fn word(self) -> &'static str {
         match self {
             Self::App => "app",
             Self::Outside => "outside",
@@ -266,6 +268,7 @@ impl Store {
             s.note.set(Some(if found > 0 { format!("{note} {found} project(s) made since then were found by their files.") } else { note }));
         }
         s.tidy()?;
+        s.check_queue()?;
         s.sweep_runs()?;
         if let Err(e) = db::copy_daily(&s.db, &file, &root.join("backups")) {
             log::warn!("{e}");
@@ -274,15 +277,21 @@ impl Store {
     }
 
     /// Forgets texts that nothing names any more, and what an interrupted import left behind.
-    fn tidy(&self) -> Result<()> {
+    pub(crate) fn tidy(&self) -> Result<()> {
         let _ = fs::remove_dir_all(self.root.join("importing"));
+        let ago = |days| stamp(Utc::now() - Duration::days(days));
+        self.db.execute("delete from downloads where at < ?", [ago(DOWNLOAD_DAYS)]).map_err(sql)?;
+        self.db.execute("delete from deleted_files where deleted_at < ?", [ago(crate::sync::RECOVERY_DAYS)]).map_err(sql)?;
         self.db
             .execute_batch(
                 "delete from texts where sha256 not in (
                    select j.value from projects, json_each(projects.files) j union select j.value from versions, json_each(versions.files) j
                    union select sha256 from file_revisions where sha256 is not null
                    union select mine_sha256 from conflicts where mine_sha256 is not null union select other_sha256 from conflicts where other_sha256 is not null
-                   union select local_sha256 from sync_files union select sha256 from sync_uploads
+                   union select base_sha256 from conflicts where base_sha256 is not null union select merged_sha256 from conflicts where merged_sha256 is not null
+                   union select local_sha256 from sync_files union select sha256 from sync_uploads union select local_sha256 from downloads union select sha256 from deleted_files
+                   union select payload from sync_operations where payload is not null and finished_at is null
+                   union select j.value ->> 'local_sha256' from sync_state s, json_each(s.there_files) j where s.there_files is not null
                    union select j.value from snapshots, json_each(snapshots.files) j)",
             )
             .map_err(sql)
@@ -359,7 +368,7 @@ impl Store {
                 copy += &format!("insert or ignore into main.{table} select * from other.{table} where {column} = '{id}';");
             }
             // Their row numbers mean nothing here, so each gets a new one.
-            for (table, columns) in [("file_revisions", "project_id, path, revision, change, previous_path, sha256, source, git_commit, created_at"), ("project_history", "project_id, event, detail, created_at"), ("conflicts", "project_id, path, other, mine_sha256, other_sha256, found_at, settled_at, kept")] {
+            for (table, columns) in [("file_revisions", "project_id, path, revision, change, previous_path, sha256, source, git_commit, created_at"), ("project_history", "project_id, event, detail, created_at"), ("conflicts", "project_id, path, other, mine_sha256, other_sha256, found_at, settled_at, kept"), ("deleted_files", "project_id, path, sha256, bytes, source, deleted_at, restored_at")] {
                 copy += &format!("insert into main.{table} ({columns}) select {columns} from other.{table} where project_id = '{id}' order by id;");
             }
             db::atomic(&self.db, || self.db.execute_batch(&copy).map_err(sql))?;
@@ -426,6 +435,7 @@ impl Store {
             p.revision += 1;
             p.updated_at = now();
             self.write(&p, source)?;
+            p.names = names;
             Ok(Some(p))
         })
     }
@@ -527,19 +537,6 @@ impl Store {
         let at = now();
         let mut gone: Vec<(&String, &String)> = before.iter().filter(|(path, _)| !after.contains_key(*path)).collect();
         let linked: bool = self.db.query_row("select exists (select 1 from sync_state where project_id = ?)", [&p.id], |r| r.get(0)).map_err(sql)?;
-        let queue = |path: &str, sha: Option<&String>| -> Result<()> {
-            // What came from the account needn't go back there: sync/records.rs lists what is left.
-            if linked && source != Source::Cloud {
-                self.db
-                    .execute(
-                        "insert into sync_queue (project_id, path, operation, sha256, revision, queued_at) values (?1, ?2, ?3, ?4, ?5, ?6)
-                         on conflict (project_id, path) do update set operation = ?3, sha256 = ?4, revision = ?5, queued_at = ?6, tries = 0, last_error = null",
-                        params![p.id, path, if sha.is_some() { "put" } else { "delete" }, sha, p.revision, at],
-                    )
-                    .map_err(sql)?;
-            }
-            Ok(())
-        };
         let note = |path: &str, change: &str, previous: Option<&String>, sha: Option<&String>| -> Result<()> {
             // Autosaves of one stretch of typing are one change, not hundreds.
             let last: Option<(i64, String, String, String, Option<String>)> = self
@@ -573,7 +570,6 @@ impl Store {
                 None => match gone.iter().position(|(_, old)| *old == sha) {
                     Some(i) => {
                         let (old, _) = gone.remove(i);
-                        queue(old, None)?;
                         if linked && source != Source::Cloud {
                             self.note_rename(&p.id, old, path)?;
                         }
@@ -583,7 +579,10 @@ impl Store {
                 },
             };
             change?;
-            queue(path, Some(sha))?;
+            if !before.contains_key(path) {
+                // Back by itself, or by the person's own hand.
+                self.db.execute("update deleted_files set restored_at = ? where project_id = ? and path = ? and sha256 = ? and restored_at is null", params![at, p.id, path, sha]).map_err(sql)?;
+            }
             self.db
                 .execute(
                     "insert into project_files values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) on conflict (project_id, path) do update set bytes = ?5, sha256 = ?6, revision = ?7, modified_at = ?8",
@@ -591,9 +590,9 @@ impl Store {
                 )
                 .map_err(sql)?;
         }
-        for (path, _) in gone {
+        for (path, sha) in gone {
             note(path, "deleted", None, None)?;
-            queue(path, None)?;
+            self.note_deleted(&p.id, path, sha, source)?;
         }
         for path in before.keys().filter(|path| !after.contains_key(*path)) {
             for table in ["project_files", "recent_files"] {
@@ -605,8 +604,15 @@ impl Store {
                 "insert into project_config values (?1, ?2, ?3, ?4, ?5) on conflict (project_id) do update set top_module = ?3, settings = ?4, updated_at = ?5 where top_module is not ?3 or settings <> ?4",
                 params![p.id, p.language, p.top_module, p.files.get(folder::PROJECT_FILE).map_or("{}", String::as_str), at],
             )
-            .map(|_| ())
-            .map_err(sql)
+            .map_err(sql)?;
+        // What came from the account is queued by whoever took it in, once it is known what that leaves (sync/records.rs).
+        if linked && source != Source::Cloud {
+            self.requeue(&p.id)?;
+            if source == Source::Outside {
+                self.hold_deletions(&p.id, before.len())?;
+            }
+        }
+        Ok(())
     }
 
     pub fn list(&self, trash: bool) -> Result<Vec<Value>> {
@@ -742,6 +748,7 @@ impl Store {
             .map_err(sql)?;
         if let Some(id) = known {
             self.db.execute("update projects set deleted_at = null, archived_at = null where id = ?", [&id]).map_err(sql)?;
+            self.requeue(&id)?;
             return Ok((id, vec![]));
         }
         let scan = folder::scan(&folder, &Look { only: only.as_deref(), known: None, skip_output: true })?;
@@ -862,10 +869,14 @@ impl Store {
 
     pub fn trash(&self, id: &str, trash: bool) -> Result<()> {
         let at = trash.then(now);
-        match self.db.execute("update projects set deleted_at = ? where id = ?", params![at, checked_id(id)?]).map_err(sql)? {
-            0 => Err("That project isn't here any more.".into()),
-            _ => self.log(&checked_id(id)?, if trash { "to-trash" } else { "from-trash" }, ""),
-        }
+        let id = checked_id(id)?;
+        db::atomic(&self.db, || {
+            if self.db.execute("update projects set deleted_at = ? where id = ?", params![at, id]).map_err(sql)? == 0 {
+                return Err("That project isn't here any more.".into());
+            }
+            self.requeue(&id)?;
+            self.log(&id, if trash { "to-trash" } else { "from-trash" }, "")
+        })
     }
 
     /// Deletes a trashed project's records and Chip Lab's own copy of its files. A folder the person opened is left alone.
@@ -1546,15 +1557,16 @@ mod tests {
     fn only_a_linked_project_queues_changes_and_each_file_once() {
         let (_d, s) = store();
         let id = s.create(new(&[("a.v", "one")])).unwrap();
-        let count = || s.db.query_row("select count(*) from sync_queue", [], |r| r.get::<_, i64>(0)).unwrap();
+        let count = || s.db.query_row("select count(*) from sync_operations", [], |r| r.get::<_, i64>(0)).unwrap();
         s.save(&id, 1, SaveMode::Save, patch(&[("a.v", "two")])).unwrap();
         assert_eq!(count(), 0);
-        s.db.execute("insert into sync_state (project_id, cloud_id) values (?, 'c')", [&id]).unwrap();
+        s.link(&id).unwrap();
         for (i, t) in ["three", "four"].iter().enumerate() {
             s.save(&id, 2 + i as i64, SaveMode::Autosave, patch(&[("a.v", t), ("b.v", "b")])).unwrap();
         }
         s.save(&id, 4, SaveMode::Autosave, patch(&[("a.v", "four")])).unwrap();
-        let rows: Vec<(String, String)> = s.db.prepare("select path, operation from sync_queue order by path").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<rusqlite::Result<_>>().unwrap();
-        assert_eq!(rows, [("a.v".into(), "put".into()), ("b.v".into(), "delete".into())]);
+        let rows: Vec<(String, String)> = s.db.prepare("select coalesce(path, type), status from sync_operations order by 1").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+        // A file that was made and deleted again before anything was sent never has to go anywhere.
+        assert_eq!(rows, [("a.v".into(), "pending".into()), ("b.v".into(), "cancelled".into()), ("create-project".into(), "pending".into())]);
     }
 }

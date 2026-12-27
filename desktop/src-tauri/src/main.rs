@@ -16,6 +16,7 @@ mod process;
 mod schema;
 #[cfg(feature = "self-test")]
 mod self_test;
+mod storage;
 mod store;
 mod sync;
 mod transfer;
@@ -182,16 +183,29 @@ fn main() {
         engine::engine_reply,
         engine::engine_failed,
         offline::offline_check,
-        sync::sync_status,
-        sync::sync_link,
-        sync::sync_pause,
-        sync::sync_now,
-        sync::sync_resolve,
-        sync::sync_put_back,
-        sync::sync_conflict,
-        sync::sync_copy_here,
-        sync::sync_runs,
-        sync::project_files_at,
+        sync::service::sync_status,
+        sync::service::sync_link,
+        sync::service::sync_pause,
+        sync::service::sync_now,
+        sync::service::sync_resolve,
+        sync::service::sync_put_back,
+        sync::service::sync_conflict,
+        sync::service::sync_copy_here,
+        sync::service::sync_runs,
+        sync::service::project_files_at,
+        sync::service::sync_overview,
+        sync::service::sync_pause_all,
+        sync::service::sync_all,
+        sync::service::sync_undecide,
+        sync::service::sync_retry,
+        sync::service::sync_deletions,
+        sync::service::sync_restore_deleted,
+        sync::service::storage_remove_copy,
+        storage::storage_report,
+        storage::storage_keep_offline,
+        storage::storage_remove_artifacts,
+        storage::storage_clear_caches,
+        storage::storage_only_here,
         #[cfg(feature = "self-test")]
         self_test::self_test_report,
     ]);

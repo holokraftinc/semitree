@@ -15,7 +15,7 @@ import { PlatformContext, type Platform } from "@/features/chip-lab/platform/pla
 import { designHref, simulationHref } from "@/features/chip-lab/projects/DesignList";
 import { ROUTES } from "@/lib/auth/routes";
 import { cn } from "@/lib/utils/cn";
-import { STATE_LABEL, callAccount, type AccountStatus, type SyncState } from "../lib/account";
+import { STATE_LABEL, callAccount, failureMessage, type AccountStatus, type SyncState } from "../lib/account";
 import { call, goTo, messageOf, onAppEvent, type AppEvent, type OfflineState, type Opened } from "../lib/bridge";
 import { localStore, type LocalRow } from "../lib/local-store";
 import { NativeEngine } from "../lib/native-engine";
@@ -59,16 +59,23 @@ const ICON = {
   sim: "M2 16h4V8h5v8h5V8h6",
   account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-3.5 3.5-6 8-6s8 2.5 8 6",
   git: "M6 4v12M6 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18 8c0 5-4 6-12 8",
+  sync: "M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5",
   settings: "M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5",
 };
 
-function Item({ icon, label, href, onClick, active, disabled, narrow, title, testId }: { icon: keyof typeof ICON; label: string; href?: string; onClick?: () => void; active?: boolean; disabled?: boolean; narrow: boolean; title?: string; testId: string }) {
+function Item({ icon, label, href, onClick, active, disabled, narrow, title, badge, testId }: { icon: keyof typeof ICON; label: string; href?: string; onClick?: () => void; active?: boolean; disabled?: boolean; narrow: boolean; title?: string; badge?: number; testId: string }) {
   const body = (
     <>
       <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d={ICON[icon]} />
       </svg>
       <span className={cn("truncate", narrow && "sr-only")}>{label}</span>
+      {!!badge && (
+        <span className={cn("rounded-full bg-warning/20 px-1.5 text-xs font-medium text-warning", !narrow && "ml-auto")} data-testid={`${testId}-badge`}>
+          {badge}
+          <span className="sr-only"> need your attention</span>
+        </span>
+      )}
     </>
   );
   const cls = cn(
@@ -256,6 +263,11 @@ function Frame({ children }: { children: ReactNode }) {
         case "sync":
           // A name, the trash or a project itself may have come from the account.
           return reload();
+        case "sync-centre":
+          return goTo("/sync/");
+        case "sync-all":
+          if (!account?.account) return setNotice({ variant: "info", text: "Sign in to sync projects with your Semitree account." });
+          return void callAccount("sync_all").then((r) => (r.failure ? setNotice({ variant: "warning", text: failureMessage(r.failure) }) : reload()));
         case "files-changed":
           checkFolder();
           return void sendWorkspaceCommand("changed-outside");
@@ -326,8 +338,10 @@ function Frame({ children }: { children: ReactNode }) {
     setNarrow(!narrow);
     localStorage.setItem(RAIL, narrow ? "wide" : "narrow");
   };
-  const undecided = Object.values(sync).filter((s) => !s.paused && ["conflict", "deleted", "error"].includes(s.status)).length;
+  const undecided = Object.values(sync).filter((s) => !s.paused && (s.held > 0 || ["conflict", "deleted", "error"].includes(s.status))).length;
   const openSync = openId ? sync[openId] : undefined;
+  /** A choice that was made waits for the connection, not for the person. */
+  const undecidedHere = openSync?.status === "conflict" && openSync.conflicts.some((c) => !c.chosen);
   const noStudio = !latest && !inDesign;
 
   return (
@@ -342,6 +356,7 @@ function Frame({ children }: { children: ReactNode }) {
             </button>
             <Item icon="home" label="Home" href="/" active={path === "/" || path === ROUTES.chipLab} narrow={narrow} testId="nav-home" />
             <Item icon="projects" label="Projects" href="/projects/" active={path.startsWith("/projects")} narrow={narrow} testId="nav-projects" />
+            <Item icon="sync" label="Sync Centre" href="/sync/" active={path.startsWith("/sync")} narrow={narrow} badge={undecided} testId="nav-sync" />
             <p className={cn("mt-3 px-2.5 text-xs font-medium text-muted-foreground", narrow && "sr-only")}>Studios</p>
             <Item icon="rtl" label="RTL Studio" onClick={() => run("rtl-studio")} active={inDesign && studio === "rtl"} disabled={noStudio} narrow={narrow} title={noStudio ? "Create or open a project first" : latest && !inDesign ? `Open ${latest.name}` : undefined} testId="nav-rtl" />
             <Item icon="sim" label="Simulation Studio" onClick={() => run("simulation-studio")} active={inDesign && studio === "sim"} disabled={noStudio} narrow={narrow} title={noStudio ? "Create or open a project first" : latest && !inDesign ? `Open ${latest.name}` : undefined} testId="nav-sim" />
@@ -388,11 +403,11 @@ function Frame({ children }: { children: ReactNode }) {
                 </Alert>
               </div>
             )}
-            {openSync && !openSync.paused && ["conflict", "deleted"].includes(openSync.status) && drawer !== "account" && (
+            {openSync && !openSync.paused && (undecidedHere || openSync.held > 0 || openSync.status === "deleted") && drawer !== "account" && (
               <div className="sticky top-0 z-40 p-2">
                 <Alert variant="warning" className="shadow-card" data-testid="sync-choice">
                   <div className="flex items-start justify-between gap-3">
-                    <span>{openSync.status === "conflict" ? "This project was changed both here and on another device. Nothing was overwritten." : "This project was moved to the trash on another device, and it has changes here. It is kept on this Mac."}</span>
+                    <span>{undecidedHere ? "This project was changed both here and on another device. Nothing was overwritten." : openSync.held > 0 ? "Many files of this project disappeared from this Mac at once. They are not deleted in your account." : "This project was moved to the trash on another device, and it has changes here. It is kept on this Mac."}</span>
                     <Button size="sm" onClick={() => showDrawer("account")} data-testid="sync-choose">
                       Choose what to keep
                     </Button>

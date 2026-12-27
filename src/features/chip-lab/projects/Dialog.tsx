@@ -19,7 +19,8 @@ export function Dialog({
   onClose: () => void;
   title: string;
   children: ReactNode;
-  wide?: boolean;
+  /** "full" leaves room for texts side by side. */
+  wide?: boolean | "full";
   testId?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -43,7 +44,7 @@ export function Dialog({
       data-testid={testId}
       className={cn(
         "m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-border bg-card p-0 text-foreground shadow-xl backdrop:bg-black/50 sm:m-auto sm:rounded-2xl",
-        wide ? "sm:max-w-3xl" : "sm:max-w-lg",
+        wide === "full" ? "sm:max-w-6xl" : wide ? "sm:max-w-3xl" : "sm:max-w-lg",
       )}
     >
       {open && (

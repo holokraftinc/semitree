@@ -2,6 +2,7 @@
 use super::{
     callback::{Callback, WAIT},
     cloud::{is_session_over, Cloud, Pkce, Tokens},
+    health::{self, Found, Health, Part, View},
     keychain::Keychain,
     registry::{now, Profile, Registry},
     Failure, Result, Secret,
@@ -47,6 +48,8 @@ struct Live {
     refresh: Option<Secret>,
     access: Option<(Secret, i64)>,
     checked: Option<Instant>,
+    /// How often in a row the auth server had trouble, and until when it is left alone.
+    trouble: (u32, Option<Instant>),
     /// The Keychain refused: the session can't be read, or won't be there after a restart.
     keychain: Option<Failure>,
     /// Said once, on the next page that asks.
@@ -54,7 +57,7 @@ struct Live {
 }
 impl Live {
     fn new() -> Self {
-        Self { link: Link::Unknown, refresh: None, access: None, checked: None, keychain: None, note: None }
+        Self { link: Link::Unknown, refresh: None, access: None, checked: None, trouble: (0, None), keychain: None, note: None }
     }
 }
 
@@ -81,6 +84,7 @@ pub struct Session {
     /// Set to cancel the sign-in that is waiting for the browser.
     waiting: Mutex<Option<Arc<AtomicBool>>>,
     codes: Mutex<HashMap<String, Codes>>,
+    health: Mutex<Health>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -98,7 +102,7 @@ impl Session {
                 let _ = keychain.delete(&p.id.to_string());
             }
         }
-        Ok(Self { cloud, keychain, registry: Mutex::new(registry), live: Mutex::new(Live::new()), changing: Mutex::default(), waiting: Mutex::default(), codes: Mutex::default() })
+        Ok(Self { cloud, keychain, registry: Mutex::new(registry), live: Mutex::new(Live::new()), changing: Mutex::default(), waiting: Mutex::default(), codes: Mutex::default(), health: Mutex::default() })
     }
 
     fn cloud(&self) -> Result<&Cloud> {
@@ -248,10 +252,28 @@ impl Session {
             if live.link == Link::Expired || (live.link == Link::Online && !soon && !due && !now_please) {
                 return false;
             }
+            if !now_please && live.trouble.1.is_some_and(|t| t > Instant::now()) {
+                return false;
+            }
         }
-        let before = self.state();
+        let seen = || (self.state(), self.connection(false, false, false, false));
+        let before = seen();
         let was_new = lock(&self.live).link == Link::Unknown;
-        match self.access().and_then(|token| self.cloud()?.user(&token).inspect_err(|e| self.failed(e))) {
+        let answer = self.access().and_then(|token| self.cloud()?.user(&token).inspect_err(|e| self.failed(e)));
+        self.note_part(Part::Auth, &answer);
+        {
+            let mut live = lock(&self.live);
+            // No connection is found out about cheaply. A service that has trouble is asked less and less often.
+            let elsewhere = lock(&self.health).internet.is_some_and(|(on, _)| on);
+            live.trouble = match Found::of(&answer) {
+                f if f == Found::Trouble || (f == Found::Unreachable && elsewhere) => {
+                    let n = (live.trouble.0 + 1).min(5);
+                    (n, Some(Instant::now() + (Duration::from_secs(15) * 2u32.pow(n)).min(REVALIDATE)))
+                }
+                _ => (0, None),
+            };
+        }
+        match answer {
             Ok(user) => {
                 let mut r = lock(&self.registry);
                 let active = r.active().map(|p| (p.id, p.user_id.clone()));
@@ -279,7 +301,7 @@ impl Session {
                 log::info!("the session wasn't confirmed ({})", e.code);
             }
         }
-        was_new || before != self.state()
+        was_new || before != seen()
     }
 
     // ------------------------------------------------------------------------------------------------ signing in
@@ -365,6 +387,7 @@ impl Session {
             self.take(&t);
             let mut live = lock(&self.live);
             (live.link, live.checked) = (Link::Online, Some(Instant::now()));
+            lock(&self.health).note(Part::Auth, Found::Fine);
         }
         match cloud.profile(&t.access, &t.user.id) {
             Ok(v) => {
@@ -458,6 +481,32 @@ impl Session {
         r.active().map(|p| Identity { account: p.id, user: p.user_id.clone(), device })
     }
 
+    /// Keeps what a request says about a part of the service. When the service doesn't answer, whether anything else does
+    /// tells no connection from trouble at Semitree.
+    fn note_part<T>(&self, part: Part, r: &Result<T>) {
+        let found = Found::of(r);
+        let ask = {
+            let mut h = lock(&self.health);
+            h.note(part, found);
+            found == Found::Unreachable && part != Part::Notices && h.internet.is_none_or(|(on, at)| on || at.elapsed() >= Duration::from_secs(60))
+        };
+        if ask {
+            let on = self.cloud().ok().and_then(Cloud::internet);
+            lock(&self.health).internet = on.map(|on| (on, Instant::now()));
+        }
+    }
+    /// How the connection stands, in one word and by its parts.
+    pub fn connection(&self, paused: bool, syncing: bool, errors: bool, waiting: bool) -> Value {
+        let session = self.state();
+        let link = lock(&self.live).link;
+        let view = View {
+            signed_in: !matches!(session, "not-signed-in" | "logged-out"), needs_sign_in: matches!(session, "expired" | "revalidate"), checking: link == Link::Unknown && self.cloud.is_some(), online: link == Link::Online,
+            paused, syncing, errors, waiting,
+        };
+        let h = lock(&self.health);
+        json!({ "state": health::state(&view, &h), "parts": h.parts(), "internet": h.internet.map(|(on, _)| on) })
+    }
+
     pub fn is_online(&self) -> bool {
         lock(&self.live).link == Link::Online
     }
@@ -471,6 +520,9 @@ impl Session {
     /// A request as the person `account` stands for. A token that is refused although it should still be good is renewed,
     /// once. Nothing is sent once another account is in use.
     pub fn ask<T>(&self, account: Uuid, f: impl Fn(&Cloud, &Secret) -> Result<T>) -> Result<T> {
+        self.ask_of(Part::Database, account, f)
+    }
+    pub fn ask_of<T>(&self, part: Part, account: Uuid, f: impl Fn(&Cloud, &Secret) -> Result<T>) -> Result<T> {
         let mut again = true;
         loop {
             let token = self.access()?;
@@ -483,7 +535,8 @@ impl Session {
                     lock(&self.live).access = None;
                 }
                 out => {
-                    if out.as_ref().is_err_and(|e| e.code == "network") && lock(&self.live).link == Link::Online {
+                    self.note_part(part, &out);
+                    if part != Part::Notices && out.as_ref().is_err_and(|e| e.code == "network") && lock(&self.live).link == Link::Online {
                         // The next look at the session says when the connection is back.
                         lock(&self.live).link = Link::Offline;
                     }

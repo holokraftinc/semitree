@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { designHref } from "@/features/chip-lab/projects/DesignList";
 import { HDL_LABEL } from "@/lib/chip-lab/designs";
@@ -41,7 +42,7 @@ export function CloudProjects({ signedOutText = false }: { signedOutText?: boole
       <h2 id="cloud-title" className="mb-1 text-lg font-semibold tracking-tight">
         In your Semitree account
       </h2>
-      <p className="mb-3 text-sm text-muted-foreground">Copy one to this Mac to work on it here, offline too. It stays the same project: changes on either side reach the other.</p>
+      <p className="mb-3 text-sm text-muted-foreground">They need a connection until you copy them. Copy one to this Mac to work on it here, offline too. It stays the same project: changes on either side reach the other.</p>
       {!online && !rows ? (
         <p className="text-sm text-muted-foreground">{account.state === "expired" ? "Sign in again to see them." : "They show when you are online."}</p>
       ) : error && !rows ? (
@@ -62,6 +63,7 @@ export function CloudProjects({ signedOutText = false }: { signedOutText?: boole
               </a>
               <span className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
                 {HDL_LABEL[p.language as keyof typeof HDL_LABEL] ?? p.language} · changed {new Date(p.updated_at).toLocaleDateString("en-IN", { dateStyle: "medium" })}
+                <Badge title={sync[p.id] ? "This Mac has a copy, so it opens without a connection" : "Not on this Mac, so it can't be opened offline until you copy it here"}>{sync[p.id] ? "Available offline" : "In your account only"}</Badge>
                 {sync[p.id] ? (
                   <Button size="sm" variant="outline" onClick={() => goTo(designHref(p.id))} data-testid="cloud-open">
                     Open here

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-storage-only-here"
+description = "Enables the storage_only_here command without any pre-configured scope."
+commands.allow = ["storage_only_here"]
+
+[[permission]]
+identifier = "deny-storage-only-here"
+description = "Denies the storage_only_here command without any pre-configured scope."
+commands.deny = ["storage_only_here"]

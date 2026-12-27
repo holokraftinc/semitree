@@ -681,8 +681,11 @@ function createServer(pool, { confirmEmail = true } = {}) {
 
   // ---------------------------------------------------------------- faults
   // What a network does: "lose-request" drops the connection before anything happened, "lose-answer" after it was done,
-  // "cut-body" when half of the request has arrived. "error" answers 503, "signed-out" 401.
-  const FAULTS = ["lose-request", "lose-answer", "cut-body", "error", "signed-out"];
+  // "cut-body" when half of the request has arrived. "error" answers 503, "signed-out" 401, "refuse" 403. "corrupt" changes a
+  // letter of the answer on its way.
+  const FAULTS = ["lose-request", "lose-answer", "cut-body", "error", "signed-out", "refuse", "corrupt"];
+  // The last requests, for tests of what is sent and what isn't. /__test/requests gives them and starts anew.
+  let requests = [];
   let faults = [];
   const faultFor = (url) => {
     const f = faults.find((x) => x.times > 0 && url.includes(x.match));
@@ -712,7 +715,14 @@ function createServer(pool, { confirmEmail = true } = {}) {
       res.writeHead = () => res;
       res.end = () => (req.socket.destroy(), res);
     }
+    if (fault === "corrupt") {
+      const end = res.end.bind(res);
+      res.end = (body, ...rest) => end(body ? Buffer.from(String(body).replaceAll("module", "mudule")) : body, ...rest);
+    }
     const raw = await readBody(req);
+    if (url.pathname === "/__test/requests") return send(res, 200, requests.splice(0));
+    if (!url.pathname.startsWith("/__test/")) requests = [...requests.slice(-999), { what: `${req.method} ${url.pathname}`, bytes: raw.length }];
+    if (fault === "refuse") return send(res, 403, { message: "new row violates row-level security policy" });
     if (fault === "error") return send(res, 503, { message: "Service unavailable" });
     if (fault === "signed-out") return send(res, 401, { code: "PGRST301", message: "JWT expired" });
     try {

@@ -170,7 +170,7 @@ After connecting, reconnecting or starting, a client compares revisions with `ch
 
 A project is sent only after the person turns Sync on for it, or copies it from the account. Until then nothing leaves the Mac. Pause keeps both copies and remembers where
 they last agreed. The website's results can be read on the Mac. The Mac's own results stay there (section 10). Tokens stay in the native part, as in
-[CHIP_LAB_MAC_ACCOUNTS.md](CHIP_LAB_MAC_ACCOUNTS.md).
+[CHIP_LAB_MAC_ACCOUNTS.md](CHIP_LAB_MAC_ACCOUNTS.md). The Mac's queue, long offline times, the conflict screen and storage are in [CHIP_LAB_MAC_SYNC.md](CHIP_LAB_MAC_SYNC.md).
 
 ## 2. Migration scripts
 
