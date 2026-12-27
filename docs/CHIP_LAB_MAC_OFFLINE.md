@@ -271,7 +271,7 @@ and two addresses (one on this Mac, one on the internet) are all refused.
 
 **The Mac app**
 - Signed ad hoc (see [section 3](#3-apple-silicon-and-intel)). No updates by itself.
-- Nothing is sent to the account yet. The account's tables have no place for the execution report, and don't know the kind "synthesize" or a netlist; the
-  phase that adds synchronization needs a migration for that.
+- Results aren't sent to the account. Its tables have no place for the execution report, and don't know the kind "synthesize" or a netlist. Project files
+  can be synchronized: [CHIP_LAB_SYNC.md](CHIP_LAB_SYNC.md).
 - The first synthesis after a start loads 80 MB of engine, which takes some seconds.
 - Specifications and reports still need the account, and say so.

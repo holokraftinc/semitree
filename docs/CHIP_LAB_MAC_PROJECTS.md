@@ -42,7 +42,7 @@ SQLite, in the app's folder. No password, token or key is ever written to it.
 | `cloud_projects` | The account's project list as of the last time online |
 | `sync_state`, `sync_queue` | Which projects are linked to the account, and changes still to be sent |
 
-Nothing is synchronized yet. `sync_state` and `sync_queue` are there and tested, and stay empty until a later phase links projects.
+The other `sync_` tables and what they are for: `schema.rs`, step 4, and [CHIP_LAB_SYNC.md](CHIP_LAB_SYNC.md).
 
 - **Changes of the schema** are numbered steps in `schema.rs`, each in a transaction, with a copy of the file made first. A database from
   a newer app is left alone, and the app says so. Step 2 moves Phase 1's projects over with their versions and results.
