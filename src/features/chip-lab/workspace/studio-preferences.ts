@@ -158,6 +158,15 @@ export function loadOpenTabs(designId: string): OpenTabs | null {
   }
 }
 
+/** Forgets which files were open, where something else remembers it better. */
+export function forgetOpenTabs(): void {
+  try {
+    localStorage.removeItem(TABS_KEY);
+  } catch {
+    /* storage blocked: there is nothing to forget */
+  }
+}
+
 export function saveOpenTabs(tabs: OpenTabs): void {
   keepTabs(tabs);
   try {

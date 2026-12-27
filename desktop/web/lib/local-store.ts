@@ -5,7 +5,7 @@ import { sha256Hex } from "@/features/chip-lab/project-workspace/file-types";
 import { identify, mergeProjects } from "@/features/chip-lab/sync/merge";
 import { treeHash } from "@/features/chip-lab/sync/sync-client";
 import { cutLog, MAX_INPUTS_BYTES, MAX_WAVE_GZ_BYTES, type RunCoverageRow, type RunListRow } from "@/features/chip-lab/workspace/run-history";
-import { loadOpenTabs, saveOpenTabs } from "@/features/chip-lab/workspace/studio-preferences";
+import { forgetOpenTabs, loadOpenTabs, saveOpenTabs } from "@/features/chip-lab/workspace/studio-preferences";
 import { starterFiles } from "@/lib/chip-lab/designs";
 import { call, messageOf } from "./bridge";
 import { takeReport } from "./native-engine";
@@ -15,6 +15,13 @@ export type LocalRow = DesignListRow & { opened_at: string | null; folder: strin
 /** The most src-tauri/src/store.rs takes. */
 const MAX_NETLIST_GZ_BYTES = 16 * 1024 * 1024;
 type Tabs = { open: string[]; active: string | null };
+
+// WebKit writes a page's storage to the disk some time later, so after quitting it can be older than the records. A new
+// window starts from the records; from then on its own storage is the newest.
+if (typeof window !== "undefined" && !sessionStorage.getItem("semitree.chip-lab.window")) {
+  sessionStorage.setItem("semitree.chip-lab.window", "open");
+  forgetOpenTabs();
+}
 
 async function answer<T>(p: Promise<T>): Promise<Answer<T>> {
   try {

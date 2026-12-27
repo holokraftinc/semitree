@@ -468,6 +468,8 @@
       }, true],
       ["the update is downloaded", async () => {
         await wait("the editor", editor, 60000);
+        // An earlier launch turned looking by itself off.
+        await call("update_check");
         await wait("the newer version", async () => (await call("update_status")).stage === "available", 60000);
         await call("update_download");
         assert((await call("update_status")).stage === "ready", JSON.stringify(await call("update_status")));
@@ -1499,8 +1501,8 @@
         await openFile("tb/alu_tb.sv");
         await saved();
         await wait("the records", async () => (await call("get_project", { id: vars.place })).tabs?.active === "tb/alu_tb.sv");
-        // Another storage for the pages: the records alone have to bring the tabs back.
-        localStorage.removeItem("semitree.chip-lab.studio-tabs");
+        // The pages' storage can be older than the records after quitting, so the records have to win.
+        localStorage.setItem("semitree.chip-lab.studio-tabs", JSON.stringify([{ id: vars.place, open: ["rtl/core/alu.sv"], active: "rtl/core/alu.sv" }]));
       }],
     ],
     again: [
