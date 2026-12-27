@@ -97,7 +97,7 @@ fn connect(file: &Path) -> std::result::Result<Connection, Trouble> {
 }
 
 fn migrate(db: &Connection, steps: &[Step], file: &Path, copies: &Path) -> std::result::Result<(), Trouble> {
-    let version: usize = db.query_row("pragma user_version", [], |r| r.get(0))?;
+    let version = db.query_row("pragma user_version", [], |r| r.get::<_, u32>(0))? as usize;
     if version > steps.len() {
         return Err(Trouble::Newer);
     }
@@ -113,7 +113,7 @@ fn migrate(db: &Connection, steps: &[Step], file: &Path, copies: &Path) -> std::
             if db.prepare("pragma foreign_key_check")?.exists([])? {
                 return Err(rusqlite::Error::InvalidQuery);
             }
-            db.pragma_update(None, "user_version", i + 1)?;
+            db.pragma_update(None, "user_version", (i + 1) as u32)?;
             db.execute_batch("commit")
         })();
         if done.is_err() {

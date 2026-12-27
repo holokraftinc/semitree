@@ -27,7 +27,7 @@ log = "0.4"
 notify = { version = "9", default-features = false, features = ["macos_fsevent"] }
 percent-encoding = "2"
 regex = { version = "1", default-features = false, features = ["std", "unicode"] }
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
 # Both are what ureq uses already; the connection for notices (sync/notices.rs) trusts the same certificates.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-platform-verifier = "0.7"

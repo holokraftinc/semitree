@@ -347,7 +347,7 @@ fn start_again(app: &AppHandle, id: u64) {
     if let Err(e) = open(app, id, start, kind) {
         log::error!("the {} couldn't be started: {e}", kind.name());
         end(app, id, End::Crashed);
-    } else if app.state::<Engines>().all().engines.get(&id).is_none() {
+    } else if !app.state::<Engines>().all().engines.contains_key(&id) {
         // Stopped while its window was being made.
         if let Some(w) = app.get_webview_window(&label(id, start)) {
             let _ = w.destroy();
