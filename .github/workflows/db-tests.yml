@@ -25,3 +25,7 @@ jobs:
       - run: npm ci
       - name: Seed file is up to date with src/content
         run: npm run db:seed -- --check
+      - name: Many devices saving at the same moment
+        run: node scripts/db/test-sync-concurrency.mjs
+      - name: Rehearse the upgrade and the rollback on data that is there already
+        run: npm run db:test-upgrade

@@ -134,7 +134,7 @@ function Conflicts({ id, state, busy, online, onChoose }: { id: string; state: S
       <Button size="sm" disabled={busy || !online || state.conflicts.some((c) => !choices[c.file])} onClick={() => onChoose(choices)} data-testid="sync-resolve">
         Keep these
       </Button>
-      <p className="text-xs text-muted-foreground">The text you don&apos;t keep can still be found in the version history.</p>
+      <p className="text-xs text-muted-foreground">The text you don&apos;t keep can still be found in the version history. If you keep both, rename the module in one of them before you compile.</p>
       <Dialog open={!!texts} onClose={() => setTexts(null)} title={texts?.path ?? ""} wide testId="sync-texts">
         <div className="grid gap-3 md:grid-cols-2">
           {([["On this Mac", texts?.mine], ["In your account", texts?.theirs]] as const).map(([title, text]) => (

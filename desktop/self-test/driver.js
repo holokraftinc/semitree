@@ -426,6 +426,9 @@
         await wait("the editor", editor);
         await ask("network", "down");
         await wait("offline", async () => (await call("check_session")).state === "offline");
+        // Both copies were kept, so the module is there twice.
+        await openFile("a_this_mac.v");
+        editor().dispatch({ changes: { from: 0, to: "module a;".length, insert: "module a_mine;" }, userEvent: "input.type" });
         await openFile("a.v");
         typeAtEnd("\n// saved offline\n");
         await ask("menu", "save");

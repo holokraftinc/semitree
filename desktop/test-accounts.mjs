@@ -73,7 +73,7 @@ async function testApp(program, out) {
     } else if (want === "up" && !door.listening) void open(port);
   }, 50);
 
-  const env = { ...process.env, HOME: home, SEMITREE_TEST_SUPABASE_URL: `http://127.0.0.1:${port}`, SEMITREE_TEST_SUPABASE_KEY: "test-anon-key", SEMITREE_TEST_NETWORK: network, SEMITREE_TEST_KEYCHAIN: keychain, SEMITREE_SELF_TEST_SCRIPT: join(here, "self-test/driver.js") };
+  const env = { ...process.env, HOME: home, SEMITREE_TEST_SUPABASE_URL: `http://127.0.0.1:${port}`, SEMITREE_TEST_SERVER_URL: server.url, SEMITREE_TEST_SUPABASE_KEY: "test-anon-key", SEMITREE_TEST_NETWORK: network, SEMITREE_TEST_KEYCHAIN: keychain, SEMITREE_SELF_TEST_SCRIPT: join(here, "self-test/driver.js") };
   for (const name of ["XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"]) delete env[name];
   if (process.platform === "darwin") {
     // A Keychain of the test home's own, so the person's is never touched.

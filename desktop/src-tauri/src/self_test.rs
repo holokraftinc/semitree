@@ -69,7 +69,7 @@ pub fn self_test_report(app: AppHandle, window: WebviewWindow, action: String, v
         // desktop/test-accounts.mjs takes the test copy of Semitree off the network and back.
         "network" => std::fs::write(setting("SEMITREE_TEST_NETWORK").ok_or("no network file")?, value.as_str().unwrap_or_default()).map_err(|e| e.to_string())?,
         "server" => {
-            let url = format!("{}{}", setting("SEMITREE_TEST_SUPABASE_URL").ok_or("no server")?, value["path"].as_str().unwrap_or_default());
+            let url = format!("{}{}", setting("SEMITREE_TEST_SERVER_URL").or_else(|| setting("SEMITREE_TEST_SUPABASE_URL")).ok_or("no server")?, value["path"].as_str().unwrap_or_default());
             return ureq::post(url).send_json(&value["body"]).and_then(|mut r| r.body_mut().read_json()).map_err(|e| e.to_string());
         }
         "title" => return Ok(json!(window.title().map_err(|e| e.to_string())?)),
