@@ -1,5 +1,6 @@
 {
   "productName": "Semitree Chip Lab Self Test",
   "identifier": "in.semitree.chiplab.selftest",
-  "app": { "security": { "capabilities": ["main", "engine", "self-test"] } }
+  "app": { "security": { "capabilities": ["main", "engine", "self-test"] } },
+  "plugins": { "updater": { "dangerousInsecureTransportProtocol": true } }
 }

@@ -28,3 +28,10 @@ it("the app has one version, wherever it is written", () => {
   const { version } = JSON.parse(readFileSync("desktop/src-tauri/tauri.conf.json", "utf8"));
   expect(/^version = "(.+)"$/m.exec(readFileSync("desktop/src-tauri/Cargo.toml", "utf8"))![1]).toBe(version);
 });
+
+it("only the app for tests may fetch an update without https", () => {
+  const updater = (file: string) => JSON.parse(readFileSync(`desktop/src-tauri/${file}`, "utf8")).plugins.updater;
+  expect(updater("tauri.conf.json")).toEqual({ pubkey: "", endpoints: [], requireSignedVersion: true });
+  expect(updater("tauri.self-test.conf.json")).toEqual({ dangerousInsecureTransportProtocol: true });
+  expect(readFileSync("desktop/release.mjs", "utf8")).not.toMatch(/self-test\.conf|dangerous/);
+});
