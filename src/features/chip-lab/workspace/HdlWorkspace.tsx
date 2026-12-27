@@ -131,6 +131,7 @@ import { activeSimulation, DEFAULT_SIMULATION_ID, defaultSimulation, withSimulat
 import { columnsForRow, configForRow, fitRow, readSimulation, recordForRow } from "../sim-studio/sim-record";
 import { SIM_PHASE_LABEL, type SimPhase } from "../sim-studio/sim-types";
 import { SimulationStudio, type FinishedSimulation, type LiveSimulation } from "../sim-studio/SimulationStudio";
+import { brandEngineIds } from "../branding";
 import type { RunFileKind } from "../sim-studio/SimulationHistory";
 import { testbenchUpload } from "../sim-studio/testbench-files";
 import { packSnapshot, snapshotOf, snapshotView, unpackSnapshot, type SimulationSnapshot } from "../sim-studio/snapshot";
@@ -983,14 +984,27 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     return out;
   }, [problems, support]);
 
+  /** Scrolls to the cursor and focuses the editor once it is drawn. The cursor itself is moved at once by the callers:
+   *  moved a frame late, it would undo what was typed or clicked in between. */
+  const showCursorSoon = useCallback((path: string) => {
+    requestAnimationFrame(() => {
+      const view = viewRef.current;
+      if (!view || activeRef.current !== path) return;
+      view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.from, { y: "center" }) });
+      view.focus();
+    });
+  }, []);
+
   const jump = useCallback(
     (path: string, line: number) => {
       if (!(path in textsRef.current)) return;
       openFile(path, false);
       const view = viewRef.current;
-      if (view) requestAnimationFrame(() => revealLine(view, line));
+      if (!view) return;
+      revealLine(view, line, false);
+      showCursorSoon(path);
     },
-    [openFile],
+    [openFile, showCursorSoon],
   );
 
   // ------------------------------------------------------------------------------------------- RTL Studio
@@ -1031,15 +1045,13 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     (to: { file: string; at: number; length: number }) => {
       if (!(to.file in textsRef.current)) return;
       openFile(to.file, false);
-      requestAnimationFrame(() => {
-        const view = viewRef.current;
-        if (!view || activeRef.current !== to.file) return;
-        const from = Math.min(to.at, view.state.doc.length);
-        view.dispatch({ selection: { anchor: from, head: Math.min(from + to.length, view.state.doc.length) }, effects: EditorView.scrollIntoView(from, { y: "center" }) });
-        view.focus();
-      });
+      const view = viewRef.current;
+      if (!view || activeRef.current !== to.file) return;
+      const from = Math.min(to.at, view.state.doc.length);
+      view.dispatch({ selection: { anchor: from, head: Math.min(from + to.length, view.state.doc.length) } });
+      showCursorSoon(to.file);
     },
-    [openFile],
+    [openFile, showCursorSoon],
   );
 
   const freshIndex = () => (indexRef.current = indexProject(currentFiles(), configRef.current.includeDirs));
@@ -1378,7 +1390,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     const failed = `That file couldn't be downloaded. ${place.check}`;
     if (what === "report") {
       const { summary, config: settings, ...row } = run;
-      saveToDevice(`${base}.json`, `${JSON.stringify({ format: "semitree.simulation-report", version: 1, projectId: designId, project: propsRef.current.projectName, simulation: readSimulation(run), run: { ...row, summary, configuration: settings } }, null, 2)}\n`, "application/json");
+      saveToDevice(`${base}.json`, `${JSON.stringify(brandEngineIds({ format: "semitree.simulation-report", version: 1, projectId: designId, project: propsRef.current.projectName, simulation: readSimulation(run), run: { ...row, summary, configuration: settings } }), null, 2)}\n`, "application/json");
       return null;
     }
     if (what === "log") {
@@ -1398,7 +1410,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     const kept = readSimulation(run);
     try {
       const inputs = await unpackSnapshot(gz, { runId: run.id, designSha256: kept?.designSha256, testbenchSha256: kept?.testbenchSha256 });
-      saveToDevice(`${base}.zip`, makeZip([...inputs.design, ...inputs.testbench, { name: "simulation-settings.json", text: `${JSON.stringify(inputs.config, null, 2)}\n` }]), "application/zip");
+      saveToDevice(`${base}.zip`, makeZip([...inputs.design, ...inputs.testbench, { name: "simulation-settings.json", text: `${JSON.stringify(brandEngineIds(inputs.config), null, 2)}\n` }]), "application/zip");
       return null;
     } catch (e) {
       return e instanceof Error ? e.message : failed;

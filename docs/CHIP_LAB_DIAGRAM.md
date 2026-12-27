@@ -17,7 +17,7 @@ and the JSON download.
 | [elkjs](https://github.com/kieler/elkjs) 0.12.2 | **EPL-2.0 OR GPL-3.0-or-later** (we use EPL-2.0). Released 2026-11-25, actively maintained. `elk.bundled.js` is 1.6 MB (480 KB gzipped) and runs synchronously inside our own worker. |
 | **Decision** | Use **elkjs 0.12.2 directly** (pinned exact in package.json) with Semitree's own netlist conversion and symbols. netlistsvg is not included; its approach (ELK layered, ports as nodes) informed ours. |
 
-Licence notices: `public/chip-lab/diagram/index.html` (served at `/chip-lab/diagram/`, linked from the diagram
+Licence notices: `public/chip-lab/diagram/index.html` (served at `/chip-lab/diagram/`, linked from the Third-Party Notices, no longer from the diagram
 footer) reproduces the EPL-2.0 text and links the exact source. EPL-2.0 lets us distribute the unmodified library
 inside our bundle with that notice and a source pointer. **Ankur should review this** (manual task in the brief).
 

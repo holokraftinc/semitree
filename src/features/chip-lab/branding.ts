@@ -3,7 +3,7 @@
  * learner sees it.
  *
  * Chip Lab is presented as one Semitree product. The third-party programs that do the work (named in the internal
- * code, docs and build config, and credited on the licences page, /chip-lab/licences/) are not named in the
+ * code, docs and build config, and credited in the Third-Party Notices, /chip-lab/licences/) are not named in the
  * student-facing interface. This file is the single source of the names that are shown instead.
  *
  *   internal                           shown to learners
@@ -28,12 +28,21 @@ export const PRODUCT = {
   engine: "Browser-based Processing Engine",
 } as const;
 
-/** The one page that credits the third-party software (and links its licence and source pages). */
-export const LICENCES_PATH = "/chip-lab/licences/";
+/**
+ * The names to show for the engines' internal ids. The ids are kept with every run and saved setting, so they never
+ * change; files a learner downloads get these names instead (see brandEngineIds).
+ */
+const ENGINE_NAMES: Record<string, string> = { "icarus-wasm": PRODUCT.simulator };
+
+/** A copy of `value` for a downloaded file: engine ids under `engine` and `engineId` become the names learners know. */
+export function brandEngineIds<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value, (key, v) => ((key === "engine" || key === "engineId") && typeof v === "string" ? (ENGINE_NAMES[v] ?? v) : v))) as T;
+}
 
 /**
  * Words that must not appear in student-facing Chip Lab text (checked by the tests). Each is matched as a whole word,
- * case-insensitive unless the pattern says otherwise. Keep in step with scripts/chip-lab/branding-audit.mjs.
+ * case-insensitive unless the pattern says otherwise. Keep in step with scripts/chip-lab/banned-terms.cjs. Licence
+ * wording is on the list too: it belongs in the Third-Party Notices, not in the product.
  */
 export const BANNED_TERMS: { term: string; re: RegExp }[] = [
   { term: "open source", re: /\bopen[\s-]?source\b/i },
@@ -60,6 +69,7 @@ export const BANNED_TERMS: { term: string; re: RegExp }[] = [
   { term: "open_pdks", re: /\bopen_pdks\b/i },
   { term: "GTKWave", re: /\bgtkwave\b/i },
   { term: "PDF.js", re: /\bpdf\.?js\b|\bpdfjs\b/i },
+  { term: "licence wording", re: /\blicen[cs]es?\b|\bthird[\s-]party (software|librar(y|ies)|licen[cs]\w*)|\bpowered by\b/i },
 ];
 
 /** The banned terms found in `text` (empty when it is clean). */

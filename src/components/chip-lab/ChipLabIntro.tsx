@@ -218,13 +218,6 @@ export function ChipLabIntro() {
             </Link>
           </p>
         </section>
-
-        <p className="text-xs text-muted-foreground">
-          Chip Lab uses third-party software.{" "}
-          <Link href={ROUTES.chipLabLicences} className="underline underline-offset-2">
-            Licences
-          </Link>
-        </p>
       </Container>
     </div>
   );
