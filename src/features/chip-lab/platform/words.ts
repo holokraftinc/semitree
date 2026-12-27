@@ -70,7 +70,7 @@ const MAC: PlaceWords = {
   draftStore: "The app's draft storage",
   keepDraft: "keep a draft",
   offline: true,
-  visibility: "Private: on this Mac, and in your account if Sync is on",
+  visibility: "Only you",
   sameColours: "Same as this Mac",
 };
 
