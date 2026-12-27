@@ -13,7 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
 import type { CompilePhase, CompilerService } from "./compiler-service";
-import { LICENCES_PATH, PRODUCT } from "../branding";
+import { PRODUCT } from "../branding";
 import { COMPILE_LIMITS, type CompileResult, type Diagnostic } from "./compiler-types";
 import { buildRequest, type CompileTarget, type TabFile, type TabKind } from "./compile-files";
 import type { RunKeeper } from "../platform/run-keeper";
@@ -214,10 +214,7 @@ export function CompilePanel({ getFiles, top, language, onJump, onMarks, keep, s
             </div>
           )}
           <p className="mt-2 text-xs text-muted-foreground">
-            {PRODUCT.compiler}, {place.runsIn} · {Math.max(1, Math.round(r.durationMs))} ms · limit {COMPILE_LIMITS.compileTimeoutMs / 1000} s and {COMPILE_LIMITS.maxFileChars.toLocaleString("en")} characters per file ·{" "}
-            <a className="underline underline-offset-2" href={LICENCES_PATH} target="_blank" rel="noopener">
-              licences
-            </a>
+            {PRODUCT.compiler}, {place.runsIn} · {Math.max(1, Math.round(r.durationMs))} ms · limit {COMPILE_LIMITS.compileTimeoutMs / 1000} s and {COMPILE_LIMITS.maxFileChars.toLocaleString("en")} characters per file
           </p>
         </div>
       )}
