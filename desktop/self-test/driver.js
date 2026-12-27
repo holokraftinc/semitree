@@ -108,6 +108,8 @@
     v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text }, userEvent: "input.type" });
   };
 
+  /** Until what is in the document is on the screen. */
+  const painted = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r))));
   const active = () => document.querySelector("[data-active-tab=true]")?.textContent ?? "";
   /** The last of the numbered lines in the editor. They must follow each other without a gap, whenever the app was killed. */
   const unbroken = async () => {
@@ -119,6 +121,93 @@
 
   /** Steps marked `moves` end by leaving the page; the next one starts on the new page. */
   const PHASES = {
+    // desktop/test-bench.mjs: how long things take. Every project is a folder opened in place.
+    "bench-start": [
+      ["the first screen can be used", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        await painted();
+        await outside("ready");
+      }],
+    ],
+    bench: [
+      ...["small", "medium", "large", "workload"].flatMap((project) => [
+        [`${project}: the folder is dropped`, async () => {
+          await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+          localStorage.removeItem("semitree.chip-lab.view");
+          sessionStorage.setItem("bench-from", Date.now());
+          await ask("drop", project);
+          await press("folder-in-place");
+        }, true],
+        [`${project}: its first opening`, async () => {
+          await wait("the editor", editor, 120000);
+          await wait("its files", () => editor().state.doc.length > 0 || document.querySelector('[data-testid="explorer-file"], [data-testid="explorer-toggle-all"]'));
+          await painted();
+          vars.m = { project, create: Date.now() - Number(sessionStorage.getItem("bench-from")) };
+        }],
+        [`${project}: opened again`, () => go(location.href), true],
+        [`${project}: measured`, async () => {
+          const m = vars.m;
+          await wait("the editor", () => editor() && document.querySelector('[data-testid="ws-tab"]'), 120000);
+          await painted();
+          m.open = performance.now();
+          await openFile(project === "small" ? "rtl/counter.sv" : "rtl/lane.sv");
+          await ask("menu", "find-in-project");
+          const field = await need("studio-search-input");
+          let from = performance.now();
+          type(field, "always_ff");
+          await wait("the places", () => /\d+ (place|of)|first \d+/i.test(el("studio-search-count").textContent) && !/Finds text/.test(el("studio-search-count").textContent));
+          await painted();
+          m.search = performance.now() - from;
+          const late = [];
+          for (let i = 0; i < 100; i++) {
+            from = performance.now();
+            typeAtEnd(i % 40 ? "x" : "\n// ");
+            await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+            late.push(performance.now() - from);
+          }
+          late.sort((a, b) => a - b);
+          m.typing = { median: late[50], p95: late[95], most: late[99] };
+          typeAtEnd("\n");
+          from = performance.now();
+          await ask("menu", "save");
+          await saved();
+          m.save = performance.now() - from;
+          m.compile = [];
+          for (let i = 0; i < 2; i++) {
+            const was = (await lastRun("compile"))?.id;
+            from = performance.now();
+            await ask("menu", "compile");
+            const run = await wait("the compile", async () => ((r) => r && r.id !== was && r)(await lastRun("compile")), 120000);
+            assert(run.status === "success", `${run.status}: ${document.body.innerText.slice(-600)}`);
+            m.compile.push({ wall: performance.now() - from, ...run.execution });
+          }
+          from = performance.now();
+          await ask("menu", "simulate");
+          const run = await wait("the simulation", () => lastRun("simulate"), 120000);
+          assert(run.verdict === "PASS", `${run.status} ${run.verdict}`);
+          m.simulate = { wall: performance.now() - from, ...run.execution };
+          await outside("measured", m);
+          return `${Math.round(m.open)} ms to open, ${Math.round(m.compile[1].wall)} ms to compile, ${Math.round(m.simulate.wall)} ms to simulate`;
+        }],
+      ]),
+      ["the small project again", async () => {
+        const p = (await call("list_projects", { trash: false })).find((x) => x.name === "small");
+        go(`/chip-lab/design/?id=${p.id}`);
+      }, true],
+      ["a waveform of 100 MB", async () => {
+        await wait("the editor", editor, 60000);
+        await ask("menu", "activity");
+        await press("drawer-files");
+        const row = await wait("the file", () => [...document.querySelectorAll('[data-testid="other-file"]')].find((b) => b.textContent.includes("long.vcd")));
+        const from = performance.now();
+        row.click();
+        await wait("the waveform", () => el("wx-canvas") || el("ws-wave-error"), 120000);
+        assert(!el("ws-wave-error"), el("ws-wave-error")?.textContent);
+        await painted();
+        const { versions } = await call("offline_check", { again: false });
+        await outside("measured", { project: "general", wave: performance.now() - from, engines: `compiler and simulator ${versions.compiler}, synthesis ${versions.synthesis}` });
+      }],
+    ],
     // desktop/test-release.mjs: what a release adds, and what goes wrong around it.
     release: [
       ["a project", async () => {

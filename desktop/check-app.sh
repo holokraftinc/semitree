@@ -11,7 +11,7 @@ check() { if eval "$2"; then echo "  ✓ $1"; else echo "  ✗ $1"; failed=1; fi
 plist() { /usr/libexec/PlistBuddy -c "Print $1" "$app/Contents/Info.plist"; }
 check "signature is intact" 'codesign --verify --deep --strict "$app"'
 check "identity is in.semitree.chiplab" '[ "$(plist CFBundleIdentifier)" = in.semitree.chiplab ]'
-check "no self-test code is in it" '! grep -aq SEMITREE_SELF_TEST "$app/Contents/MacOS/semitree-chip-lab"'
+check "no self-test code is in it" '! grep -aqE "SEMITREE_(SELF_)?TEST_" "$app/Contents/MacOS/semitree-chip-lab"'
 program="$app/Contents/MacOS/semitree-chip-lab"
 check "it is for this Mac's processor and no other ($(lipo -archs "$program"))" '[ "$(lipo -archs "$program")" = "$(uname -m)" ]'
 others=$(find "$app" -type f ! -path "$program" -exec file {} + | grep Mach-O)
@@ -29,7 +29,7 @@ screencapture -x "$out/window.png"
 events() { osascript -e "tell application \"System Events\" to tell process \"semitree-chip-lab\" to $1" 2>&1; }
 menus=$(events 'get name of menu bar items of menu bar 1')
 echo "  menus: $menus"
-check "the menu bar has its menus" '( for m in File Edit View Run Window Help; do [[ "$menus" == *"$m"* ]] || exit 1; done )'
+check "the menu bar has its menus" '( for m in File Edit View Go Run Window Help; do [[ "$menus" == *"$m"* ]] || exit 1; done )'
 events 'click menu item "Open Folder in Place…" of menu "File" of menu bar 1' > /dev/null
 sleep 3
 sheets=$(events 'get (count of windows) + (count of sheets of window 1)')
