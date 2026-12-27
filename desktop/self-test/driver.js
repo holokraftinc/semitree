@@ -108,8 +108,306 @@
     v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text }, userEvent: "input.type" });
   };
 
+  const active = () => document.querySelector("[data-active-tab=true]")?.textContent ?? "";
+  /** The last of the numbered lines in the editor. They must follow each other without a gap, whenever the app was killed. */
+  const unbroken = async () => {
+    const lines = [...editor().state.doc.toString().matchAll(/^\/\/ line (\d+)$/gm)].map((m) => Number(m[1]));
+    lines.forEach((n, i) => assert(n === i + 1, `line ${i + 1} is ${n}`));
+    assert(!/^\/\/ li?n?e? ?$/m.test(editor().state.doc.toString()), "half a line");
+    return lines.length;
+  };
+
   /** Steps marked `moves` end by leaving the page; the next one starts on the new page. */
   const PHASES = {
+    // desktop/test-release.mjs: what a release adds, and what goes wrong around it.
+    release: [
+      ["a project", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        localStorage.removeItem("semitree.chip-lab.view");
+        vars.id = await call("create_project", { project: { name: "Release check", language: "verilog", files: { "rtl/counter.v": COUNTER, "tb/counter_tb.v": COUNTER_TB }, top: "counter" } });
+      }],
+      ["it opens", () => go(`/chip-lab/design/?id=${vars.id}`), true],
+      ["Quick Open goes to a file and a line by a few letters", async () => {
+        await wait("the editor", editor, 60000);
+        await ask("menu", "quick-open");
+        type(await need("quick-open-input"), "cotb:7");
+        await wait("one that fits", () => document.querySelector('[data-testid="quick-open-result"], [data-testid="quick-open"] [role="option"]')?.textContent.includes("counter_tb.v"));
+        await shot("quick-open");
+        el("quick-open-input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+        await wait("the line", () => active().includes("counter_tb.v") && el("ws-cursor").textContent.startsWith("Ln 7,"));
+        assert(!el("quick-open"), "it is still in front");
+      }],
+      ["Find in Project searches every file", async () => {
+        await ask("menu", "find-in-project");
+        type(await need("studio-search-input"), "rst_n");
+        await wait("both files", () => /in 2 files/.test(el("studio-search-count")?.textContent ?? ""));
+        await shot("find-in-project");
+        return el("studio-search-count").textContent;
+      }],
+      ["the menu goes from file to file, to a line, and closes one", async () => {
+        await openFile("rtl/counter.v");
+        const was = active();
+        await ask("menu", "next-tab");
+        await wait("another file", () => active() !== was);
+        await ask("menu", "prev-tab");
+        await wait("the first again", () => active() === was);
+        const open = document.querySelectorAll('[data-testid="ws-tab"]').length;
+        await ask("menu", "close-tab");
+        await wait("one less", () => document.querySelectorAll('[data-testid="ws-tab"]').length === open - 1);
+        await openFile("rtl/counter.v");
+      }],
+      ["runs are listed with exactly what ran", async () => {
+        await compiles();
+        await ask("menu", "simulate");
+        await wait("the run", () => lastRun("simulate"), 90000);
+        await ask("menu", "runs");
+        const rows = await wait("both", () => document.querySelectorAll('[data-testid="runs-row"]').length === 2 && [...document.querySelectorAll('[data-testid="runs-row"]')]);
+        assert(rows[0].dataset.kind === "simulate" && rows[1].dataset.kind === "compile", rows.map((r) => r.dataset.kind).join());
+        rows[0].querySelector('[data-testid="runs-details"]').click();
+        const facts = await need("runs-facts");
+        const run = await lastRun("simulate");
+        for (const part of [run.files_sha256, run.engine_version, run.execution.job, "counter_tb"]) assert(facts.textContent.includes(part), `${part} isn't in ${facts.textContent}`);
+        await shot("runs");
+        return facts.textContent.slice(0, 160);
+      }],
+      ["a run's log and waveform open from the list", async () => {
+        await press("runs-log");
+        await wait("the log", () => /PASS|passed/i.test(el("runs-log-text")?.textContent ?? ""));
+        document.querySelector('[data-testid="runs-log-text"] [aria-label="Close"]').click();
+        await press("runs-wave");
+        await need("wx-canvas");
+        await ask("menu", "rtl-studio");
+      }],
+      ["only as many waveforms stay as the project's rule says, and none is sent without an account", async () => {
+        await need("runs-rule");
+        el("runs-rule").open = true;
+        assert(el("runs-send").disabled && el("runs-send").value === "nothing" && !el("runs-keep"), "it can be sent");
+        fill(el("runs-keep-waves"), "1");
+        await wait("the rule", async () => (await call("run_history", { id: vars.id })).keepWaves === 1);
+        const was = (await lastRun("simulate")).id;
+        await ask("menu", "simulate");
+        await wait("another run", async () => (await lastRun("simulate")).id !== was, 90000);
+        const kept = () => call("run_history", { id: vars.id }).then((h) => h.runs.filter((r) => r.kind === "simulate").map((r) => r.kept.wave !== null).join());
+        await wait("one waveform", async () => (await kept()) === "true,false");
+      }],
+      ["Report a Problem shows all of the report before it can be saved", async () => {
+        await ask("menu", "report-problem");
+        type(await need("support-steps"), "I pressed Simulate.");
+        await press("support-preview");
+        const text = (await need("support-report")).textContent;
+        for (const part of ["1.0.0", "== The engines", "compiler: s2026", "synthesis: 0.70", "I pressed Simulate.", "Check of the records: ok", "Results by outcome"]) assert(text.includes(part), `no ${part} in ${text}`);
+        assert(!/Release check|counter|module /.test(text), "it names the project");
+        assert(el("support-save").disabled, "it can be saved unread");
+        await shot("support-report");
+        el("support-read").click();
+        await press("support-save");
+        await wait("the word", () => /Nothing was sent/.test(el("app-notice")?.textContent ?? ""));
+        assert((await outside("saved", { name: "diagnostics.txt" })) === text, "another text was saved");
+      }],
+      ["Help opens from the menu", () => ask("menu", "help"), true],
+      ["the guide is in the app, whole", async () => {
+        const guide = await need("help");
+        assert(guide.querySelectorAll("h2").length > 17 && /Quick start/.test(guide.textContent), `${guide.querySelectorAll("h2").length} sections`);
+        assert([...guide.querySelectorAll('a[href^="#"]')].every((a) => document.getElementById(a.hash.slice(1))), "a link leads nowhere");
+        await shot("help");
+      }],
+      ["Check for Updates opens its place in Settings", () => ask("menu", "check-updates"), true],
+      ["a channel without a release says so", async () => {
+        await wait("the answer", () => /None is published/.test(el("update-latest")?.textContent ?? ""));
+        assert((await call("update_status")).stage === "no-release", "the stage");
+      }],
+      ["the same version is no update", async () => {
+        await outside("feed", { release: "same" });
+        await press("update-check");
+        await wait("the answer", async () => (await call("update_status")).stage === "current");
+      }],
+      ["a newer one is shown with its notes, and not downloaded by itself", async () => {
+        await outside("feed", { release: "newer", signature: "other" });
+        await press("update-check");
+        await need("update-download");
+        assert(/99/.test(el("update-latest").textContent) && /open faster/.test(el("settings-updates").textContent), el("settings-updates").textContent);
+        assert((await call("update_status")).stage === "available", "the stage");
+        await wait("the mark in the navigation", () => el("app-nav").textContent.includes("beta.99"));
+        el("settings-updates").scrollIntoView({ block: "center" });
+        await shot("update-available");
+      }],
+      ...[
+        ["one signed with another key is thrown away", { signature: "other" }, /wasn't signed by Semitree/],
+        ["an older release under a newer number is thrown away", { signature: "older" }, /wasn't signed by Semitree/],
+        ["a package changed on its way is thrown away", { signature: "good", body: "changed" }, /wasn't signed by Semitree/],
+        ["a connection that breaks in the middle is said", { body: "cut" }, /couldn't be reached|couldn't be carried out/],
+        ["a connection that goes silent is given up", { body: "silent" }, /stopped partway/],
+      ].map(([name, feed, said]) => [name, async () => {
+        await outside("feed", feed);
+        await press("update-check");
+        await wait("the answer", async () => (await call("update_status")).stage === "available" && !el("update-problem"));
+        await press("update-download");
+        const why = (await need("update-problem")).textContent;
+        assert(said.test(why), why);
+        await call("update_install").then(() => assert(false, "it was installed"), () => {});
+        assert((await call("update_status")).stage === "available", "it is ready to install");
+        return why;
+      }]),
+      ["a good one is ready, and waits for the person", async () => {
+        await outside("feed", { signature: "good", body: "whole" });
+        await press("update-check");
+        await wait("the answer", async () => (await call("update_status")).stage === "available" && !el("update-problem"));
+        await press("update-download");
+        await need("update-install");
+        el("settings-updates").scrollIntoView({ block: "center" });
+        await shot("update-ready");
+        await new Promise((r) => setTimeout(r, 1000));
+        assert((await call("update_status")).stage === "ready" && (await call("get_project", { id: vars.id })), "it went on by itself");
+      }],
+      ["looking by itself can be turned off", async () => {
+        el("update-automatic").click();
+        await wait("the setting", async () => !(await call("update_status")).automatic);
+        vars.asked = await outside("asked");
+      }],
+    ],
+    interrupted: [
+      ["after an update that was cut off, the old version is there and says so", async () => {
+        await wait("the word", () => /didn't finish/.test(el("app-notice")?.textContent ?? ""));
+        assert((await names()) === "Release check", "the project");
+        const asked = await outside("asked");
+        await new Promise((r) => setTimeout(r, 3500));
+        assert((await outside("asked")) === asked, "it looked for updates though that is off");
+        return el("app-notice").textContent;
+      }],
+      ["it is said once", () => go("/projects/"), true],
+      ["and not again", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        await new Promise((r) => setTimeout(r, 500));
+        assert(!/didn't finish/.test(el("app-notice")?.textContent ?? ""), "it is said again");
+      }],
+    ],
+    crash: [
+      ["the project opens", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        go(`/chip-lab/design/?id=${(await call("list_projects", { trash: false }))[0].id}`);
+      }, true],
+      ["typing goes on until the app is killed", async () => {
+        await wait("the editor", editor, 60000);
+        await openFile("rtl/counter.v");
+        let n = (await unbroken()) + 1;
+        for (;; n++) {
+          typeAtEnd(`// line ${n}\n`);
+          await outside("typing", { n });
+          await new Promise((r) => setTimeout(r, 60));
+        }
+      }],
+    ],
+    "crash-last": [
+      ["the project opens", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        go(`/chip-lab/design/?id=${(await call("list_projects", { trash: false }))[0].id}`);
+      }, true],
+      ["every line is whole, and at most the last seconds are missing", async () => {
+        await wait("the editor", editor, 60000);
+        await openFile("rtl/counter.v");
+        const [last, n] = [await outside("typed"), await unbroken()];
+        await ask("menu", "save");
+        await saved();
+        const p = await call("get_project", { id: projectId() });
+        assert(p.files["rtl/counter.v"] === editor().state.doc.toString(), "the saved file is another");
+        // What isn't saved yet is in the draft, which is written after each pause in typing.
+        assert(last - n < 60, `${last - n} lines are missing`);
+        return `${n} lines, ${last - n} of the last ones missing`;
+      }],
+      ["it still compiles", compiles],
+    ],
+    damaged: [
+      ["the app says what happened to its records, and has the project", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        const note = await wait("the word", () => /records were (damaged|gone)/.test(el("app-notice")?.textContent ?? "") && el("app-notice").textContent);
+        await wait("the project", async () => (await names()) === "Release check");
+        vars.id = (await call("list_projects", { trash: false }))[0].id;
+        await shot("damaged");
+        return note;
+      }],
+      ["the project opens", () => go(`/chip-lab/design/?id=${vars.id}`), true],
+      ["with its files as they were", async () => {
+        await wait("the editor", editor, 60000);
+        await openFile("rtl/counter.v");
+        assert((await unbroken()) > 0, "the typed lines");
+        await compiles();
+      }],
+    ],
+    full: [
+      ["a project on a small disk", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        vars.id = await call("create_project", { project: { name: "Small disk", language: "verilog", files: { "a.v": "module a; endmodule\n" }, top: "a" } });
+      }],
+      ["it opens", () => go(`/chip-lab/design/?id=${vars.id}`), true],
+      ["when the disk is full, saving fails and says so, and the text stays", async () => {
+        await wait("the editor", editor, 60000);
+        await saved();
+        await outside("fill");
+        typeAtEnd("// written on a full disk\n".repeat(4000));
+        await ask("menu", "save");
+        await wait("the word", () => el("ws-save-status").dataset.failed === "true" || el("ws-save-status").dataset.kind === "error");
+        await shot("full-disk");
+        assert(editor().state.doc.toString().includes("written on a full disk"), "the text is gone");
+        assert(await outside("on-disk", { name: "a.v", text: "module a; endmodule\n" }), "the saved file is damaged");
+        return el("ws-save-status").textContent;
+      }],
+      ["with room again, everything is saved", async () => {
+        await outside("free");
+        await ask("menu", "save");
+        await saved();
+        assert((await call("get_project", { id: vars.id })).files["a.v"].includes("written on a full disk"), "it isn't saved");
+        await call("back_up_records");
+        if (el("app-broken")) {
+          await press("app-broken-again");
+          await wait("the warning to go", () => !el("app-broken"));
+        }
+        await compiles();
+      }],
+    ],
+    "full-again": [
+      ["after a restart, the records know all of it", async () => {
+        const p = (await call("list_projects", { trash: false }))[0];
+        assert((await call("get_project", { id: p.id })).files["a.v"].includes("written on a full disk"), "the file");
+        assert((await call("list_runs", { project: p.id, limit: 5 })).some((r) => r.status === "success"), "the compile after it");
+      }],
+    ],
+    install: [
+      ["a project with work that isn't saved yet", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        vars.id = await call("create_project", { project: { name: "Updated", language: "verilog", files: { "a.v": "module a; endmodule\n" }, top: "a" } });
+        go(`/chip-lab/design/?id=${vars.id}`);
+      }, true],
+      ["the update is downloaded", async () => {
+        await wait("the editor", editor, 60000);
+        await wait("the newer version", async () => (await call("update_status")).stage === "available", 60000);
+        await call("update_download");
+        assert((await call("update_status")).stage === "ready", JSON.stringify(await call("update_status")));
+      }],
+      ["it isn't installed while an engine works", async () => {
+        await ask("menu", "compile");
+        await wait("the engine", async () => (await jobs()).now.some((e) => e.busy));
+        const refused = await call("update_install").then(() => null, String);
+        assert(/running/.test(refused ?? ""), refused ?? "it was installed");
+        await wait("the end of it", async () => !(await jobs()).now.some((e) => e.busy), 60000);
+        return refused;
+      }],
+      ["it is installed when the person says so", async () => {
+        typeAtEnd("// typed just before the update\n");
+        await call("update_install");
+      }, true],
+    ],
+    updated: [
+      ["the new version started by itself, and says so", async () => {
+        await wait("the word", () => /was updated from/.test(el("app-notice")?.textContent ?? ""), 60000);
+        await shot("updated");
+        return el("app-notice").textContent;
+      }],
+      ["the projects are there, with what was typed last", async () => {
+        const p = await wait("the project", async () => (await call("list_projects", { trash: false })).find((x) => x.name === "Updated"));
+        assert((await call("get_project", { id: p.id })).files["a.v"].includes("typed just before the update"), "the typing");
+        assert((await call("records_status")).backups?.length !== 0, "no copy of the records");
+      }],
+    ],
     engines: [
       ["everything the app needs offline is inside it, as it was built", async () => {
         await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
@@ -1279,7 +1577,9 @@
   };
 
   const start = async () => {
-    const phase = await ask("phase");
+    let phase = await ask("phase");
+    // The app that an update started has the same surroundings as the one before it.
+    if (phase === "install") phase = (await outside("after", { version: (await call("update_status")).version })) ?? phase;
     if (phase === "hold" || !PHASES[phase]) return;
     const me = window.__TAURI_INTERNALS__.metadata.currentWindow.label;
     const steps = PHASES[phase];
@@ -1288,7 +1588,7 @@
     if (state.window && state.window !== me && (await ask("windows")) > 1) return;
     state.window = me;
     vars = state.vars;
-    if (phase === "engines") ({ COUNTER, COUNTER_TB } = await outside("sources"));
+    if (phase === "engines" || phase === "release") ({ COUNTER, COUNTER_TB } = await outside("sources"));
     const keep = () => ask("keep", state);
     addEventListener("error", (e) => (state.errors.push(String(e.message)), keep()));
     addEventListener("unhandledrejection", (e) => (state.errors.push(String(e.reason)), keep()));
@@ -1315,7 +1615,7 @@
       } catch (e) {
         const page = [el("git-failure"), el("app-notice"), el("git-sign-in")].map((x) => x?.textContent).filter(Boolean).join(" | ") || `${location.pathname}: ${document.body.innerText.replace(/\s+/g, " ").slice(0, 400)}`;
         state.results.push({ name, ok: false, note: `${e?.message ?? e} [${page}]`, ms: Date.now() - from });
-        if (phase === "projects" || phase === "again" || phase === "centre" || phase === "browser" || phase === "accounts" || phase.startsWith("engines")) await shot("failed").catch(() => {});
+        if (["release", "interrupted", "crash", "crash-last", "damaged", "full", "full-again", "install", "updated"].includes(phase) || phase === "projects" || phase === "again" || phase === "centre" || phase === "browser" || phase === "accounts" || phase.startsWith("engines")) await shot("failed").catch(() => {});
         await keep();
         break;
       }

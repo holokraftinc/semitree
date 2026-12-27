@@ -36,10 +36,19 @@ fn io(e: std::io::Error) -> String {
 
 /// Runs `f` whole or not at all. Safe inside another one.
 pub fn atomic<T, E: From<String>>(db: &Connection, f: impl FnOnce() -> std::result::Result<T, E>) -> std::result::Result<T, E> {
+    const UNDO: &str = "rollback to work; release work";
+    let outermost = db.is_autocommit();
     db.execute_batch("savepoint work").map_err(sql)?;
     let out = f();
-    let end = if out.is_ok() { "release work" } else { "rollback to work; release work" };
-    let ended = db.execute_batch(end).map_err(sql);
+    let ended = db.execute_batch(if out.is_ok() { "release work" } else { UNDO }).map_err(sql);
+    if ended.is_err() {
+        // Writing it out failed, as on a full disk, and SQLite keeps the transaction open. Everything done after that would
+        // seem to be saved and be gone at the end.
+        let _ = db.execute_batch(UNDO);
+        if outermost && !db.is_autocommit() {
+            let _ = db.execute_batch("rollback");
+        }
+    }
     let out = out?;
     ended?;
     Ok(out)
@@ -351,5 +360,19 @@ mod tests {
         assert!(r.is_err() && count() == 0);
         atomic(&db, || db.execute("insert into a values (1)", []).map_err(sql)).unwrap();
         assert_eq!(count(), 1);
+    }
+
+    /// The last step of a transaction can fail too: a full disk, or here a link to nothing that is only checked then.
+    #[test]
+    fn work_that_cannot_be_written_out_leaves_nothing_open() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch("pragma foreign_keys = on; create table a (x integer primary key); create table b (x integer references a deferrable initially deferred)").unwrap();
+        for _ in 0..2 {
+            assert!(atomic(&db, || atomic(&db, || db.execute("insert into b values (1)", []).map_err(sql))).is_err());
+            assert!(db.is_autocommit());
+        }
+        atomic(&db, || db.execute("insert into a values (1)", []).map_err(sql)).unwrap();
+        assert!(db.is_autocommit());
+        assert_eq!(db.query_row("select (select count(*) from a) * 10 + (select count(*) from b)", [], |r| r.get::<_, i64>(0)).unwrap(), 10);
     }
 }

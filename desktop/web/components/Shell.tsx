@@ -124,7 +124,7 @@ function Frame({ children }: { children: ReactNode }) {
   /** Why the open project's folder can't be reached. */
   const [trouble, setTrouble] = useState<string | null>(null);
   /** What the app itself lacks to work without the internet. */
-  const [broken, setBroken] = useState<string | null>(null);
+  const [broken, setBroken] = useState<{ parts: boolean; text: string } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [quick, setQuick] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -250,6 +250,14 @@ function Frame({ children }: { children: ReactNode }) {
     else if (d) void open("open_dropped");
   }, [importFrom, open]);
 
+  const checkParts = useCallback((again: boolean) => {
+    void call<OfflineState>("offline_check", { again }).then((s) => {
+      const wrong = s.rows.filter((r) => !r.ok);
+      // A full or locked disk is this Mac's trouble, not the app's, and it can pass.
+      setBroken(wrong.length ? { parts: wrong.some((r) => r.id !== "folder" && r.id !== "space"), text: wrong.map((r) => `${r.label}: ${r.detail}.`).join(" ") } : null);
+    }, () => {});
+  }, []);
+
   const run = useCallback(
     (e: AppEvent) => {
       switch (e) {
@@ -302,7 +310,7 @@ function Frame({ children }: { children: ReactNode }) {
         case "git-changed":
           return;
         case "offline-checked":
-          return void call<OfflineState>("offline_check", { again: false }).then((s) => !s.ready && setBroken(s.rows.filter((r) => !r.ok).map((r) => `${r.label}: ${r.detail}.`).join(" ")), () => {});
+          return void checkParts(false);
         case "home":
           return goTo("/");
         case "projects":
@@ -335,7 +343,7 @@ function Frame({ children }: { children: ReactNode }) {
           if (!sendWorkspaceCommand(e)) setNotice({ variant: "info", text: openProjectId() ? "That command works in the workspace view. Choose Workspace view above the editor." : "Open a project first." });
       }
     },
-    [open, latest, account, refreshAccount, takeDropped, importFrom, checkFolder, folderBack, reload],
+    [open, latest, account, refreshAccount, takeDropped, importFrom, checkFolder, checkParts, folderBack, reload],
   );
   const runRef = useRef(run);
   runRef.current = run;
@@ -434,10 +442,13 @@ function Frame({ children }: { children: ReactNode }) {
             {broken && (
               <div className="sticky top-0 z-40 p-2">
                 <Alert variant="danger" className="shadow-card" data-testid="app-broken">
-                  Parts of Chip Lab are missing or damaged, so some of it may not work. Nothing is downloaded to replace them. {broken}{" "}
+                  {broken.parts ? "Parts of Chip Lab are missing or damaged, so some of it may not work. Nothing is downloaded to replace them." : "Chip Lab can't keep your work properly at the moment."} {broken.text}{" "}
                   <a href="/settings/" className="underline underline-offset-2">
                     See Settings
-                  </a>
+                  </a>{" "}
+                  <button type="button" onClick={() => checkParts(true)} className="underline underline-offset-2" data-testid="app-broken-again">
+                    Check again
+                  </button>
                 </Alert>
               </div>
             )}

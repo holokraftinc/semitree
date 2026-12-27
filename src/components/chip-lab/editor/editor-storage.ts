@@ -14,6 +14,8 @@ const STORE = "drafts";
 const DB_VERSION = 1;
 /** Pause after the last keystroke before the draft is written. */
 export const DRAFT_DEBOUNCE_MS = 700;
+/** Typing without a pause is written this often, so a crash never costs more. */
+export const DRAFT_MAX_WAIT_MS = 2000;
 
 export const draftKey = (userId: string, designId: string) => `${userId}:${designId}`;
 
@@ -111,11 +113,13 @@ export function createDraftSaver(opts: {
   const delay = opts.delay ?? DRAFT_DEBOUNCE_MS;
   let next: EditorDraft | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  /** When the oldest typing that isn't in a draft yet came. */
+  let first: number | null = null;
   let chain: Promise<void> = Promise.resolve();
 
   const doWrite = (): Promise<void> => {
     if (timer) clearTimeout(timer);
-    timer = null;
+    timer = first = null;
     const d = next;
     next = null;
     if (!d) return chain;
@@ -132,12 +136,13 @@ export function createDraftSaver(opts: {
     schedule(d) {
       next = d;
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => void doWrite(), delay);
+      first ??= Date.now();
+      timer = setTimeout(() => void doWrite(), Math.min(delay, Math.max(0, first + DRAFT_MAX_WAIT_MS - Date.now())));
     },
     flush: doWrite,
     cancel() {
       if (timer) clearTimeout(timer);
-      timer = null;
+      timer = first = null;
       next = null;
     },
     get pending() {

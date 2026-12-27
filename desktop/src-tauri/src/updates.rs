@@ -18,6 +18,10 @@ use tauri_plugin_updater::{Error, Update, UpdaterExt};
 type Result<T> = std::result::Result<T, String>;
 
 const LOOK_EVERY_HOURS: i64 = 24;
+/// A download that brings nothing for this long has failed. One that goes on may take as long as it needs.
+const STALLED: Duration = Duration::from_secs(if cfg!(feature = "self-test") { 4 } else { 60 });
+/// Many times what the app takes. More than this isn't it.
+const TOO_LARGE: u64 = 500_000_000;
 const FIRST_LOOK: Duration = Duration::from_secs(if cfg!(feature = "self-test") { 2 } else { 20 });
 
 /// Kept in updates.json next to the projects: whether to look by itself, and an installation that was begun.
@@ -176,7 +180,7 @@ async fn look(app: &AppHandle) {
 
 async fn download(app: &AppHandle) {
     let state = app.state::<Updates>();
-    let update = {
+    let mut update = {
         let mut s = state.now();
         if !matches!(s.stage, Stage::Available) {
             return;
@@ -186,26 +190,36 @@ async fn download(app: &AppHandle) {
         u
     };
     windows::tell_all(app, "updates");
+    // The time given to the question "is there a newer one" would cut off every slow connection.
+    update.timeout = None;
+    let so_far = || if let Stage::Downloading { done, .. } = state.now().stage { done } else { 0 };
     let got = if update.download_url.scheme() == "https" || cfg!(feature = "self-test") {
         let mut last = 0;
-        update
-            .download(
-                |more, of| {
-                    let mut s = state.now();
-                    if let Stage::Downloading { done, total } = &mut s.stage {
-                        (*done, *total) = (*done + more as u64, of);
-                        let now = *done / 2_000_000;
-                        drop(s);
-                        if now != last {
-                            last = now;
-                            windows::tell_all(app, "updates");
-                        }
+        let getting = update.download(
+            |more, of| {
+                let mut s = state.now();
+                if let Stage::Downloading { done, total } = &mut s.stage {
+                    (*done, *total) = (*done + more as u64, of);
+                    let now = *done / 2_000_000;
+                    drop(s);
+                    if now != last {
+                        last = now;
+                        windows::tell_all(app, "updates");
                     }
-                },
-                || {},
-            )
-            .await
-            .map_err(|e| words(&e))
+                }
+            },
+            || {},
+        );
+        let mut getting = std::pin::pin!(getting);
+        let mut before = 0;
+        loop {
+            match tokio::time::timeout(STALLED, &mut getting).await {
+                Ok(done) => break done.map_err(|e| words(&e)),
+                Err(_) if so_far() == before => break Err("The download stopped partway. Check your internet connection and try again.".into()),
+                Err(_) if so_far() > TOO_LARGE => break Err("What came is far too large to be Chip Lab, so it was thrown away.".into()),
+                Err(_) => before = so_far(),
+            }
+        }
     } else {
         Err("The update's address isn't safe, so it wasn't downloaded.".into())
     };
@@ -296,6 +310,9 @@ pub fn update_install(app: AppHandle, updates: State<Updates>) -> Result<()> {
     }
     if app.state::<Engines>().is_busy() {
         return Err("A compile, simulation or synthesis is running. Wait for it to end, or stop it, and then install the update.".into());
+    }
+    if updates.word() != "ready" {
+        return Err("The update isn't downloaded yet.".into());
     }
     // Before anything is closed: a newer version may change the records' layout, and going back needs the old ones.
     app.state::<AppState>().workspace().store.back_up().map_err(|e| format!("The records couldn't be copied first, so nothing was installed. {e}"))?;
