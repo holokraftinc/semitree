@@ -210,6 +210,13 @@
         const { now } = await jobs();
         assert(now.every((e) => e.kind === "analysis"), JSON.stringify(now));
       }],
+      ["an engine whose process never starts is started again by itself", async () => {
+        await ask("lose-engine", "compiler");
+        await compiles();
+        const { execution: x } = await lastRun("compile");
+        assert(x.end === "finished" && x.loadMs > 14000 && x.loadMs < 40000, JSON.stringify(x));
+        return `${x.loadMs} ms to load`;
+      }],
       ["the first simulation's waveform opens again", async () => {
         await ask("menu", "simulation-studio");
         await need("sim-studio");
@@ -495,6 +502,8 @@
     projects: [
       ["a dropped folder is offered as a copy, and shown before it is copied", async () => {
         await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        // On macOS the pages' store is shared with the launches of the other tests, which may have ended in the simple view.
+        localStorage.removeItem("semitree.chip-lab.view");
         vars.before = await outside("sum", { path: "soc" });
         await ask("drop", "soc");
         await press("folder-copy");

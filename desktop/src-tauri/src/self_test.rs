@@ -56,6 +56,7 @@ pub fn self_test_report(app: AppHandle, window: WebviewWindow, action: String, v
         "close-others" => windows::pages(&app).into_values().filter(|w| w.label() != window.label()).for_each(|w| drop(w.close())),
         "windows" => return Ok(json!(windows::pages(&app).len())),
         // The execution manager: ends the busy engine's process, or runs a line of the test in an engine's page.
+        "lose-engine" => *crate::engine::LOSE.lock().unwrap_or_else(|e| e.into_inner()) = value.as_str().map(str::to_owned),
         "crash-engine" => return Ok(json!(crate::engine::crash(&app))),
         "in-engine" => {
             let engine = crate::engine::any(&app).ok_or("no engine")?;

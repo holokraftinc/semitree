@@ -26,6 +26,10 @@ pub const PREFIX: &str = "engine-";
 const MAX_ENGINES: usize = 12;
 /// An engine with nothing to do is ended after this, to give its memory back.
 const IDLE: Duration = Duration::from_secs(5 * 60);
+/// An engine's page is there within a second. Now and then the system never starts its process (seen once on a busy Mac, right after
+/// another one was ended), and nothing says so: then it is given a new window.
+const READY_LIMIT: Duration = Duration::from_secs(15);
+const MAX_STARTS: u32 = 3;
 const LOAD_LIMIT: Duration = Duration::from_secs(4 * 60);
 /// The page ends a run at its own limit (60 s at most). This is for a page that can't.
 const RUN_LIMIT: Duration = Duration::from_secs(75);
@@ -112,8 +116,14 @@ struct Engine {
     job: Option<Job>,
     process: Option<Process>,
     used: Instant,
+    /// How many windows it has been given, and when the last one was made.
+    starts: u32,
+    started: Instant,
 }
 impl Engine {
+    fn is_lost(&self) -> bool {
+        self.to_engine.is_none() && self.starts < MAX_STARTS && self.started.elapsed() > READY_LIMIT
+    }
     fn report(&self, job: &Job, end: End, outcome: Option<String>) -> Report {
         let ran = job.running.map_or(Duration::ZERO, |r| r.elapsed());
         Report {
@@ -194,11 +204,19 @@ fn frame(request: &Request) -> Result<Vec<u8>> {
     }
 }
 
-fn label(id: u64) -> String {
-    format!("{PREFIX}{id}")
+/// An engine's window is named after its number and which of its starts this is, so that a late sign of an earlier one means nothing.
+fn label(id: u64, start: u32) -> String {
+    format!("{PREFIX}{id}_{start}")
 }
-fn id_of(window: &WebviewWindow) -> Result<u64> {
-    window.label().strip_prefix(PREFIX).and_then(|n| n.parse().ok()).ok_or_else(|| "This window isn't an engine.".into())
+fn numbers(label: &str) -> Option<(u64, u32)> {
+    let (id, start) = label.strip_prefix(PREFIX)?.split_once('_')?;
+    Some((id.parse().ok()?, start.parse().ok()?))
+}
+impl All {
+    fn of(&mut self, label: &str) -> Result<(u64, &mut Engine)> {
+        let (id, start) = numbers(label).ok_or("This window isn't an engine.")?;
+        self.engines.get_mut(&id).filter(|e| e.starts == start).map(|e| (id, e)).ok_or_else(|| "That engine has ended.".into())
+    }
 }
 fn say(to: &Channel<InvokeResponseBody>, what: Value) {
     let _ = to.send(InvokeResponseBody::Json(what.to_string()));
@@ -223,7 +241,7 @@ fn end(app: &AppHandle, id: u64, why: End) -> Option<Report> {
             p.kill();
         }
     }
-    if let Some(w) = app.get_webview_window(&label(id)) {
+    if let Some(w) = app.get_webview_window(&label(id, engine.starts)) {
         let _ = w.destroy();
     }
     let used = report.as_ref().map_or(String::new(), |r| format!(" after {} ms, {} MB at most", r.load_ms + r.run_ms, r.peak_memory >> 20));
@@ -245,8 +263,10 @@ pub fn end_all_of(app: &AppHandle, owner: &str) {
 /// macOS says that a page's process ended. True if it was an engine's.
 #[cfg(target_os = "macos")]
 pub fn process_ended(app: &AppHandle, label: &str) -> bool {
-    let Some(id) = label.strip_prefix(PREFIX) else { return false };
-    if let Ok(id) = id.parse() {
+    if !label.starts_with(PREFIX) {
+        return false;
+    }
+    if let Ok((id, _)) = app.state::<Engines>().all().of(label) {
         let app = app.clone();
         // Not on this thread: it is the one that closes windows.
         std::thread::spawn(move || end(&app, id, End::Crashed));
@@ -258,11 +278,17 @@ pub fn process_ended(app: &AppHandle, label: &str) -> bool {
 pub fn watch(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(LOOK_EVERY);
-        let over: Vec<(u64, End)> = {
+        let (over, lost): (Vec<(u64, End)>, Vec<u64>) = {
             let state = app.state::<Engines>();
             let mut all = state.all();
-            all.engines.iter_mut().filter_map(|(id, e)| if e.look() { e.over().map(|why| (*id, why)) } else { Some((*id, End::Crashed)) }).collect()
+            (
+                all.engines.iter_mut().filter_map(|(id, e)| if e.look() { e.over().map(|why| (*id, why)) } else { Some((*id, End::Crashed)) }).collect(),
+                all.engines.iter().filter(|(_, e)| e.is_lost()).map(|(id, _)| *id).collect(),
+            )
         };
+        for id in lost {
+            start_again(&app, id);
+        }
         for (id, why) in over {
             end(&app, id, why);
         }
@@ -271,20 +297,9 @@ pub fn watch(app: AppHandle) {
 
 // ---------------------------------------------------------------------------------------------------- for the pages
 
-/// Starts an engine for this window. What it says comes through `to_page`.
-#[tauri::command(async)]
-pub fn engine_start(app: AppHandle, window: WebviewWindow, engines: State<Engines>, kind: Kind, to_page: Channel<InvokeResponseBody>) -> Result<u64> {
-    let id = {
-        let mut all = engines.all();
-        if all.engines.len() >= MAX_ENGINES {
-            return Err("Too many engines are running. Close a window or wait for a run to end.".into());
-        }
-        all.last += 1;
-        let id = all.last;
-        all.engines.insert(id, Engine { kind, owner: window.label().into(), to_page, to_engine: None, waiting: vec![], job: None, process: None, used: Instant::now() });
-        id
-    };
-    let made = WebviewWindowBuilder::new(&app, label(id), WebviewUrl::App(format!("engine/index.html?kind={}", kind.name()).into()))
+/// The window that is an engine's own process.
+fn open(app: &AppHandle, id: u64, start: u32, kind: Kind) -> tauri::Result<WebviewWindow> {
+    let made = WebviewWindowBuilder::new(app, label(id, start), WebviewUrl::App(format!("engine/index.html?kind={}", kind.name()).into()))
         .title("Chip Lab engine")
         .visible(false)
         .focused(false)
@@ -305,7 +320,48 @@ pub fn engine_start(app: AppHandle, window: WebviewWindow, engines: State<Engine
     // The Linux used for development can't load the app's pages that way, so there it only has a store of its own.
     #[cfg(not(target_os = "macos"))]
     let made = made.data_directory(std::env::temp_dir().join("semitree-chip-lab-engines"));
-    if let Err(e) = made.build() {
+    made.build()
+}
+
+/// Gives an engine whose page never came another window. What it was sent is still waiting for it.
+fn start_again(app: &AppHandle, id: u64) {
+    let (kind, start) = {
+        let state = app.state::<Engines>();
+        let mut all = state.all();
+        let Some(e) = all.engines.get_mut(&id).filter(|e| e.is_lost()) else { return };
+        e.starts += 1;
+        e.started = Instant::now();
+        (e.kind, e.starts)
+    };
+    log::warn!("{} {id} didn't start, so it is started again", kind.name());
+    if let Some(w) = app.get_webview_window(&label(id, start - 1)) {
+        let _ = w.destroy();
+    }
+    if let Err(e) = open(app, id, start, kind) {
+        log::error!("the {} couldn't be started: {e}", kind.name());
+        end(app, id, End::Crashed);
+    } else if app.state::<Engines>().all().engines.get(&id).is_none() {
+        // Stopped while its window was being made.
+        if let Some(w) = app.get_webview_window(&label(id, start)) {
+            let _ = w.destroy();
+        }
+    }
+}
+
+/// Starts an engine for this window. What it says comes through `to_page`.
+#[tauri::command(async)]
+pub fn engine_start(app: AppHandle, window: WebviewWindow, engines: State<Engines>, kind: Kind, to_page: Channel<InvokeResponseBody>) -> Result<u64> {
+    let id = {
+        let mut all = engines.all();
+        if all.engines.len() >= MAX_ENGINES {
+            return Err("Too many engines are running. Close a window or wait for a run to end.".into());
+        }
+        all.last += 1;
+        let id = all.last;
+        all.engines.insert(id, Engine { kind, owner: window.label().into(), to_page, to_engine: None, waiting: vec![], job: None, process: None, used: Instant::now(), starts: 1, started: Instant::now() });
+        id
+    };
+    if let Err(e) = open(&app, id, 1, kind) {
         engines.all().engines.remove(&id);
         log::error!("the {} couldn't be started: {e}", kind.name());
         return Err(format!("The engine couldn't be started: {e}"));
@@ -366,10 +422,13 @@ pub fn engine_jobs(engines: State<Engines>) -> Value {
 /// The engine's page is there, and its messages come through `to_engine`.
 #[tauri::command(async)]
 pub fn engine_ready(window: WebviewWindow, engines: State<Engines>, to_engine: Channel<InvokeResponseBody>) -> Result<()> {
-    let id = id_of(&window)?;
     let process = Process::of(&window);
     let mut all = engines.all();
-    let e = all.engines.get_mut(&id).ok_or("That engine has ended.")?;
+    let (_, e) = all.of(window.label())?;
+    #[cfg(feature = "self-test")]
+    if LOSE.lock().unwrap_or_else(|e| e.into_inner()).take_if(|k| k == e.kind.name()).is_some() {
+        return Ok(());
+    }
     e.process = process;
     for m in std::mem::take(&mut e.waiting) {
         to_engine.send(InvokeResponseBody::Raw(m)).map_err(|e| e.to_string())?;
@@ -381,11 +440,10 @@ pub fn engine_ready(window: WebviewWindow, engines: State<Engines>, to_engine: C
 /// The engine says something: how far it is, what the run printed, or its result.
 #[tauri::command(async)]
 pub fn engine_reply(window: WebviewWindow, engines: State<Engines>, request: Request) -> Result<()> {
-    let id = id_of(&window)?;
     let bytes = frame(&request)?;
     let head = head(&bytes)?;
     let mut all = engines.all();
-    let e = all.engines.get_mut(&id).ok_or("That engine has ended.")?;
+    let (id, e) = all.of(window.label())?;
     e.used = Instant::now();
     e.look();
     if head.what == "progress" && head.phase.as_deref().or(head.step.as_deref()).is_some_and(|p| p != "loading") {
@@ -412,7 +470,8 @@ pub fn engine_reply(window: WebviewWindow, engines: State<Engines>, request: Req
 #[tauri::command(async)]
 pub fn engine_failed(app: AppHandle, window: WebviewWindow, message: String) -> Result<()> {
     log::warn!("an engine's worker failed: {}", crate::store::cut(&message, 300));
-    end(&app, id_of(&window)?, End::Crashed);
+    let id = app.state::<Engines>().all().of(window.label())?.0;
+    end(&app, id, End::Crashed);
     Ok(())
 }
 
@@ -422,6 +481,9 @@ pub fn crash(app: &AppHandle) -> bool {
     let process = app.state::<Engines>().all().engines.values().find(|e| e.job.is_some()).and_then(|e| e.process);
     process.map(Process::kill).is_some()
 }
+/// The next engine of this kind is as if its process had never started.
+#[cfg(feature = "self-test")]
+pub static LOSE: Mutex<Option<String>> = Mutex::new(None);
 #[cfg(feature = "self-test")]
 pub fn any(app: &AppHandle) -> Option<WebviewWindow> {
     app.webview_windows().into_values().find(|w| w.label().starts_with(PREFIX))
@@ -432,7 +494,7 @@ mod tests {
     use super::*;
 
     fn engine(kind: Kind) -> Engine {
-        Engine { kind, owner: "main".into(), to_page: Channel::new(|_| Ok(())), to_engine: None, waiting: vec![], job: None, process: None, used: Instant::now() }
+        Engine { kind, owner: "main".into(), to_page: Channel::new(|_| Ok(())), to_engine: None, waiting: vec![], job: None, process: None, used: Instant::now(), starts: 1, started: Instant::now() }
     }
     fn job(since: Instant, running: Option<Instant>, peak: u64) -> Job {
         Job { name: Uuid::new_v4(), id: 1, started_at: String::new(), since, running, peak, cpu_before: 5, cpu: 25 }
@@ -469,6 +531,26 @@ mod tests {
         assert_eq!(e.over(), None, "its waveform may still be wanted");
         e.kind = Kind::Compiler;
         assert_eq!(e.over(), Some(End::Idle));
+    }
+
+    #[test]
+    fn an_engine_that_never_came_is_started_again_a_few_times() {
+        let ago = |s: u64| Instant::now().checked_sub(Duration::from_secs(s)).unwrap();
+        let mut e = engine(Kind::Simulator);
+        assert!(!e.is_lost());
+        e.started = ago(16);
+        assert!(e.is_lost());
+        e.starts = MAX_STARTS;
+        assert!(!e.is_lost());
+        e.starts = 1;
+        e.to_engine = Some(Channel::new(|_| Ok(())));
+        assert!(!e.is_lost());
+        // Only the newest window speaks for the engine.
+        e.starts = 2;
+        let mut all = All::default();
+        all.engines.insert(7, e);
+        assert!(all.of(&label(7, 2)).is_ok_and(|(id, _)| id == 7));
+        assert!(all.of(&label(7, 1)).is_err() && all.of(&label(8, 2)).is_err() && all.of("main").is_err());
     }
 
     #[test]
