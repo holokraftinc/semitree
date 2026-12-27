@@ -787,10 +787,13 @@
         assert(!(await call("sync_status")).length, "a project is linked");
       }],
       ["Sync is turned on for one project, and it is in the account under the same id", async () => {
+        const from = Date.now();
         await press("design-sync");
         await inSync(vars.id);
+        const took = Date.now() - from;
         assert((await cloudFiles(vars.id))["a.v"].startsWith("module a"), "its files");
         await wait("the page to say so", () => el("sync-badge")?.dataset.status === "synced");
+        return `${took} ms with a test copy of the service on this computer`;
       }],
       ["the account's projects", () => ask("menu", "projects"), true],
       ["one of them is copied to this Mac", async () => press("cloud-copy"), true],
@@ -805,6 +808,22 @@
         await wait("the editor", editor);
         await changedThere(vars.id, "module a; endmodule\n// from the website\n");
         await wait("the text", () => editor().state.doc.toString().includes("from the website"));
+      }],
+      ["a run goes to the account when the person says so, and only then", async () => {
+        await compiles();
+        const there = () => server("/__test/sql", { sql: `select kind, log_path from public.chip_lab_runs where design_id = '${vars.id}'` });
+        await ask("menu", "runs");
+        await need("runs-keep");
+        await call("sync_all");
+        await inSync(vars.id);
+        assert(!(await there()).length, "it was sent by itself");
+        const from = Date.now();
+        await press("runs-keep");
+        await wait("the word", () => document.querySelector('[data-testid="runs-row"]')?.dataset.account === "sent", 60000);
+        const rows = await there();
+        assert(rows.length === 1 && rows[0].kind === "compile", JSON.stringify(rows));
+        await press("nav-runs");
+        return `${Date.now() - from} ms`;
       }],
       ["both changed the same file while this Mac was offline: nothing is overwritten", async () => {
         await ask("network", "down");
