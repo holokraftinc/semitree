@@ -64,6 +64,13 @@ struct Codes {
     wrong: u32,
 }
 
+#[derive(Clone)]
+pub struct Identity {
+    pub account: Uuid,
+    pub user: String,
+    pub device: Uuid,
+}
+
 pub struct Session {
     cloud: Option<Cloud>,
     keychain: Keychain,
@@ -443,6 +450,48 @@ impl Session {
     }
 
     // ------------------------------------------------------------------------------------------------ the account's data
+
+    /// Who the account's requests are made for: the account's id on this Mac, the user's id there, and this installation.
+    pub fn identity(&self) -> Option<Identity> {
+        let r = lock(&self.registry);
+        let device = r.installation();
+        r.active().map(|p| Identity { account: p.id, user: p.user_id.clone(), device })
+    }
+
+    pub fn is_online(&self) -> bool {
+        lock(&self.live).link == Link::Online
+    }
+
+    pub fn synchronized(&self, account: Uuid) {
+        if let Err(e) = lock(&self.registry).update(account, |p| p.last_synchronized = Some(now())) {
+            log::warn!("{}", e.message);
+        }
+    }
+
+    /// A request as the person `account` stands for. A token that is refused although it should still be good is renewed,
+    /// once. Nothing is sent once another account is in use.
+    pub fn ask<T>(&self, account: Uuid, f: impl Fn(&Cloud, &Secret) -> Result<T>) -> Result<T> {
+        let mut again = true;
+        loop {
+            let token = self.access()?;
+            if self.workspace().0 != Some(account) {
+                return Err(Failure::new("signed_out", "Sign in first."));
+            }
+            match f(self.cloud()?, &token) {
+                Err(e) if again && (e.status == Some(401) || e.code == "PGRST301" || e.code == "42501") => {
+                    again = false;
+                    lock(&self.live).access = None;
+                }
+                out => {
+                    if out.as_ref().is_err_and(|e| e.code == "network") && lock(&self.live).link == Link::Online {
+                        // The next look at the session says when the connection is back.
+                        lock(&self.live).link = Link::Offline;
+                    }
+                    return out;
+                }
+            }
+        }
+    }
 
     /// `account` is the one the asking window belongs to; its list is never filled from another account.
     pub fn projects(&self, account: Option<Uuid>) -> Result<Value> {

@@ -23,12 +23,14 @@ const MAX_VERSIONS: i64 = 30;
 const MAX_RUNS: i64 = 100;
 const MAX_WAVES: i64 = 20;
 const MAX_LOG_BYTES: usize = 2 * 1024 * 1024 + 1024;
+/// States of a project kept to compare an editor's copy with.
+const MAX_SNAPSHOTS: i64 = 40;
 /// Changes of one file kept, besides those in the versions.
 const MAX_FILE_REVISIONS: i64 = 50;
 
 pub type Result<T> = std::result::Result<T, String>;
 /// A project's files by the SHA-256 of their texts.
-type Names = BTreeMap<String, String>;
+pub(crate) type Names = BTreeMap<String, String>;
 
 pub(crate) fn sql(e: rusqlite::Error) -> String {
     format!("The project records couldn't be read or written: {e}")
@@ -36,7 +38,7 @@ pub(crate) fn sql(e: rusqlite::Error) -> String {
 pub(crate) fn io(e: std::io::Error) -> String {
     format!("The project's files couldn't be read or written: {e}")
 }
-fn stamp(t: DateTime<Utc>) -> String {
+pub(crate) fn stamp(t: DateTime<Utc>) -> String {
     t.to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 pub(crate) fn now() -> String {
@@ -56,7 +58,7 @@ fn checked_name(name: &str) -> Result<String> {
 pub(crate) fn cut(s: &str, max: usize) -> String {
     s.chars().take(max).collect()
 }
-fn names_of(files: &Files) -> Names {
+pub(crate) fn names_of(files: &Files) -> Names {
     files.iter().map(|(p, t)| (p.clone(), sha256(t.as_bytes()))).collect()
 }
 
@@ -68,6 +70,8 @@ pub enum Source {
     Import,
     Restore,
     Git,
+    /// Another device, through the account (sync/).
+    Cloud,
 }
 impl Source {
     fn word(self) -> &'static str {
@@ -77,6 +81,7 @@ impl Source {
             Self::Import => "import",
             Self::Restore => "restore",
             Self::Git => "git",
+            Self::Cloud => "cloud",
         }
     }
 }
@@ -96,7 +101,7 @@ pub(crate) struct Project {
     pub description: String,
     pub language: String,
     /// The stored files, by the SHA-256 of their texts.
-    names: Names,
+    pub names: Names,
     /// Their texts. Only filled by `current`; empty in a list.
     pub files: Files,
     pub top_module: Option<String>,
@@ -188,6 +193,10 @@ pub struct Patch {
     pub simulation_summary: Option<Value>,
     pub clear_simulation: bool,
     pub label: Option<String>,
+    /// { new name: old name } of files renamed in the editor since the last save, for those that were edited as well.
+    pub renamed: BTreeMap<String, String>,
+    /// The person chose these files over what is stored, so that is kept as a version.
+    pub keep_replaced: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Deserialize)]
@@ -235,11 +244,13 @@ impl RunFile {
 }
 
 /// Every column the shared history reads, so a missing value is null and not absent.
-const RUN_COLUMNS: [&str; 38] = [
+const RUN_COLUMNS: [&str; 39] = [
     "design_revision", "kind", "engine", "engine_version", "status", "verdict", "top_module", "exit_code", "duration_ms", "errors", "warnings", "summary",
     "config", "files_sha256", "log_bytes", "testbench", "wave_bytes", "git_repo", "git_branch", "git_commit", "git_dirty", "started_at", "finished_at",
     "config_name", "design_top", "design_sha256", "testbench_sha256", "sim_state", "functional_status", "stages", "environment", "rerun_of", "inputs_bytes",
     "log_path", "wave_path", "inputs_path", "netlist_path",
+    // Which state of the project's files it ran on, wherever that state is kept (docs/CHIP_LAB_SYNC.md).
+    "tree_sha256",
     // Only on this Mac: what the execution manager measured (engine.rs).
     "execution",
 ];
@@ -270,7 +281,9 @@ impl Store {
                 "delete from texts where sha256 not in (
                    select j.value from projects, json_each(projects.files) j union select j.value from versions, json_each(versions.files) j
                    union select sha256 from file_revisions where sha256 is not null
-                   union select mine_sha256 from conflicts where mine_sha256 is not null union select other_sha256 from conflicts where other_sha256 is not null)",
+                   union select mine_sha256 from conflicts where mine_sha256 is not null union select other_sha256 from conflicts where other_sha256 is not null
+                   union select local_sha256 from sync_files union select sha256 from sync_uploads
+                   union select j.value from snapshots, json_each(snapshots.files) j)",
             )
             .map_err(sql)
     }
@@ -342,7 +355,7 @@ impl Store {
             from.current(id).or_else(|e| if from.find(id)?.is_some_and(|p| p.folder.is_some()) { Ok(None) } else { Err(e) })?;
             let id = &checked_id(id)?;
             let mut copy = "insert or ignore into main.texts select * from other.texts;".to_owned();
-            for (table, column) in [("projects", "id"), ("versions", "project_id"), ("runs", "project_id"), ("project_config", "project_id"), ("project_files", "project_id"), ("editor_tabs", "project_id"), ("recent_files", "project_id")] {
+            for (table, column) in [("projects", "id"), ("versions", "project_id"), ("runs", "project_id"), ("project_config", "project_id"), ("project_files", "project_id"), ("editor_tabs", "project_id"), ("recent_files", "project_id"), ("snapshots", "project_id")] {
                 copy += &format!("insert or ignore into main.{table} select * from other.{table} where {column} = '{id}';");
             }
             // Their row numbers mean nothing here, so each gets a new one.
@@ -373,7 +386,7 @@ impl Store {
         self.db.query_row(&format!("select {PROJECT_COLUMNS} from projects where id = ?"), [id], Project::read).optional().map_err(sql)
     }
 
-    fn texts(&self, names: &Names) -> Result<Files> {
+    pub(crate) fn texts(&self, names: &Names) -> Result<Files> {
         let mut q = self.db.prepare_cached("select text from texts where sha256 = ?").map_err(sql)?;
         names.iter().map(|(p, sha)| Ok((p.clone(), q.query_row([sha], |r| r.get(0)).map_err(sql)?))).collect()
     }
@@ -441,7 +454,7 @@ impl Store {
     }
 
     /// Adds a version of what is stored now, unless the newest version already holds the same files.
-    fn keep_if_unsaved(&self, p: &Project, label: &str) -> Result<()> {
+    pub(crate) fn keep_if_unsaved(&self, p: &Project, label: &str) -> Result<()> {
         let latest: Option<String> = self
             .db
             .query_row("select files from versions where project_id = ? order by version_number desc limit 1", [&p.id], |r| r.get(0))
@@ -455,7 +468,7 @@ impl Store {
         Ok(())
     }
 
-    fn keep_texts(&self, files: &Files) -> Result<Names> {
+    pub(crate) fn keep_texts(&self, files: &Files) -> Result<Names> {
         let mut q = self.db.prepare_cached("insert or ignore into texts values (?, ?)").map_err(sql)?;
         files
             .iter()
@@ -468,7 +481,7 @@ impl Store {
     }
 
     /// Stores the project as it is now, with what changed in each file since it was last stored.
-    fn write(&self, p: &Project, source: Source) -> Result<()> {
+    pub(crate) fn write(&self, p: &Project, source: Source) -> Result<()> {
         db::atomic(&self.db, || {
             let before = self.find(&p.id)?.map(|b| b.names).unwrap_or_default();
             let names = self.keep_texts(&p.files)?;
@@ -485,7 +498,9 @@ impl Store {
                     ],
                 )
                 .map_err(sql)?;
-            self.record_changes(p, &before, &names, source)
+            self.record_changes(p, &before, &names, source)?;
+            self.db.execute("insert or replace into snapshots values (?, ?, ?)", params![p.id, p.revision, json!(names).to_string()]).map_err(sql)?;
+            self.db.execute("delete from snapshots where project_id = ? and revision <= ?", params![p.id, p.revision - MAX_SNAPSHOTS]).map(|_| ()).map_err(sql)
         })?;
         self.describe(p)
     }
@@ -513,7 +528,8 @@ impl Store {
         let mut gone: Vec<(&String, &String)> = before.iter().filter(|(path, _)| !after.contains_key(*path)).collect();
         let linked: bool = self.db.query_row("select exists (select 1 from sync_state where project_id = ?)", [&p.id], |r| r.get(0)).map_err(sql)?;
         let queue = |path: &str, sha: Option<&String>| -> Result<()> {
-            if linked {
+            // What came from the account needn't go back there: sync/records.rs lists what is left.
+            if linked && source != Source::Cloud {
                 self.db
                     .execute(
                         "insert into sync_queue (project_id, path, operation, sha256, revision, queued_at) values (?1, ?2, ?3, ?4, ?5, ?6)
@@ -558,6 +574,9 @@ impl Store {
                     Some(i) => {
                         let (old, _) = gone.remove(i);
                         queue(old, None)?;
+                        if linked && source != Source::Cloud {
+                            self.note_rename(&p.id, old, path)?;
+                        }
                         note(path, "renamed", Some(old), Some(sha))
                     }
                     None => note(path, "added", None, Some(sha)),
@@ -609,7 +628,7 @@ impl Store {
         Ok(self.current(id)?.map(|p| p.revision))
     }
 
-    fn room_for_one_more(&self) -> Result<()> {
+    pub(crate) fn room_for_one_more(&self) -> Result<()> {
         let n: i64 = self.db.query_row("select count(*) from projects", [], |r| r.get(0)).map_err(sql)?;
         if n >= MAX_PROJECTS {
             return Err("You can keep up to 200 designs. Delete one first.".into());
@@ -750,11 +769,12 @@ impl Store {
             }
             return Ok(before.state("conflict"));
         }
-        if stale {
+        let replaced = stale || patch.keep_replaced;
+        if replaced {
             let n = self.next_version(&before.id)?;
             self.add_version(&before, n, "before-overwrite", Some("Kept before \"keep my version\""))?;
         }
-        self.settle_conflicts(&before.id, if stale { "mine" } else { "other" })?;
+        self.settle_conflicts(&before.id, if replaced { "mine" } else { "other" })?;
         let mut p = before.clone();
         if let Some(files) = patch.files {
             // A file about to leave the disk stays in the history.
@@ -790,6 +810,12 @@ impl Store {
         p.revision += 1;
         p.updated_at = now();
         db::atomic(&self.db, || {
+            for (new, old) in &patch.renamed {
+                // Also when the same save put another file under the old name; a rename without an edit is noted by write.
+                if p.files.contains_key(new) && before.files.contains_key(old) && !before.files.contains_key(new) && p.files.get(new) != before.files.get(old) && self.is_linked(&p.id)? {
+                    self.note_rename(&p.id, old, new)?;
+                }
+            }
             self.write(&p, Source::App)?;
             if version {
                 self.add_version(&p, p.version_number, if mode == SaveMode::Autosave { "autosave" } else { "save" }, patch.label.as_deref())?;
@@ -870,13 +896,13 @@ impl Store {
 
     // ------------------------------------------------------------------------------------------------ versions
 
-    fn next_version(&self, id: &str) -> Result<i64> {
+    pub(crate) fn next_version(&self, id: &str) -> Result<i64> {
         self.db
             .query_row("select max(coalesce((select max(version_number) from versions where project_id = ?1), 0), (select version_number from projects where id = ?1)) + 1", [id], |r| r.get(0))
             .map_err(sql)
     }
 
-    fn add_version(&self, p: &Project, n: i64, reason: &str, label: Option<&str>) -> Result<()> {
+    pub(crate) fn add_version(&self, p: &Project, n: i64, reason: &str, label: Option<&str>) -> Result<()> {
         self.db
             .execute(
                 "insert into versions values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",

@@ -1,13 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { designHref } from "@/features/chip-lab/projects/DesignList";
 import { HDL_LABEL } from "@/lib/chip-lab/designs";
 import { callAccount, failureMessage, type CloudProject } from "../lib/account";
+import { goTo } from "../lib/bridge";
 import { useDesktop } from "./Shell";
 
-/** The projects kept in the person's Semitree account: a list to see, opened on the website until projects are synchronized. */
+/** The projects kept in the person's Semitree account: copied here with one press, and the same project from then on. */
 export function CloudProjects({ signedOutText = false }: { signedOutText?: boolean }) {
-  const { account } = useDesktop();
+  const { account, sync } = useDesktop();
+  const [copying, setCopying] = useState<string | null>(null);
+  const copy = async (id: string) => {
+    setCopying(id);
+    setError(null);
+    const r = await callAccount("sync_copy_here", { id });
+    setCopying(null);
+    if (r.failure) setError(failureMessage(r.failure));
+    else goTo(designHref(id));
+  };
   const [rows, setRows] = useState<CloudProject[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const online = account?.state === "online";
@@ -29,7 +41,7 @@ export function CloudProjects({ signedOutText = false }: { signedOutText?: boole
       <h2 id="cloud-title" className="mb-1 text-lg font-semibold tracking-tight">
         In your Semitree account
       </h2>
-      <p className="mb-3 text-sm text-muted-foreground">These open on the website. This version of the app doesn&apos;t copy projects between your account and this Mac.</p>
+      <p className="mb-3 text-sm text-muted-foreground">Copy one to this Mac to work on it here, offline too. It stays the same project: changes on either side reach the other.</p>
       {!online && !rows ? (
         <p className="text-sm text-muted-foreground">{account.state === "expired" ? "Sign in again to see them." : "They show when you are online."}</p>
       ) : error && !rows ? (
@@ -40,6 +52,7 @@ export function CloudProjects({ signedOutText = false }: { signedOutText?: boole
         <p className="text-sm text-muted-foreground">No projects there yet.</p>
       ) : (
         <>
+        {error && <p className="mb-2 text-sm text-danger">{error}</p>}
         {!online && <p className="mb-2 text-sm text-muted-foreground">As of the last time this Mac was online.</p>}
         <ul className="divide-y divide-border rounded-lg border border-border">
           {rows.map((p) => (
@@ -47,8 +60,17 @@ export function CloudProjects({ signedOutText = false }: { signedOutText?: boole
               <a href={`https://semitree.in/chip-lab/design/?id=${encodeURIComponent(p.id)}`} className="min-w-0 truncate font-medium hover:text-brand hover:underline">
                 {p.name}
               </a>
-              <span className="shrink-0 text-xs text-muted-foreground">
+              <span className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
                 {HDL_LABEL[p.language as keyof typeof HDL_LABEL] ?? p.language} · changed {new Date(p.updated_at).toLocaleDateString("en-IN", { dateStyle: "medium" })}
+                {sync[p.id] ? (
+                  <Button size="sm" variant="outline" onClick={() => goTo(designHref(p.id))} data-testid="cloud-open">
+                    Open here
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="outline" disabled={!online || copying !== null} onClick={() => void copy(p.id)} data-testid="cloud-copy">
+                    {copying === p.id ? "Copying…" : "Copy to this Mac"}
+                  </Button>
+                )}
               </span>
             </li>
           ))}

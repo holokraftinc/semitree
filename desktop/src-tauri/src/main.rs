@@ -17,6 +17,7 @@ mod schema;
 #[cfg(feature = "self-test")]
 mod self_test;
 mod store;
+mod sync;
 mod transfer;
 mod watch;
 mod windows;
@@ -53,6 +54,7 @@ fn main() {
         .manage(offline::Checked::default())
         .manage(Mutex::<transfer::Plans>::default())
         .manage(watch::Watch::default())
+        .manage(sync::Sync::default())
         .menu(menu::build)
         .on_menu_event(menu::on_event)
         .on_window_event(windows::on_event)
@@ -70,6 +72,7 @@ fn main() {
                     windows::open(app.handle())?;
                     watch_session(app.handle().clone());
                     watch::Watch::start(app.handle());
+                    sync::Sync::start(app.handle());
                     engine::watch(app.handle().clone());
                     offline::check_at_start(app.handle().clone());
                     #[cfg(feature = "self-test")]
@@ -179,6 +182,16 @@ fn main() {
         engine::engine_reply,
         engine::engine_failed,
         offline::offline_check,
+        sync::sync_status,
+        sync::sync_link,
+        sync::sync_pause,
+        sync::sync_now,
+        sync::sync_resolve,
+        sync::sync_put_back,
+        sync::sync_conflict,
+        sync::sync_copy_here,
+        sync::sync_runs,
+        sync::project_files_at,
         #[cfg(feature = "self-test")]
         self_test::self_test_report,
     ]);

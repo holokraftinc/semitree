@@ -700,7 +700,12 @@ function createServer(pool, { confirmEmail = true } = {}) {
     }
     const fault = faults.length ? faultFor(`${req.method} ${req.url}`) : null;
     if (fault === "lose-request" || fault === "cut-body") {
-      if (fault === "cut-body") await new Promise((r) => req.once("data", r));
+      if (fault === "cut-body") {
+        const first = await new Promise((r) => req.once("data", r));
+        // An upload keeps what arrived of a part, as the real service does.
+        const u = req.method === "PATCH" && uploads.get(url.pathname.split("/").pop());
+        if (u && Number(req.headers["upload-offset"]) === u.data.length) u.data = Buffer.concat([u.data, first]);
+      }
       return req.socket.destroy();
     }
     if (fault === "lose-answer") {

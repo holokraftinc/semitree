@@ -30,14 +30,15 @@ pub struct Profile {
     /// When the person last signed in, and when Supabase last confirmed the session.
     pub last_authenticated: String,
     pub last_validated: String,
-    /// Nothing is synchronized yet in this version, so this stays empty.
+    /// When the projects kept in the account were last compared with it.
     pub last_synchronized: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct Record {
-    /// Tells this copy of the app from others: the device's identity. It identifies no person and is not sent anywhere.
+    /// Tells this copy of the app from others: the device's identity. It identifies no person. The account learns it when
+    /// projects are synchronized: every change says which device it came from.
     installation: Uuid,
     /// The account whose projects are open. None: nobody is signed in.
     active: Option<Uuid>,
@@ -103,6 +104,9 @@ impl Registry {
         Ok(())
     }
 
+    pub fn installation(&self) -> Uuid {
+        self.record.installation
+    }
     pub fn active(&self) -> Option<&Profile> {
         self.record.active.and_then(|id| self.get(id))
     }

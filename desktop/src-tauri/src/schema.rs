@@ -4,7 +4,7 @@ use rusqlite::{params, Connection};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
-pub const STEPS: [Step; 3] = [projects_versions_runs, local_workspace, synthesis_runs];
+pub const STEPS: [Step; 4] = [projects_versions_runs, local_workspace, synthesis_runs, synchronization];
 
 pub fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
@@ -38,6 +38,38 @@ fn synthesis_runs(db: &Connection) -> rusqlite::Result<()> {
          drop view compile_history;
          create view compile_history as select id, project_id, created_at, json_extract(row, '$.status') as status, json_extract(row, '$.git_commit') as git_commit from runs where json_extract(row, '$.kind') = 'compile';
          create view synthesis_history as select id, project_id, created_at, json_extract(row, '$.status') as status, json_extract(row, '$.top_module') as top_module, json_extract(row, '$.git_commit') as git_commit from runs where json_extract(row, '$.kind') = 'synthesize';",
+    )
+}
+
+/// What synchronization with the account needs (sync/). sync_state, one row for each project that is kept in the account
+/// too, says how far they agree: sync_files is the account's project at that revision. sync_queue lists what changed here
+/// since. sync_pending is the change on its way: it is sent again, as the same operation, until there is an answer.
+/// snapshots are the last states of a project, so that an editor's copy can be compared with a newer one.
+fn synchronization(db: &Connection) -> rusqlite::Result<()> {
+    db.execute_batch(
+        "alter table sync_state add column paused integer not null default 0;
+         alter table sync_state add column status text not null default 'waiting' check (status in ('waiting', 'synced', 'conflict', 'deleted', 'gone', 'error'));
+         alter table sync_state add column message text;
+         alter table sync_state add column conflicts text not null default '[]';
+         alter table sync_state add column seen_revision integer;
+         alter table sync_state add column keep_replaced integer not null default 0;
+         alter table sync_state add column trashed integer not null default 0;
+         alter table sync_state add column name text;
+         alter table sync_state add column description text;
+         alter table sync_state add column top_module text;
+         create table sync_files (
+           project_id text not null references sync_state on delete cascade, file_id text not null, path text not null, sha256 text not null, local_sha256 text not null, bytes integer not null,
+           revision_id text not null, storage_path text, deleted integer not null default 0, primary key (project_id, file_id)) without rowid;
+         create table sync_renames (project_id text not null references sync_state on delete cascade, path text not null, was text not null, primary key (project_id, path)) without rowid;
+         create table sync_pending (
+           project_id text primary key references sync_state on delete cascade, operation text not null, kind text not null check (kind in ('create', 'commit')),
+           request text not null, files text not null, made_at text not null);
+         create table sync_uploads (
+           revision_id text primary key, project_id text not null references sync_state on delete cascade, file_id text not null, sha256 text not null, bytes integer not null,
+           storage_path text not null, url text, done integer not null default 0, made_at text not null);
+         create table snapshots (
+           project_id text not null references projects on delete cascade, revision integer not null, files text not null, primary key (project_id, revision)) without rowid;
+         insert into snapshots select id, revision, files from projects;",
     )
 }
 

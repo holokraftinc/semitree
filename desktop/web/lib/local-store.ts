@@ -1,6 +1,9 @@
 /** Projects on this Mac, for the shared workspace. The rules (revisions, versions, limits) are in src-tauri/src/store.rs. */
 import type { Answer, ProjectStore, StoredRunAssertion, TrashRow } from "@/features/chip-lab/platform/project-store";
 import type { DesignListRow, DesignRow, SaveResult, VersionListRow, VersionRow } from "@/features/chip-lab/projects/DesignRepository";
+import { sha256Hex } from "@/features/chip-lab/project-workspace/file-types";
+import { identify, mergeProjects } from "@/features/chip-lab/sync/merge";
+import { treeHash } from "@/features/chip-lab/sync/sync-client";
 import { cutLog, MAX_INPUTS_BYTES, MAX_WAVE_GZ_BYTES, type RunCoverageRow, type RunListRow } from "@/features/chip-lab/workspace/run-history";
 import { loadOpenTabs, saveOpenTabs } from "@/features/chip-lab/workspace/studio-preferences";
 import { starterFiles } from "@/lib/chip-lab/designs";
@@ -29,6 +32,10 @@ async function readRunFile(path: string, kind: "log" | "wave" | "inputs" | "netl
   return bytes?.byteLength ? new Uint8Array(bytes) : null;
 }
 
+/** { new name: old name } of files renamed in the editor since the last save, per project. */
+const renamed = new Map<string, Record<string, string>>();
+const treeOf = async (files: Record<string, string>) => treeHash(await Promise.all(Object.entries(files).map(async ([path, text]) => ({ path, sha256: await sha256Hex(text) }))));
+
 export const localStore: Omit<ProjectStore, "listDesigns"> & { listDesigns(): Promise<Answer<LocalRow[]>> } = {
   listDesigns: () => answer(call<LocalRow[]>("list_projects", { trash: false })),
   listTrash: () => answer(call<TrashRow[]>("list_projects", { trash: true })),
@@ -52,8 +59,47 @@ export const localStore: Omit<ProjectStore, "listDesigns"> & { listDesigns(): Pr
     };
     return answer(call<string>("create_project", { project }).then((id) => ({ id })));
   },
-  saveDesign: (id, expected, mode, { simulationSummary, ...patch }) =>
-    saving(call("save_project", { id, expected, mode, patch: { ...patch, ...(simulationSummary ? { simulationSummary } : {}), clearSimulation: simulationSummary === null } })),
+  saveDesign: async (id, expected, mode, { simulationSummary, ...patch }) => {
+    const notes = patch.files ? renamed.get(id) : undefined;
+    if (notes) renamed.delete(id);
+    const out = await saving(call("save_project", { id, expected, mode, patch: { ...patch, ...(notes ? { renamed: notes } : {}), ...(simulationSummary ? { simulationSummary } : {}), clearSimulation: simulationSummary === null } }));
+    // Those made while it was being saved come on top.
+    if (notes && out.status !== "saved") {
+      const later = renamed.get(id) ?? {};
+      renamed.set(id, notes);
+      for (const [to, from] of Object.entries(later)) localStore.noteRename!(id, from, to);
+    }
+    return out;
+  },
+  noteRename: (id, from, to) => {
+    const notes = { ...renamed.get(id) };
+    const first = notes[from] ?? from;
+    delete notes[from];
+    if (first !== to) notes[to] = first;
+    renamed.set(id, notes);
+  },
+  /** The project changed under an open editor: by another app, by Git, or by what came from the account. */
+  compare: async (id, baseRevision) => {
+    const [{ data: latest }, before] = await Promise.all([localStore.getDesign(id), call<Record<string, string> | null>("project_files_at", { id, revision: baseRevision }).catch(() => null)]);
+    if (!latest || !before) return null;
+    const base = Object.entries(before).map(([path, content]) => ({ id: path, path, content }));
+    const theirs = identify(base, latest.files as Record<string, string>);
+    return {
+      latest,
+      merge(files, prefer) {
+        const mine = identify(base, files, renamed.get(id));
+        const { files: merged, conflicts } = mergeProjects(base, mine, theirs, prefer);
+        const names = new Map(merged.map((f) => [f.id, f.path]));
+        if (!conflicts.length || prefer) {
+          // The editor goes on from the newest copy: renames are told against its names from now on.
+          const there = new Map(theirs.map((f) => [f.id, f.path]));
+          renamed.set(id, Object.fromEntries(merged.flatMap((f): [string, string][] => (there.has(f.id) && there.get(f.id) !== f.path ? [[f.path, there.get(f.id)!]] : []))));
+        }
+        const moved = mine.flatMap((f): [string, string][] => (names.has(f.id) && names.get(f.id) !== f.path ? [[f.path, names.get(f.id)!]] : []));
+        return { files: Object.fromEntries(merged.map((f) => [f.path, f.content])), conflicts, moved: Object.fromEntries(moved) };
+      },
+    };
+  },
   renameDesign: (id, name, description) =>
     call<Awaited<ReturnType<ProjectStore["renameDesign"]>>>("rename_project", { id, name, description: description ?? null }).catch((e) => ({ status: "error", message: messageOf(e) })),
   duplicateDesign: (id) => answer(call<string>("duplicate_project", { id })),
@@ -82,7 +128,7 @@ export const localStore: Omit<ProjectStore, "listDesigns"> & { listDesigns(): Pr
     if (files.netlist && !netlistSaved) return { ok: false, message: "its netlist is too big to keep, or the disk is full" };
     const { columns, ...row } = run;
     const coverage = (run.coverage ?? []).map((c) => ({ category: c.category, metric: c.metric, covered: c.covered, total: c.total, source: c.source, items: c.items }));
-    const record = { ...columns, ...row, execution, coverage, log_bytes: logSaved ? text.length : null, inputs_bytes: inputsSaved ? files.inputs!.length : null };
+    const record = { ...columns, ...row, execution, coverage, tree_sha256: files.project ? await treeOf(files.project) : null, log_bytes: logSaved ? text.length : null, inputs_bytes: inputsSaved ? files.inputs!.length : null };
     const { error } = await answer(call("record_run", { project: designId, run: id, record }));
     if (error) return { ok: false, message: error.message };
     return { ok: true, id, logSaved, waveSaved: files.wave ? waveSaved : null, inputsSaved: files.inputs ? inputsSaved : null, storageFull: false };

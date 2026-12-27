@@ -45,7 +45,10 @@
   const go = (href) => location.assign(href);
   const LEARNER = "new.learner@example.test";
   const GOOGLE = "google.learner@example.test";
-  const cloudRow = (email) => server("/__test/sql", { sql: `insert into public.chip_lab_designs (user_id, client_id, name, kind, files) select id, 'self-test', 'Cloud of ${email}', 'hdl', '{}' from auth.users where email = '${email}' returning id` });
+  const cloudRow = (email) => server("/__test/sql", { sql: `insert into public.chip_lab_designs (user_id, client_id, name, kind, files) select id, 'self-test', 'Cloud of ${email}', 'hdl', '{"c.v": "module c; endmodule\\n"}' from auth.users where email = '${email}' returning id` });
+  const cloudFiles = async (id) => (await server("/__test/sql", { sql: `select files from public.chip_lab_designs where id = '${id}'` }))[0]?.files;
+  const changedThere = (id, text) => server("/__test/sql", { sql: `update public.chip_lab_designs set files = files || jsonb_build_object('a.v', $t$${text}$t$::text) where id = '${id}'` });
+  const inSync = (id) => wait("the project to be in sync", async () => (await call("sync_status")).some((s) => s.project === id && s.status === "synced" && !s.waiting && !s.sending), 60000);
   const names = async () => (await call("list_projects", { trash: false })).map((p) => p.name).join();
 
   /** desktop/test-projects.mjs plays the other apps on the Mac: it changes files, folders and disks behind the app's back. */
@@ -370,11 +373,60 @@
         assert((await names()) === "Before signing in" && localStorage.getItem("private") === LEARNER, "not as it was");
         assert((await server("/__test/sql", { sql: "select id from auth.users" })).length === 2, "a person has two users");
       }],
-      ["its project opens", () => go(`/chip-lab/design/?id=${vars.id}`), true],
+      ["nothing was sent to the account by itself", async () => {
+        assert(!(await cloudFiles(vars.id)), "the project is in the account");
+        assert(!(await call("sync_status")).length, "a project is linked");
+      }],
+      ["Sync is turned on for one project, and it is in the account under the same id", async () => {
+        await press("design-sync");
+        await inSync(vars.id);
+        assert((await cloudFiles(vars.id))["a.v"].startsWith("module a"), "its files");
+        await wait("the page to say so", () => el("sync-badge")?.dataset.status === "synced");
+      }],
+      ["the account's projects", () => ask("menu", "projects"), true],
+      ["one of them is copied to this Mac", async () => press("cloud-copy"), true],
+      ["it opens as the same project", async () => {
+        await wait("the editor", editor);
+        const rows = await server("/__test/sql", { sql: `select id from public.chip_lab_designs where name = 'Cloud of ${LEARNER}'` });
+        assert(rows.length === 1 && rows[0].id === projectId(), "another id");
+        assert(editor().state.doc.toString().startsWith("module c"), "its text");
+      }],
+      ["the first project opens", () => go(`/chip-lab/design/?id=${vars.id}`), true],
+      ["a change on another device shows in the open editor", async () => {
+        await wait("the editor", editor);
+        await changedThere(vars.id, "module a; endmodule\n// from the website\n");
+        await wait("the text", () => editor().state.doc.toString().includes("from the website"));
+      }],
+      ["both changed the same file while this Mac was offline: nothing is overwritten", async () => {
+        await ask("network", "down");
+        await wait("offline", async () => (await call("check_session")).state === "offline");
+        typeAtEnd("// typed on the train\n");
+        await ask("menu", "save");
+        await saved();
+        await changedThere(vars.id, "module a; endmodule\n// typed at the desk\n");
+        await ask("network", "up");
+        await need("sync-choice");
+        assert(editor().state.doc.toString().includes("typed on the train"), "the editor");
+        assert((await cloudFiles(vars.id))["a.v"].includes("typed at the desk"), "the account");
+      }],
+      ["the person sees both and chooses", async () => {
+        await press("sync-choose");
+        await press("sync-compare");
+        await wait("both texts", () => /typed on the train.*typed at the desk/s.test(el("sync-texts").textContent));
+        document.querySelector('[data-testid="sync-texts"] button').click();
+        await press("sync-keep-both");
+        await press("sync-resolve");
+        await inSync(vars.id);
+        const [here, there] = [(await call("get_project", { id: vars.id })).files, await cloudFiles(vars.id)];
+        assert(JSON.stringify(Object.entries(here).sort()) === JSON.stringify(Object.entries(there).sort()), "they differ");
+        assert(here["a.v"].includes("typed at the desk") && here["a_this_mac.v"].includes("typed on the train"), JSON.stringify(here));
+        await wait("the editor to follow", () => document.querySelector('[data-testid="explorer-file"][data-path="a_this_mac.v"]'));
+      }],
       ["with the connection gone, editing and compiling go on", async () => {
         await wait("the editor", editor);
         await ask("network", "down");
         await wait("offline", async () => (await call("check_session")).state === "offline");
+        await openFile("a.v");
         typeAtEnd("\n// saved offline\n");
         await ask("menu", "save");
         await saved();
@@ -387,7 +439,7 @@
         await wait("the project", () => el("design-row"));
         const s = await account();
         assert(s.state === "offline" && s.account.email === LEARNER, JSON.stringify(s));
-        vars.id = (await call("list_projects", { trash: false }))[0].id;
+        vars.id = (await call("list_projects", { trash: false })).find((p) => p.name === "Before signing in").id;
         assert((await call("get_project", { id: vars.id })).files["a.v"].includes("saved offline"), "the offline work");
       }],
       ["the project opens offline", () => go(`/chip-lab/design/?id=${vars.id}`), true],
@@ -402,6 +454,9 @@
         await ask("network", "up");
         await inState("online");
         assert((await account()).account.lastValidated > before, "the time");
+        await inSync(vars.id);
+        const kept = (await cloudFiles(vars.id))["a.v"];
+        assert(kept.includes("saved offline") && kept.includes("second time"), kept);
         await wait("the page to say so", () => /^Semitree|: Signed in$/.test(el("nav-account").title) && !/Offline/.test(el("storage-state").textContent));
       }],
       ["a session ended elsewhere is noticed, and the work stays open", async () => {

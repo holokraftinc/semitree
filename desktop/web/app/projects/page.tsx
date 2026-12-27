@@ -28,7 +28,7 @@ export default function Projects() {
           </h1>
           <Library start="all" onChanged={() => setChanges((n) => n + 1)} />
         </section>
-        <NewDesignForm onImport={() => run("import-zip")} note="Kept on this Mac only. Nothing is uploaded." />
+        <NewDesignForm onImport={() => run("import-zip")} note="Kept on this Mac. Nothing is uploaded unless you turn on Sync for a project." />
       </div>
       <CloudProjects />
       <TrashSection refreshKey={changes} onChanged={changed} />

@@ -15,7 +15,7 @@ import { PlatformContext, type Platform } from "@/features/chip-lab/platform/pla
 import { designHref, simulationHref } from "@/features/chip-lab/projects/DesignList";
 import { ROUTES } from "@/lib/auth/routes";
 import { cn } from "@/lib/utils/cn";
-import { STATE_LABEL, callAccount, type AccountStatus } from "../lib/account";
+import { STATE_LABEL, callAccount, type AccountStatus, type SyncState } from "../lib/account";
 import { call, goTo, messageOf, onAppEvent, type AppEvent, type OfflineState, type Opened } from "../lib/bridge";
 import { localStore, type LocalRow } from "../lib/local-store";
 import { NativeEngine } from "../lib/native-engine";
@@ -32,6 +32,8 @@ interface Desktop {
   /** Null until the app has answered. */
   account: AccountStatus | null;
   refreshAccount: () => void;
+  /** The projects that are kept in the account too, by id. */
+  sync: Record<string, SyncState>;
 }
 const DesktopContext = createContext<Desktop | null>(null);
 export function useDesktop(): Desktop {
@@ -116,6 +118,7 @@ function Frame({ children }: { children: ReactNode }) {
   const [studio, setStudio] = useState<"rtl" | "sim">("rtl");
   const [ready, setReady] = useState(false);
   const [account, setAccount] = useState<AccountStatus | null>(null);
+  const [sync, setSync] = useState<Record<string, SyncState>>({});
   const busyRef = useRef(false);
 
   const refreshAccount = useCallback(() => {
@@ -127,6 +130,7 @@ function Frame({ children }: { children: ReactNode }) {
   }, []);
 
   const reload = useCallback(() => {
+    void call<SyncState[]>("sync_status").then((l) => setSync(Object.fromEntries(l.map((s) => [s.project, s]))), () => {});
     void localStore.listDesigns().then(({ data, error }) => {
       setLoadError(error?.message ?? null);
       setProjects([...(data ?? [])].sort((a, b) => lastUsed(b).localeCompare(lastUsed(a))));
@@ -249,6 +253,9 @@ function Frame({ children }: { children: ReactNode }) {
         case "git":
         case "activity":
           return openProjectId() ? showDrawer(e) : setNotice({ variant: "info", text: "Open a project first." });
+        case "sync":
+          // A name, the trash or a project itself may have come from the account.
+          return reload();
         case "files-changed":
           checkFolder();
           return void sendWorkspaceCommand("changed-outside");
@@ -292,7 +299,7 @@ function Frame({ children }: { children: ReactNode }) {
           if (!sendWorkspaceCommand(e)) setNotice({ variant: "info", text: openProjectId() ? "That command works in the workspace view. Choose Workspace view above the editor." : "Open a project first." });
       }
     },
-    [open, latest, account, refreshAccount, takeDropped, importFrom, checkFolder, folderBack],
+    [open, latest, account, refreshAccount, takeDropped, importFrom, checkFolder, folderBack, reload],
   );
   const runRef = useRef(run);
   runRef.current = run;
@@ -313,12 +320,14 @@ function Frame({ children }: { children: ReactNode }) {
     }),
     [account],
   );
-  const desktop = useMemo<Desktop>(() => ({ projects, loadError, reload, run, exportProject: setExporting, account, refreshAccount }), [projects, loadError, reload, run, account, refreshAccount]);
+  const desktop = useMemo<Desktop>(() => ({ projects, loadError, reload, run, exportProject: setExporting, account, refreshAccount, sync }), [projects, loadError, reload, run, account, refreshAccount, sync]);
 
   const toggle = () => {
     setNarrow(!narrow);
     localStorage.setItem(RAIL, narrow ? "wide" : "narrow");
   };
+  const undecided = Object.values(sync).filter((s) => !s.paused && ["conflict", "deleted", "error"].includes(s.status)).length;
+  const openSync = openId ? sync[openId] : undefined;
   const noStudio = !latest && !inDesign;
 
   return (
@@ -336,7 +345,7 @@ function Frame({ children }: { children: ReactNode }) {
             <p className={cn("mt-3 px-2.5 text-xs font-medium text-muted-foreground", narrow && "sr-only")}>Studios</p>
             <Item icon="rtl" label="RTL Studio" onClick={() => run("rtl-studio")} active={inDesign && studio === "rtl"} disabled={noStudio} narrow={narrow} title={noStudio ? "Create or open a project first" : latest && !inDesign ? `Open ${latest.name}` : undefined} testId="nav-rtl" />
             <Item icon="sim" label="Simulation Studio" onClick={() => run("simulation-studio")} active={inDesign && studio === "sim"} disabled={noStudio} narrow={narrow} title={noStudio ? "Create or open a project first" : latest && !inDesign ? `Open ${latest.name}` : undefined} testId="nav-sim" />
-            {inDesign && openId && <Item icon="git" label="Git and files" onClick={() => showDrawer(drawer ? null : "git")} active={!!drawer} narrow={narrow} testId="nav-git" />}
+            {inDesign && openId && <Item icon="git" label="Sync, Git and files" onClick={() => showDrawer(drawer ? null : "git")} active={!!drawer} narrow={narrow} testId="nav-git" />}
             <div className="mt-auto space-y-1">
               {account && (
                 <Item
@@ -352,7 +361,7 @@ function Frame({ children }: { children: ReactNode }) {
               <Item icon="settings" label="Settings" href="/settings/" active={path.startsWith("/settings")} narrow={narrow} testId="nav-settings" />
               <p className={cn("px-2.5 pb-1 text-xs text-muted-foreground", narrow && "sr-only")} data-testid="storage-state">
                 {account?.account && account.state !== "online" ? `${STATE_LABEL[account.state]}. ` : ""}
-                Projects are kept on this Mac. They are not synced to your Semitree account.
+                {undecided ? `${undecided === 1 ? "1 project needs" : `${undecided} projects need`} your attention to sync.` : "Projects are kept on this Mac. Those you turned Sync on for are kept in your Semitree account too."}
               </p>
             </div>
           </nav>
@@ -376,6 +385,18 @@ function Frame({ children }: { children: ReactNode }) {
                   <a href="/settings/" className="underline underline-offset-2">
                     See Settings
                   </a>
+                </Alert>
+              </div>
+            )}
+            {openSync && !openSync.paused && ["conflict", "deleted"].includes(openSync.status) && drawer !== "account" && (
+              <div className="sticky top-0 z-40 p-2">
+                <Alert variant="warning" className="shadow-card" data-testid="sync-choice">
+                  <div className="flex items-start justify-between gap-3">
+                    <span>{openSync.status === "conflict" ? "This project was changed both here and on another device. Nothing was overwritten." : "This project was moved to the trash on another device, and it has changes here. It is kept on this Mac."}</span>
+                    <Button size="sm" onClick={() => showDrawer("account")} data-testid="sync-choose">
+                      Choose what to keep
+                    </Button>
+                  </div>
                 </Alert>
               </div>
             )}

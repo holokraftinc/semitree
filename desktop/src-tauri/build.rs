@@ -8,6 +8,7 @@ const COMMANDS: &[&str] = &[
     "mark_project", "save_tabs", "recent_files", "project_activity", "records_status", "back_up_records", "show_backups", "project_trouble", "locate_folder", "other_files", "read_other_file", "peek_dropped", "forget_dropped", "choose_import", "plan_import", "run_import", "job_progress", "stop_job", "export_project",
     "git_status", "git_init", "git_diff", "git_commit_diff", "git_stage", "git_identity", "git_commit", "git_log", "git_branches", "git_create_branch", "git_switch", "git_merge", "git_cancel_merge", "git_set_remote", "git_sync", "git_clone", "git_sign_in", "git_sign_out",
     "read_wave_file", "engine_start", "engine_post", "engine_end", "engine_jobs", "engine_ready", "engine_reply", "engine_failed", "offline_check",
+    "sync_status", "sync_link", "sync_pause", "sync_now", "sync_resolve", "sync_put_back", "sync_conflict", "sync_copy_here", "sync_runs", "project_files_at",
     "self_test_report",
 ];
 
