@@ -37,6 +37,8 @@ export const ROUTES = {
   chipLabShared: "/chip-lab/shared/",
   /** Third-party licences and source offers for the Chip Lab engines. Public. */
   chipLabLicences: "/chip-lab/licences/",
+  /** The Mac app and its installers. 404 until a release is approved (lib/features.ts). */
+  chipLabMac: "/chip-lab/mac/",
 } as const;
 
 /** Pages a signed-in user should never be sent back to after signing in. */

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { releaseList } from "../../release-list.mjs";
 
@@ -21,4 +22,9 @@ describe("the list of a release", () => {
     ["one Mac twice", [arm, arm], "https://a.test/b"],
     ["an address that isn't safe", [arm, intel], "http://a.test/b"],
   ])("refuses %s", (_, builds, base) => expect(() => releaseList(base, "", builds as (typeof arm)[])).toThrow());
+});
+
+it("the app has one version, wherever it is written", () => {
+  const { version } = JSON.parse(readFileSync("desktop/src-tauri/tauri.conf.json", "utf8"));
+  expect(/^version = "(.+)"$/m.exec(readFileSync("desktop/src-tauri/Cargo.toml", "utf8"))![1]).toBe(version);
 });

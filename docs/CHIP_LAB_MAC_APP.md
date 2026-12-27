@@ -80,4 +80,4 @@ The content policy (`tauri.conf.json`) allows only the app's own files; web link
 - Share links.
 - Specifications and reports, which need the account.
 - Notifications: nothing runs long enough to need one.
-- Developer ID signing, notarization, automatic updates.
+- Developer ID signing and notarization: prepared, and waiting for the Apple account ([CHIP_LAB_MAC_RELEASE.md](CHIP_LAB_MAC_RELEASE.md)).
