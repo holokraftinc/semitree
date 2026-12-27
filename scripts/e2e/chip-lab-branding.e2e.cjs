@@ -201,6 +201,24 @@ async function shot(page, name) {
     return "licence page keeps every attribution";
   });
 
+  await run("the notices are reached from the privacy notice, and from no page of the product", async () => {
+    for (const p of ["/", "/about/", "/chip-lab/", "/chip-lab/sign-in/?next=%2Fchip-lab%2F", "/account/sign-in/", "/account/sign-up/"]) {
+      await go(page, p);
+      await page.waitForSelector("h1", { timeout: 20000 });
+      assert(!(await page.locator("a[href*='/chip-lab/licences']").count()), `${p} links to the notices`);
+      await check(page, p);
+    }
+    await go(page, "/privacy/");
+    await page.click("[data-testid=third-party-notices]");
+    await page.waitForSelector("[data-testid=chip-lab-licences]");
+    const links = await page.locator("[data-testid=chip-lab-licences] li a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+    for (const href of [...links, "/chip-lab/iverilog/s20260301-wasm1/COPYING.txt", "/chip-lab/iverilog/s20260301-wasm1/iverilog-s20260301-wasm1-source.tar.gz"]) {
+      const r = await page.request.get(BASE + href);
+      assert(r.ok(), `${href}: HTTP ${r.status()}`);
+    }
+    return `${links.length} notices open`;
+  });
+
   await run("signed in: Chip Lab home with the template browser", async () => {
     await signIn(page, "brand.check@example.test", "brand_check");
     await check(page, "Chip Lab home");
@@ -232,6 +250,7 @@ async function shot(page, name) {
       assert((await compile(page)) === "success", `${id}: compile`);
       if (await page.locator("[data-testid=compile-raw-toggle]").count()) await page.click("[data-testid=compile-raw-toggle]");
       await check(page, `${id} compiled`);
+      assert(!(await page.locator("a[href*='/chip-lab/licences']").count()), "the editor links to the notices");
       const verdict = await simulate(page);
       assert(verdict === "PASS", `${id}: simulate ${verdict}`);
       if (await page.locator("[data-testid=simulate-output-toggle]").count()) await page.click("[data-testid=simulate-output-toggle]");

@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
 import type { TabFile, TabKind } from "../compiler/compile-files";
 import { buildRequest } from "../compiler/compile-files";
-import { LICENCES_PATH, PRODUCT } from "../branding";
+import { PRODUCT } from "../branding";
 import { explain } from "../compiler/error-explainer";
 import type { RunPhase, SimulationService } from "./simulation-service";
 import { SIM_LIMITS } from "./simulation-limits";
@@ -258,10 +258,7 @@ export function SimulatePanel({ getFiles, top, language, onJump, onLoadExample, 
 
           <p className="text-xs text-muted-foreground">
             {PRODUCT.simulator}, in your browser · {Math.max(1, Math.round(r.durationMs))} ms · limits: {SIM_LIMITS.runTimeoutMs / 1000} s,{" "}
-            {SIM_LIMITS.maxValueChanges.toLocaleString("en")} signal changes, {SIM_LIMITS.maxMemoryBytes / 1024 / 1024} MB ·{" "}
-            <a className="underline underline-offset-2" href={LICENCES_PATH} target="_blank" rel="noopener">
-              licences
-            </a>
+            {SIM_LIMITS.maxValueChanges.toLocaleString("en")} signal changes, {SIM_LIMITS.maxMemoryBytes / 1024 / 1024} MB
           </p>
         </div>
       )}

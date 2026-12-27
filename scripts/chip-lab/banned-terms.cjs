@@ -1,5 +1,5 @@
 /**
- * Third-party program names (and "open source" wording) that must not appear in student-facing Chip Lab text.
+ * Third-party program names (and "open source" and licence wording) that must not appear in student-facing Chip Lab text.
  * The same list as BANNED_TERMS in src/features/chip-lab/branding.ts (branding.test.ts checks they match). Used by
  * scripts/chip-lab/branding-audit.mjs (built pages) and scripts/e2e/branding-check.cjs (pages in a browser).
  */
@@ -28,6 +28,7 @@ const BANNED_TERMS = [
   { term: "open_pdks", re: /\bopen_pdks\b/i },
   { term: "GTKWave", re: /\bgtkwave\b/i },
   { term: "PDF.js", re: /\bpdf\.?js\b|\bpdfjs\b/i },
+  { term: "licence wording", re: /\blicen[cs]es?\b|\bthird[\s-]party (software|librar(y|ies)|licen[cs]\w*)|\bpowered by\b/i },
 ];
 
 /** [{ term, match, context }] for every banned term in `text`. */

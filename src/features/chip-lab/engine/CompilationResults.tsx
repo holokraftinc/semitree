@@ -9,9 +9,8 @@
  * way until the next compile.
  */
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { cn } from "@/lib/utils/cn";
-import { LICENCES_PATH, PRODUCT } from "../branding";
+import { PRODUCT } from "../branding";
 import type { CompileRequest } from "../compiler/compiler-types";
 import { explain } from "../compiler/error-explainer";
 import type { Freshness } from "../results/freshness";
@@ -475,13 +474,7 @@ function Configuration({ r }: { r: CompilationResult }) {
           ["Job", <span key="j" className="font-mono">{r.jobId}</span>],
         ]}
       />
-      <p className={muted}>
-        The fingerprint changes when any compiled file changes. The software this compiler is built from is named on the{" "}
-        <Link href={LICENCES_PATH} className="underline">
-          licences page
-        </Link>
-        .
-      </p>
+      <p className={muted}>The fingerprint changes when any compiled file changes.</p>
     </div>
   );
 }
