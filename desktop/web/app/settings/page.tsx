@@ -6,7 +6,6 @@ import { Container } from "@/components/ui/Container";
 import { autosavePreference, setAutosavePreference } from "@/features/chip-lab/projects/DesignStorage";
 import { PreferencesPanel } from "@/features/chip-lab/workspace/StudioPanels";
 import { loadPreferences, savePreferences, type StudioPreferences } from "@/features/chip-lab/workspace/studio-preferences";
-import { ROUTES } from "@/lib/auth/routes";
 import { AccountSection } from "../../components/AccountSection";
 import { OfflineSection } from "../../components/OfflineSection";
 import { UpdateSection } from "../../components/UpdateSection";
@@ -111,9 +110,6 @@ export default function Settings() {
           <Button size="sm" variant="outline" onClick={() => run("report-problem")} data-testid="settings-report">
             Report a problem…
           </Button>
-          <a href={ROUTES.chipLabLicences} className="self-center text-sm text-brand underline underline-offset-2">
-            Third-party licences
-          </a>
         </div>
       </section>
     </Container>

@@ -43,7 +43,7 @@ const PAGE_COMMANDS: [(&str, &str, &str, bool); 38] = [
     ("project-settings", "Project Settings", "", true),
     ("help", "Chip Lab Help", "", false),
     ("report-problem", "Report a Problem…", "", false),
-    ("licences", "Third-Party Licences", "", false),
+    ("licences", "Legal Notices", "", false),
     ("show-in-finder", "Show in Finder", "Shift+Cmd+R", true),
 ];
 

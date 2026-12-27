@@ -450,6 +450,8 @@ fn files_that_disappear_are_not_simply_deleted() {
     assert_eq!(mac.agreed(&id).len(), 5);
     let there = |mac: &Mac| mac.web_open(&id).1.len();
     // The disk is taken out: no deletion, here or there, and it goes on when it is back.
+    // A renamed folder stands in for the disk, and a Mac may find that again through its bookmark, unlike a disk that isn't there.
+    mac.exec("update projects set bookmark = null");
     fs::rename(disk.path().join("disk"), disk.path().join("out")).unwrap();
     assert!(mac.look_at_disk(&id).is_err() && mac.sync(&id).is_err());
     let mut seen = HashMap::new();

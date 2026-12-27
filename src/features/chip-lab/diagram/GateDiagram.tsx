@@ -25,7 +25,7 @@ import { GateInspector, rangesText } from "./GateInspector";
 import { svgDocument } from "./netlist-to-svg";
 import { cellsForLine, linesForCell, mappedLines } from "./source-map";
 import { usePanZoom, type Box } from "./usePanZoom";
-import { LICENCES_PATH, PRODUCT } from "../branding";
+import { PRODUCT } from "../branding";
 
 export interface GateDiagramProps {
   netlistJson: string;
@@ -425,10 +425,7 @@ export default function GateDiagram(props: GateDiagramProps) {
         </aside>
       </div>
       <p className="border-t border-border px-3 py-1.5 text-[11px] text-muted-foreground" data-testid="gd-footer" data-layout-ms={result?.stats.layoutMs ?? ""}>
-        Drawn by the {PRODUCT.visualizer} from {top}&apos;s netlist: generic gates, not a real cell library. Solid highlight: location recorded by synthesis. Dashed: traced through optimisation (approximate) ·{" "}
-        <a className="underline underline-offset-2" href={LICENCES_PATH} target="_blank" rel="noopener">
-          licences
-        </a>
+        Drawn by the {PRODUCT.visualizer} from {top}&apos;s netlist: generic gates, not a real cell library. Solid highlight: location recorded by synthesis. Dashed: traced through optimisation (approximate).
       </p>
     </section>
   );

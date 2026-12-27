@@ -1,3 +1,4 @@
+import { listPackages } from "./scripts/legal/list-packages.mjs";
 import { fileURLToPath } from "node:url";
 
 /** @type {import('next').NextConfig} */
@@ -14,7 +15,9 @@ const nextConfig = {
   // Security review 2026-12-14: never publish browser source maps (this is Next's default; stated so it can't be
   // switched on by accident). scripts/security/scan-build.mjs fails the deploy if a .map file appears in out/.
   productionBrowserSourceMaps: false,
-  webpack(config) {
+  webpack(config, { isServer, dev }) {
+    // Which packages the pages contain, for their licence texts (scripts/legal/write-notices.mjs).
+    if (!isServer && !dev) config.plugins.push(listPackages(".next/packages.json"));
     // Keep the build machine's paths out of the PDF text library's bundle (see the loader).
     config.module.rules.push({
       test: /[\\/]node_modules[\\/]pdfjs-dist[\\/]build[\\/][^\\/]+\.mjs$/,

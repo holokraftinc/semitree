@@ -57,6 +57,10 @@ jobs:
       # See docs/CHIP_LAB_BRANDING.md.
       - name: Chip Lab branding audit
         run: node scripts/chip-lab/branding-audit.mjs out --chip-lab-only
+      # The notices and source offers that software licences require are published with the site (npm run build has
+      # already checked them; once more, so that nothing after it can lose them).
+      - name: Third-party notices check
+        run: node scripts/legal/check-notices.mjs out
       # Prevent GitHub from running Jekyll (which would drop the _next folder).
       - run: touch out/.nojekyll
       - uses: actions/upload-pages-artifact@v3

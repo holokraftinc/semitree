@@ -3,7 +3,7 @@ import { Container } from "@/components/ui/Container";
 import SiteLicences from "@/app/chip-lab/licences/page";
 import packages from "./rust-packages.json";
 
-export const metadata: Metadata = { title: "Third-party licences" };
+export const metadata: Metadata = { title: "Third-Party Notices" };
 
 /** The website's notices, then the libraries built into the Mac app itself. */
 export default function Page() {

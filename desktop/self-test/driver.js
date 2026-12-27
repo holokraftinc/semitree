@@ -1644,7 +1644,11 @@
         await wait("the version", () => /\d+\.\d+/.test(el("app-version")?.textContent ?? ""));
         await need("studio-preferences-panel");
       }],
-      ["the licences page is in the app", () => ask("menu", "licences"), true],
+      ["Settings doesn't talk about licences or name the libraries", () => {
+        const found = /\blicen[cs]es?\b|\bthird[\s-]party\b|yosys|icarus|\bvvp\b|codemirror|libgit2|\btauri\b|web-?assembly|open[\s-]source/i.exec(document.body.innerText);
+        assert(!found, found?.[0]);
+      }],
+      ["the legal notices are in the app", () => ask("menu", "licences"), true],
       ["licences and source offers open without the internet", async () => {
         await need("chip-lab-licences");
         assert(document.querySelectorAll('[data-testid="rust-licences"] li').length > 50, "no library list");

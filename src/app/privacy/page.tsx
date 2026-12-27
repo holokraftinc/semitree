@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { Container } from "@/components/ui/Container";
+import { ROUTES } from "@/lib/auth/routes";
+import { CHIP_LAB_ENABLED } from "@/lib/features";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
@@ -99,6 +101,15 @@ export default function PrivacyPage() {
           </li>
         </ul>
       </Section>
+
+      {/* The site's one link to the notices that some software licences require (docs/CHIP_LAB_BRANDING.md). Keep it. */}
+      {CHIP_LAB_ENABLED && (
+        <p className="text-xs text-muted-foreground">
+          <Link href={ROUTES.chipLabLicences} className="hover:underline" data-testid="third-party-notices">
+            Third-Party Notices
+          </Link>
+        </p>
+      )}
     </Container>
   );
 }

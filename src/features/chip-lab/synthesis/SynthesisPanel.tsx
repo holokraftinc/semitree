@@ -26,7 +26,7 @@ import { flowSteps } from "./yosys-flow";
 import type { EditorProbe } from "../diagram/editor-crossprobe";
 import type { RunKeeper, SynthesisShown } from "../platform/run-keeper";
 import type { RunListRow } from "../workspace/run-history";
-import { LICENCES_PATH, PRODUCT } from "../branding";
+import { PRODUCT } from "../branding";
 import { type CellClass, type SynthDiagnostic, type SynthStep } from "./synthesis-types";
 
 export interface SynthesisPanelProps {
@@ -359,10 +359,7 @@ export function SynthesisPanel({ getFiles, top, language, onJump, service, probe
 
           <p className="mt-2 text-xs text-muted-foreground" data-testid="synth-footer" data-asset-source={r.assetSource ?? ""} data-load-ms={r.loadMs} data-duration-ms={r.durationMs}>
             {PRODUCT.synthesis}, {place.runsIn} · {Math.max(1, Math.round(r.durationMs))} ms
-            {r.loadMs > 0 ? ` (+ ${(r.loadMs / 1000).toFixed(1)} s loading${place.offline ? "" : r.assetSource === "cache" ? " from this browser's cache" : r.assetSource === "network" ? ", downloaded" : ""})` : ""} · limit {SYNTHESIS_LIMITS.synthTimeoutMs / 1000} s ·{" "}
-            <a className="underline underline-offset-2" href={LICENCES_PATH} target="_blank" rel="noopener">
-              licences
-            </a>
+            {r.loadMs > 0 ? ` (+ ${(r.loadMs / 1000).toFixed(1)} s loading${place.offline ? "" : r.assetSource === "cache" ? " from this browser's cache" : r.assetSource === "network" ? ", downloaded" : ""})` : ""} · limit {SYNTHESIS_LIMITS.synthTimeoutMs / 1000} s
           </p>
         </div>
       )}
