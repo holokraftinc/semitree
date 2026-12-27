@@ -56,6 +56,7 @@ put("large/top.sv", `module top(input logic clk, d, output logic [899:0] q);\n${
 const server = await startGitServer();
 const at = (path) => resolve(work, path);
 const image = join(out, "disk.dmg");
+let device = "";
 const OPS = {
   write: ({ path, text }) => writeFileSync(at(path), text),
   read: ({ path }) => readFileSync(at(path), "utf8"),
@@ -86,10 +87,22 @@ const OPS = {
       put("stick/rtl/a.v", "module a; endmodule\n");
       execFileSync("hdiutil", ["create", "-quiet", "-format", "UDRW", "-volname", "Semitree Stick", "-srcfolder", at("stick"), image]);
     }
-    execFileSync("hdiutil", ["attach", "-quiet", image]);
+    device = execFileSync("hdiutil", ["attach", image], { encoding: "utf8" }).match(/\/dev\/disk\d+/)[0];
     return "/Volumes/Semitree Stick/rtl";
   },
-  detach: () => void execFileSync("hdiutil", ["detach", "-quiet", "-force", "/Volumes/Semitree Stick"]),
+  /** By its device: macOS can unmount the disk and then find it busy for a moment, and by then it has no folder to name it by. */
+  async detach() {
+    for (let tries = 1; existsSync(device); tries++) {
+      try {
+        execFileSync("hdiutil", ["detach", "-force", device], { stdio: "pipe" });
+        return;
+      } catch (e) {
+        console.log(`  outside: ${device} is still in after ${tries}: ${e.message}`);
+        if (tries === 10) throw e;
+        await new Promise((done) => setTimeout(done, 1000));
+      }
+    }
+  },
   async shot({ name }) {
     await new Promise((r) => setTimeout(r, 400));
     const file = join(shots, `${name}.png`);

@@ -162,11 +162,18 @@ pub struct Look<'a> {
     pub skip_output: bool,
 }
 
+/// Whether a disk is there. Its empty folder can stay for a moment after the disk has gone. The startup disk's is a link.
+fn is_mounted(disk: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let device = |p: &Path| fs::symlink_metadata(p).map(|m| m.dev()).ok();
+    fs::exists(disk).unwrap_or(false) && (disk.is_symlink() || device(disk) != disk.parent().and_then(device))
+}
+
 /// Why a folder can't be read, in words that say what to do about it.
 pub fn missing(root: &Path) -> String {
     let mut parts = root.components().skip(1);
     if parts.next().is_some_and(|p| p.as_os_str() == "Volumes") {
-        if let Some(disk) = parts.next().filter(|d| !Path::new("/Volumes").join(d).exists()) {
+        if let Some(disk) = parts.next().filter(|d| !is_mounted(&Path::new("/Volumes").join(d))) {
             return format!("The disk {} isn't connected. Connect it and try again.", disk.as_os_str().to_string_lossy());
         }
     }
@@ -361,6 +368,16 @@ mod tests {
 
     fn files(list: &[(&str, &str)]) -> Files {
         list.iter().map(|(p, t)| (p.to_string(), t.to_string())).collect()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_disk_that_left_its_folder_behind_is_gone() {
+        let dir = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink("/", dir.path().join("startup")).unwrap();
+        fs::create_dir(dir.path().join("left")).unwrap();
+        assert!(is_mounted(Path::new("/dev")) && is_mounted(&dir.path().join("startup")));
+        assert!(!is_mounted(&dir.path().join("left")) && !is_mounted(&dir.path().join("none")));
     }
 
     #[test]
