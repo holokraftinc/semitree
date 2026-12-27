@@ -8,11 +8,16 @@ import { keepTabs } from "../platform/device";
 
 export type StudioTheme = "auto" | "light" | "dark";
 export type LeftView = "files" | "search";
+/** How a new indent is written: as the file already does it, or always the same way. */
+export type IndentStyle = "auto" | "spaces" | "tabs";
 export type RightView = "project" | "outline" | "editor";
 
 export interface StudioPreferences {
   fontSize: number;
+  /** One of EDITOR_FONTS. */
+  font: string;
   tabSize: number;
+  indent: IndentStyle;
   wordWrap: boolean;
   theme: StudioTheme;
   suggestions: boolean;
@@ -28,13 +33,36 @@ export interface StudioPreferences {
 }
 
 export const FONT_SIZES = [11, 12, 13, 14, 15, 16, 18, 20, 24];
+/** Fonts that come with macOS or Windows, or that a developer may have. One that isn't there falls back to the usual one. */
+export const EDITOR_FONTS: [string, string][] = [
+  ["system", "System monospace"],
+  ["Menlo", "Menlo"],
+  ["Monaco", "Monaco"],
+  ["SF Mono", "SF Mono (if installed)"],
+  ["JetBrains Mono", "JetBrains Mono (if installed)"],
+  ["Fira Code", "Fira Code (if installed)"],
+  ["Consolas", "Consolas"],
+  ["Courier New", "Courier New"],
+];
+export const fontFamily = (font: string) => (font === "system" ? "var(--font-mono)" : `"${font}", var(--font-mono)`);
+
+/** Whether new indents in this file are tabs. A file with both goes with the lines that are more. */
+export function indentsWithTabs(p: Pick<StudioPreferences, "indent">, text: string): boolean {
+  if (p.indent !== "auto") return p.indent === "tabs";
+  let tabs = 0;
+  for (const line of text.slice(0, 40_000).split("\n")) tabs += line.startsWith("\t") ? 1 : /^ {2}/.test(line) ? -1 : 0;
+  return tabs > 0;
+}
+
 export const TAB_SIZES = [2, 3, 4, 8];
 export const AUTOSAVE_DELAYS = [2, 4, 10, 30];
 export const PANEL_LIMITS = { left: [180, 480], right: [220, 520], console: [96, 640] } as const;
 
 export const DEFAULT_PREFERENCES: StudioPreferences = {
   fontSize: 14,
+  font: "system",
   tabSize: 4,
+  indent: "auto",
   wordWrap: false,
   theme: "auto",
   suggestions: true,
@@ -69,6 +97,8 @@ export function readPreferences(raw: string | null): StudioPreferences {
   const size = (v: unknown, lim: readonly [number, number], or: number) => (typeof v === "number" && Number.isFinite(v) ? clamp(v, lim) : or);
   return {
     fontSize: oneOf(o.fontSize, FONT_SIZES, d.fontSize),
+    font: oneOf(o.font, EDITOR_FONTS.map(([id]) => id), d.font),
+    indent: oneOf<IndentStyle>(o.indent, ["auto", "spaces", "tabs"], d.indent),
     tabSize: oneOf(o.tabSize, TAB_SIZES, d.tabSize),
     wordWrap: bool(o.wordWrap, d.wordWrap),
     theme: oneOf<StudioTheme>(o.theme, ["auto", "light", "dark"], d.theme),

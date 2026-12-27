@@ -9,6 +9,8 @@ import { loadPreferences, savePreferences, type StudioPreferences } from "@/feat
 import { ROUTES } from "@/lib/auth/routes";
 import { AccountSection } from "../../components/AccountSection";
 import { OfflineSection } from "../../components/OfflineSection";
+import { UpdateSection } from "../../components/UpdateSection";
+import { useDesktop } from "../../components/Shell";
 import { call, messageOf, type AppInfo } from "../../lib/bridge";
 
 const card = "space-y-3 rounded-xl border border-border bg-card p-4";
@@ -46,6 +48,7 @@ function Records() {
 }
 
 export default function Settings() {
+  const { run } = useDesktop();
   const [prefs, setPrefs] = useState<StudioPreferences | null>(null);
   const [autosave, setAutosave] = useState(true);
   const [info, setInfo] = useState<AppInfo | null>(null);
@@ -95,14 +98,18 @@ export default function Settings() {
         </p>
       </section>
       <Records />
+      <UpdateSection />
       <section className={card}>
         <h2 className="font-semibold">About</h2>
         <p className="text-sm text-muted-foreground" data-testid="app-version">
-          Semitree Chip Lab {info?.version ?? ""} {info && `(${info.system})`}
+          Semitree Chip Lab {info?.version ?? ""} {info && `(build ${info.build}, ${info.channel}; ${info.system})`}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={() => void call("show_logs").catch(() => {})}>
             Show the app&apos;s logs
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => run("report-problem")} data-testid="settings-report">
+            Report a problem…
           </Button>
           <a href={ROUTES.chipLabLicences} className="self-center text-sm text-brand underline underline-offset-2">
             Third-party licences

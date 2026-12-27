@@ -8,7 +8,7 @@ import { keys, place } from "@/features/chip-lab/platform/words";
 import { MAX_HITS, searchProject, type HdlSymbol, type HdlUnit, type ProjectIndex, type SearchHit, type SymbolKind } from "./hdl-index";
 import { resolveInclude } from "./project-build";
 import { plainSnippet, snippetsFor, snippetText, type HdlSnippet } from "./hdl-snippets";
-import { AUTOSAVE_DELAYS, clamp, DEFAULT_PREFERENCES, FONT_SIZES, TAB_SIZES, type StudioPreferences, type StudioTheme } from "./studio-preferences";
+import { AUTOSAVE_DELAYS, clamp, DEFAULT_PREFERENCES, EDITOR_FONTS, type IndentStyle, FONT_SIZES, TAB_SIZES, type StudioPreferences, type StudioTheme } from "./studio-preferences";
 import { useCursor, type CursorStore } from "./studio-cursor";
 
 const field = "w-full rounded-md border border-border bg-background px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
@@ -311,6 +311,7 @@ const SHORTCUTS: [string, string][] = [
   ["Ctrl+F", "find and replace in this file"],
   ["F3 / Shift+F3", "next / previous match"],
   ["Ctrl+Shift+F", "search all files"],
+  ...(place.offline ? ([["Ctrl+P", "Quick Open: any file or project, or file:line"], ["Ctrl+L", "go to a line"], ["Ctrl+W", "close the file"]] as [string, string][]) : []),
   ["F12 / Shift+F12", "go to declaration / find uses"],
   ["Ctrl+Space", "suggestions"],
   ["Alt+click, Ctrl+D", "add a cursor, add the next match"],
@@ -344,11 +345,13 @@ export function PreferencesPanel({ prefs, onChange, autosave }: { prefs: StudioP
       {label}
     </label>
   );
-  const { fontSize, tabSize, wordWrap, theme, suggestions, autosaveDelay } = DEFAULT_PREFERENCES;
+  const { fontSize, font, tabSize, indent, wordWrap, theme, suggestions, autosaveDelay } = DEFAULT_PREFERENCES;
   return (
     <div className="space-y-3" data-testid="studio-preferences-panel">
       <h2 className={heading}>Editor</h2>
       {pick("pref-font", "Font size", prefs.fontSize, FONT_SIZES.map((n) => [n, `${n} px`]), (v) => onChange({ fontSize: v }))}
+      {pick("pref-family", "Font", prefs.font, EDITOR_FONTS, (v) => onChange({ font: v }))}
+      {pick<IndentStyle>("pref-indent", "Indent with", prefs.indent, [["auto", "What the file already uses"], ["spaces", "Spaces"], ["tabs", "Tabs"]], (v) => onChange({ indent: v }))}
       {pick("pref-tab", "Tab size (spaces per indent)", prefs.tabSize, TAB_SIZES.map((n) => [n, String(n)]), (v) => onChange({ tabSize: v }))}
       {pick<StudioTheme>("pref-theme", "Editor colours", prefs.theme, [["auto", place.sameColours], ["light", "Light"], ["dark", "Dark"]], (v) => onChange({ theme: v }))}
       {check("pref-wrap", "Wrap long lines", prefs.wordWrap, (v) => onChange({ wordWrap: v }))}
@@ -356,7 +359,7 @@ export function PreferencesPanel({ prefs, onChange, autosave }: { prefs: StudioP
       <h2 className={cn(heading, "border-t border-border pt-3")}>Saving</h2>
       {pick("pref-autosave", "Autosave after no typing for", prefs.autosaveDelay, AUTOSAVE_DELAYS.map((n) => [n, `${n} seconds`]), (v) => onChange({ autosaveDelay: v }))}
       {!autosave && <p className="text-xs text-warning">Autosave is off for now (the Autosave box above the workspace).</p>}
-      <Button size="sm" variant="outline" onClick={() => onChange({ fontSize, tabSize, wordWrap, theme, suggestions, autosaveDelay })} data-testid="pref-reset">
+      <Button size="sm" variant="outline" onClick={() => onChange({ fontSize, font, tabSize, indent, wordWrap, theme, suggestions, autosaveDelay })} data-testid="pref-reset">
         Use the defaults
       </Button>
       <p className="text-[11px] leading-snug text-muted-foreground">Kept {place.draftsIn}. They never change your files.</p>
@@ -369,7 +372,7 @@ export function PreferencesPanel({ prefs, onChange, autosave }: { prefs: StudioP
           </div>
         ))}
       </dl>
-      <p className="text-[11px] text-muted-foreground">On a Mac, use Cmd for Ctrl.</p>
+      {!place.offline && <p className="text-[11px] text-muted-foreground">On a Mac, use Cmd for Ctrl.</p>}
     </div>
   );
 }

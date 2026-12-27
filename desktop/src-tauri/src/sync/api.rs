@@ -221,6 +221,11 @@ impl<'a> Remote<'a> {
     }
 
     /// The runs kept with a project in the account, newest first: from the website, each with the source state it ran on.
+    /// Adds a run made here, by the website's own function. Answers which old files the account doesn't need any more.
+    pub(super) fn record_run(&self, project: &str, mut run: serde_json::Map<String, Value>) -> Result<Value> {
+        run.insert("device_id".into(), json!(self.who.device));
+        self.write("chip_lab_record_run", &json!({ "p_design_id": project, "p_run": run }))
+    }
     pub fn runs(&self, project: &str) -> Result<Value> {
         const COLUMNS: &str = "id,design_id,design_revision,kind,engine_version,status,verdict,top_module,duration_ms,errors,warnings,created_at,tree_sha256,manifest_id,source_client,git_commit";
         self.session.ask(self.who.account, |cloud, token| cloud.get("/rest/v1/chip_lab_runs", &[("select", COLUMNS), ("design_id", &format!("eq.{project}")), ("order", "created_at.desc"), ("limit", "50")], token))

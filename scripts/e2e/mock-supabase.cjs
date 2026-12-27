@@ -620,6 +620,8 @@ function createServer(pool, { confirmEmail = true } = {}) {
         }
         if (b.rows[0].allowed_mime_types && !b.rows[0].allowed_mime_types.includes(type)) return send(res, 415, { statusCode: "415", error: "invalid_mime_type", message: `mime type ${type} is not supported` });
         if (b.rows[0].file_size_limit && raw.length > b.rows[0].file_size_limit) return send(res, 413, { statusCode: "413", error: "Payload too large", message: "The object exceeded the maximum allowed size" });
+        // As the real service answers a name that is taken.
+        if ((await pool.query("select 1 from storage.objects where bucket_id = $1 and name = $2", [bucket, name])).rowCount) return send(res, 400, { statusCode: "409", error: "Duplicate", message: "The resource already exists" });
         // Like Supabase Storage, the object row records the stored size and type.
         await asRole(claims, (c) => c.query("insert into storage.objects (bucket_id, name, owner, metadata) values ($1, $2, $3, $4)", [bucket, name, claims.sub ?? null, JSON.stringify({ size: raw.length, mimetype: type })]));
         files.set(`${bucket}/${name}`, { type, data: raw });

@@ -21,7 +21,7 @@ use uuid::Uuid;
 const MAX_PROJECTS: i64 = 200;
 const MAX_VERSIONS: i64 = 30;
 const MAX_RUNS: i64 = 100;
-const MAX_WAVES: i64 = 20;
+pub(crate) const MAX_WAVES: i64 = 20;
 const MAX_LOG_BYTES: usize = 2 * 1024 * 1024 + 1024;
 /// States of a project kept to compare an editor's copy with.
 const MAX_SNAPSHOTS: i64 = 40;
@@ -219,7 +219,7 @@ pub enum RunFile {
     Netlist,
 }
 impl RunFile {
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Log => "run.log",
             Self::Wave => "wave.vcd.gz",
@@ -997,7 +997,7 @@ impl Store {
 
     // ------------------------------------------------------------------------------------------------ runs
 
-    fn run_dir(&self, project: &str, run: &str) -> Result<PathBuf> {
+    pub(crate) fn run_dir(&self, project: &str, run: &str) -> Result<PathBuf> {
         Ok(self.project_dir(&checked_id(project)?).join("runs").join(checked_id(run)?))
     }
 
@@ -1065,7 +1065,8 @@ impl Store {
         self.db
             .execute("insert into runs values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", params![run, project, at, row, assertions.to_string(), coverage.to_string(), log, wave, inputs, netlist])
             .map_err(sql)?;
-        for old in self.run_ids(&project, "wave_path is not null", MAX_WAVES)? {
+        self.want_sent_by_rule(&project, &run)?;
+        for old in self.run_ids(&project, "wave_path is not null", self.waves_kept(&project)?)? {
             let _ = fs::remove_file(self.run_dir(&project, &old)?.join(RunFile::Wave.name()));
             self.db.execute("update runs set wave_path = null where id = ?", [&old]).map_err(sql)?;
         }

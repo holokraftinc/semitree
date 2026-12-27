@@ -12,7 +12,7 @@ import { SV_ONLY_KEYWORDS } from "./sv-support";
 import { isHdl, isSystemVerilog } from "./project-files";
 import { editorTemplate, snippetsFor, snippetText, type HdlSnippet } from "./hdl-snippets";
 import { findDeclaration, HDL_KEYWORDS, unitAt, type HdlSymbol, type HdlUnit, type ProjectIndex } from "./hdl-index";
-import type { StudioPreferences } from "./studio-preferences";
+import { indentsWithTabs, type StudioPreferences } from "./studio-preferences";
 
 const wrap = new Compartment();
 const tabs = new Compartment();
@@ -20,12 +20,12 @@ const tabs = new Compartment();
 const forFile = new Compartment();
 
 const wrapExt = (p: StudioPreferences): Extension => (p.wordWrap ? EditorView.lineWrapping : []);
-const tabExt = (p: StudioPreferences): Extension => [indentUnit.of(" ".repeat(p.tabSize)), EditorState.tabSize.of(p.tabSize)];
+const tabExt = (p: StudioPreferences, text: string): Extension => [indentUnit.of(indentsWithTabs(p, text) ? "\t" : " ".repeat(p.tabSize)), EditorState.tabSize.of(p.tabSize)];
 
 /** Effects that bring an open file's editor in line with changed preferences or a new path (text, cursor and undo stay). */
-export const preferenceEffects = (path: string, p: StudioPreferences, project: () => ProjectIndex): StateEffect<unknown>[] => [
+export const preferenceEffects = (path: string, p: StudioPreferences, project: () => ProjectIndex, text: string): StateEffect<unknown>[] => [
   wrap.reconfigure(wrapExt(p)),
-  tabs.reconfigure(tabExt(p)),
+  tabs.reconfigure(tabExt(p, text)),
   forFile.reconfigure(fileExt(path, p, project)),
 ];
 
@@ -180,11 +180,11 @@ const studioTheme = EditorView.theme({
 });
 
 /** The features a file of the project gets in RTL Studio. */
-export function studioExtensions(path: string, p: StudioPreferences, project: () => ProjectIndex, nav: NavigationActions): Extension[] {
+export function studioExtensions(path: string, p: StudioPreferences, project: () => ProjectIndex, nav: NavigationActions, text: string): Extension[] {
   const hdl = isHdl(path);
   return [
     wrap.of(wrapExt(p)),
-    tabs.of(tabExt(p)),
+    tabs.of(tabExt(p, text)),
     EditorState.allowMultipleSelections.of(true),
     // Alt+click adds a cursor (Ctrl+click goes to a declaration); Shift+Alt+drag selects a rectangle.
     EditorView.clickAddsSelectionRange.of((e) => e.altKey && !e.shiftKey),

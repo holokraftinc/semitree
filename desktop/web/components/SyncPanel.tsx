@@ -41,7 +41,7 @@ export function SyncPanel({ id }: { id: string }) {
       {!s || s.paused ? (
         <>
           <p>{s ? "Sync is paused. This Mac and your account each keep their copy, and nothing is sent or received." : "This project is on this Mac only."}</p>
-          <p className="text-xs text-muted-foreground">With Sync on, its files, names and settings are kept in your private Semitree account and stay the same on this Mac and on the website. Results and the files of its Git repository stay on this Mac.</p>
+          <p className="text-xs text-muted-foreground">With Sync on, its files, names and settings are kept in your private Semitree account and stay the same on this Mac and on the website. The files of its Git repository stay on this Mac, and so do results, unless you choose otherwise under Runs.</p>
           <Button size="sm" disabled={busy} onClick={() => void run("sync_link")} data-testid="sync-on">
             {s ? "Go on" : "Turn on Sync"}
           </Button>
@@ -102,9 +102,10 @@ interface Run {
   top_module: string | null;
   design_revision: number | null;
   created_at: string;
+  source_client: string | null;
 }
 
-/** What was compiled and simulated on the website. Read there: this Mac's own results are in the project's history. */
+/** The compiles and simulations that the account has: the website's, and those a Mac was told to send. */
 function AccountRuns({ id }: { id: string }) {
   const [runs, setRuns] = useState<Run[] | null>(null);
   const read = useCallback(() => void callAccount<Run[]>("sync_runs", { id }).then((r) => setRuns(r.data)), [id]);
@@ -112,13 +113,13 @@ function AccountRuns({ id }: { id: string }) {
   if (!runs?.length) return null;
   return (
     <details className="border-t border-border pt-3" data-testid="account-runs">
-      <summary className="cursor-pointer font-medium">Results from the website ({runs.length})</summary>
+      <summary className="cursor-pointer font-medium">Results in your account ({runs.length})</summary>
       <ul className="mt-2 space-y-1 text-xs">
         {runs.map((r) => (
           <li key={r.id}>
             {r.kind === "simulate" ? "Simulation" : "Compile"} {r.top_module && <span className="font-mono">{r.top_module}</span>}: {r.verdict ?? r.status}
             <span className="block text-muted-foreground">
-              {when(r.created_at)}
+              {when(r.created_at)}, {r.source_client === "macos" ? "sent by a Mac" : "on the website"}
               {r.design_revision !== null && `, revision ${r.design_revision} in your account`}
             </span>
           </li>

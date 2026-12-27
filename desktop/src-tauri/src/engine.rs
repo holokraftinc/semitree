@@ -173,6 +173,13 @@ impl Engines {
     fn all(&self) -> std::sync::MutexGuard<'_, All> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
+    pub fn is_busy(&self) -> bool {
+        self.all().engines.values().any(|e| e.job.is_some())
+    }
+    /// The last jobs, newest first.
+    pub fn recent(&self) -> Vec<Report> {
+        self.all().recent.iter().cloned().collect()
+    }
 }
 
 /// The part of a message that says what it is. Messages are a length, that much JSON, and then the bytes of its arrays (desktop/web/lib/frame.ts).

@@ -23,7 +23,9 @@ export const setFileSaver = (s: FileSaver) => void (saver = s);
 export const saveBlob: FileSaver = (name, data) => saver(name, data);
 
 /** What the application's menu can ask of an open project. */
-export type WorkspaceCommand = "save" | "compile" | "simulate" | "export" | "reload" | "changed-outside" | "rtl-studio" | "simulation-studio";
+export type WorkspaceCommand =
+  | "save" | "compile" | "simulate" | "export" | "reload" | "changed-outside" | "rtl-studio" | "simulation-studio"
+  | "find" | "replace" | "find-in-project" | "go-line" | "next-problem" | "declaration" | "next-tab" | "prev-tab" | "close-tab" | "project-settings";
 const COMMAND = "semitree:workspace-command";
 /** Answers whether an open project took the command. */
 export const sendWorkspaceCommand = (c: WorkspaceCommand): boolean => !window.dispatchEvent(new CustomEvent(COMMAND, { detail: c, cancelable: true }));
@@ -45,8 +47,16 @@ export function onSaveNow(save: () => Promise<boolean>): () => void {
 }
 export const saveOpenWork = async (): Promise<boolean> => (saveNow ? saveNow().catch(() => false) : true);
 
-/** Shows something in the open project's workspace: one of its files, or a waveform (a VCD's bytes). */
-export type Shown = { file: string } | { wave: string; bytes: Uint8Array };
+/** The files of the open project as they are in the editor, saved or not. Null where no workspace is open. */
+let lister: (() => string[]) | null = null;
+export function onListFiles(list: () => string[]): () => void {
+  lister = list;
+  return () => void (lister === list && (lister = null));
+}
+export const openProjectFiles = (): string[] | null => lister?.() ?? null;
+
+/** Shows something in the open project's workspace: one of its files, a run's waveform, or one from elsewhere (a VCD's bytes). */
+export type Shown = { file: string; line?: number } | { run: string } | { wave: string; bytes: Uint8Array };
 let shower: ((what: Shown) => void) | null = null;
 export function onShow(show: (what: Shown) => void): () => void {
   shower = show;

@@ -1,12 +1,12 @@
 //! The menu bar. Each command is a word sent to the page in front (windows::tell) or handled here.
-use crate::windows;
+use crate::{release, windows};
 use tauri::{
     menu::{AboutMetadata, Menu, MenuBuilder, MenuEvent, MenuItem, MenuItemBuilder, SubmenuBuilder},
     AppHandle, Manager, Wry,
 };
 
 /// Menu ids that are sent to the page as they are. `true` for those that need an open project.
-const PAGE_COMMANDS: [(&str, &str, &str, bool); 23] = [
+const PAGE_COMMANDS: [(&str, &str, &str, bool); 38] = [
     ("settings", "Settings…", "Cmd+,", false),
     ("sign-in", "Semitree Account…", "", false),
     ("new-project", "New Project…", "Cmd+N", false),
@@ -28,6 +28,21 @@ const PAGE_COMMANDS: [(&str, &str, &str, bool); 23] = [
     ("activity", "Files and Activity…", "", true),
     ("compile", "Compile", "Cmd+B", true),
     ("simulate", "Simulate", "Cmd+Enter", true),
+    ("check-updates", "Check for Updates…", "", false),
+    ("quick-open", "Quick Open…", "Cmd+P", false),
+    ("find", "Find…", "Cmd+F", true),
+    ("replace", "Find and Replace…", "Alt+Cmd+F", true),
+    ("find-in-project", "Find in Project…", "Shift+Cmd+F", true),
+    ("go-line", "Go to Line…", "Cmd+L", true),
+    ("declaration", "Go to Declaration", "F12", true),
+    ("next-problem", "Next Problem", "F8", true),
+    ("next-tab", "Next File", "Shift+Cmd+]", true),
+    ("prev-tab", "Previous File", "Shift+Cmd+[", true),
+    ("close-tab", "Close File", "Cmd+W", false),
+    ("runs", "Runs and Results…", "Cmd+4", true),
+    ("project-settings", "Project Settings", "", true),
+    ("help", "Chip Lab Help", "", false),
+    ("report-problem", "Report a Problem…", "", false),
     ("licences", "Third-Party Licences", "", false),
     ("show-in-finder", "Show in Finder", "Shift+Cmd+R", true),
 ];
@@ -50,13 +65,14 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         Ok(item)
     };
     let name = "Semitree Chip Lab";
-    let about = AboutMetadata { name: Some(name.into()), version: Some(app.package_info().version.to_string()), copyright: Some("Semitree".into()), ..Default::default() };
+    let about = AboutMetadata { name: Some(name.into()), version: Some(format!("{} ({}, {})", app.package_info().version, release::BUILD, release::CHANNEL)), copyright: Some("Semitree".into()), ..Default::default() };
     // Our own Quit, so that every page can keep its work first.
     let quit = MenuItemBuilder::with_id("quit", format!("Quit {name}")).accelerator("CmdOrCtrl+Q").build(app)?;
     let new_window = MenuItemBuilder::with_id("new-window", "New Window").accelerator("Shift+CmdOrCtrl+N").build(app)?;
+    let close = MenuItemBuilder::with_id("close-window", "Close Window").accelerator("Shift+CmdOrCtrl+W").build(app)?;
     let logs = MenuItemBuilder::with_id("logs", "Show Logs in Finder").build(app)?;
 
-    let app_menu = SubmenuBuilder::new(app, name).about(Some(about)).separator().item(&item("settings")?).item(&item("sign-in")?).separator().services().separator().hide().hide_others().show_all().separator().item(&quit).build()?;
+    let app_menu = SubmenuBuilder::new(app, name).about(Some(about)).item(&item("check-updates")?).separator().item(&item("settings")?).item(&item("sign-in")?).separator().services().separator().hide().hide_others().show_all().separator().item(&quit).build()?;
     let file = SubmenuBuilder::new(app, "File")
         .item(&item("new-project")?)
         .item(&new_window)
@@ -70,12 +86,13 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .separator()
         .item(&item("sync-all")?)
         .separator()
-        .close_window()
+        .item(&item("close-tab")?)
+        .item(&close)
         .item(&item("save")?)
         .item(&item("export")?)
         .item(&item("show-in-finder")?)
         .build()?;
-    let edit = SubmenuBuilder::new(app, "Edit").undo().redo().separator().cut().copy().paste().select_all().build()?;
+    let edit = SubmenuBuilder::new(app, "Edit").undo().redo().separator().cut().copy().paste().select_all().separator().item(&item("find")?).item(&item("replace")?).item(&item("find-in-project")?).build()?;
     let view = SubmenuBuilder::new(app, "View")
         .item(&item("home")?)
         .item(&item("projects")?)
@@ -83,23 +100,34 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&item("simulation-studio")?)
         .item(&item("sync-centre")?)
         .separator()
+        .item(&item("runs")?)
         .item(&item("git")?)
         .item(&item("activity")?)
+        .item(&item("project-settings")?)
         .separator()
         .item(&item("reload")?)
         .separator()
         .fullscreen()
         .build()?;
+    let go = SubmenuBuilder::new(app, "Go")
+        .item(&item("quick-open")?)
+        .item(&item("go-line")?)
+        .item(&item("declaration")?)
+        .item(&item("next-problem")?)
+        .separator()
+        .item(&item("next-tab")?)
+        .item(&item("prev-tab")?)
+        .build()?;
     let run = SubmenuBuilder::new(app, "Run").item(&item("compile")?).item(&item("simulate")?).build()?;
     let window = SubmenuBuilder::new(app, "Window").minimize().maximize().build()?;
-    let help = SubmenuBuilder::new(app, "Help").item(&item("licences")?).item(&logs).build()?;
+    let help = SubmenuBuilder::new(app, "Help").item(&item("help")?).separator().item(&item("report-problem")?).item(&logs).separator().item(&item("licences")?).build()?;
     #[cfg(target_os = "macos")]
     {
         window.set_as_windows_menu_for_nsapp()?;
         help.set_as_help_menu_for_nsapp()?;
     }
     app.manage(ProjectItems(project_items));
-    MenuBuilder::new(app).items(&[&app_menu, &file, &edit, &view, &run, &window, &help]).build()
+    MenuBuilder::new(app).items(&[&app_menu, &file, &edit, &view, &go, &run, &window, &help]).build()
 }
 
 pub fn project_commands(app: &AppHandle, on: bool) {
@@ -116,6 +144,11 @@ pub fn on_event(app: &AppHandle, event: MenuEvent) {
         "new-window" => {
             if let Err(e) = windows::open(app) {
                 log::error!("a window couldn't be opened: {e}");
+            }
+        }
+        "close-window" => {
+            if let Some(w) = windows::focused(app) {
+                let _ = w.close();
             }
         }
         "logs" => {

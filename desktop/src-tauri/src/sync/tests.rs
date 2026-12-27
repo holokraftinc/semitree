@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     account::{cloud::Cloud, Session},
-    store::{NewProject, Patch, SaveMode},
+    store::{NewProject, Patch, RunFile, SaveMode},
 };
 use serde_json::Value;
 use std::{collections::BTreeMap, sync::mpsc::channel, time::Duration};
@@ -609,4 +609,64 @@ fn notices_say_when_to_look_and_missing_them_loses_nothing() {
     mac.web(json!({ "do": "run", "id": id, "revision": revision, "files": f }));
     let runs = mac.remote().runs(&id).unwrap();
     assert_eq!((runs[0]["verdict"].as_str(), runs[0]["source_client"].as_str(), runs[0]["tree_sha256"].is_null()), (Some("PASS"), Some("web"), false));
+}
+
+#[test]
+fn only_chosen_results_go_to_the_account() {
+    let Some(service) = Service::new() else { return };
+    let mac = Mac::new(&service, "results@example.test");
+    let id = shared(&mac);
+    let run = |project: &str, kind: &str, wave: &[u8]| {
+        let run = Uuid::new_v4().to_string();
+        let tree = service.sql(&format!("select tree_sha256 as t from public.chip_lab_manifests where project_id = '{project}' order by revision desc limit 1"));
+        let record = json!({
+            "kind": kind, "engine": "icarus", "engine_version": "1", "status": if kind == "simulate" { "completed" } else { "success" }, "duration_ms": 5, "errors": 0, "warnings": 1, "summary": {}, "config": { "top": "top" },
+            "design_revision": 99, "tree_sha256": tree[0]["t"], "execution": { "process": 4242 }, "verdict": if kind == "simulate" { json!("PASS") } else { Value::Null },
+        });
+        mac.desk
+            .with(|s| {
+                s.put_run_file(project, &run, RunFile::Log, b"the log")?;
+                s.put_run_file(project, &run, RunFile::Wave, wave)?;
+                s.record_run(project, &run, record.as_object().unwrap().clone())
+            })
+            .unwrap();
+        run
+    };
+    let send = || results::send_waiting(&mac.desk, &mac.remote(), &mut HashMap::new(), Duration::from_secs(1));
+    let there = || service.number(&format!("select count(*) from public.chip_lab_runs where design_id = '{id}'"));
+    let objects = |bucket: &str| service.number(&format!("select count(*) from storage.objects where bucket_id = '{bucket}' and name like '%/{id}/%'"));
+    let state = |run: &str| mac.desk.with(|s| s.run_history(&id)).unwrap()["runs"].as_array().unwrap().iter().find(|r| r["id"] == *run).unwrap()["account"].clone();
+
+    // Without a word from the person nothing generated leaves the Mac, though the project is synchronized.
+    let first = run(&id, "simulate", b"wave");
+    assert!(!send().unwrap() && there() == 0 && objects("chip-lab-waves") == 0 && state(&first).is_null());
+    // One run, without its waveform.
+    mac.desk.with(|s| s.send_run(&first, false)).unwrap();
+    assert_eq!(state(&first)["state"], "waiting");
+    assert!(send().unwrap());
+    assert_eq!((there(), objects("chip-lab-logs"), objects("chip-lab-waves"), state(&first)["state"].as_str(), state(&first)["waveSent"].as_bool()), (1, 1, 0, Some("sent"), Some(false)));
+    // The account ties it to the revision that ran, and gets nothing that is only about this Mac.
+    let row = &service.sql(&format!("select r.manifest_id is not null as tied, r.source_client, r.design_revision, r.verdict, to_jsonb(r)::text like '%4242%' as told from public.chip_lab_runs r where id = '{first}'"))[0];
+    assert_eq!((row["tied"].as_bool(), row["source_client"].as_str(), row["verdict"].as_str(), row["told"].as_bool()), (Some(true), Some("macos"), Some("PASS"), Some(false)));
+    assert_ne!(row["design_revision"], 99);
+
+    // The rule for all new ones, an interruption, and a waveform that the account wouldn't take.
+    mac.desk.with(|s| s.set_storage_rule(&id, results::Send::Waveforms, 20)).unwrap();
+    let (small, big, gates) = (run(&id, "simulate", b"wave"), run(&id, "simulate", &vec![7; 9 << 20]), run(&id, "synthesize", b""));
+    service.faults(json!([{ "match": "chip_lab_record_run", "action": "lose-answer", "times": 1 }]));
+    let _ = send();
+    service.faults(json!([]));
+    for _ in 0..3 {
+        let _ = send();
+    }
+    assert_eq!((there(), objects("chip-lab-waves"), state(&small)["waveSent"].as_bool(), state(&big)["waveSent"].as_bool()), (3, 1, Some(true), Some(false)), "{} {}", state(&small), state(&big));
+    assert!(state(&gates).is_null() && mac.desk.with(|s| s.send_run(&gates, false)).is_err(), "the account has no place for these");
+    // A project that is only on this Mac.
+    let own = mac.create(&[("a.v", "module a; endmodule\n")]);
+    assert!(mac.desk.with(|s| s.set_storage_rule(&own, results::Send::Reports, 20)).is_err());
+    // Fewer waveforms kept here.
+    mac.desk.with(|s| s.set_storage_rule(&id, results::Send::Nothing, 1)).unwrap();
+    let last = run(&id, "simulate", b"wave");
+    let kept: Vec<_> = mac.desk.with(|s| s.run_history(&id)).unwrap()["runs"].as_array().unwrap().iter().filter(|r| !r["kept"]["wave"].is_null()).map(|r| r["id"].as_str().unwrap().to_owned()).collect();
+    assert_eq!((kept, state(&last).is_null()), (vec![last.clone()], true));
 }

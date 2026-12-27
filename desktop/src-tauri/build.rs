@@ -10,12 +10,14 @@ const COMMANDS: &[&str] = &[
     "read_wave_file", "engine_start", "engine_post", "engine_end", "engine_jobs", "engine_ready", "engine_reply", "engine_failed", "offline_check",
     "sync_status", "sync_link", "sync_pause", "sync_now", "sync_resolve", "sync_put_back", "sync_conflict", "sync_copy_here", "sync_runs", "project_files_at",
     "sync_overview", "sync_pause_all", "sync_all", "sync_undecide", "sync_retry", "sync_deletions", "sync_restore_deleted", "storage_remove_copy", "storage_report", "storage_keep_offline", "storage_remove_artifacts", "storage_clear_caches", "storage_only_here",
+    "update_status", "update_check", "update_download", "update_automatic", "update_note_read", "update_install", "diagnostics_preview", "diagnostics_save", "run_history", "send_run", "set_storage_rule", "close_window",
     "self_test_report",
 ];
 
 fn main() {
-    println!("cargo:rerun-if-env-changed=SEMITREE_SUPABASE_URL");
-    println!("cargo:rerun-if-env-changed=SEMITREE_SUPABASE_ANON_KEY");
+    for name in ["SUPABASE_URL", "SUPABASE_ANON_KEY", "CHANNEL", "BUILD", "UPDATER_PUBKEY"] {
+        println!("cargo:rerun-if-env-changed=SEMITREE_{name}");
+    }
     let manifest = tauri_build::AppManifest::new().commands(COMMANDS);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest)).expect("the build script failed");
 }

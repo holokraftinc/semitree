@@ -92,3 +92,28 @@ pub fn download(cloud: &Cloud, token: &Secret, path: &str) -> Result<Vec<u8>> {
     }
     r.body_mut().with_config().limit(MOST).read_to_vec().map_err(|_| Failure::new("network", "A download was cut off."))
 }
+
+/// Stores one small object whole. One that is there already was sent before, and only the answer was lost: names hold the
+/// run's own id, and a run never changes.
+pub fn put(cloud: &Cloud, token: &Secret, bucket: &str, name: &str, kind: &str, bytes: &[u8]) -> Result<()> {
+    let [key, bearer] = cloud.headers(token);
+    let mut r = sent(
+        cloud.agent().post(cloud.address(&format!("/storage/v1/object/{bucket}/{name}")).as_str()).header(key.0, &key.1).header(bearer.0, &bearer.1).header("x-upsert", "false").content_type(kind)
+            .config().timeout_global(Some(PATIENCE)).build().send(bytes),
+    )?;
+    if r.status().is_success() || r.status() == StatusCode::CONFLICT {
+        return Ok(());
+    }
+    if r.status() == StatusCode::BAD_REQUEST {
+        // Supabase says it like this, with the number inside.
+        let text = r.body_mut().with_config().limit(4096).read_to_string().unwrap_or_default();
+        return if text.contains("Duplicate") || text.contains("already exists") { Ok(()) } else { Err(Failure { code: "storage".into(), message: "The account's storage didn't take the result.".into(), status: Some(400) }) };
+    }
+    Err(refused(r))
+}
+
+pub fn remove(cloud: &Cloud, token: &Secret, bucket: &str, names: &[&str]) -> Result<()> {
+    let [key, bearer] = cloud.headers(token);
+    let r = sent(cloud.agent().delete(cloud.address(&format!("/storage/v1/object/{bucket}")).as_str()).header(key.0, &key.1).header(bearer.0, &bearer.1).force_send_body().send_json(serde_json::json!({ "prefixes": names })))?;
+    if r.status().is_success() { Ok(()) } else { Err(refused(r)) }
+}

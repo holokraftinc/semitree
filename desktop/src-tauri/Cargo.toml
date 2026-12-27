@@ -1,6 +1,6 @@
 [package]
 name = "semitree-chip-lab"
-version = "0.1.0"
+version = "1.0.0-beta.1"
 description = "Semitree Chip Lab for macOS"
 edition = "2021"
 publish = false
@@ -26,6 +26,7 @@ libc = "0.2"
 log = "0.4"
 notify = { version = "9", default-features = false, features = ["macos_fsevent"] }
 percent-encoding = "2"
+regex = { version = "1", default-features = false, features = ["std", "unicode"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
 # Both are what ureq uses already; the connection for notices (sync/notices.rs) trusts the same certificates.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
@@ -36,6 +37,8 @@ sha2 = "0.11.3"
 tauri = { version = "2.13", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-log = "2"
+# Used from updates.rs only. The TLS it brings is the same rustls.
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["rustls-tls", "system-proxy", "zip"] }
 tauri-plugin-window-state = "2"
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier", "json"] }
