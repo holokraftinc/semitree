@@ -33,7 +33,7 @@ yet. The installers made so far are test builds, named `UNSIGNED-TEST`, for the 
 | Conflicts | Complete and tested | |
 | Crash recovery | Complete and tested | The last two seconds of typing can be lost |
 | Export and import | Complete and tested | An ordinary ZIP |
-| Updates | Complete with limitations | The whole way is tested with a test key. A real one needs the updater's key and an approved release |
+| Updates | Complete with limitations | The whole way, from finding a version to starting it with the project intact, passed on an Intel Mac with a test key. On Apple silicon, refusing bad updates passed; installing one waits for a free Mac at GitHub. A real one needs the updater's key and an approved release |
 
 **Not included in version 1**, and not shown in the app: UVM, concurrent assertions, coverage groups, constrained random, formal verification, timing,
 layout, SSH and LFS in Git, FST, folders shared by a team, a Mac App Store version.
@@ -69,9 +69,9 @@ Not checked by anybody: pulling the power plug (a kill stands in for it), a real
 
 ## Speed
 
-Measured on 2026-12-27 with version 1.0.0-beta.1 (commit `fe23af0`), Icarus Verilog `s20260301`, on macOS 15.8.3 (24H241). The projects are made by `desktop/test-bench.mjs`: *small* is a counter, *medium* has include files, *large* has 604 files, and *workload* checks 20,000 words against a model.
+Measured on 2026-12-27 with version 1.0.0-beta.1, Icarus Verilog `s20260301`, on macOS 15.8.3 (24H241). The projects are made by `desktop/test-bench.mjs`: *small* is a counter, *medium* has include files, *large* has 604 files, and *workload* checks 20,000 words against a model.
 
-**Apple silicon**: a virtual Mac with an M1, 3 cores and 7 GB
+**Apple silicon**: a virtual Mac with an M1, 3 cores and 7 GB (commit `fe23af0`)
 
 | | |
 | --- | --- |
@@ -98,40 +98,42 @@ Measured on 2026-12-27 with version 1.0.0-beta.1 (commit `fe23af0`), Icarus Veri
 | Memory of the simulator at most | 84 MB | 167 MB | 204 MB | 165 MB |
 | Memory of the app's own process | 285 MB | 286 MB | 291 MB | 294 MB |
 
-**Intel**: a virtual Mac with a Core i7-8700B at 3.2 GHz, 4 cores and 14 GB
+**Intel**: a virtual Mac with a Core i7-8700B at 3.2 GHz, 4 cores and 14 GB (commit `631fb24`)
 
 | | |
 | --- | --- |
-| First start, file cache emptied | 18.4 s |
-| Start again, median of 5 | 1099 ms (820 ms to 2665 ms) |
-| A 100 MB waveform, until it is drawn | ¹ |
-| Files the app wrote for all of this | 3 MB |
+| First start, file cache emptied | 13.2 s |
+| Start again, median of 5 | 953 ms (842 ms to 1009 ms) |
+| A 100 MB waveform, until it is drawn | 8919 ms |
+| Files the app wrote for all of this | 4 MB |
 
 | | small | medium | large | workload |
 | --- | ---: | ---: | ---: | ---: |
 | Files, lines | 2, 16 | 28, 627 | 604, 13,875 | 20, 443 |
-| Import the folder | 6515 ms | 1136 ms | 4207 ms | ¹ |
-| Open the project | 3159 ms | 1132 ms | 2353 ms | ¹ |
-| Search every file | 690 ms | 128 ms | 598 ms | ¹ |
-| A key until the next picture, median | 33 ms | 33 ms | 33 ms | ¹ |
-| A key until the next picture, 95 of 100 | 249 ms | 158 ms | 68 ms | ¹ |
-| Save | 112 ms | 119 ms | 2135 ms | ¹ |
-| Compile and elaborate, first (loads the engine) | 3498 ms | 4864 ms | 9483 ms | ¹ |
-| Compile and elaborate, again | 183 ms | 1403 ms | 3320 ms | ¹ |
-| Simulate, from pressing to the result | 2957 ms | 5291 ms | 18.3 s | over 15 s ¹ |
-| Simulate, the engine alone | 817 ms | 2686 ms | 13.5 s | over 15 s ¹ |
-| Processor time of the simulation | 2800 ms | 7000 ms | 22.7 s | ¹ |
-| Memory of the compiler at most | 54 MB | 79 MB | 104 MB | ¹ |
-| Memory of the simulator at most | 64 MB | 102 MB | 110 MB | ¹ |
-| Memory of the app's own process | 91 MB | 91 MB | 95 MB | ¹ |
+| Import the folder | 3663 ms | 1041 ms | 4992 ms | 1484 ms |
+| Open the project | 1818 ms | 792 ms | 2137 ms | 781 ms |
+| Search every file | 306 ms | 103 ms | 1185 ms | 92 ms |
+| A key until the next picture, median | 33 ms | 33 ms | 34 ms | 33 ms |
+| A key until the next picture, 95 of 100 | 39 ms | 103 ms | 136 ms | 36 ms |
+| Save | 158 ms | 64 ms | 1588 ms | 109 ms |
+| Compile and elaborate, first (loads the engine) | 813 ms | 2651 ms | 4012 ms | 797 ms |
+| Compile and elaborate, again | 463 ms | 689 ms | 1966 ms | 158 ms |
+| Simulate, from pressing to the result | 1950 ms | 6645 ms | 7650 ms | 12.6 s |
+| Simulate, the engine alone | 554 ms | 3686 ms | 5753 ms | 11.9 s |
+| Processor time of the simulation | 2080 ms | 8751 ms | 12.3 s | 14.0 s |
+| Memory of the compiler at most | 58 MB | 90 MB | 115 MB | 123 MB |
+| Memory of the simulator at most | 68 MB | 95 MB | 191 MB | 136 MB |
+| Memory of the app's own process | 92 MB | 91 MB | 98 MB | 105 MB |
 
-¹ This simulation was stopped at the 15 seconds a run gets by default, which ended the measurement. A simulation could be given 60 seconds at most then; since then it can be given 30 minutes. The newest numbers of both Macs are in `bench.md` of each *Mac app* run on GitHub.
+The newest numbers of both Macs are in `bench.md` of each *Mac app* run on GitHub.
 
 Sync: 56 ms for a small project against a test copy of the service on the same computer. With the real service it is the internet that takes the time; that wasn't measured.
 
 These are single runs on shared virtual machines at GitHub. They show the order of size, not what another Mac does.
 
 ## Tests
+
+The last change (`631fb24`) passed everything on the Intel Mac. The Apple silicon Mac last ran the change before it (`dd1accf`), where all passed but two steps: reopening the right files after a restart, a fault that is now repaired, and installing an update, where the test itself was wrong. GitHub had no free Apple silicon Mac to repeat them, so the result is on pull request #50.
 
 Native unit tests, and the app driven through its screens in seven suites: the app itself, engines, projects and Git, accounts, sync,
 releases and failures, measurements. The website's unit, database and browser suites run on the same change. See [desktop/README.md](../desktop/README.md).
