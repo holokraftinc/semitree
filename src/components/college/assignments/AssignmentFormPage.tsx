@@ -117,7 +117,7 @@ function Form({ db, opened, topics, types, assignment: a, materials: m }: Loaded
     expected_behaviour: a?.expected_behaviour ?? "",
     timing_requirements: a?.timing_requirements ?? "",
     design_constraints: a?.design_constraints ?? "",
-    max_marks: String(a?.max_marks ?? 10),
+    max_marks: String(Number(a?.max_marks ?? 10)),
     max_versions: String(a?.max_versions ?? 3),
     format: a?.submission_format ?? "files",
     files: a?.submission_files.join("\n") ?? "",
@@ -125,7 +125,7 @@ function Form({ db, opened, topics, types, assignment: a, materials: m }: Loaded
     due: toLocalInput(a?.due_at ?? null),
     late: a?.late_until ? "until" : "no",
     late_until: toLocalInput(a?.late_until ?? null),
-    late_penalty: String(a?.late_penalty ?? 0),
+    late_penalty: String(Number(a?.late_penalty ?? 0)),
     answer_key: m?.answer_key ?? "",
     marking_notes: m?.marking_notes ?? "",
   });
@@ -154,6 +154,7 @@ function Form({ db, opened, topics, types, assignment: a, materials: m }: Loaded
     onChange: (e: { target: { value: string } }) => {
       const text = e.target.value;
       setV((x) => ({ ...x, [k]: text }));
+      setProblems((x) => x.filter((p) => p.field !== k));
     },
   });
   const wrong = (k: string) => problems.find((p) => p.field === k)?.text;

@@ -3,7 +3,7 @@
 The tables, rules and functions that let colleges, teachers and students use Semitree. Phase 1
 is the database only, so nothing on the site changes when it is applied. The pages for registering a college and managing its people,
 with migration 29, came in Phase 2: see [COLLEGE_ONBOARDING.md](./COLLEGE_ONBOARDING.md). Courses and classrooms, with migration 30, came in Phase 3: see
-[COURSES_AND_CLASSROOMS.md](./COURSES_AND_CLASSROOMS.md).
+[COURSES_AND_CLASSROOMS.md](./COURSES_AND_CLASSROOMS.md). Verilog assignments, with migration 31, came in Phase 4: see [ASSIGNMENTS.md](./ASSIGNMENTS.md).
 
 | What | Where |
 |---|---|

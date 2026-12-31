@@ -10,6 +10,7 @@ import { useAuth } from "@/components/auth/context";
 import type { Db } from "@/lib/college/api";
 import { listSubmissions, releaseMarks, STATES } from "@/lib/college/assignments";
 import { moment } from "@/lib/college/text";
+import { cn } from "@/lib/utils/cn";
 import { ConfirmDialog, FilterSelect, Pager, Panel, SearchBox, useLoad } from "../ui";
 import type { StaffData } from "./AssignmentPage";
 import { StateBadge } from "./shared";
@@ -67,12 +68,12 @@ export function SubmissionsPanel({ db, data: { assignment: a, opened }, open }: 
         {data.rows.length === 0 ? (
           <EmptyState title={c.all === 0 ? "No students yet" : "No students match"} />
         ) : (
-          <div className="overflow-x-auto" aria-busy={loading}>
+          <div className="relative overflow-x-auto" aria-busy={loading}>
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border text-xs text-muted-foreground">
                 <tr>
                   {["Student", "Status", "Versions", "Handed in", "Marks", ""].map((h, i) => (
-                    <th key={i} scope="col" className="whitespace-nowrap px-2 py-2 font-medium">
+                    <th key={i} scope="col" className={cn("whitespace-nowrap px-2 py-2 font-medium", (h === "Versions" || h === "Handed in") && "hidden sm:table-cell")}>
                       {h || <span className="sr-only">Open</span>}
                     </th>
                   ))}
@@ -88,8 +89,8 @@ export function SubmissionsPanel({ db, data: { assignment: a, opened }, open }: 
                     <td className="px-2 py-2.5">
                       <StateBadge state={r.state} late={r.is_late} />
                     </td>
-                    <td className="px-2 py-2.5 tabular-nums">{r.versions > 0 ? `${r.versions} of ${r.allowed}` : ""}</td>
-                    <td className="whitespace-nowrap px-2 py-2.5">{r.submitted_at ? moment(r.submitted_at) : ""}</td>
+                    <td className="hidden px-2 py-2.5 tabular-nums sm:table-cell">{r.versions > 0 ? `${r.versions} of ${r.allowed}` : ""}</td>
+                    <td className="hidden whitespace-nowrap px-2 py-2.5 sm:table-cell">{r.submitted_at ? moment(r.submitted_at) : ""}</td>
                     <td className="whitespace-nowrap px-2 py-2.5 tabular-nums">{r.marks !== null ? `${Number(r.marks)} of ${Number(a.max_marks)}` : ""}</td>
                     <td className="px-2 py-2.5 text-right">
                       {r.versions > 0 && (
