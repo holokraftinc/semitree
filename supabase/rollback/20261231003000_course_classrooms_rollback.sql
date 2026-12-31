@@ -86,14 +86,14 @@ drop function public.academic_create_course(uuid, text, text, text, uuid, uuid, 
   public.academic_mark_resource(uuid, boolean), private.academic_mark_resource_impl(uuid, boolean), public.academic_may_write_course_file(text, uuid, boolean), public.academic_course_rights(uuid),
   public.academic_list_courses(uuid, text, uuid, uuid, text, integer, integer), public.academic_course_overview(uuid), public.academic_course_activity(uuid, bigint, integer),
   public.academic_list_enrolments(uuid, uuid, text, text, integer, integer), public.academic_list_course_staff(uuid), public.academic_course_directory(uuid, text, uuid, text, uuid, text, integer, integer),
-  public.academic_student_items(uuid), public.academic_student_courses(), private.academic_my_materials(), private.academic_teacher_names(uuid), private.academic_runs_course(uuid),
+  public.academic_student_items(uuid), public.academic_student_courses(), private.academic_my_materials(), private.academic_teacher_names(uuid, uuid), private.academic_runs_course(uuid),
   private.academic_keep_a_teacher(uuid), private.academic_section_full(uuid), private.academic_enrolment_place(), private.academic_notify_course(), private.academic_resource_file();
 
 drop table public.course_resource_progress;
 delete from public.course_resources where kind in ('file', 'code');
 alter table public.course_resources
   drop constraint course_resources_content, drop constraint course_resources_file, drop constraint course_resources_kind_check, drop constraint course_resources_course_id_topic_id_fkey,
-  drop column topic_id, drop column category, drop column file_path, drop column file_name, drop column file_size, drop column mime_type, drop column published_at,
+  drop column topic_id, drop column description, drop column category, drop column file_path, drop column file_name, drop column file_size, drop column mime_type, drop column published_at,
   add constraint course_resources_kind_check check (kind in ('note', 'link', 'lesson')),
   add constraint course_resources_content check (case kind when 'note' then body is not null when 'link' then url is not null else lesson_id is not null end);
 alter table public.course_announcements drop column published_at;

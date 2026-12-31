@@ -10,9 +10,9 @@ export function logoInputError(file: { type: string; size: number }): string | n
   return null;
 }
 
-async function redraw(file: File): Promise<Blob> {
+export async function redraw(file: File, side = SIDE): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
-  const k = Math.min(1, SIDE / Math.max(bitmap.width, bitmap.height));
+  const k = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * k));
   canvas.height = Math.max(1, Math.round(bitmap.height * k));

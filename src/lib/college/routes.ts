@@ -9,9 +9,18 @@ export const COLLEGE = {
   manage: "/college/manage/",
   /** Approving colleges: for Semitree administrators. */
   review: "/college/review/",
+  /** The courses a person teaches, and the ones they study. */
+  courses: "/college/courses/",
+  newCourse: "/college/courses/new/",
+  course: "/college/course/",
+  /** Joining a course with a code (#c=<code>). */
+  join: "/college/join/",
 } as const;
 
 export const manageHref = (institution: string, tab?: string) => `${COLLEGE.manage}?id=${encodeURIComponent(institution)}${tab ? `&tab=${tab}` : ""}`;
 export const applicationHref = (institution: string) => `${COLLEGE.application}?id=${encodeURIComponent(institution)}`;
 /** The link an invited person opens. In the fragment, so it is never sent to a server or to analytics by the browser. */
 export const invitationLink = (origin: string, token: string) => `${origin}${COLLEGE.invitation}#t=${token}`;
+export const courseHref = (course: string, tab?: string) => `${COLLEGE.course}?id=${encodeURIComponent(course)}${tab ? `&tab=${tab}` : ""}`;
+export const newCourseHref = (institution?: string) => `${COLLEGE.newCourse}${institution ? `?college=${encodeURIComponent(institution)}` : ""}`;
+export const joinLink = (origin: string, code: string) => `${origin}${COLLEGE.join}#c=${code}`;

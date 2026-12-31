@@ -1,4 +1,4 @@
--- Courses and classrooms (migration 30, docs/COURSES.md): creating courses, sections, teachers, enrolment, joining codes, topics,
+-- Courses and classrooms (migration 30, docs/COURSES_AND_CLASSROOMS.md): creating courses, sections, teachers, enrolment, joining codes, topics,
 -- materials, files, announcements, the lists and dashboards. And everybody who tries to get past their role.
 \set ON_ERROR_STOP 1
 set client_min_messages = notice;
@@ -208,7 +208,7 @@ select tests.ok((select array_agg(name) from storage.objects) = array[tests.val(
 select tests.refused($$insert into storage.objects (bucket_id, name) values ('course-files', tests.val('c1') || '/' || gen_random_uuid() || '.pdf')$$, 'but not upload');
 select tests.ok(tests.touched($$delete from storage.objects$$) = 0 and tests.touched($$delete from public.course_resources$$) = 0 and tests.touched($$update public.course_resources set title = 'x'$$) = 0, 'or change anything');
 select public.academic_mark_resource((select id from public.course_resources where title = 'Slides'));
-select tests.ok((select x -> 'courses' -> 0 ->> 'done' = '1' and x -> 'courses' -> 0 ->> 'total' = '2' and x -> 'courses' -> 0 ->> 'schedule' like 'Mon%' and x -> 'courses' -> 0 -> 'teachers' ? 'Tara' from public.academic_student_courses() x), 'the dashboard shows progress, timetable and teachers');
+select tests.ok((select x -> 'courses' -> 0 ->> 'done' = '1' and x -> 'courses' -> 0 ->> 'total' = '2' and x -> 'courses' -> 0 ->> 'schedule' like 'Mon%' and x -> 'courses' -> 0 -> 'teachers' = '["Tara"]' from public.academic_student_courses() x), 'the dashboard shows progress, timetable and the teachers of the own section');
 select tests.refused($$select public.academic_mark_resource(r) from (select id as r from public.course_resources where false union all select gen_random_uuid()) x$$, 'only visible materials can be marked');
 do $$ declare w text; begin foreach w in array array['ravi', 'sam_b', 'tim_b', 'admin_b', 'stranger', 'tess'] loop perform tests.be(w);
   perform tests.ok((select count(*) from public.course_resources) = 0 and (select count(*) from storage.objects) = 0 and (select count(*) from public.course_topics) = 0 and (select count(*) from public.course_sections) = 0, w || ' sees no material, file, topic or section');

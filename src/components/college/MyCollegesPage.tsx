@@ -62,6 +62,11 @@ function MyColleges() {
               Approve colleges
             </ButtonLink>
           )}
+          {byCollege.size > 0 && (
+            <ButtonLink href={COLLEGE.courses} size="sm" data-testid="open-courses">
+              My courses
+            </ButtonLink>
+          )}
           <ButtonLink href={COLLEGE.register} variant="outline" size="sm">
             Register a college
           </ButtonLink>

@@ -25,6 +25,12 @@ const STATUS: Record<string, [string, Tone]> = {
   declined: ["Declined", "neutral"],
   revoked: ["Cancelled", "neutral"],
   expired: ["Expired", "warning"],
+  // Courses, topics, materials and announcements.
+  draft: ["Draft", "warning"],
+  published: ["Published", "success"],
+  archived: ["Archived", "neutral"],
+  completed: ["Completed", "neutral"],
+  withdrawn: ["Left the course", "neutral"],
 };
 export const statusLabel = (s: string): { label: string; tone: Tone } => ({ label: STATUS[s]?.[0] ?? s, tone: STATUS[s]?.[1] ?? "neutral" });
 
@@ -78,6 +84,12 @@ export function notificationText(n: Pick<NotificationRow, "kind" | "data">): str
       return `${college} was not approved.${d.note ? ` ${d.note}` : ""}`;
     case "college_suspended":
       return `${college} was suspended.${d.note ? ` ${d.note}` : ""}`;
+    case "course_enrolled":
+      return `You are now in the course ${d.course ?? "of a teacher"} at ${college}.`;
+    case "course_removed":
+      return d.request ? `Your request to join ${d.course ?? "a course"} at ${college} was declined.` : `You were taken off the course ${d.course ?? ""} at ${college}.`;
+    case "course_staff":
+      return `You are now ${role} of the course ${d.course ?? ""} at ${college}.`;
     default:
       return `News from ${college}.`;
   }
@@ -88,12 +100,13 @@ const THING: Record<string, string> = {
   departments: "the department",
   academic_terms: "the term",
   courses: "the course",
-  course_sections: "a course section",
-  course_staff: "the teachers of a course",
-  course_enrolments: "a course enrolment",
-  course_join_codes: "a course code",
-  course_announcements: "a course announcement",
-  course_resources: "a course resource",
+  course_sections: "the section",
+  course_staff: "the teacher",
+  course_enrolments: "the enrolment of",
+  course_join_codes: "a joining code",
+  course_topics: "the topic",
+  course_announcements: "the announcement",
+  course_resources: "the material",
   assignments: "an assignment",
   assessments: "a quiz or exam",
   grade_items: "a gradebook column",
@@ -127,6 +140,29 @@ export function activityText(a: ActivityItem): string {
     if (now.status === "suspended") return `${who} suspended the college`;
     return `${who} changed the college's details or settings`;
   }
+  if (a.entity === "course_enrolments" && a.action !== "delete") {
+    const person = about || "a student";
+    // Somebody who joins with a code does it themselves.
+    if (a.action === "insert") {
+      if (now.source === "join_code") return now.status === "pending" ? `${person} asked to join the course` : `${person} joined the course with a code`;
+      return `${who} enrolled ${person}`;
+    }
+    if (now.status === "active") return `${who} accepted ${person} into the course`;
+    if (now.status === "removed" || now.status === "withdrawn") return `${who} took ${person} off the course`;
+    if ("section_id" in now) return `${who} moved ${person} to another section`;
+  }
+  if (a.entity === "course_staff" && a.action !== "delete") {
+    const role = aRole(now.role === "teaching_assistant" ? "teaching_assistant" : "faculty");
+    if (now.status === "removed") return `${who} took ${about || "a teacher"} off the course`;
+    if (a.action === "insert" || now.status === "active") return `${who} added ${about || "somebody"}${now.role ? ` as ${role}` : ""} to the course`;
+  }
+  if (a.entity === "course_join_codes" && a.action === "update") return now.status === "revoked" ? `${who} switched off a joining code` : `${who} changed a joining code`;
+  const thing = `${THING[a.entity] ?? "a record"}${about ? ` ${about}` : ""}`;
+  if (a.action === "update" && ["courses", "course_topics", "course_announcements", "course_resources", "course_sections"].includes(a.entity)) {
+    if (now.status === "published" || (a.entity === "courses" && now.status === "active")) return `${who} published ${thing}`;
+    if (now.status === "draft") return `${who} hid ${thing} from students`;
+    if (now.status === "archived") return `${who} archived ${thing}`;
+  }
   const verb = a.action === "insert" ? "added" : a.action === "delete" ? "deleted" : "changed";
-  return `${who} ${verb} ${THING[a.entity] ?? "a record"}${about ? ` ${about}` : ""}`;
+  return `${who} ${verb} ${thing}`;
 }

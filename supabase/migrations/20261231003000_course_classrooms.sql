@@ -314,6 +314,8 @@ create index course_topics_created_by on public.course_topics (created_by);
 alter table public.course_announcements add column published_at timestamptz;
 alter table public.course_resources
   add column topic_id uuid,
+  -- What it is and what to do with it. The text of a note and the code itself are in body.
+  add column description text check (char_length(description) <= 5000),
   add column category text check (category in ('lecture_notes', 'reading', 'presentation', 'image', 'code_example', 'source_file', 'testbench', 'practice', 'other')),
   -- For a file: its place in the bucket course-files, its name for people, and what storage says about it.
   add column file_path text,
@@ -330,7 +332,7 @@ alter table public.course_resources
   add constraint course_resources_file check ((kind = 'file') = (file_path is not null) and (file_path is null or (split_part(file_path, '/', 1) = course_id::text and file_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.[a-z0-9]{1,5}$')));
 create unique index course_resources_file_path on public.course_resources (file_path) where file_path is not null;
 create index course_resources_topic on public.course_resources (topic_id) where topic_id is not null;
-grant insert (topic_id, category, file_path, file_name), update (topic_id, category, file_path, file_name) on public.course_resources to authenticated;
+grant insert (topic_id, description, category, file_path, file_name), update (topic_id, description, category, file_path, file_name) on public.course_resources to authenticated;
 update public.course_announcements set published_at = coalesce(publish_at, updated_at) where status = 'published';
 update public.course_resources set published_at = updated_at where status = 'published';
 
@@ -519,13 +521,14 @@ as $$
     'student', p_course in (select public.academic_my_courses()))
 $$;
 
--- Names of a course's teachers, for everybody who can see the course.
-create or replace function private.academic_teacher_names(p_course uuid) returns jsonb
+-- Names of a course's teachers, for everybody who can see the course. For a student: those of their own section and of the whole course.
+create or replace function private.academic_teacher_names(p_course uuid, p_section uuid default null) returns jsonb
 language sql stable security definer
 set search_path = ''
 as $$
   select coalesce(jsonb_agg(distinct m.display_name), '[]') from public.course_staff s join public.institution_memberships m on m.id = s.membership_id
    where s.course_id = p_course and s.role = 'instructor' and s.status = 'active' and m.status = 'active' and m.display_name is not null
+     and (p_section is null or s.section_id is null or s.section_id = p_section)
 $$;
 
 -- The courses the caller teaches, assists in or administers.
@@ -716,7 +719,7 @@ as $$
                   left join public.course_resource_progress p on p.enrolment_id = v.enrolment_id and p.resource_id = v.resource_id group by v.course_id)
   select jsonb_build_object(
     'courses', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'code', c.code, 'title', c.title, 'status', c.status, 'institution', i.name, 'term', t.name, 'academic_year', t.academic_year,
-        'thumbnail_path', c.thumbnail_path, 'teachers', private.academic_teacher_names(c.id), 'section', s.name, 'room', s.room, 'schedule', s.schedule, 'enrolment', e.status,
+        'thumbnail_path', c.thumbnail_path, 'teachers', private.academic_teacher_names(c.id, e.section_id), 'section', s.name, 'room', s.room, 'schedule', s.schedule, 'enrolment', e.status,
         'total', coalesce(d.total, 0), 'done', coalesce(d.done, 0)) order by (c.status = 'archived'), c.title), '[]')
       from private.academic_my_enrolment_rows() e join public.courses c on c.id = e.course_id join public.institutions i on i.id = c.institution_id
       left join public.academic_terms t on t.id = c.term_id left join public.course_sections s on s.id = e.section_id left join done d on d.course_id = c.id),

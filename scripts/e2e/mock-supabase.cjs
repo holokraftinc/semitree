@@ -20,6 +20,8 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFileSync, spawnSync } = require("node:child_process");
 const { Pool } = require("pg");
+// Like PostgREST: a date is "2027-01-04", not a moment in the time zone of this machine.
+require("pg").types.setTypeParser(1082, (v) => v);
 
 const ROOT = path.resolve(__dirname, "../..");
 
@@ -532,11 +534,19 @@ function createServer(pool, { confirmEmail = true } = {}) {
           }),
         );
       }
+      if (req.method === "POST" && (m = p.match(/^object\/sign\/([^/]+)\/(.+)$/))) {
+        const ok = await asRole(claims, (c) => c.query("select 1 from storage.objects where bucket_id = $1 and name = $2", [m[1], m[2]]).then((r) => r.rowCount === 1));
+        if (!ok) return send(res, 400, { statusCode: "404", error: "not_found", message: "Object not found" });
+        const token = crypto.randomBytes(12).toString("hex");
+        signed.set(token, `${m[1]}/${m[2]}`);
+        return send(res, 200, { signedURL: `/object/sign/${m[1]}/${m[2]}?token=${token}` });
+      }
       if (req.method === "GET" && (m = p.match(/^object\/sign\/([^/]+)\/(.+)$/))) {
         const key = `${m[1]}/${m[2]}`;
         const f = signed.get(url.searchParams.get("token") || "") === key ? files.get(key) : null;
         if (!f) return send(res, 400, { message: "Invalid signature" });
-        return send(res, 200, f.data, { "content-type": f.type });
+        const as = url.searchParams.get("download");
+        return send(res, 200, f.data, { "content-type": f.type, ...(as !== null && { "content-disposition": `attachment; filename="${as.replace(/["\\]/g, "")}"` }) });
       }
       // An authenticated download (storage-js download()): the caller's storage policies decide.
       if (req.method === "GET" && (m = p.match(/^object\/(?:authenticated\/)?([^/]+)\/(.+)$/)) && !["public", "sign", "list"].includes(m[1])) {

@@ -83,6 +83,11 @@ export function UserMenu() {
               My colleges
             </Link>
           )}
+          {ACADEMIC_ENABLED && (
+            <Link role="menuitem" href={COLLEGE.courses} className={item} onClick={() => setOpen(false)} data-testid="menu-courses">
+              My courses
+            </Link>
+          )}
           <Link role="menuitem" href={ROUTES.settings} className={item} onClick={() => setOpen(false)}>
             Account settings
           </Link>
