@@ -19,6 +19,7 @@
     "e2e:quizzes": "node scripts/e2e/quizzes.e2e.cjs",
     "db:test": "bash scripts/db/test-local.sh",
     "db:test-upgrade": "bash scripts/db/test-upgrade.sh",
+    "db:test-academic-upgrade": "bash scripts/db/test-academic-upgrade.sh",
     "db:seed": "tsx scripts/db/gen-seed.mts",
     "e2e:accounts": "node scripts/e2e/accounts.e2e.cjs",
     "e2e:retired": "node scripts/e2e/retired-sections.e2e.cjs",

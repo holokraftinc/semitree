@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Rehearses applying the academic platform (migrations 26 to 28) to a database that is in use, on a throwaway local PostgreSQL:
+# a database at migration 24 with students' work in it, without the project_progress table (the hosted database lacks it), gets
+# the three files as one paste in the SQL Editor (one transaction). Then: a second run, the rollback's refusal, the rollback, and
+# applying again. The students' data and, after the rollback, the whole schema have to be exactly what they were.
+#
+#   npm run db:test-academic-upgrade
+set -euo pipefail
+S="$(cd "$(dirname "$0")/../.." && pwd)/supabase"
+PG_BIN="${PG_BIN:-$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1)}"
+[[ -x "$PG_BIN/initdb" ]] || { echo "PostgreSQL server binaries not found (set PG_BIN)." >&2; exit 2; }
+WORK="$(mktemp -d)"
+AS=()
+if [[ "$(id -u)" == "0" ]]; then chown postgres "$WORK"; AS=(runuser -u postgres --); fi
+cleanup() { "${AS[@]}" "$PG_BIN/pg_ctl" -D "$WORK/data" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$WORK"; }
+trap cleanup EXIT
+"${AS[@]}" "$PG_BIN/initdb" -D "$WORK/data" -U postgres -A trust >/dev/null
+"${AS[@]}" "$PG_BIN/pg_ctl" -D "$WORK/data" -o "-p 54333 -k $WORK -c listen_addresses=''" -l "$WORK/log" -w start >/dev/null
+URL="postgresql://postgres@/postgres?host=$WORK&port=54333"
+fail() { echo "FAILED - $1"; exit 1; }
+run() { psql "$URL" -v ON_ERROR_STOP=1 -q -X -1 -f "$1" >"$WORK/out" 2>&1; }
+ask() { psql "$URL" -v ON_ERROR_STOP=1 -q -X -t -A -c "$1"; }
+schema() { "${AS[@]}" "$PG_BIN/pg_dump" -h "$WORK" -p 54333 -U postgres -s postgres | grep -vE '^\\(un)?restrict'; }
+print() { psql "$URL" -v ON_ERROR_STOP=1 -X -t -A -f "$S/rollback/chip_lab_data_fingerprint.sql"
+          ask "select 'accounts', count(*), md5(string_agg(u::text || p::text, '' order by u.id)) from auth.users u join public.profiles p on p.id = u.id
+               union all select 'quiz attempts', count(*), md5(string_agg(a::text, '' order by a.id)) from public.quiz_attempts a
+               union all select 'quizzes', count(*), md5(string_agg(q::text || k::text, '' order by q.id)) from public.quizzes q join public.quiz_answer_keys k on k.quiz_id = q.id"; }
+same() { [[ "$(print)" == "$BEFORE" ]] && echo "ok - $1: accounts, profiles, designs, versions, runs and quiz attempts are unchanged" || fail "$1: the data changed"; }
+verify() { local bad; bad="$(psql "$URL" -X -t -A -F '|' -f "$S/verify/verify_academic_platform.sql")"; [[ "$(grep -c '|OK$' <<<"$bad")" == "$(wc -l <<<"$bad")" ]] && echo "ok - $1: the check script says OK for all $(wc -l <<<"$bad") rows" || { echo "$bad"; fail "$1: check script"; }; }
+
+psql "$URL" -v ON_ERROR_STOP=1 -q -X -f "$S/local/supabase-shim.sql" >/dev/null 2>&1
+for f in "$S"/migrations/*.sql; do [[ "$(basename "$f")" < 20261227 ]] && psql "$URL" -v ON_ERROR_STOP=1 -q -X -f "$f" >/dev/null 2>&1; done
+psql "$URL" -v ON_ERROR_STOP=1 -q -X -f "$S/seed/course_content.sql" >/dev/null 2>&1
+psql "$URL" -v ON_ERROR_STOP=1 -q -X <<'SQL' >/dev/null
+drop table public.project_progress cascade;
+insert into auth.users (id, email, raw_user_meta_data) select ('00000000-0000-4000-8000-00000000ab0' || i)::uuid, 'student' || i || '@example.test', '{"full_name": "Student Name"}' from generate_series(1, 5) i;
+do $$
+declare u integer; me uuid; d uuid;
+begin
+  for u in 1..5 loop
+    me := ('00000000-0000-4000-8000-00000000ab0' || u)::uuid;
+    perform set_config('request.jwt.claims', json_build_object('sub', me, 'role', 'authenticated')::text, true);
+    insert into public.chip_lab_designs (user_id, client_id, name, files, top_module) values (me, 'd', 'Design ' || u, '{"rtl/a.v": "module a; endmodule"}', 'a') returning id into d;
+    perform public.chip_lab_save_design(d, 1, 'save', p_files => jsonb_build_object('rtl/a.v', 'module a; endmodule // ' || u));
+    perform public.chip_lab_record_run(d, '{"kind": "compile", "engine": "e", "engine_version": "1", "status": "success", "duration_ms": 9}');
+    perform public.submit_quiz_attempt((select id from public.quizzes order by id limit 1), '{}'::jsonb, 30);
+  end loop;
+end $$;
+SQL
+BEFORE="$(print)"; CLEAN="$(schema)"
+cat "$S"/migrations/202612310026*.sql "$S"/migrations/202612310027*.sql "$S"/migrations/202612310028*.sql > "$WORK/all.sql"
+run "$WORK/all.sql" || { cat "$WORK/out"; fail "the three files as one transaction"; }
+same "applied"; verify "applied"
+FULL="$(schema)"
+if run "$WORK/all.sql"; then fail "a second run was accepted"; fi
+grep -q "already here" "$WORK/out" && [[ "$(schema)" == "$FULL" ]] && echo "ok - a second run is refused with a plain message and changes nothing" || fail "second run"
+ask "insert into public.institutions (name, country, status) values ('Test College', 'India', 'approved')"
+if run "$S"/rollback/20261231002800_*.sql; then fail "the rollback deleted a college without being told to"; fi
+[[ "$(ask 'select count(*) from public.institutions')" == 1 ]] && echo "ok - the rollback refuses while there is a college" || fail "rollback guard"
+{ echo "set local semitree.delete_academic_data = 'yes';"; cat "$S"/rollback/20261231002800_*.sql; } > "$WORK/undo.sql"
+run "$WORK/undo.sql" || { cat "$WORK/out"; fail "rollback"; }
+same "undone"
+[[ "$(schema)" == "$CLEAN" ]] && echo "ok - after the rollback the whole schema is what it was before" || { diff <(echo "$CLEAN") <(schema) | head -30; fail "the rollback left something"; }
+run "$WORK/all.sql" || { cat "$WORK/out"; fail "applying again"; }
+same "applied again"; verify "applied again"
