@@ -159,6 +159,8 @@ function createServer(pool, { confirmEmail = true } = {}) {
   async function sessionFor(userId) {
     const sid = crypto.randomUUID();
     sessions.set(sid, userId);
+    // Only a confirmed address gets a session, as in Supabase. The database reads this column (academic_* functions).
+    await pool.query("update auth.users set email_confirmed_at = coalesce(email_confirmed_at, now()) where id = $1", [userId]);
     const u = await userRow(userId);
     const exp = Math.floor(Date.now() / 1000) + 3600;
     const access_token = jwt({ sub: userId, role: "authenticated", aud: "authenticated", email: u.email, exp, session_id: sid });

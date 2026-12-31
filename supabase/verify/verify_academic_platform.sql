@@ -30,7 +30,8 @@ select 'the name, domain and status of a college, and the release of marks, can'
 union all
 select 'nobody can read the list of Semitree administrators', case when not has_table_privilege('authenticated', 'private.platform_admins', 'select') and not has_schema_privilege('authenticated', 'private', 'usage') then 'OK' else 'FAIL' end
 union all
-select 'visitors can call none of the functions, and nobody the private ones', coalesce('FAIL: ' || (select string_agg(nspname || '.' || proname, ', ') from f where has_function_privilege('anon', oid, 'execute') or (nspname = 'private' and has_function_privilege('authenticated', oid, 'execute'))), 'OK')
+-- academic_open_invitation (migration 29) is the page behind an invitation link, which works before signing in.
+select 'visitors can call none of the functions, and nobody the private ones', coalesce('FAIL: ' || (select string_agg(nspname || '.' || proname, ', ') from f where (has_function_privilege('anon', oid, 'execute') and proname <> 'academic_open_invitation') or (nspname = 'private' and has_function_privilege('authenticated', oid, 'execute'))), 'OK')
 union all
 select 'every function pins an empty search_path', coalesce('FAIL: ' || (select string_agg(nspname || '.' || proname, ', ') from f where not coalesce(proconfig @> array['search_path=""'], false)), 'OK')
 union all

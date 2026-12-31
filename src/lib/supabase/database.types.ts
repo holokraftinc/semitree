@@ -2665,6 +2665,9 @@ export type Database = {
           invited_by: string | null;
           created_at: string;
           updated_at: string;
+          academic_year: string | null;
+          last_sent_at: string | null;
+          sent_count: number;
         };
         Insert: {
           id?: string;
@@ -2680,6 +2683,9 @@ export type Database = {
           invited_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          academic_year?: string | null;
+          last_sent_at?: string | null;
+          sent_count?: number;
         };
         Update: {
           id?: string;
@@ -2695,6 +2701,9 @@ export type Database = {
           invited_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          academic_year?: string | null;
+          last_sent_at?: string | null;
+          sent_count?: number;
         };
         Relationships: [
           { foreignKeyName: "institution_invitations_institution_id_department_id_fkey"; columns: ["institution_id", "department_id"]; isOneToOne: false; referencedRelation: "departments"; referencedColumns: ["institution_id", "id"] },
@@ -2715,6 +2724,7 @@ export type Database = {
           created_by: string | null;
           created_at: string;
           updated_at: string;
+          academic_year: string | null;
         };
         Insert: {
           id?: string;
@@ -2728,6 +2738,7 @@ export type Database = {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          academic_year?: string | null;
         };
         Update: {
           id?: string;
@@ -2741,6 +2752,7 @@ export type Database = {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          academic_year?: string | null;
         };
         Relationships: [
           { foreignKeyName: "institution_memberships_institution_id_department_id_fkey"; columns: ["institution_id", "department_id"]; isOneToOne: false; referencedRelation: "departments"; referencedColumns: ["institution_id", "id"] },
@@ -2762,6 +2774,12 @@ export type Database = {
           created_by: string | null;
           created_at: string;
           updated_at: string;
+          state: string | null;
+          city: string | null;
+          institution_type: string | null;
+          logo_path: string | null;
+          invitation_days: number;
+          join_codes_enabled: boolean;
         };
         Insert: {
           id?: string;
@@ -2777,6 +2795,12 @@ export type Database = {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          state?: string | null;
+          city?: string | null;
+          institution_type?: string | null;
+          logo_path?: string | null;
+          invitation_days?: number;
+          join_codes_enabled?: boolean;
         };
         Update: {
           id?: string;
@@ -2792,8 +2816,81 @@ export type Database = {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          state?: string | null;
+          city?: string | null;
+          institution_type?: string | null;
+          logo_path?: string | null;
+          invitation_days?: number;
+          join_codes_enabled?: boolean;
         };
         Relationships: [];
+      };
+      institution_contacts: {
+        Row: {
+          institution_id: string;
+          official_email: string;
+          contact_name: string;
+          contact_email: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          institution_id: string;
+          official_email: string;
+          contact_name: string;
+          contact_email: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          institution_id?: string;
+          official_email?: string;
+          contact_name?: string;
+          contact_email?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "institution_contacts_institution_id_fkey"; columns: ["institution_id"]; isOneToOne: false; referencedRelation: "institutions"; referencedColumns: ["id"] },
+        ];
+      };
+      notifications: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: string;
+          institution_id: string | null;
+          data: Json;
+          read_at: string | null;
+          actor_id: string | null;
+          email_state: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          kind: string;
+          institution_id?: string | null;
+          data?: Json;
+          read_at?: string | null;
+          actor_id?: string | null;
+          email_state?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          kind?: string;
+          institution_id?: string | null;
+          data?: Json;
+          read_at?: string | null;
+          actor_id?: string | null;
+          email_state?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "notifications_institution_id_fkey"; columns: ["institution_id"]; isOneToOne: false; referencedRelation: "institutions"; referencedColumns: ["id"] },
+        ];
       };
       question_banks: {
         Row: {
@@ -3005,9 +3102,23 @@ export type Database = {
       start_quiz_attempt: { Args: { p_quiz_id: string; p_fresh?: boolean }; Returns: Json };
       submit_quiz_attempt: { Args: { p_quiz_id: string; p_answers: Json; p_seconds?: number }; Returns: Json } | { Args: { p_attempt_id: string; p_answers: Json; p_timed?: boolean }; Returns: Json };
       username_available: { Args: { p_username: string }; Returns: boolean };
+      academic_accept_invitation: { Args: { p_token: string; p_accept?: boolean }; Returns: Json };
+      academic_activity: { Args: { p_institution: string; p_before?: number; p_limit?: number }; Returns: Json };
+      academic_apply_institution: { Args: { p_name: string; p_country: string; p_official_email: string; p_contact_name: string; p_contact_email: string; p_website?: string; p_state?: string; p_city?: string; p_address?: string; p_type?: string }; Returns: string };
+      academic_create_invitation: { Args: { p_institution: string; p_email: string; p_role: string; p_department?: string; p_display_name?: string; p_roll_number?: string; p_academic_year?: string }; Returns: Json };
+      academic_edit_member: { Args: { p_membership: string; p_display_name?: string; p_roll_number?: string; p_academic_year?: string; p_department?: string }; Returns: undefined };
+      academic_import_students: { Args: { p_institution: string; p_rows: Json; p_commit?: boolean }; Returns: Json };
+      academic_list_invitations: { Args: { p_institution: string; p_roles?: string[]; p_status?: string; p_search?: string; p_limit?: number; p_offset?: number }; Returns: Json };
+      academic_list_members: { Args: { p_institution: string; p_roles?: string[]; p_status?: string; p_department?: string; p_academic_year?: string; p_course?: string; p_search?: string; p_limit?: number; p_offset?: number }; Returns: Json };
+      academic_may_write_logo: { Args: { p_path: string; p_new: boolean }; Returns: boolean };
+      academic_open_invitation: { Args: { p_token: string }; Returns: Json };
+      academic_overview: { Args: { p_institution: string }; Returns: Json };
+      academic_resend_invitation: { Args: { p_invitation: string }; Returns: Json };
+      academic_review_institution: { Args: { p_institution: string; p_status: string; p_note?: string; p_email_domain?: string; p_admin?: string }; Returns: Json };
+      academic_review_list: { Args: { p_status?: string }; Returns: Json };
+      academic_withdraw_application: { Args: { p_institution: string }; Returns: undefined };
       academic_add_role: { Args: { p_membership: string; p_role: string; p_department?: string }; Returns: string };
       academic_answer_invitation: { Args: { p_invitation: string; p_accept: boolean }; Returns: string };
-      academic_apply_institution: { Args: { p_name: string; p_country: string; p_email_domain?: string; p_address?: string; p_website?: string }; Returns: string };
       academic_assign_staff: { Args: { p_course: string; p_membership: string; p_role: string; p_section?: string; p_permissions?: string[] }; Returns: string };
       academic_can: { Args: { p_course: string; p_section: string | null; p_capability: string }; Returns: boolean };
       academic_course_people: { Args: Record<PropertyKey, never>; Returns: string };
@@ -3031,7 +3142,6 @@ export type Database = {
       academic_release_grades: { Args: { p_grade_item: string; p_released?: boolean }; Returns: undefined };
       academic_released_items: { Args: Record<PropertyKey, never>; Returns: string };
       academic_remove_staff: { Args: { p_staff: string }; Returns: undefined };
-      academic_review_institution: { Args: { p_institution: string; p_status: string; p_note?: string }; Returns: undefined };
       academic_revoke_invitation: { Args: { p_invitation: string }; Returns: undefined };
       academic_revoke_join_code: { Args: { p_code_id: string }; Returns: undefined };
       academic_save_answers: { Args: { p_attempt: string; p_answers: Json }; Returns: Json };

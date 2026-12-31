@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { displayName } from "@/lib/auth/profile";
 import { ROUTES, currentPath, withNext } from "@/lib/auth/routes";
+import { COLLEGE } from "@/lib/college/routes";
+import { ACADEMIC_ENABLED } from "@/lib/features";
 import { useAuth } from "./context";
 import { Avatar } from "./ProfileFields";
 
@@ -76,6 +78,11 @@ export function UserMenu() {
           <Link role="menuitem" href={ROUTES.notes} className={item} onClick={() => setOpen(false)} data-testid="menu-notes">
             My notes
           </Link>
+          {ACADEMIC_ENABLED && (
+            <Link role="menuitem" href={COLLEGE.home} className={item} onClick={() => setOpen(false)} data-testid="menu-colleges">
+              My colleges
+            </Link>
+          )}
           <Link role="menuitem" href={ROUTES.settings} className={item} onClick={() => setOpen(false)}>
             Account settings
           </Link>

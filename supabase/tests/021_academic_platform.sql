@@ -66,11 +66,11 @@ create table tests.before as select 'design' as what, md5(d::text) as sum from p
 -- ================================================================ colleges
 set local role authenticated;
 select tests.be('unconfirmed');
-select tests.refused($$select public.academic_apply_institution('Ghost College', 'India')$$, 'an account with an unconfirmed address can''t apply for a college');
+select tests.refused($$select public.academic_apply_institution('Ghost College', 'India', 'office@ghost.test', 'Ghost', 'office@ghost.test')$$, 'an account with an unconfirmed address can''t apply for a college');
 select tests.be('admin_a');
-select tests.keep('A', public.academic_apply_institution('College A', 'India', '@College-A.test', '1 Main Road', 'https://college-a.test'));
+select tests.keep('A', public.academic_apply_institution('College A', 'India', 'office@college-a.test', 'Admin A', 'office@college-a.test', 'https://college-a.test', p_address => '1 Main Road'));
 select tests.be('admin_b');
-select tests.keep('B', public.academic_apply_institution('College B', 'India'));
+select tests.keep('B', public.academic_apply_institution('College B', 'India', 'office@college-b.test', 'Admin B', 'office@college-b.test'));
 select tests.ok((select status from public.institutions) = 'pending' and (select count(*) from public.institutions) = 1, 'a new college is pending, and its applicant sees only that one');
 select tests.refused($$insert into public.departments (institution_id, name, code) values (tests.id('B'), 'ECE', 'ECE')$$, 'a pending college gives its administrator no rights yet');
 select tests.refused($$select public.academic_invite_member(tests.id('B'), 'x@example.test', 'faculty')$$, 'and nobody can be invited to it');
@@ -83,7 +83,7 @@ insert into private.platform_admins (user_id) values (tests.id('ankur'));
 set local role authenticated;
 select tests.be('ankur');
 select tests.ok((select count(*) from public.institutions) = 2, 'a Semitree administrator sees the applications');
-select public.academic_review_institution(tests.id('A'), 'approved');
+select public.academic_review_institution(tests.id('A'), 'approved', p_email_domain => '@College-A.test');
 select public.academic_review_institution(tests.id('B'), 'approved', 'Checked by phone');
 select tests.ok((select count(*) from public.institution_memberships) = 0 and (select count(*) from public.academic_audit_log) = 0, 'but not the people or the log of a college');
 select tests.be('admin_a');
@@ -468,7 +468,7 @@ begin
     if n = 0 then raise exception 'FAIL: the test has no college A row in %', t; end if;
     insert into tests.a_rows values (t, own, n);
   end loop;
-  if (select count(*) from tests.a_rows) <> 28 then raise exception 'FAIL: % academic tables, expected 28', (select count(*) from tests.a_rows); end if;
+  if (select count(*) from tests.a_rows) <> 29 then raise exception 'FAIL: % academic tables, expected 29', (select count(*) from tests.a_rows); end if;
 end $$;
 set local role authenticated;
 do $$
@@ -485,7 +485,7 @@ begin
       end loop;
     end loop;
   end loop;
-  raise notice 'ok - an administrator, teacher and student of another college, and somebody without one, read, change and delete nothing in 28 tables';
+  raise notice 'ok - an administrator, teacher and student of another college, and somebody without one, read, change and delete nothing in 29 tables';
 end $$;
 -- The functions, with college A's ids, called by college B's administrator and teacher.
 do $$
@@ -523,7 +523,7 @@ begin
     exception when insufficient_privilege then n := n + 1;
     end;
   end loop;
-  for f in select oid::regprocedure as sig from pg_proc where pronamespace = 'public'::regnamespace and proname like 'academic\_%' loop
+  for f in select oid::regprocedure as sig from pg_proc where pronamespace = 'public'::regnamespace and proname like 'academic\_%' and proname <> 'academic_open_invitation' loop
     if has_function_privilege('anon', f.sig, 'execute') then raise exception 'FAIL: a visitor may call %', f.sig; end if;
   end loop;
   raise notice 'ok - a visitor who isn''t signed in can read none of the % tables and call no academic function', n;

@@ -1,7 +1,8 @@
 # Academic platform: database and permissions (Phase 1)
 
-The tables, rules and functions that let colleges, teachers and students use Semitree. There are no pages for it yet: Phase 1
-is the database only, so nothing on the site changes when it is applied.
+The tables, rules and functions that let colleges, teachers and students use Semitree. Phase 1
+is the database only, so nothing on the site changes when it is applied. The pages for registering a college and managing its people,
+with migration 29, came in Phase 2: see [COLLEGE_ONBOARDING.md](./COLLEGE_ONBOARDING.md).
 
 | What | Where |
 |---|---|
@@ -198,6 +199,6 @@ No Edge Function, storage bucket, secret or environment variable is needed for P
 
 ## Not in Phase 1
 
-Pages; sending invitation emails; file uploads for logos and resources (they are web addresses for now); running hidden tests on
+Pages for courses, work and exams; file uploads for resources (they are web addresses for now); invitation emails and logo uploads (both came in Phase 2); running hidden tests on
 submissions (needs a server, since results from the browser can be forged); extensions for one student; analytics; exam monitoring.
 `academic_record_grade` and `grade_entries.source` are where automatic results will go.
