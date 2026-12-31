@@ -519,6 +519,7 @@ function makePng(w = 64, h = 48) {
     assert((await teacher.textContent(id("count-materials"))) === "3", "materials");
     await shot(teacher, "17-overview");
     await tab(teacher, "activity");
+    await teacher.waitForSelector(`${id("activity")} li`);
     const all = await text(teacher, id("activity"));
     for (const t of ["You enrolled Asha Rao", "Bala Iyer asked to join the course", "You took Bala Iyer off the course", "You published the course"]) assert(all.includes(t), `${t} is missing: ${all.slice(0, 1500)}`);
   });
