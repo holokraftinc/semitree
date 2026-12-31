@@ -1,4 +1,5 @@
 /** The words of the academic platform: roles, statuses, notifications and the activity log. */
+import { assignmentHref } from "./routes";
 import type { ActivityItem, NotificationRow } from "./api";
 
 export const ROLES = ["institution_admin", "department_admin", "faculty", "teaching_assistant", "student"] as const;
@@ -29,6 +30,9 @@ const STATUS: Record<string, [string, Tone]> = {
   draft: ["Draft", "warning"],
   published: ["Published", "success"],
   archived: ["Archived", "neutral"],
+  scheduled: ["Scheduled", "info"],
+  closed: ["Closed", "neutral"],
+  ended: ["Deadline over", "neutral"],
   completed: ["Completed", "neutral"],
   withdrawn: ["Left the course", "neutral"],
 };
@@ -90,9 +94,21 @@ export function notificationText(n: Pick<NotificationRow, "kind" | "data">): str
       return d.request ? `Your request to join ${d.course ?? "a course"} at ${college} was declined.` : `You were taken off the course ${d.course ?? ""} at ${college}.`;
     case "course_staff":
       return `You are now ${role} of the course ${d.course ?? ""} at ${college}.`;
+    case "assignment_published":
+      return `New assignment: ${d.assignment ?? "open it in your course"}${d.due_at ? `, due ${moment(d.due_at)}` : ""}.`;
+    case "submission_returned":
+      return `Your work on ${d.assignment ?? "an assignment"} was returned. Read the note and hand it in again.`;
+    case "marks_released":
+      return `Marks are out for ${d.assignment ?? "an assignment"}.`;
     default:
       return `News from ${college}.`;
   }
+}
+
+/** Where a notification leads. */
+export function notificationHref(n: Pick<NotificationRow, "data">): string | null {
+  const id = ((n.data ?? {}) as Record<string, unknown>).assignment_id;
+  return typeof id === "string" ? assignmentHref(id) : null;
 }
 
 const THING: Record<string, string> = {
@@ -107,7 +123,8 @@ const THING: Record<string, string> = {
   course_topics: "the topic",
   course_announcements: "the announcement",
   course_resources: "the material",
-  assignments: "an assignment",
+  assignments: "the assignment",
+  assignment_submissions: "the work on",
   assessments: "a quiz or exam",
   grade_items: "a gradebook column",
   grade_entries: "a mark",
@@ -157,10 +174,21 @@ export function activityText(a: ActivityItem): string {
     if (a.action === "insert" || now.status === "active") return `${who} added ${about || "somebody"}${now.role ? ` as ${role}` : ""} to the course`;
   }
   if (a.entity === "course_join_codes" && a.action === "update") return now.status === "revoked" ? `${who} switched off a joining code` : `${who} changed a joining code`;
+  if (a.entity === "assignment_submissions" && a.action !== "delete") {
+    if (now.status === "returned") return `${who} returned ${about || "a submission"} for changes`;
+    if (now.status === "reviewed") return `${who} reviewed ${about || "a submission"}`;
+    if ("current_version" in now) return Number(now.current_version) > 0 ? `${who} handed in ${about || "an assignment"}, version ${now.current_version}` : `${who} is handing in ${about || "an assignment"}`;
+    if (now.status === "submitted") return `${who} put ${about || "a submission"} back on the list to review`;
+  }
+  if (a.entity === "grade_items" && a.action === "update" && "released_at" in now) return `${who} ${now.released_at ? "released" : "hid"} the marks${about ? ` of ${about}` : ""}`;
+  if (a.entity === "grade_entries") return `${who} marked ${about || "a student's work"}`;
+  if (a.entity === "teacher_feedback") return `${who} ${a.action === "insert" ? "wrote" : a.action === "delete" ? "deleted" : "changed"} feedback on ${about || "a student's work"}`;
   const thing = `${THING[a.entity] ?? "a record"}${about ? ` ${about}` : ""}`;
-  if (a.action === "update" && ["courses", "course_topics", "course_announcements", "course_resources", "course_sections"].includes(a.entity)) {
+  if (a.action === "update" && ["courses", "course_topics", "course_announcements", "course_resources", "course_sections", "assignments"].includes(a.entity)) {
     if (now.status === "published" || (a.entity === "courses" && now.status === "active")) return `${who} published ${thing}`;
     if (now.status === "draft") return `${who} hid ${thing} from students`;
+    if (now.status === "scheduled") return `${who} scheduled ${thing}`;
+    if (now.status === "closed") return `${who} closed ${thing}`;
     if (now.status === "archived") return `${who} archived ${thing}`;
   }
   const verb = a.action === "insert" ? "added" : a.action === "delete" ? "deleted" : "changed";

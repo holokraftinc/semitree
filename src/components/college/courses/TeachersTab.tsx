@@ -17,6 +17,8 @@ const RIGHTS = [
   { id: "manage_enrolments", label: "Add and remove students" },
   { id: "manage_resources", label: "Add and edit materials" },
   { id: "manage_announcements", label: "Write announcements" },
+  { id: "manage_activities", label: "Write assignments and see their private tests" },
+  { id: "grade", label: "Review and mark submissions" },
 ];
 
 export function TeachersTab(props: CourseProps) {

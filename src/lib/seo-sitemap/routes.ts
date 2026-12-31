@@ -160,6 +160,8 @@ export const SEO_EXCLUDED_ROUTES: Record<string, string> = {
   "/college/courses": "private: a person's courses (noindex)",
   "/college/courses/new": "private: adding a course (noindex)",
   "/college/course": "private: one course, for its teachers and students (noindex)",
+  "/college/assignment": "private: one assignment, for its students and teachers (noindex)",
+  "/college/assignment/edit": "private: writing an assignment (noindex)",
   "/college/join": "private: joining a course with a code (noindex)",
   "/dashboard": "private: student workspace (noindex)",
   "/dashboard/bookmarks": "private (noindex)",

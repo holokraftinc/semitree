@@ -38,14 +38,14 @@ function asSaveResult(data: unknown, error: { message: string } | null): SaveRes
 
 // ---------------------------------------------------------------------------------------------- designs
 
-/** The user's projects, without those in the trash. */
+/** The user's projects, without those in the trash. Working copies of assignments aren't saved designs: they open from their assignment. */
 export async function listDesigns(db: Client) {
-  return db.from("chip_lab_designs").select(LIST_COLUMNS).is("deleted_at", null).order("updated_at", { ascending: false }).limit(200);
+  return db.from("chip_lab_designs").select(LIST_COLUMNS).neq("origin", "assignment").is("deleted_at", null).order("updated_at", { ascending: false }).limit(200);
 }
 
 /** Projects in the trash (Phase 5): restorable, or deleted forever from there. */
 export async function listTrash(db: Client) {
-  return db.from("chip_lab_designs").select(`${LIST_COLUMNS}, deleted_at`).not("deleted_at", "is", null).order("deleted_at", { ascending: false }).limit(200);
+  return db.from("chip_lab_designs").select(`${LIST_COLUMNS}, deleted_at`).neq("origin", "assignment").not("deleted_at", "is", null).order("deleted_at", { ascending: false }).limit(200);
 }
 
 export async function getDesign(db: Client, id: string) {

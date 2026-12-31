@@ -11,7 +11,7 @@ import { useAuth } from "@/components/auth/context";
 import { listDepartments, listTerms, myColleges, type Answer, type Db, type Department, type Institution, type Term } from "@/lib/college/api";
 import { categoryLabel } from "@/lib/college/course-files";
 import { studentCourses, studentItems, type StudentCourses, type StudentItems } from "@/lib/college/courses";
-import { COLLEGE, courseHref, newCourseHref } from "@/lib/college/routes";
+import { assignmentHref, COLLEGE, courseHref, newCourseHref } from "@/lib/college/routes";
 import { day, moment } from "@/lib/college/text";
 import { cn } from "@/lib/utils/cn";
 import { Panel, useLoad } from "../ui";
@@ -150,7 +150,7 @@ function Student({ db, data, items }: { db: Db; data: StudentCourses | null; ite
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <Panel title="Upcoming" testId="upcoming">
-          <Items empty="No assignment, quiz or examination is coming up." rows={items.upcoming.map((u) => ({ id: u.id, title: u.title, under: `${code.get(u.course_id) ?? ""} · ${DUE[u.kind]} ${moment(u.at)}` }))} />
+          <Items empty="No assignment, quiz or examination is coming up." rows={items.upcoming.map((u) => ({ id: u.id, title: u.title, under: `${code.get(u.course_id) ?? ""} · ${DUE[u.kind]} ${moment(u.at)}`, href: u.kind === "assignment" ? assignmentHref(u.id) : undefined }))} />
         </Panel>
         <Panel title="Announcements" testId="recent-announcements">
           <Items empty="No announcements yet." rows={items.announcements.map((a) => ({ id: a.id, title: a.title, under: `${code.get(a.course_id) ?? ""} · ${day(a.at)}`, href: courseHref(a.course_id, "announcements") }))} />
