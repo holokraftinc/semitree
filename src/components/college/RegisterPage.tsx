@@ -42,7 +42,7 @@ function Register() {
     value: form[key],
     error: errors[key],
     onChange: (e: { target: { value: string } }) => {
-      setForm({ ...form, [key]: e.target.value });
+      setForm((f) => ({ ...f, [key]: e.target.value }));
       if (errors[key]) setErrors({ ...errors, [key]: undefined });
     },
   });

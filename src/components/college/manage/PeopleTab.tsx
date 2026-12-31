@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useLayoutEffect, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -158,7 +158,8 @@ function EditDialog({ member, onClose, college, students, onSaved }: { member: M
   const [v, setV] = useState({ name: "", roll: "", year: "", department: "" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
+  // Before the first paint: what is typed into the open form must not be replaced by this.
+  useLayoutEffect(() => {
     if (!member) return;
     setV({ name: member.name ?? "", roll: member.roll_number ?? "", year: member.academic_year ?? "", department: member.department_id ?? "" });
     setError(null);

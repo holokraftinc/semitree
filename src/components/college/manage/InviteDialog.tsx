@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useLayoutEffect, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -37,7 +37,8 @@ export function InviteDialog({ kind, open, onClose, college, onInvited }: { kind
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState<NewLink | null>(null);
-  useEffect(() => {
+  // Before the first paint: what is typed into the open form must not be replaced by this.
+  useLayoutEffect(() => {
     if (!open) return;
     setV(blank);
     setError(null);
