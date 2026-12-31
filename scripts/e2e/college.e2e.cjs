@@ -509,9 +509,11 @@ function makePng(w = 64, h = 48) {
   });
   await step("a deactivated member loses access at once and is told; reactivating and editing work", async () => {
     // Typing in the same moment as the form opens, as a slow computer lets happen, must not lose the other fields.
-    await office.locator(id("member-row"), { hasText: "asha@mail.test" }).locator(id("edit-member")).evaluate((b) => {
+    await office.locator(id("member-row"), { hasText: "asha@mail.test" }).locator(id("edit-member")).evaluate(async (b) => {
       b.click();
-      const roll = document.querySelector("[data-testid=edit-dialog] input[name=roll]");
+      const find = () => document.querySelector("[data-testid=edit-dialog] input[name=roll]");
+      for (let i = 0; i < 1000 && !find(); i++) await null;
+      const roll = find();
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(roll, "ECE-002");
       roll.dispatchEvent(new Event("input", { bubbles: true }));
     });
