@@ -456,13 +456,16 @@ select public.academic_invite_member(tests.id('A'), 'open@example.test', 'studen
 insert into public.course_topics (course_id, title) values (tests.id('c1'), 'Topic');
 reset role;
 insert into public.course_resource_progress (enrolment_id, resource_id, course_id) select tests.id('e_asha'), r.id, r.course_id from public.course_resources r where r.course_id = tests.id('c1') limit 1;
+insert into public.assignment_workspaces (institution_id, course_id, assignment_id, enrolment_id) values (tests.id('A'), tests.id('c1'), tests.id('as1'), tests.id('e_asha'));
 create table tests.a_rows (t text, id_col text, n bigint);
 grant all on tests.a_rows to authenticated, anon;
 do $$
 declare t text; n bigint; own text;
 begin
   for t in select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
-             and (c.relname in ('institutions', 'departments', 'courses', 'academic_terms', 'assignments', 'assessments') or c.relname ~ '^(institution|course|academic|assignment|submission|question|bank|assessment|grade)_' or c.relname = 'teacher_feedback') loop
+             and (c.relname in ('institutions', 'departments', 'courses', 'academic_terms', 'assignments', 'assessments') or c.relname ~ '^(institution|course|academic|assignment|submission|question|bank|assessment|grade)_' or c.relname = 'teacher_feedback')
+             -- The list of kinds of assignment is the same for everybody.
+             and c.relname <> 'assignment_types' loop
     own := case when t = 'institutions' then 'id = tests.id(''A'')'
                 when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = t and column_name = 'institution_id') then 'institution_id = tests.id(''A'')'
                 -- Versions, answers and marks hang on an enrolment.
@@ -471,7 +474,7 @@ begin
     if n = 0 then raise exception 'FAIL: the test has no college A row in %', t; end if;
     insert into tests.a_rows values (t, own, n);
   end loop;
-  if (select count(*) from tests.a_rows) <> 31 then raise exception 'FAIL: % academic tables, expected 31', (select count(*) from tests.a_rows); end if;
+  if (select count(*) from tests.a_rows) <> 32 then raise exception 'FAIL: % academic tables, expected 32', (select count(*) from tests.a_rows); end if;
 end $$;
 set local role authenticated;
 do $$
