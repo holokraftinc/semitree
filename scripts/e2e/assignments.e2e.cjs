@@ -336,6 +336,7 @@ async function shot(page, name) {
     await asha.click(id("output-tab-simulation"));
     await asha.waitForSelector(id("ws-sim-status"));
     assert((await asha.textContent("body")).includes("PASS"), "no PASS from the testbench");
+    await asha.evaluate(() => window.scrollTo(0, 0));
     await shot(asha, "05-chip-lab-assignment");
   });
   await step("going back saves the code, and the assignment isn't among the saved designs", async () => {
