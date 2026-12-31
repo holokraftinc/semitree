@@ -508,8 +508,16 @@ function makePng(w = 64, h = 48) {
     await count(2, "all again");
   });
   await step("a deactivated member loses access at once and is told; reactivating and editing work", async () => {
-    await office.locator(id("member-row"), { hasText: "asha@mail.test" }).locator(id("edit-member")).click();
-    await office.fill(`${id("edit-dialog")} input[name=roll]`, "ECE-002");
+    // Typing in the same moment as the form opens, as a slow computer lets happen, must not lose the other fields.
+    await office.locator(id("member-row"), { hasText: "asha@mail.test" }).locator(id("edit-member")).evaluate((b) => {
+      b.click();
+      const roll = document.querySelector("[data-testid=edit-dialog] input[name=roll]");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(roll, "ECE-002");
+      roll.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await office.waitForTimeout(100);
+    const typed = [await office.inputValue(`${id("edit-dialog")} input[name=name]`), await office.inputValue(`${id("edit-dialog")} input[name=roll]`)];
+    assert(typed[0] === "Asha Rao" && typed[1] === "ECE-002", `the form holds ${typed}`);
     await office.click(`${id("edit-dialog")} button[type=submit]`);
     await office.waitForSelector(`${id("edit-dialog")} [role=alert]`);
     await office.fill(`${id("edit-dialog")} input[name=roll]`, "ECE-101");

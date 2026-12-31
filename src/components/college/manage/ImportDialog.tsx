@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -35,7 +35,8 @@ export function ImportDialog({ open, onClose, college }: { open: boolean; onClos
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"" | "checking" | "importing">("");
   const [mail, setMail] = useState<{ state: MailResult | "sending"; done: number; sent: string[] } | null>(null);
-  useEffect(() => {
+  // Before the first paint: what is typed into the open form must not be replaced by this.
+  useLayoutEffect(() => {
     if (!open) return;
     setRows([]);
     setIgnored([]);
