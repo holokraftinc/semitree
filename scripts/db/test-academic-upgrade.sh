@@ -106,3 +106,29 @@ same "migration 30 undone"; verify "migration 30 undone"
 [[ "$(ask "select count(*) from public.course_resources, public.course_announcements, public.courses")" == 1 ]] || fail "the rollback of migration 30 deleted a course's content"
 run "$S"/migrations/202612310030*.sql || { cat "$WORK/out"; fail "migration 30 again"; }
 echo "ok - migration 30 can be applied again"
+
+# Migration 31 (Verilog assignments) on top, with an assignment, a submission and a scheduled date from before it; then its rollback.
+ask "insert into public.institution_memberships (id, institution_id, user_id, role) values ('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-00000000ab03', 'student');
+     insert into public.course_enrolments (id, institution_id, course_id, membership_id, status) values ('00000000-0000-4000-8000-0000000000e2', '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000e1', 'active');
+     insert into public.assignments (id, course_id, institution_id, title, max_marks, status, kind) values ('00000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000d1', null, 'Old lab', 10, 'published', 'chip_lab'), ('00000000-0000-4000-8000-0000000000f2', '00000000-0000-4000-8000-0000000000d1', null, 'Old essay', 10, 'published', 'written');
+     select set_config('request.jwt.claims', '{\"sub\": \"00000000-0000-4000-8000-00000000ab03\", \"role\": \"authenticated\"}', false);
+     select public.academic_submit_assignment('00000000-0000-4000-8000-0000000000f1', p_files => '{\"a.v\": \"module a; endmodule\"}')" >/dev/null
+P3="$(schema)"; WORK31="select md5(string_agg(v.files::text || v.content_sha256 || v.submitted_at, '')) from public.submission_versions v"; HANDED="$(ask "$WORK31")"
+run "$S"/migrations/202612310031*.sql || { cat "$WORK/out"; fail "migration 31"; }
+same "migration 31"; verify "migration 31"
+bad="$(for v in college_onboarding course_classrooms verilog_assignments; do psql "$URL" -X -t -A -F '|' -f "$S/verify/verify_$v.sql"; done | grep -v '|OK$' || true)"
+[[ -z "$bad" ]] && echo "ok - migration 31: all check scripts say OK for every row" || fail "migration 31: $bad"
+[[ "$(ask "select string_agg(submission_format || ' ' || kind, ',' order by id) || (select count(*) from public.submission_versions where submitted_by = '00000000-0000-4000-8000-00000000ab03') from public.assignments")" == "files chip_lab,text written1" ]] && echo "ok - assignments and submissions from before keep their kind and get their student" || fail "backfill of migration 31"
+if run "$S"/migrations/202612310031*.sql; then fail "a second run of migration 31 was accepted"; fi
+if run "$S"/rollback/20261231003100_*.sql; then fail "the rollback of migration 31 ran without being told to"; fi
+if run "$WORK/undo30.sql"; then fail "migration 30 was undone under migration 31"; fi
+echo "ok - a second run, an unconfirmed rollback and undoing in the wrong order are refused"
+ask "select set_config('request.jwt.claims', '{\"sub\": \"00000000-0000-4000-8000-00000000ab03\", \"role\": \"authenticated\"}', false); select public.academic_start_assignment('00000000-0000-4000-8000-0000000000f1')" >/dev/null
+{ echo "set local semitree.delete_assignment_data = 'yes';"; cat "$S"/rollback/20261231003100_*.sql; } > "$WORK/undo31.sql"
+run "$WORK/undo31.sql" || { cat "$WORK/out"; fail "rollback of migration 31"; }
+[[ "$(ask "select count(*) from public.chip_lab_designs where name = 'Old lab' and origin = 'chip-lab'")" == 1 && "$(ask "$WORK31")" == "$HANDED" ]] && echo "ok - after its rollback the student keeps the working copy as a saved design, and what was handed in is unchanged" || fail "work lost by the rollback of migration 31"
+ask "delete from public.chip_lab_designs where name = 'Old lab'" >/dev/null
+same "migration 31 undone"; verify "migration 31 undone"
+[[ "$(schema)" == "$P3" ]] && echo "ok - after its rollback the whole schema is what it was before migration 31" || { diff <(echo "$P3") <(schema) | head -60; fail "the rollback of migration 31 left something"; }
+run "$S"/migrations/202612310031*.sql || { cat "$WORK/out"; fail "migration 31 again"; }
+echo "ok - migration 31 can be applied again"

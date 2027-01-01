@@ -60,7 +60,7 @@ export function mainFile(row: Pick<DesignRow, "files">): { path: string; text: s
 }
 
 export async function listDesigns(db: Client) {
-  return db.from("chip_lab_designs").select("id, client_id, name, kind, language, origin, top_module, revision, updated_at").order("updated_at", { ascending: false }).limit(200);
+  return db.from("chip_lab_designs").select("id, client_id, name, kind, language, origin, top_module, revision, updated_at").neq("origin", "assignment").order("updated_at", { ascending: false }).limit(200);
 }
 
 export async function getDesign(db: Client, id: string) {

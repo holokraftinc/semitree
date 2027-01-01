@@ -19,7 +19,7 @@ export interface CourseProps extends OpenedCourse {
   reload: () => void;
   go: (tab: TabId) => void;
 }
-export type TabId = "overview" | "sections" | "teachers" | "students" | "materials" | "announcements" | "activity" | "settings";
+export type TabId = "overview" | "sections" | "teachers" | "students" | "materials" | "assignments" | "announcements" | "activity" | "settings";
 
 export function Textarea({ label, help, error, className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; help?: string; error?: string }) {
   const id = useId();
@@ -149,7 +149,7 @@ export function FileButtons({ db, material }: { db: Db; material: Pick<Material,
 
 export const SectionBadge = ({ name }: { name: string | undefined }) => <Badge variant="info">Section {name ?? "removed"}</Badge>;
 /** A section for a form: only the ones the person may use, and the whole course only with a right in all of it. */
-export function sectionOptions(c: Pick<OpenedCourse, "sections" | "rights">, cap: "manage_enrolments" | "manage_announcements" | "manage_resources" | "assign_assistants", whole: string) {
+export function sectionOptions(c: Pick<OpenedCourse, "sections" | "rights">, cap: "manage_enrolments" | "manage_announcements" | "manage_resources" | "assign_assistants" | "manage_activities", whole: string) {
   const all = c.rights.course.includes(cap);
   return [...(all ? [{ value: "", label: whole }] : []), ...c.sections.filter((s) => s.status === "active" && (all || c.rights.sections[s.id]?.includes(cap))).map((s) => ({ value: s.id, label: `Section ${s.name}` }))];
 }

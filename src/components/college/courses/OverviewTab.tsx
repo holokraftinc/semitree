@@ -27,6 +27,7 @@ export function OverviewTab({ db, course, rights, go, reload }: CourseProps) {
     ["Sections", n.sections, "sections"],
     ["Teachers and assistants", n.teachers, "teachers"],
     ["Published materials", n.materials, "materials"],
+    ["Open and closed assignments", n.assignments, "assignments"],
     ["Published announcements", n.announcements, "announcements"],
   ];
   const todo = (
@@ -34,6 +35,7 @@ export function OverviewTab({ db, course, rights, go, reload }: CourseProps) {
       ["Add a section", "Sections are your classes, with their own timetable and teachers. A small course can do without.", "sections", n.sections > 0],
       ["Add your students", "Choose them from the college's list, paste their roll numbers, or give them a joining code.", "students", n.students > 0],
       ["Add materials", "Notes, slides, Verilog files and links, sorted by topic.", "materials", n.materials > 0],
+      ["Write an assignment", "Students solve it in Chip Lab and hand it in here.", "assignments", n.assignments > 0],
     ] as Array<[string, string, TabId, boolean]>
   ).filter((t) => !t[3]);
   const publish = async () => {
@@ -70,7 +72,7 @@ export function OverviewTab({ db, course, rights, go, reload }: CourseProps) {
           </div>
         </Alert>
       )}
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {tiles.map(([label, value, tab]) => (
           <div key={label} className="relative rounded-xl border border-border bg-card p-4 shadow-card">
             <dt className="text-sm text-muted-foreground">

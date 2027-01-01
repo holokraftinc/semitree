@@ -12,7 +12,7 @@ import { PageSpinner, RequireAccount } from "@/components/auth/pages/shared";
 import { useAuth } from "@/components/auth/context";
 import { answerInvitation, mailNotices, markNotificationsRead, myColleges, type MyInvitation } from "@/lib/college/api";
 import { COLLEGE, applicationHref, manageHref } from "@/lib/college/routes";
-import { aRole, collegeStatus, day, moment, notificationText, roleLabel } from "@/lib/college/text";
+import { aRole, collegeStatus, day, moment, notificationHref, notificationText, roleLabel } from "@/lib/college/text";
 import { CollegeLogo, ConfirmDialog, Panel, StatusBadge, useLoad } from "./ui";
 
 export function MyCollegesPage() {
@@ -186,7 +186,13 @@ function MyColleges() {
                 <div className="min-w-0">
                   <p className={n.read_at ? "text-muted-foreground" : "font-medium"}>
                     {!n.read_at && <span className="sr-only">New: </span>}
-                    {notificationText(n)}
+                    {notificationHref(n) ? (
+                      <Link href={notificationHref(n)!} className="hover:underline">
+                        {notificationText(n)}
+                      </Link>
+                    ) : (
+                      notificationText(n)
+                    )}
                   </p>
                   <p className="text-xs text-muted-foreground">{moment(n.created_at)}</p>
                 </div>

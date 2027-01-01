@@ -12,7 +12,7 @@ export type Material = Tables<"course_resources">;
 export type Announcement = Tables<"course_announcements">;
 export type JoinCode = Tables<"course_join_codes">;
 
-export type Capability = "view" | "view_students" | "manage_enrolments" | "manage_announcements" | "manage_resources" | "manage_course" | "assign_assistants" | "manage_staff";
+export type Capability = "view" | "view_students" | "manage_enrolments" | "manage_announcements" | "manage_resources" | "manage_course" | "assign_assistants" | "manage_staff" | "manage_activities" | "grade" | "release_grades";
 export interface Rights {
   course: Capability[];
   sections: Record<string, Capability[]>;
@@ -160,6 +160,7 @@ export interface CourseNumbers {
   topics: number;
   materials: number;
   announcements: number;
+  assignments: number;
 }
 export const courseNumbers = (db: Db, id: string) => ask<CourseNumbers>(db.rpc("academic_course_overview", { p_course: id }));
 export const courseActivity = (db: Db, id: string, before?: number, limit = 30) => ask<ActivityItem[]>(db.rpc("academic_course_activity", { p_course: id, p_before: before, p_limit: limit }));

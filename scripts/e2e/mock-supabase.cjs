@@ -456,7 +456,8 @@ function createServer(pool, { confirmEmail = true } = {}) {
       }
       if (req.method === "PATCH") {
         const cols = Object.keys(body).filter((k) => IDENT.test(k));
-        for (const k of cols) values.push(body[k] !== null && typeof body[k] === "object" ? JSON.stringify(body[k]) : body[k]);
+        const arr = cols.some((k) => Array.isArray(body[k])) ? await asRole(claims, (c) => arrayColumns(c, p)) : new Set();
+        for (const k of cols) values.push(Array.isArray(body[k]) && arr.has(k) ? pgArray(body[k]) : body[k] !== null && typeof body[k] === "object" ? JSON.stringify(body[k]) : body[k]);
         const set = cols.map((k, i) => `"${k}" = $${i + 1}`).join(", ");
         const where = parseFilters(url.searchParams, values);
         const rows = await asRole(claims, (c) => c.query(`update ${table} set ${set}${where}${returning}`, values).then((r) => r.rows));
