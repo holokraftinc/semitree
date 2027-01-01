@@ -139,6 +139,7 @@ For developers of a client:
 | Code | Meaning | What a client does |
 | --- | --- | --- |
 | `not_found` | No such project for this person | Stop. The local copy stays |
+| `not_synced` | A student's working copy for a course or an examination | The website saves it with the older functions. The Mac app never lists it |
 | `project_deleted` | In the trash | Read the manifest, then ask |
 | `project_exists`, `id_taken` | That id is used | Read the manifest and compare |
 | `unknown_device`, `device_mismatch` | Not registered, or as another kind | Register, send again |
@@ -297,7 +298,7 @@ Nothing runs by itself. In this order:
 
 1. **Back up.** Supabase, Database, Backups. On a plan without backups, export with `pg_dump`.
 2. **Try it on a copy** if possible: restore the backup to a local PostgreSQL or a temporary branch database, and run the migration and the check there.
-3. **Migration.** Migrations 23 and 24 must be in place. In the SQL Editor run `20261227002500_chip_lab_sync.sql`. It locks each project's row until it is done, so choose a quiet moment.
+3. **Migration.** Migrations 23 and 24 must be in place. It can run before or after the college migrations (26 to 36); both orders give the same database, which `npm run db:test-upgrade` checks. The command `supabase db push` needs `--include-all` if later ones are in already. In the SQL Editor run `20261227002500_chip_lab_sync.sql`. It locks each project's row until it is done, so choose a quiet moment.
 4. **Check.** Run `verify_chip_lab_sync.sql`. Every row should say OK. `select * from private.chip_lab_sync_report();` shows how much was recorded.
 5. **Storage.** The bucket `chip-lab-sources` should be there and private. The project's own file size limit (Storage, Settings) must be 10 MB or more.
 6. **Realtime.** It must be on for the project. The migration adds the rule for the [private channel](https://supabase.com/docs/guides/realtime/authorization). If nothing else uses public channels, turn off "Allow public access".
@@ -309,6 +310,7 @@ Nothing runs by itself. In this order:
 ## 10. Known limits and open decisions
 
 - **History grows.** Each autosave that changes a file stores its new text. 1,000 autosaves of a 20 kB file are about 20 MB before compression. Nothing thins it out by itself. Decide how long to keep it.
+- **Course work isn't synchronized.** A student's working copy for an assignment or an examination (`origin = 'assignment'`) is for the website only. It gets no file history, no notices and no place in the Mac app's list, and every function here answers `not_synced`. The website goes on saving it with the older functions, which check its revision. The editor offers no duplicate of it.
 - **Direct writes stay possible.** A client can still update `chip_lab_designs` directly, because the Windows app may do so. It is recorded, but such a write needn't state a base revision. Once it is known which tables that app uses, this can be closed.
 - **The Mac's results aren't sent.** The account's tables have no place for synthesis or the execution record. The website's results can be read on the Mac.
 - **Large files don't open on the website.** They are kept, renamed and synchronized between Macs; the website's editor doesn't show them.

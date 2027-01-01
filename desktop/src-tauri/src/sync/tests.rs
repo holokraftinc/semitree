@@ -557,6 +557,32 @@ fn trash_pause_and_projects_that_are_gone() {
     drop(mac.dir);
 }
 
+/// Assignments and examinations are for the website: their working copies never come to a Mac, and the website still saves them.
+#[test]
+fn work_for_a_course_stays_on_the_website() {
+    let Some(service) = Service::new() else { return };
+    let mac = Mac::new(&service, "student@example.test");
+    let own = shared(&mac);
+    service.sql("alter table public.chip_lab_designs drop constraint chip_lab_designs_origin_check, add constraint chip_lab_designs_origin_check check (origin in ('chip-lab', 'browser-import', 'shared-copy', 'assignment'))");
+    let id = service.sql(&format!(
+        "with d as (insert into public.chip_lab_designs (user_id, client_id, name, kind, language, files, origin) values ('{}', 'a-1', 'Exam task', 'hdl', 'verilog', '{{\"a.v\": \"module a; endmodule\\n\"}}', 'assignment') returning id) select id from d",
+        mac.user()
+    ))[0]["id"].as_str().unwrap().to_owned();
+    let there = mac.remote();
+    let listed = mac.session.projects(Some(there.who.account)).unwrap();
+    assert_eq!(listed.as_array().unwrap().iter().map(|p| p["id"].as_str().unwrap()).collect::<Vec<_>>(), [own.as_str()]);
+    let r = there.reconcile(&json!({})).unwrap();
+    assert!(r.projects.iter().any(|p| p.project_id == own) && r.projects.iter().all(|p| p.project_id != id));
+    assert_eq!(copy_here(&mac.desk, &there, &id).unwrap_err().code, "not_synced");
+    assert!(mac.desk.with(|s| s.find(&id)).unwrap().is_none());
+    let (revision, mut f) = mac.web_open(&id);
+    f.insert("a.v".into(), "module a; wire w; endmodule\n".into());
+    mac.web_save(&id, revision, &f);
+    let (now, saved) = mac.web_open(&id);
+    assert_eq!((now, saved), (revision + 1, f));
+    assert_eq!(service.number(&format!("select count(*) from public.chip_lab_manifests where project_id = '{id}'")), 0);
+}
+
 #[test]
 fn notices_say_when_to_look_and_missing_them_loses_nothing() {
     let Some(service) = Service::new() else { return };

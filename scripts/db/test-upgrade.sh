@@ -104,3 +104,36 @@ run "$R25"; same "25 undone"; rows_same "25 undone"; record "25 undone"; verify 
 expect "nothing of 25 is left" "select count(*) = 0 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.proname ~ 'chip_lab_(sync|source_unused|sha256|manifest_json|add_file_revision)'"
 q "select set_config('request.jwt.claims', '{\"sub\": \"00000000-0000-4000-8000-00000000aa02\", \"role\": \"authenticated\"}', false); select public.chip_lab_save_design(id, revision, 'save', p_files => '{\"z.v\": \"z\"}') from public.chip_lab_designs where user_id = '00000000-0000-4000-8000-00000000aa02' and client_id = 'd1'" >/dev/null
 run "$M25"; verify verify_chip_lab_sync.sql; record "25 applied again after the old website saved"
+
+# ------------------------------------------------------------------ 25 after the college migrations
+# They were run first in production. Both orders have to give the same database, and a working copy for a course stays out of it.
+LATER=(); for f in "$S"/migrations/*.sql; do [[ "$(basename "$f")" > "20261227002500_z" ]] && LATER+=("$f"); done
+if (( ${#LATER[@]} )); then
+  for db in in_order last; do # 25 by its number, and after all the others
+    q "create database $db" >/dev/null
+    (
+      URL="postgresql://postgres@/$db?host=$WORK&port=54331"
+      # The API roles are there already: they belong to the server, not to one database.
+      psql "$URL" -q -X -f "$S/local/supabase-shim.sql" >/dev/null 2>&1
+      for f in "$S"/migrations/*.sql; do [[ "$f" == "$M25" && "$db" == last ]] || run "$f"; done
+      if [[ "$db" == last ]]; then
+        psql "$URL" -v ON_ERROR_STOP=1 -X -q >/dev/null <<'SQL'
+insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-4000-8000-00000000aa01', 'student@example.test', '{}');
+insert into public.chip_lab_designs (user_id, client_id, name, files, origin) values
+  ('00000000-0000-4000-8000-00000000aa01', 'd1', 'Own', '{"a.v": "a"}', 'chip-lab'), ('00000000-0000-4000-8000-00000000aa01', 'a1', 'Exam task', '{"a.v": "a"}', 'assignment');
+SQL
+        run "$M25"
+        expect "run last, 25 records a student's own project and not the copy for a course" "select array_agg(d.client_id) = '{d1}' from public.chip_lab_manifests m join public.chip_lab_designs d on d.id = m.project_id"
+      fi
+      run "$S/seed/course_content.sql"
+      # "TO DO" is what an administrator still has to set up, such as the evaluation worker.
+      for v in "$S"/verify/*.sql; do
+        if psql "$URL" -X -t -A -F "|" -f "$v" | grep -qvE "\|(OK|TO DO)$"; then echo "FAILED - $(basename "$v") with 25 $db"; exit 1; fi
+      done
+      echo "ok - every check script says OK with 25 $db"
+    )
+  done
+  # Columns added to chip_lab_runs, and rights, are listed in the order they came; that order means nothing.
+  of() { "${AS[@]}" "$PG_BIN/pg_dump" -h "$WORK" -p 54331 -U postgres -s "$1" | grep -vE '^\\(un)?restrict' | sed 's/,$//' | sort; }
+  [[ "$(of in_order)" == "$(of last)" ]] && echo "ok - 25 before or after the college migrations gives the same database" || { echo "FAILED - the order of 25 makes a difference"; diff <(of in_order) <(of last) | head -40; exit 1; }
+fi

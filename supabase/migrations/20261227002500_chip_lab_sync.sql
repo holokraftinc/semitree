@@ -15,6 +15,11 @@
 -- The rows are written by a trigger on chip_lab_designs, so that EVERY writer is recorded: the functions below, the older save
 -- functions that open pages still call, and a client that writes to the table directly. Nobody can write them by hand.
 --
+-- A student's working copy for a course or an examination (origin 'assignment', migrations 31 and 34) is the exception: it is for
+-- the website only. Nothing here records it, lists it, hands it out or changes it. The website saves it with the older functions.
+--
+-- This file can be run before or after the college migrations (26 to 36).
+--
 -- Nothing existing is removed. chip_lab_designs.files keeps the current text, so designs, versions, share links and older pages
 -- work as before. It is safe to run again: what is there is left as it is.
 -- To undo: supabase/rollback/20261227002500_chip_lab_sync_rollback.sql.
@@ -278,14 +283,14 @@ create or replace function private.chip_lab_sync_backfill() returns integer
 language plpgsql security definer set search_path = '' as $$
 declare d public.chip_lab_designs; n integer := 0;
 begin
-  for d in select * from public.chip_lab_designs x where not exists (select 1 from public.chip_lab_manifests m where m.project_id = x.id and m.revision = x.revision) for update loop
+  for d in select * from public.chip_lab_designs x where x.origin <> 'assignment' and not exists (select 1 from public.chip_lab_manifests m where m.project_id = x.id and m.revision = x.revision) for update loop
     perform private.chip_lab_sync_write(d, null, 'initial');
     n := n + 1;
   end loop;
   return n;
 end $$;
 -- The trigger first, so that nothing saved in between is missed; both wait for each other's row.
-create or replace trigger zz_sync_record after insert or update on public.chip_lab_designs for each row execute function private.chip_lab_sync_record();
+create or replace trigger zz_sync_record after insert or update on public.chip_lab_designs for each row when (new.origin <> 'assignment') execute function private.chip_lab_sync_record();
 select private.chip_lab_sync_backfill();
 
 -- ------------------------------------------------------------------ 5. storage for large files
@@ -312,7 +317,7 @@ begin
       with check (
         bucket_id = 'chip-lab-sources'
         and (storage.foldername(name))[1] = (select auth.uid())::text
-        and exists (select 1 from public.chip_lab_designs d where d.id::text = (storage.foldername(objects.name))[2] and d.user_id = (select auth.uid()) and d.deleted_at is null)
+        and exists (select 1 from public.chip_lab_designs d where d.id::text = (storage.foldername(objects.name))[2] and d.user_id = (select auth.uid()) and d.deleted_at is null and d.origin <> 'assignment')
         and objects.name ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}$'
       );
   end if;
@@ -357,6 +362,10 @@ $$;
 -- Every answer is JSON with a status: 'ok' or 'committed', 'conflict', or 'error' with a code from docs/CHIP_LAB_SYNC.md.
 create or replace function private.chip_lab_sync_error(p_code text, p_message text) returns jsonb
 language sql immutable set search_path = '' as $$ select jsonb_build_object('status', 'error', 'code', p_code, 'message', p_message) $$;
+
+-- What every function says about a working copy for a course.
+create or replace function private.chip_lab_sync_apart() returns jsonb
+language sql immutable set search_path = '' as $$ select private.chip_lab_sync_error('not_synced', 'Work for a course stays on the website. Open it from your course there.') $$;
 
 -- Ends an operation from inside: everything it did is undone, and the caller gets the code.
 create or replace function private.chip_lab_sync_stop(p_code text, p_message text) returns void
@@ -418,6 +427,7 @@ begin
   if me is null then raise exception 'Sign in to use Chip Lab' using errcode = '42501'; end if;
   select * into d from public.chip_lab_designs where id = p_project and user_id = me;
   if not found then return private.chip_lab_sync_error('not_found', 'No such project.'); end if;
+  if d.origin = 'assignment' then return private.chip_lab_sync_apart(); end if;
   select * into m from public.chip_lab_manifests where project_id = d.id and revision = coalesce(p_revision, d.revision);
   if not found then return private.chip_lab_sync_error('revision_unknown', 'That revision of the project isn''t kept.'); end if;
   return private.chip_lab_manifest_json(m, d);
@@ -442,6 +452,7 @@ begin
   if me is null then raise exception 'Sign in to use Chip Lab' using errcode = '42501'; end if;
   select * into d from public.chip_lab_designs where id = p_project and user_id = me;
   if not found then return private.chip_lab_sync_error('not_found', 'No such project.'); end if;
+  if d.origin = 'assignment' then return private.chip_lab_sync_apart(); end if;
   if not exists (select 1 from public.chip_lab_manifests where project_id = d.id and revision = p_since) then
     return private.chip_lab_sync_error('revision_unknown', 'That revision of the project isn''t kept. Read the whole manifest instead.');
   end if;
@@ -451,10 +462,12 @@ end $$;
 -- File revisions with their text, or where a large one is stored. At most 64 and 4 MB of text a call.
 create or replace function public.chip_lab_sync_download(p_project uuid, p_revisions uuid[]) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare me uuid := auth.uid(); out jsonb;
+declare me uuid := auth.uid(); d public.chip_lab_designs; out jsonb;
 begin
   if me is null then raise exception 'Sign in to use Chip Lab' using errcode = '42501'; end if;
-  if not exists (select 1 from public.chip_lab_designs where id = p_project and user_id = me) then return private.chip_lab_sync_error('not_found', 'No such project.'); end if;
+  select * into d from public.chip_lab_designs where id = p_project and user_id = me;
+  if not found then return private.chip_lab_sync_error('not_found', 'No such project.'); end if;
+  if d.origin = 'assignment' then return private.chip_lab_sync_apart(); end if;
   if coalesce(cardinality(p_revisions), 0) not between 1 and 64
      or (select sum(bytes) from public.chip_lab_file_revisions where id = any (p_revisions) and project_id = p_project and storage_path is null) > 4194304 then
     return private.chip_lab_sync_error('limit_exceeded', 'Ask for 1 to 64 file revisions with at most 4 MB of text at a time.');
@@ -478,8 +491,8 @@ begin
   return jsonb_build_object('status', 'ok',
     'projects', (select coalesce(jsonb_agg(jsonb_build_object('project_id', d.id, 'name', d.name, 'language', d.language, 'kind', d.kind, 'revision', d.revision, 'updated_at', d.updated_at, 'deleted_at', d.deleted_at,
                           'known_revision', p_known -> d.id::text) order by d.updated_at desc), '[]'::jsonb)
-                   from public.chip_lab_designs d where d.user_id = me and to_jsonb(d.revision) is distinct from p_known -> d.id::text),
-    'gone', (select coalesce(jsonb_agg(k), '[]'::jsonb) from jsonb_object_keys(p_known) k where not exists (select 1 from public.chip_lab_designs d where d.user_id = me and d.id::text = k)));
+                   from public.chip_lab_designs d where d.user_id = me and d.origin <> 'assignment' and to_jsonb(d.revision) is distinct from p_known -> d.id::text),
+    'gone', (select coalesce(jsonb_agg(k), '[]'::jsonb) from jsonb_object_keys(p_known) k where not exists (select 1 from public.chip_lab_designs d where d.user_id = me and d.origin <> 'assignment' and d.id::text = k)));
 end $$;
 
 -- "This device has revision n on its disk": the clean-up keeps what a device still has to compare with.
@@ -491,6 +504,7 @@ begin
   if not exists (select 1 from public.chip_lab_devices where user_id = me and id = p_device) then return private.chip_lab_sync_error('unknown_device', 'Register this device first.'); end if;
   select * into d from public.chip_lab_designs where id = p_project and user_id = me;
   if not found then return private.chip_lab_sync_error('not_found', 'No such project.'); end if;
+  if d.origin = 'assignment' then return private.chip_lab_sync_apart(); end if;
   if p_revision is null or p_revision not between 1 and d.revision then return private.chip_lab_sync_error('revision_unknown', 'The project has no such revision.'); end if;
   insert into public.chip_lab_sync_cursors (user_id, device_id, project_id, revision) values (me, p_device, d.id, p_revision)
     on conflict (user_id, device_id, project_id) do update set revision = excluded.revision, acked_at = now();
@@ -648,6 +662,7 @@ begin
     if jsonb_typeof(p_changes) <> 'array' or jsonb_typeof(p_settings) <> 'object' or jsonb_array_length(p_changes) > 300 then perform private.chip_lab_sync_stop('invalid_change', 'Those aren''t changes to a project.'); end if;
     select * into d from public.chip_lab_designs where id = p_project and user_id = me for update;
     if not found then perform private.chip_lab_sync_stop('not_found', 'No such project.'); end if;
+    if d.origin = 'assignment' then return private.chip_lab_sync_apart(); end if;
     if d.deleted_at is not null and not p_settings ? 'trashed' then perform private.chip_lab_sync_stop('project_deleted', 'The project is in the trash. Restore it first.'); end if;
     if d.revision is distinct from p_base_revision then
       return jsonb_build_object('status', 'conflict', 'code', 'stale_base', 'base_revision', p_base_revision, 'revision', d.revision, 'updated_at', d.updated_at, 'version_number', d.version_number,
@@ -829,7 +844,7 @@ create or replace function private.chip_lab_sync_report()
 returns table (projects bigint, projects_without_manifest bigint, files bigint, deleted_files bigint, file_revisions bigint, manifests bigint, contents bigint, contents_mb numeric, operations bigint, devices bigint)
 language sql stable set search_path = '' as $$
   select (select count(*) from public.chip_lab_designs),
-         (select count(*) from public.chip_lab_designs d where not exists (select 1 from public.chip_lab_manifests m where m.project_id = d.id and m.revision = d.revision)),
+         (select count(*) from public.chip_lab_designs d where d.origin <> 'assignment' and not exists (select 1 from public.chip_lab_manifests m where m.project_id = d.id and m.revision = d.revision)),
          (select count(*) from public.chip_lab_files where deleted_at is null), (select count(*) from public.chip_lab_files where deleted_at is not null),
          (select count(*) from public.chip_lab_file_revisions), (select count(*) from public.chip_lab_manifests), (select count(*) from public.chip_lab_file_contents),
          round(pg_total_relation_size('public.chip_lab_file_contents') / 1048576.0, 2), (select count(*) from public.chip_lab_sync_operations), (select count(*) from public.chip_lab_devices)

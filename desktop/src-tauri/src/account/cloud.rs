@@ -205,11 +205,12 @@ impl Cloud {
         Ok(rows.get(0).cloned().unwrap_or(Value::Null))
     }
 
-    /// The projects kept in the account. No user is named: the database answers with the caller's own rows.
+    /// The projects kept in the account. No user is named: the database answers with the caller's own rows. Working copies for
+    /// courses and examinations are only on the website.
     pub fn projects(&self, access: &Secret) -> Result<Value> {
         self.get(
             "/rest/v1/chip_lab_designs",
-            &[("select", "id,name,language,revision,updated_at"), ("deleted_at", "is.null"), ("order", "updated_at.desc"), ("limit", "200")],
+            &[("select", "id,name,language,revision,updated_at"), ("deleted_at", "is.null"), ("origin", "neq.assignment"), ("order", "updated_at.desc"), ("limit", "200")],
             access,
         )
     }

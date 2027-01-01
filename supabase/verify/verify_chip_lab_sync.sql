@@ -13,6 +13,11 @@ select 'every manifest names exactly the files its project has', case when not e
       or exists (select 1 from jsonb_each_text(d.files) f where not exists (select 1 from public.chip_lab_file_revisions r join public.chip_lab_file_contents c on c.project_id = r.project_id and c.sha256 = r.sha256
                                                                            where r.id = any (m.file_revisions) and r.path = f.key and c.content = f.value))) then 'OK' else 'FAIL' end
 union all
+select 'working copies for courses and examinations are left out', case when not exists (select 1 from public.chip_lab_designs d join public.chip_lab_manifests m on m.project_id = d.id where d.origin = 'assignment')
+  and (select pg_get_triggerdef(oid) like '%WHEN ((new.origin <> ''assignment''::text))%' from pg_trigger where tgrelid = 'public.chip_lab_designs'::regclass and tgname = 'zz_sync_record')
+  and (select bool_and(pg_get_functiondef(p.oid) like '%''assignment''%') from pg_proc p where p.pronamespace = 'public'::regnamespace
+        and p.proname in ('chip_lab_sync_manifest', 'chip_lab_sync_changes', 'chip_lab_sync_download', 'chip_lab_sync_reconcile', 'chip_lab_sync_ack', 'chip_lab_sync_commit')) then 'OK' else 'FAIL' end
+union all
 select 'every save is recorded, whichever client made it', case when exists (select 1 from pg_trigger where tgrelid = 'public.chip_lab_designs'::regclass and tgname = 'zz_sync_record' and tgenabled <> 'D') then 'OK' else 'FAIL' end
 union all
 select 'the large-file bucket is private, 10 MB a file', case when exists (select 1 from storage.buckets where id = 'chip-lab-sources' and not public and file_size_limit = 10485760) then 'OK' else 'FAIL' end

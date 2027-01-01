@@ -3,7 +3,8 @@
  *
  * Everything that writes to a project goes through the synchronization service that the Mac app uses too (sync/), so both
  * check the revision they started from and both see the same history. While the database doesn't have it yet, or not any
- * more, the older functions are used: they check the project's revision as well, but know nothing of single files.
+ * more, the older functions are used: they check the project's revision as well, but know nothing of single files. The same
+ * goes for a student's working copy for a course or an examination, which the service leaves alone.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
@@ -51,8 +52,8 @@ function settingsOf(patch: DesignPatch): CommitSettings {
 
 export function cloudStore(db: Client, userId: string): ProjectStore {
   const sync = clientFor(db, userId);
-  /** Whether this database has the service, found out by the first call that needs it. */
-  const missing = (a: { status: string }) => isFailure(a) && a.code === "unavailable";
+  /** Whether the service isn't there for this project, found out by the first call that needs it. */
+  const missing = (a: { status: string }) => isFailure(a) && (a.code === "unavailable" || a.code === "not_synced");
 
   /** Commits something that isn't code, whichever revision the project is at. */
   const commitSettings = async (id: string, settings: CommitSettings, check?: (name: string) => string | null): Promise<SaveAnswer> => {

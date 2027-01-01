@@ -82,6 +82,8 @@ export class SyncClient {
   private readonly renamed = new Map<string, Record<string, string>>();
   /** Files that were deleted elsewhere and are to be kept here, by project and path: the next commit brings the same file back. */
   private readonly revived = new Map<string, Record<string, Revived>>();
+  /** Projects that the service leaves alone (not_synced). They stay that way, so it is asked once. */
+  private readonly apart = new Map<string, SyncFailure>();
   /** One commit of a project at a time. */
   private readonly queue = new Map<string, Promise<unknown>>();
 
@@ -143,10 +145,11 @@ export class SyncClient {
 
   /** What a project consists of, now or at an earlier revision. */
   async manifest(project: string, revision?: number): Promise<Answer<Manifest>> {
-    const kept = revision !== undefined ? this.manifests.get(`${project} ${revision}`) : undefined;
+    const kept = this.apart.get(project) ?? (revision !== undefined ? this.manifests.get(`${project} ${revision}`) : undefined);
     if (kept) return kept;
     const m = await this.call<Manifest>("chip_lab_sync_manifest", { p_project: project, ...(revision !== undefined ? { p_revision: revision } : {}) });
     if (!isFailure(m)) this.keep(m);
+    else if (m.code === "not_synced") this.apart.set(project, m);
     return m;
   }
   private keep(m: Manifest) {

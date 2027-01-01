@@ -177,6 +177,28 @@ set local request.jwt.claims to '{"role": "anon"}';
 select tests.refused($$select public.chip_lab_sync_manifest(tests.u(200))$$, 'a visitor can''t call the functions');
 select tests.refused($$select 1 from public.chip_lab_files$$, 'or read the tables');
 
+-- ---------------------------------------------------------------- working copies for courses and examinations
+-- As the college migrations make them. They allow this origin; a database without them is made to.
+reset role;
+alter table public.chip_lab_designs drop constraint chip_lab_designs_origin_check, add constraint chip_lab_designs_origin_check check (origin in ('chip-lab', 'browser-import', 'shared-copy', 'assignment'));
+insert into public.chip_lab_designs (id, user_id, client_id, name, files, origin) values (tests.u(400), '00000000-0000-4000-8000-000000000a20', 'a-1', 'Exam task', '{"a.v": "module a; endmodule"}', 'assignment');
+select tests.keep('notices', to_jsonb((select count(*) from realtime.messages)));
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-000000000a20", "role": "authenticated"}';
+select tests.ok(public.chip_lab_sync_reconcile() -> 'projects' @> jsonb_build_array(jsonb_build_object('project_id', tests.u(200))) and not public.chip_lab_sync_reconcile() -> 'projects' @> jsonb_build_array(jsonb_build_object('project_id', tests.u(400)))
+  and public.chip_lab_sync_reconcile(jsonb_build_object(tests.u(400), 1)) -> 'gone' = jsonb_build_array(tests.u(400)), 'no device is told of a working copy for a course');
+select tests.ok(public.chip_lab_sync_manifest(tests.u(400)) ->> 'code' = 'not_synced' and public.chip_lab_sync_changes(tests.u(400), 1) ->> 'code' = 'not_synced' and public.chip_lab_sync_download(tests.u(400), array[tests.u(1)]) ->> 'code' = 'not_synced'
+  and public.chip_lab_sync_ack(tests.u(101), tests.u(400), 1) ->> 'code' = 'not_synced', 'nor can it read one');
+select tests.ok(public.chip_lab_sync_commit(tests.u(1080), tests.u(101), tests.u(400), 1, jsonb_build_array(tests.put(tests.u(401), null, 'b.v', 'b'))) ->> 'code' = 'not_synced'
+  and public.chip_lab_sync_commit(tests.u(1081), tests.u(100), tests.u(400), 1, '[]', '{"trashed": true}') ->> 'code' = 'not_synced' and tests.rev(tests.u(400)) = 1, 'nor change one, a browser''s device included');
+select tests.refused($$insert into storage.objects (bucket_id, name, metadata) values ('chip-lab-sources', concat_ws('/', auth.uid(), tests.u(400), tests.u(1), tests.u(2)), '{"size": 1}')$$, 'nor store a large file for one');
+select tests.ok(public.chip_lab_save_design(tests.u(400), 1, 'save', p_files => '{"a.v": "module a; wire w; endmodule"}') ->> 'status' = 'saved' and public.chip_lab_save_design(tests.u(400), 1, 'save', p_files => '{"a.v": "old"}') ->> 'status' = 'conflict', 'the website saves it with the older function, which checks its revision');
+reset role;
+select tests.ok((select files ->> 'a.v' like '%wire%' from public.chip_lab_designs where id = tests.u(400)), 'and keeps the newer code');
+select tests.ok(not exists (select 1 from public.chip_lab_files where project_id = tests.u(400)) and not exists (select 1 from public.chip_lab_manifests where project_id = tests.u(400))
+  and to_jsonb((select count(*) from realtime.messages)) = tests.get('notices') and private.chip_lab_sync_backfill() = 0 and (select projects_without_manifest = 0 from private.chip_lab_sync_report()), 'nothing of it is recorded or announced, and the migration run again passes it over');
+delete from public.chip_lab_designs where id = tests.u(400);
+
 -- ---------------------------------------------------------------- the clean-up
 reset role;
 select tests.ok((private.chip_lab_sync_cleanup(30) ->> 'manifests')::integer = 0, 'the clean-up leaves everything that is recent');

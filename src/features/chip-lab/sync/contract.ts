@@ -7,6 +7,8 @@
 /** Why something wasn't done. The first group comes from the database, the second from this client. */
 export type SyncErrorCode =
   | "not_found"
+  /** A student's working copy for a course or an examination: it is only on the website, and this service leaves it alone. */
+  | "not_synced"
   | "project_deleted"
   | "project_exists"
   | "id_taken"
