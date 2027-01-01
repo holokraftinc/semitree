@@ -20,6 +20,8 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFileSync, spawnSync } = require("node:child_process");
 const { Pool } = require("pg");
+// Like PostgREST: a date is "2027-01-04", not a moment in the time zone of this machine.
+require("pg").types.setTypeParser(1082, (v) => v);
 
 const ROOT = path.resolve(__dirname, "../..");
 
@@ -159,6 +161,8 @@ function createServer(pool, { confirmEmail = true } = {}) {
   async function sessionFor(userId) {
     const sid = crypto.randomUUID();
     sessions.set(sid, userId);
+    // Only a confirmed address gets a session, as in Supabase. The database reads this column (academic_* functions).
+    await pool.query("update auth.users set email_confirmed_at = coalesce(email_confirmed_at, now()) where id = $1", [userId]);
     const u = await userRow(userId);
     const exp = Math.floor(Date.now() / 1000) + 3600;
     const access_token = jwt({ sub: userId, role: "authenticated", aud: "authenticated", email: u.email, exp, session_id: sid });
@@ -452,7 +456,8 @@ function createServer(pool, { confirmEmail = true } = {}) {
       }
       if (req.method === "PATCH") {
         const cols = Object.keys(body).filter((k) => IDENT.test(k));
-        for (const k of cols) values.push(body[k] !== null && typeof body[k] === "object" ? JSON.stringify(body[k]) : body[k]);
+        const arr = cols.some((k) => Array.isArray(body[k])) ? await asRole(claims, (c) => arrayColumns(c, p)) : new Set();
+        for (const k of cols) values.push(Array.isArray(body[k]) && arr.has(k) ? pgArray(body[k]) : body[k] !== null && typeof body[k] === "object" ? JSON.stringify(body[k]) : body[k]);
         const set = cols.map((k, i) => `"${k}" = $${i + 1}`).join(", ");
         const where = parseFilters(url.searchParams, values);
         const rows = await asRole(claims, (c) => c.query(`update ${table} set ${set}${where}${returning}`, values).then((r) => r.rows));
@@ -530,11 +535,19 @@ function createServer(pool, { confirmEmail = true } = {}) {
           }),
         );
       }
+      if (req.method === "POST" && (m = p.match(/^object\/sign\/([^/]+)\/(.+)$/))) {
+        const ok = await asRole(claims, (c) => c.query("select 1 from storage.objects where bucket_id = $1 and name = $2", [m[1], m[2]]).then((r) => r.rowCount === 1));
+        if (!ok) return send(res, 400, { statusCode: "404", error: "not_found", message: "Object not found" });
+        const token = crypto.randomBytes(12).toString("hex");
+        signed.set(token, `${m[1]}/${m[2]}`);
+        return send(res, 200, { signedURL: `/object/sign/${m[1]}/${m[2]}?token=${token}` });
+      }
       if (req.method === "GET" && (m = p.match(/^object\/sign\/([^/]+)\/(.+)$/))) {
         const key = `${m[1]}/${m[2]}`;
         const f = signed.get(url.searchParams.get("token") || "") === key ? files.get(key) : null;
         if (!f) return send(res, 400, { message: "Invalid signature" });
-        return send(res, 200, f.data, { "content-type": f.type });
+        const as = url.searchParams.get("download");
+        return send(res, 200, f.data, { "content-type": f.type, ...(as !== null && { "content-disposition": `attachment; filename="${as.replace(/["\\]/g, "")}"` }) });
       }
       // An authenticated download (storage-js download()): the caller's storage policies decide.
       if (req.method === "GET" && (m = p.match(/^object\/(?:authenticated\/)?([^/]+)\/(.+)$/)) && !["public", "sign", "list"].includes(m[1])) {

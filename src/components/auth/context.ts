@@ -48,6 +48,9 @@ export const disabled: AuthContextValue = {
   notify: () => {},
 };
 
+/** True once somebody signed out themselves: then a page doesn't keep what was open (see RequireAccount). */
+export const signedOutOnPurpose = { current: false };
+
 export const AuthContext = createContext<AuthContextValue>(disabled);
 export const useAuth = () => useContext(AuthContext);
 

@@ -10,7 +10,7 @@ import { trackChipLabSignedIn } from "@/lib/chip-lab/discovery";
 import { clearPending, setPending } from "@/lib/auth/pending";
 import type { LearningRecorder } from "@/lib/learn/recorder";
 import { LearningRecorderProvider } from "@/components/learn/platform/QuizPlayer";
-import { AuthContext, useAuth, usePendingAction, type AuthContextValue, type AuthStatus, type RequireAuthOptions } from "./context";
+import { AuthContext, signedOutOnPurpose, useAuth, usePendingAction, type AuthContextValue, type AuthStatus, type RequireAuthOptions } from "./context";
 import { LoginDialog } from "./LoginDialog";
 import { ProgressSync } from "./ProgressSync";
 import { ImportPrompt } from "./ImportWork";
@@ -59,6 +59,7 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
         setStatus("signed-out");
         return;
       }
+      signedOutOnPurpose.current = false;
       setUser(u);
       if (userId.current !== u.id) {
         userId.current = u.id;
@@ -98,6 +99,7 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(
     async (scope: "local" | "global" = "local") => {
       if (!db) return;
+      signedOutOnPurpose.current = true;
       await db.auth.signOut({ scope });
       userId.current = null;
       setUser(null);

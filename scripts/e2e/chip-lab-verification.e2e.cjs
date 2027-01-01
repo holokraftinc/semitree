@@ -115,7 +115,7 @@ async function shot(page, name) {
     await page.waitForSelector("[data-testid=new-design-form]", { timeout: 20000 });
     // The location question (asked once after sign-up) would cover the screenshots: decline it.
     const decline = page.locator("[data-testid=location-decline]");
-    if (await decline.isVisible().catch(() => false)) await decline.click();
+    if (await decline.isVisible().catch(() => false)) await decline.click({ timeout: 2000 }).catch(() => {}); // answerLocation may have been faster
   }
   const ready = (page) => page.waitForSelector("[data-testid=hdl-workspace][data-ready=true]", { timeout: 30000 });
   async function createDesign(page, name, template = "") {

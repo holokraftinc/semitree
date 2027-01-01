@@ -27,11 +27,12 @@ const enumNames = new Set(enums.map((e) => e.name));
 const cols = q(`select c.table_name, c.column_name, c.udt_name, c.data_type, c.is_nullable = 'YES' as nullable, c.column_default is not null as has_default, c.ordinal_position
   from information_schema.columns c join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name
   where c.table_schema = 'public' and t.table_type = 'BASE TABLE' order by c.table_name, c.ordinal_position`);
-const fks = q(`select tc.constraint_name, tc.table_name, kcu.column_name, ccu.table_name as ref_table, ccu.table_schema as ref_schema
-  from information_schema.table_constraints tc
-  join information_schema.key_column_usage kcu on kcu.constraint_name = tc.constraint_name and kcu.table_schema = tc.table_schema
-  join information_schema.constraint_column_usage ccu on ccu.constraint_name = tc.constraint_name
-  where tc.table_schema = 'public' and tc.constraint_type = 'FOREIGN KEY' order by tc.table_name, tc.constraint_name`);
+// One row per foreign key, with its columns in order (the academic tables have keys over two columns).
+const fks = q(`select k.conname as constraint_name, t.relname as table_name, r.relname as ref_table, n.nspname as ref_schema,
+  (select json_agg(a.attname order by u.ord) from unnest(k.conkey) with ordinality u (num, ord) join pg_attribute a on a.attrelid = k.conrelid and a.attnum = u.num) as columns,
+  (select json_agg(a.attname order by u.ord) from unnest(k.confkey) with ordinality u (num, ord) join pg_attribute a on a.attrelid = k.confrelid and a.attnum = u.num) as ref_columns
+  from pg_constraint k join pg_class t on t.oid = k.conrelid join pg_class r on r.oid = k.confrelid join pg_namespace n on n.oid = r.relnamespace
+  where k.contype = 'f' and t.relnamespace = 'public'::regnamespace order by t.relname, k.conname`);
 const fns = q(`select p.proname as name, pg_get_function_arguments(p.oid) as args, pg_get_function_result(p.oid) as result,
   coalesce(array_to_json(p.proargnames), '[]') as argnames, coalesce(array_to_json(p.proargmodes), '[]') as argmodes,
   (select json_agg(format_type(x, null)) from unnest(p.proallargtypes) x) as alltypes,
@@ -75,7 +76,7 @@ for (const [name, list] of Object.entries(tables)) {
   out += `${ind(4)}Insert: {\n${list.map((c) => `${ind(5)}${c.column_name}${c.nullable || c.has_default ? "?" : ""}: ${t(c)};`).join("\n")}\n${ind(4)}};\n`;
   out += `${ind(4)}Update: {\n${list.map((c) => `${ind(5)}${c.column_name}?: ${t(c)};`).join("\n")}\n${ind(4)}};\n`;
   const rel = fks.filter((f) => f.table_name === name && f.ref_schema === "public");
-  out += `${ind(4)}Relationships: [${rel.length ? "\n" + rel.map((f) => `${ind(5)}{ foreignKeyName: "${f.constraint_name}"; columns: ["${f.column_name}"]; isOneToOne: ${name === "user_preferences" || name === "profiles" ? "true" : "false"}; referencedRelation: "${f.ref_table}"; referencedColumns: ["id"] },`).join("\n") + `\n${ind(4)}` : ""}];\n`;
+  out += `${ind(4)}Relationships: [${rel.length ? "\n" + rel.map((f) => `${ind(5)}{ foreignKeyName: "${f.constraint_name}"; columns: ${JSON.stringify(f.columns).replaceAll(",", ", ")}; isOneToOne: ${name === "user_preferences" || name === "profiles" ? "true" : "false"}; referencedRelation: "${f.ref_table}"; referencedColumns: ${JSON.stringify(f.ref_columns).replaceAll(",", ", ")} },`).join("\n") + `\n${ind(4)}` : ""}];\n`;
   out += `${ind(3)}};\n`;
 }
 // Views the API roles can read (e.g. quiz_attempt_summary, migration 17).

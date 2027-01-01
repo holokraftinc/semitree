@@ -39,6 +39,15 @@ export function SignInPage() {
             Create an account
           </Link>
         </p>
+        {/* Students who came through Chip Lab may have no password, and need the way back into an examination. */}
+        {next?.startsWith("/college/") && (
+          <p className="text-center text-sm text-muted-foreground">
+            No password?{" "}
+            <Link href={withNext(ROUTES.chipLabSignIn, next)} className="font-medium text-brand hover:underline" data-testid="sign-in-with-code">
+              Sign in with a code by email
+            </Link>
+          </p>
+        )}
       </div>
     </AuthCard>
   );

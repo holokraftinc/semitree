@@ -1,13 +1,16 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "@/components/auth/context";
 import { useQueryParam } from "@/components/auth/pages/shared";
 import { Alert } from "@/components/ui/Alert";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
 import { Container } from "@/components/ui/Container";
 import { ROUTES } from "@/lib/auth/routes";
+import { ACADEMIC_ENABLED } from "@/lib/features";
 import { HDL_LABEL, MAX_SOURCE_CHARS, moduleName, type Hdl } from "@/lib/chip-lab/designs";
 import { PRODUCT } from "@/features/chip-lab/branding";
 import {
@@ -49,6 +52,9 @@ import { usePlatform } from "@/features/chip-lab/platform/platform";
 import { projectFingerprint, sameFileMap, workspaceDraftKey } from "@/features/chip-lab/workspace/workspace-storage";
 import { parseConfig, PROJECT_FILE } from "@/features/chip-lab/workspace/project-files";
 import type { WorkspaceController } from "@/features/chip-lab/workspace/workspace-types";
+
+/** Only for a student's working copy of a college assignment (Academic Phase 4); nobody else downloads it. */
+const AssignmentBar = dynamic(() => import("@/components/college/assignments/AssignmentBar").then((m) => m.AssignmentBar), { ssr: false });
 
 type View = "workspace" | "classic";
 /** Which editor a design opens in on this device: the HDL workspace (default) or the simple two-tab view. */
@@ -111,6 +117,8 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle:
  */
 export function ChipLabDesign() {
   const { store, userId, owner, cloud, Header, onProject } = usePlatform();
+  /** Only for the college assignment bar, which the Mac app doesn't have. */
+  const { db } = useAuth();
   const router = useRouter();
   const id = useQueryParam("id");
   const [row, setRow] = useState<DesignRow | null | undefined>(undefined);
@@ -140,6 +148,8 @@ export function ChipLabDesign() {
   const pendingSimRef = useRef<SimulationSummary | null>(null);
   pendingSimRef.current = pendingSim;
   const [dialog, setDialog] = useState<null | "open" | "save-as" | "rename" | "history" | "share" | "delete" | "export" | "template" | "reset-template">(null);
+  /** The assignment's starter files, while asking whether to put them back. */
+  const [starter, setStarter] = useState<Record<string, string> | null>(null);
   const [openRows, setOpenRows] = useState<DesignListRow[] | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -370,8 +380,10 @@ export function ChipLabDesign() {
     );
 
   const isCircuit = row.kind === "logic-circuit";
+  /** A working copy of an assignment: it belongs to that assignment, so it isn't copied, renamed, shared or deleted here. */
+  const isAssignment = row.origin === "assignment";
   /** The starter template this design was made from (Chip Lab Phase 8), for its guide and "Reset to template". */
-  const template = isCircuit ? null : getTemplate(row.template_id);
+  const template = isCircuit || isAssignment ? null : getTemplate(row.template_id);
   const simUnsaved = !!pendingSim && pendingSim.files_sha256 !== storedSim?.files_sha256;
   const savedText = lastSave?.auto && !lastSave.versionCreated ? `Autosaved · after version ${row.version_number}` : `Saved · version ${row.version_number}`;
 
@@ -512,6 +524,25 @@ export function ChipLabDesign() {
     setOpenRows((data as DesignListRow[] | null) ?? []);
   };
 
+  /** Saves what is in the editor before leaving for the assignment page. false: it couldn't be saved, and the page says why. */
+  const saveNow = async (): Promise<boolean> => {
+    if (!store) return false;
+    const ctl = () => (inWorkspace ? wsRef.current : controllerRef.current);
+    // An autosave on its way first: two saves from the same revision would be a conflict with ourselves.
+    for (let i = 0; i < 350 && wsRef.current?.saving; i++) await new Promise((done) => setTimeout(done, 100));
+    if (!ctl()?.dirty) return true;
+    if (inWorkspace) {
+      const outcome = await wsRef.current!.save();
+      return outcome === "saved" || outcome === true;
+    }
+    const files = controllerRef.current?.getFiles();
+    const outcome = files ? await saveFromEditor(files, "manual") : "error";
+    if (outcome !== "saved") return false;
+    await controllerRef.current?.dropDraft();
+    return true;
+  };
+
+  const autosaveOn = () => setAutosave(true);
   const dirtyNow = () => !!(inWorkspace ? wsRef.current?.dirty : controllerRef.current?.dirty);
 
   return (
@@ -535,21 +566,27 @@ export function ChipLabDesign() {
           </p>
         </div>
 
+        {isAssignment && ACADEMIC_ENABLED && cloud && db && <AssignmentBar db={db} designId={row.id} save={saveNow} reset={setStarter} autosave={autosaveOn} />}
+
         <div role="toolbar" aria-label="Design" className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:thin]" data-testid="design-actions">
-          {!isCircuit && (
+          {!isCircuit && !isAssignment && (
             <Button size="sm" variant="outline" className="shrink-0" onClick={() => setDialog("save-as")} data-testid="design-save-as">
               Save as…
             </Button>
           )}
-          <Button size="sm" variant="outline" className="shrink-0" onClick={() => void openList()} data-testid="design-open-dialog">
-            Open…
-          </Button>
-          <Button size="sm" variant="outline" className="shrink-0" disabled={busy} onClick={() => void duplicate()} data-testid="design-duplicate" title="Make a copy of this design as it was last saved">
-            Duplicate
-          </Button>
-          <Button size="sm" variant="outline" className="shrink-0" onClick={() => setDialog("rename")} data-testid="design-rename">
-            Rename
-          </Button>
+          {!isAssignment && (
+            <>
+              <Button size="sm" variant="outline" className="shrink-0" onClick={() => void openList()} data-testid="design-open-dialog">
+                Open…
+              </Button>
+              <Button size="sm" variant="outline" className="shrink-0" disabled={busy} onClick={() => void duplicate()} data-testid="design-duplicate" title="Make a copy of this design as it was last saved">
+                Duplicate
+              </Button>
+              <Button size="sm" variant="outline" className="shrink-0" onClick={() => setDialog("rename")} data-testid="design-rename">
+                Rename
+              </Button>
+            </>
+          )}
           {!isCircuit && (
             <>
               <Button size="sm" variant="outline" className="shrink-0" onClick={() => setDialog("history")} data-testid="design-history">
@@ -558,7 +595,7 @@ export function ChipLabDesign() {
               <Button size="sm" variant="outline" className="shrink-0" onClick={() => setDialog("export")} data-testid="design-export">
                 Export
               </Button>
-              {cloud && (
+              {cloud && !isAssignment && (
                 <Button size="sm" variant="outline" className="shrink-0" onClick={() => setDialog("share")} data-testid="design-share">
                   Share
                 </Button>
@@ -589,14 +626,16 @@ export function ChipLabDesign() {
               {inWorkspace ? "Simple view" : "Workspace view"}
             </Button>
           )}
-          {!isCircuit && cloud && (
+          {!isCircuit && cloud && !isAssignment && (
             <ButtonLink href={`${ROUTES.chipLabProject}?id=${row.id}`} size="sm" variant="outline" className="shrink-0" data-testid="design-project-page" title="Specifications, design files, results, traceability and exports">
               Project page
             </ButtonLink>
           )}
-          <Button size="sm" variant="ghost" className="shrink-0" onClick={() => setDialog("delete")} data-testid="design-delete">
-            Delete
-          </Button>
+          {!isAssignment && (
+            <Button size="sm" variant="ghost" className="shrink-0" onClick={() => setDialog("delete")} data-testid="design-delete">
+              Delete
+            </Button>
+          )}
           {!isCircuit && (
             <label className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap pl-2 text-sm text-muted-foreground">
               <input
@@ -627,9 +666,11 @@ export function ChipLabDesign() {
               <Button size="sm" variant="outline" disabled={busy} onClick={() => void takeTheirs()} data-testid="conflict-load-theirs">
                 Load the other version
               </Button>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => setDialog("save-as")} data-testid="conflict-save-as">
-                Save mine as a new design
-              </Button>
+              {!isAssignment && (
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => setDialog("save-as")} data-testid="conflict-save-as">
+                  Save mine as a new design
+                </Button>
+              )}
             </div>
             <p className="mt-2 text-xs">Whichever you choose, the copy you don&apos;t keep stays in the version history (or, for &ldquo;Load the other version&rdquo;, in each tab&apos;s Undo).</p>
           </Alert>
@@ -792,6 +833,23 @@ export function ChipLabDesign() {
           }}
         />
       )}
+      <ConfirmDialog
+        open={starter !== null}
+        title="Reset to the starter files?"
+        body="The assignment's starter files replace what is in the editor, and files you added are taken out. Nothing is saved until you save, and your saved versions stay in the history. What you have handed in doesn't change."
+        confirmLabel="Reset to starter files"
+        testId="reset-starter-dialog"
+        onClose={() => setStarter(null)}
+        onConfirm={async () => {
+          const text = "The assignment's starter files are back. Nothing is saved until you save; earlier versions stay in the history.";
+          if (inWorkspace) wsRef.current?.loadFiles(starter!, text);
+          else {
+            const parts = splitDesignFiles(starter!, lang, top);
+            controllerRef.current?.loadFiles({ design: parts.design.text, testbench: parts.testbench.text }, text);
+          }
+          setStarter(null);
+        }}
+      />
       <ConfirmDialog
         open={dialog === "delete"}
         title="Move this design to the trash?"

@@ -64,6 +64,7 @@ jobs:
           - "chip-lab-rtl-studio chip-lab-multi-file"
           - "chip-lab-compilation chip-lab-simulation-studio"
           - "chip-lab-projects chip-lab-auth chip-lab-discovery security"
+          - "college classroom assignments course-quizzes exams gradebook pilot-journey"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -89,3 +90,27 @@ jobs:
             echo "::endgroup::"
           done
           if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
+
+  # The sandbox of the evaluation worker, with hostile code, and the whole way from a browser to a container and back.
+  evaluation:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Sandbox tests
+        run: npm run grading:test
+      - name: Install the browser
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+      - run: tar xzf out.tgz
+      - name: Browser test with the real worker
+        run: node scripts/e2e/evaluation.e2e.cjs

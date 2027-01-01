@@ -76,8 +76,8 @@ select tests.ok((select count(*) from pg_class c join pg_namespace n on n.oid = 
                 'the API roles have no TRUNCATE, TRIGGER or REFERENCES right on any table');
 select tests.ok((select coalesce(string_agg(p.proname, ',' order by p.proname), '') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                   where n.nspname = 'public' and p.prosecdef and has_function_privilege('anon', p.oid, 'execute'))
-                = 'get_chip_lab_share,get_public_profile,get_shared_exploration,is_shared_thumbnail,list_public_explorations',
-                'visitors can call only the five public read functions that run with owner rights');
+                = 'academic_open_invitation,evaluation_worker_claim,evaluation_worker_complete,evaluation_worker_fail,evaluation_worker_heartbeat,get_chip_lab_share,get_public_profile,get_shared_exploration,is_shared_thumbnail,list_public_explorations',
+                'visitors can call only the six public read functions that run with owner rights, and the four for evaluation workers, which ask for a worker''s token');
 select tests.ok((select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                   where n.nspname in ('public', 'private') and p.prosecdef
                     and not coalesce(p.proconfig::text[] @> array['search_path=""'], false)) = 0,

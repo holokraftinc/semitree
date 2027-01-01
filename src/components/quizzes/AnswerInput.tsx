@@ -63,26 +63,30 @@ export function AnswerInput({
   );
 }
 
-function Choices({ options, picked, onPick }: { options: string[]; picked: number | null; onPick(i: number): void }) {
+/** Also used by the quizzes of college courses, where several can be right (`many`). */
+export function Choices({ options, picked, onPick, many = false }: { options: string[]; picked: number | number[] | null; onPick(i: number): void; many?: boolean }) {
   return (
-    <div className="space-y-2" role="radiogroup">
-      {options.map((opt, i) => (
-        <button
-          key={`${i}:${opt}`}
-          type="button"
-          role="radio"
-          aria-checked={picked === i}
-          onClick={() => onPick(i)}
-          className={cn(
-            "flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            picked === i ? "border-brand bg-brand/10" : "border-border hover:border-brand/40 hover:bg-muted/40",
-          )}
-          data-testid="option"
-        >
-          <span className={cn("mt-0.5 h-3.5 w-3.5 shrink-0 rounded-full border", picked === i ? "border-brand bg-brand" : "border-muted-foreground/50")} aria-hidden="true" />
-          <span>{opt}</span>
-        </button>
-      ))}
+    <div className="space-y-2" role={many ? "group" : "radiogroup"}>
+      {options.map((opt, i) => {
+        const on = Array.isArray(picked) ? picked.includes(i) : picked === i;
+        return (
+          <button
+            key={`${i}:${opt}`}
+            type="button"
+            role={many ? "checkbox" : "radio"}
+            aria-checked={on}
+            onClick={() => onPick(i)}
+            className={cn(
+              "flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              on ? "border-brand bg-brand/10" : "border-border hover:border-brand/40 hover:bg-muted/40",
+            )}
+            data-testid="option"
+          >
+            <span className={cn("mt-0.5 h-3.5 w-3.5 shrink-0 border", many ? "rounded-sm" : "rounded-full", on ? "border-brand bg-brand" : "border-muted-foreground/50")} aria-hidden="true" />
+            <span className="min-w-0 break-words">{opt}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -250,18 +254,20 @@ function LogicAnswer({ q, picked, onPick }: { q: Extract<PublicQuestion, { kind:
   );
 }
 
-function CalcAnswer({ unit, value, onChange }: { unit?: string; value: number | null; onChange(n: number): void }) {
+export function CalcAnswer({ unit, value, onChange, onClear }: { unit?: string; value: number | null; onChange(n: number): void; onClear?(): void }) {
   const [v, setV] = useState(value != null ? String(value) : "");
   return (
     <div className="flex items-center gap-2">
       <input
         type="number"
+        step="any"
         inputMode="decimal"
         value={v}
         onChange={(e) => {
           setV(e.target.value);
           const n = Number(e.target.value);
           if (e.target.value.trim() !== "" && Number.isFinite(n)) onChange(n);
+          else onClear?.();
         }}
         aria-label="Your answer"
         className="w-40 rounded-lg border border-border bg-background px-3 py-1.5 text-sm"

@@ -47,3 +47,7 @@ skip_nonce_check = false
 # the caller itself (Supabase Auth for students, a signature for webhooks). See docs/CHIP_LAB_GIT.md.
 [functions.chip-lab-git]
 verify_jwt = false
+
+# Emails of the academic platform. The function asks Supabase Auth who is calling. See docs/COLLEGE_ONBOARDING.md.
+[functions.academic-mail]
+verify_jwt = false
