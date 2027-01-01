@@ -6,7 +6,7 @@ use tauri::{
 };
 
 /// Menu ids that are sent to the page as they are. `true` for those that need an open project.
-const PAGE_COMMANDS: [(&str, &str, &str, bool); 21] = [
+const PAGE_COMMANDS: [(&str, &str, &str, bool); 23] = [
     ("settings", "Settings…", "Cmd+,", false),
     ("sign-in", "Semitree Account…", "", false),
     ("new-project", "New Project…", "Cmd+N", false),
@@ -19,6 +19,8 @@ const PAGE_COMMANDS: [(&str, &str, &str, bool); 21] = [
     ("export", "Export…", "Shift+Cmd+E", true),
     ("home", "Home", "Shift+Cmd+H", false),
     ("projects", "Projects", "Cmd+0", false),
+    ("sync-centre", "Sync Centre", "Cmd+3", false),
+    ("sync-all", "Sync Now", "Shift+Cmd+Y", false),
     ("rtl-studio", "RTL Studio", "Cmd+1", false),
     ("simulation-studio", "Simulation Studio", "Cmd+2", false),
     ("reload", "Check for Changes on Disk", "Cmd+R", true),
@@ -66,6 +68,8 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&item("open-files")?)
         .item(&item("open-folder")?)
         .separator()
+        .item(&item("sync-all")?)
+        .separator()
         .close_window()
         .item(&item("save")?)
         .item(&item("export")?)
@@ -77,6 +81,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&item("projects")?)
         .item(&item("rtl-studio")?)
         .item(&item("simulation-studio")?)
+        .item(&item("sync-centre")?)
         .separator()
         .item(&item("git")?)
         .item(&item("activity")?)

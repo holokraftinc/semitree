@@ -154,6 +154,18 @@ impl Cloud {
         Ok(Tokens { access: text("access_token")?, refresh: text("refresh_token")?, expires_at: chrono::Utc::now().timestamp() + life, user })
     }
 
+    /// Whether anything outside this service can be reached: Semitree's own website, which another company hosts. Nothing
+    /// about the person is sent. None in a test that names no other address.
+    pub fn internet(&self) -> Option<bool> {
+        let test = if cfg!(any(test, feature = "self-test")) { std::env::var("SEMITREE_TEST_INTERNET_URL").ok() } else { None };
+        let to = match test {
+            Some(t) => t,
+            None if cfg!(any(test, feature = "self-test")) => return None,
+            None => "https://semitree.in/".into(),
+        };
+        Some(self.agent.head(to).config().timeout_global(Some(Duration::from_secs(8))).build().call().is_ok())
+    }
+
     // ------------------------------------------------------------------------------------------------ signing in
 
     /// The page to open in the person's browser. It holds nothing secret.

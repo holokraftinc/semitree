@@ -249,6 +249,44 @@ pub fn scan(root: &Path, look: &Look) -> Result<Scan, String> {
     Ok(out)
 }
 
+/// Changes whenever a source file in the folder does, by its size and time. Much cheaper than reading them all, for a look
+/// now and then. None if the folder can't be read now.
+pub fn fingerprint(root: &Path, look: &Look) -> Option<u64> {
+    use std::hash::{Hash, Hasher};
+    let mut all = vec![];
+    let about = |rel: String, m: &fs::Metadata| (rel, m.len(), m.modified().ok());
+    if let Some(names) = look.only {
+        for rel in names {
+            if let Ok(m) = fs::symlink_metadata(root.join(rel)) {
+                all.push(about(rel.clone(), &m));
+            }
+        }
+    } else {
+        let mut todo = vec![(root.to_path_buf(), String::new(), 0)];
+        while let Some((dir, prefix, depth)) = todo.pop() {
+            for entry in fs::read_dir(&dir).ok()? {
+                let entry = entry.ok()?;
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let (rel, m) = (format!("{prefix}{name}"), entry.metadata().ok()?);
+                if name.starts_with('.') || rel == RESULTS_FOLDER {
+                    continue;
+                } else if m.is_dir() && depth < MAX_DEPTH && !(look.skip_output && is_output_folder(&entry.path(), &name)) {
+                    todo.push((entry.path(), format!("{rel}/"), depth + 1));
+                } else if m.is_file() {
+                    all.push(about(rel, &m));
+                }
+                if all.len() > MAX_ENTRIES {
+                    return None;
+                }
+            }
+        }
+    }
+    all.sort();
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    all.hash(&mut h);
+    Some(h.finish())
+}
+
 fn plain_file(root: &Path, rel: &str) -> Result<Option<fs::Metadata>, String> {
     if !is_safe_path(rel) {
         return Err(format!("{rel} isn't a name a project can use."));

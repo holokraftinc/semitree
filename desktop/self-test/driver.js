@@ -82,6 +82,21 @@
   /** Kept from one step to later ones. */
   let vars = {};
 
+  /** Two lines that can be changed apart from each other. */
+  const TOP = (x, y) => `module top(input a, input b, output x, output y);\n  assign x = ${x};\n  // One\n  // Two\n  // Three\n  // Four\n  assign y = ${y};\nendmodule\n`;
+  const LEAF = (note) => `module leaf(input a, output y);\n  assign y = a;\nendmodule\n// ${note}\n`;
+  const web = (what, args = {}) => outside("browser", { do: what, ...args });
+  const down = async () => {
+    await ask("network", "down");
+    await wait("offline", async () => (await call("check_session")).state === "offline");
+  };
+  const edit = async (id, path, text) => {
+    const p = await call("get_project", { id });
+    const r = await call("save_project", { id, expected: p.revision, mode: "save", patch: { files: { ...p.files, [path]: text } } });
+    assert(r.status === "saved", JSON.stringify(r));
+  };
+  const editThere = (id, path, text) => server("/__test/sql", { sql: `update public.chip_lab_designs set files = files || jsonb_build_object('${path}', $t$${text}$t$::text) where id = '${id}'` });
+
   const jobs = () => call("engine_jobs");
   const lastRun = async (kind) => (await call("list_runs", { project: projectId(), limit: 1, kind }))[0];
   const mb = (n) => `${Math.round(n / 2 ** 20)} MB`;
@@ -418,11 +433,9 @@
       }],
       ["the person sees both and chooses", async () => {
         await press("sync-choose");
-        await press("sync-compare");
-        await wait("both texts", () => /typed on the train.*typed at the desk/s.test(el("sync-texts").textContent));
-        document.querySelector('[data-testid="sync-texts"] button').click();
-        await press("sync-keep-both");
-        await press("sync-resolve");
+        await press("conflict-review");
+        await wait("both texts", () => /typed at the desk.*typed on the train/s.test(el("conflict-texts")?.textContent ?? ""));
+        await press("conflict-both");
         await inSync(vars.id);
         const [here, there] = [(await call("get_project", { id: vars.id })).files, await cloudFiles(vars.id)];
         assert(JSON.stringify(Object.entries(here).sort()) === JSON.stringify(Object.entries(there).sort()), "they differ");
@@ -442,6 +455,260 @@
         await saved();
         await ask("menu", "compile");
         await wait("success", () => el("ws-compile-class")?.dataset.class === "success", 60000);
+      }],
+    ],
+    centre: [
+      ["after a restart without a connection, the work to send is still written down", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        vars.id = (await call("list_projects", { trash: false })).find((p) => p.name === "Before signing in").id;
+        const o = await wait("the state", async () => {
+          const now = await call("sync_overview");
+          return now.connection.state === "local-work" && now;
+        });
+        const mine = o.operations.filter((x) => x.project === vars.id && !x.finishedAt).map((x) => `${x.type} ${x.path}`).sort();
+        assert(mine.join() === "update a.v,update a_this_mac.v", mine.join());
+        assert(!(await cloudFiles(vars.id))["a.v"].includes("saved offline"), "it was sent");
+      }],
+      ["two more projects are made and linked without a connection", async () => {
+        for (const [key, name] of [["merge", "Merge me"], ["copy", "Kept in the cloud"]]) {
+          vars[key] = await call("create_project", { project: { name, language: "verilog", files: { "rtl/top.v": TOP("0", "0"), "rtl/leaf.v": "module leaf(input a, output y);\n  assign y = a;\nendmodule\n" }, top: "top" } });
+          await call("sync_link", { id: vars[key] });
+        }
+      }],
+      ["the Sync Centre", () => ask("menu", "sync-centre"), true],
+      ["it says offline with work to send, and what waits", async () => {
+        await wait("the state", () => el("connection")?.dataset.state === "local-work");
+        await wait("the queue", () => document.querySelectorAll('[data-testid="uploads"] [data-testid="operation"]').length >= 8);
+        const states = Object.fromEntries([...document.querySelectorAll('[data-testid="standing"]')].map((r) => [r.dataset.project, r.dataset.state]));
+        assert(states[vars.id] === "pending" && states[vars.merge] === "pending", JSON.stringify(states));
+        await shot("sync-centre-offline");
+      }],
+      ["the connection comes back, and all of it is sent by itself", async () => {
+        await ask("network", "up");
+        for (const id of [vars.id, vars.merge, vars.copy]) await inSync(id);
+        assert((await cloudFiles(vars.id))["a.v"].includes("saved offline"), "the first project");
+        assert((await cloudFiles(vars.merge))["rtl/top.v"] === TOP("0", "0"), "a new one");
+        await wait("the page to say so", () => el("connection").dataset.state === "online" && !el("uploads"));
+      }],
+      ["trouble at Semitree is not called offline, and the work goes on", async () => {
+        await server("/__test/faults", [{ match: "/rest/v1/rpc/chip_lab_sync", action: "error", times: 1000 }]);
+        await edit(vars.copy, "rtl/leaf.v", "module leaf(input a, output y);\n  assign y = !a;\nendmodule\n");
+        await wait("the state", () => el("connection").dataset.state === "service");
+        await shot("sync-centre-service");
+        await server("/__test/faults", []);
+        await press("sync-all");
+        await inSync(vars.copy);
+        await wait("the page", () => el("connection").dataset.state === "online");
+      }],
+      ["changes in different places of one file: both are kept, and a merge is offered", async () => {
+        await down();
+        await edit(vars.merge, "rtl/top.v", TOP("1", "0"));
+        await editThere(vars.merge, "rtl/top.v", TOP("0", "1"));
+        await ask("network", "up");
+        await need("conflict-review");
+        assert((await call("get_project", { id: vars.merge })).files["rtl/top.v"] === TOP("1", "0") && (await cloudFiles(vars.merge))["rtl/top.v"] === TOP("0", "1"), "one side was replaced");
+        await wait("the mark in the navigation", () => el("nav-sync-badge")?.textContent.startsWith("1"));
+        await shot("sync-centre-conflict");
+      }],
+      ["the screen shows when and what, and Resolve Later changes nothing", async () => {
+        await press("conflict-review");
+        const facts = (await need("conflict-facts")).textContent;
+        assert(/on this Mac/.test(facts) && /in your account/.test(facts) && !/not known/.test(facts), facts);
+        assert(el("conflict-path").textContent === "rtl/top.v", "the path");
+        for (const id of ["mine", "theirs", "both", "merge", "later"]) assert(el(`conflict-${id}`), `no ${id}`);
+        await shot("conflict-screen");
+        await press("conflict-later");
+        await wait("the screen to close", () => !el("conflict-facts"));
+        assert((await call("sync_status")).find((s) => s.project === vars.merge).conflicts.length === 1, "it is settled");
+      }],
+      ["the merged file is shown whole, compiled, and used only when confirmed", async () => {
+        await press("conflict-review");
+        await press("conflict-merge");
+        const text = await need("merge-text");
+        assert(text.value === TOP("1", "1"), text.value);
+        assert(el("merge-use").disabled, "it can be used unseen");
+        await press("merge-check");
+        const checked = await need("merge-checked", 90000);
+        assert(checked.dataset.ok === "true", checked.textContent);
+        assert(el("merge-use").disabled, "it can be used without the person's word");
+        await shot("merge-editor");
+        await press("merge-read");
+        await press("merge-use");
+        await inSync(vars.merge);
+        assert((await cloudFiles(vars.merge))["rtl/top.v"] === TOP("1", "1"), "the account");
+        const texts = await server("/__test/sql", { sql: `select count(distinct sha256)::int n from public.chip_lab_file_revisions where project_id = '${vars.merge}' and path = 'rtl/top.v'` });
+        assert(texts[0].n === 4 || texts[0].n === 3, JSON.stringify(texts));
+      }],
+      ["both changed one line: the merge waits for a choice", async () => {
+        await down();
+        await edit(vars.merge, "rtl/top.v", TOP("a", "1"));
+        await editThere(vars.merge, "rtl/top.v", TOP("b", "1"));
+        await ask("network", "up");
+        await press("conflict-review");
+        await press("conflict-merge");
+        await need("merge-editor");
+        assert(!el("merge-text") && el("merge-check").disabled, "a side was chosen for the person");
+        await shot("merge-overlap");
+        await press("merge-pick-theirs");
+        assert((await need("merge-text")).value === TOP("b", "1"), "the pick");
+        el("conflict-screen").querySelector('[aria-label="Close"]').click();
+        await wait("the screen to close", () => !el("conflict-facts"));
+        await new Promise((r) => setTimeout(r, 200));
+        await press("conflict-review");
+        await press("conflict-mine");
+        await inSync(vars.merge);
+        assert((await cloudFiles(vars.merge))["rtl/top.v"] === TOP("a", "1"), "the choice");
+      }],
+      ["a deleted file can be brought back", async () => {
+        const p = await call("get_project", { id: vars.merge });
+        const files = { ...p.files };
+        delete files["rtl/leaf.v"];
+        await call("save_project", { id: vars.merge, expected: p.revision, mode: "save", patch: { files } });
+        await inSync(vars.merge);
+        assert(!(await cloudFiles(vars.merge))["rtl/leaf.v"], "it is still there");
+        await wait("the list", () => document.querySelector('[data-testid="deleted-file"][data-path="rtl/leaf.v"]'));
+        await press("restore-deleted");
+        await wait("the file", async () => (await call("get_project", { id: vars.merge })).files["rtl/leaf.v"]);
+        await inSync(vars.merge);
+        assert((await cloudFiles(vars.merge))["rtl/leaf.v"], "it isn't back in the account");
+      }],
+      ["a copy is removed from this Mac, and the account keeps the project", async () => {
+        await press("centre-storage");
+        await need("storage-projects");
+        const row = document.querySelector(`[data-testid="storage-project"][data-project="${vars.copy}"]`);
+        await shot("storage-manager");
+        row.querySelector('[data-testid="remove-copy"]').click();
+        await press("remove-copy-confirm");
+        await need("storage-message");
+        assert((await call("get_project", { id: vars.copy })) === null, "it is still here");
+        assert((await cloudFiles(vars.copy))["rtl/leaf.v"].includes("!a"), "the account's copy");
+        const now = (await call("sync_overview")).projects.find((p) => p.id === vars.copy);
+        assert(now?.state === "cloud-only" && !now.offline, JSON.stringify(now));
+      }],
+      ["it is copied here again from the Sync Centre", async () => {
+        await press("centre-sync");
+        const row = await wait("its row", () => document.querySelector(`[data-testid="standing"][data-project="${vars.copy}"] [data-testid="centre-copy"]`));
+        await shot("sync-centre");
+        row.click();
+      }, true],
+      ["it opens with what the account had", async () => {
+        await wait("the editor", editor);
+        assert(projectId() === vars.copy && (await call("get_project", { id: vars.copy })).files["rtl/leaf.v"].includes("!a"), "its files");
+        await ask("network", "down");
+        await wait("offline", async () => (await call("check_session")).state === "offline");
+      }],
+    ],
+    // The website in a real browser is the other device (desktop/test-browser.mjs).
+    browser: [
+      ["the app starts with nobody signed in", async () => {
+        await wait("the account", () => el("nav-account"));
+        assert((await account()).state === "not-signed-in", "a state");
+      }],
+      ["sign-in on the Mac", () => ask("menu", "sign-in"), true],
+      ["one account in the app and in the browser", async () => {
+        fill(await need("code-email"), LEARNER);
+        await press("email-send-code");
+        await need("code-unknown");
+        await press("code-create");
+        fill(await need("code-input"), await lastCode(LEARNER));
+        await press("email-verify");
+      }, true],
+      ["the browser signs in and makes a project", async () => {
+        await inState("online");
+        await web("sign-in", { email: LEARNER });
+        vars.id = await web("create", { name: "Made in the browser", files: { "top.v": TOP("0", "0"), "leaf.v": LEAF("one") } });
+      }],
+      ["the Sync Centre", () => ask("menu", "sync-centre"), true],
+      ["the project is listed as in the account only, and copied here", async () => {
+        const row = () => document.querySelector(`[data-testid="standing"][data-project="${vars.id}"]`);
+        await wait("the row", () => row()?.dataset.state === "cloud-only");
+        row().querySelector('[data-testid="centre-copy"]').click();
+      }, true],
+      ["web to Mac: it is the same project, with the same files", async () => {
+        await wait("the editor", editor);
+        assert(projectId() === vars.id && (await call("get_project", { id: vars.id })).files["top.v"] === TOP("0", "0"), "its files");
+      }],
+      ["Mac to web: what is typed in the app shows in the open browser", async () => {
+        await openFile("leaf.v");
+        typeAtEnd("// typed on the Mac\n");
+        await ask("menu", "save");
+        await wait("the browser", async () => (await web("read", { path: "leaf.v" })).includes("typed on the Mac"));
+        await web("shot", { name: "browser-with-mac-text" });
+      }],
+      ["web to Mac: what is typed in the browser shows in the open app", async () => {
+        await web("edit", { path: "leaf.v", text: LEAF("in the browser") });
+        await wait("the editor", () => editor().state.doc.toString().includes("in the browser"));
+      }],
+      ["a new name given in the browser is a new name here, not another file", async () => {
+        await web("rename", { from: "leaf.v", to: "cell.v" });
+        await wait("the name", async () => Object.keys((await call("get_project", { id: vars.id })).files).includes("cell.v"));
+        assert(!(await call("get_project", { id: vars.id })).files["leaf.v"], "both names are there");
+      }],
+      ["different files changed while the Mac is offline: both stay, and nobody is asked", async () => {
+        await down();
+        await edit(vars.id, "cell.v", LEAF("offline"));
+        await web("edit", { path: "top.v", text: TOP("0", "1") });
+        await ask("network", "up");
+        await wait("both here", async () => (await call("get_project", { id: vars.id })).files["top.v"] === TOP("0", "1"));
+        await inSync(vars.id);
+        await wait("both there", async () => (await web("read", { path: "cell.v" })).includes("offline"));
+      }],
+      ["one file changed on both: the browser's text is not replaced, and the app asks", async () => {
+        await down();
+        await edit(vars.id, "top.v", TOP("1", "1"));
+        await web("edit", { path: "top.v", text: TOP("0", "a") });
+        await ask("network", "up");
+        await press("sync-choose");
+        await press("conflict-review");
+        assert((await web("read", { path: "top.v" })) === TOP("0", "a"), "the browser's text");
+      }],
+      ["the merge confirmed on the Mac shows in the browser", async () => {
+        await press("conflict-merge");
+        await press("merge-check");
+        await need("merge-checked", 90000);
+        await press("merge-read");
+        await press("merge-use");
+        await wait("the browser", async () => (await web("read", { path: "top.v" })) === TOP("1", "a"));
+        await inSync(vars.id);
+        await web("shot", { name: "browser-with-merge" });
+      }],
+      ["deleted in the browser, changed here offline: the changed file is kept", async () => {
+        await down();
+        await edit(vars.id, "cell.v", LEAF("needed"));
+        await web("delete", { path: "cell.v" });
+        await ask("network", "up");
+        await wait("the conflict", async () => (await call("sync_status"))[0].conflicts[0]?.kind === "deleted-there");
+        assert((await call("get_project", { id: vars.id })).files["cell.v"] === LEAF("needed"), "it is gone here");
+        await press("conflict-review");
+        await press("conflict-mine");
+        await inSync(vars.id);
+        await wait("the browser", async () => (await web("files")).includes("cell.v"));
+      }],
+      ["an answer that is lost on the way costs nothing, and nothing is there twice", async () => {
+        await server("/__test/faults", [{ match: "chip_lab_sync_commit", action: "lose-answer", times: 1 }]);
+        await edit(vars.id, "cell.v", LEAF("sent once"));
+        await inSync(vars.id);
+        const [{ n }] = await server("/__test/sql", { sql: `select count(*)::int n from public.chip_lab_file_revisions r join public.chip_lab_files f on f.id = r.file_id where f.project_id = '${vars.id}' and f.path = 'cell.v' and r.sha256 = encode(extensions.digest($t$${LEAF("sent once")}$t$, 'sha256'), 'hex')` });
+        assert(n === 1, `${n} revisions`);
+        await wait("the browser", async () => (await web("read", { path: "cell.v" })).includes("sent once"));
+      }],
+      ["the session ends while there is work: it is kept, and the app says to sign in", async () => {
+        await server("/__test/expire-sessions");
+        await call("check_session");
+        await edit(vars.id, "cell.v", LEAF("after the session"));
+        const o = await call("sync_overview");
+        assert(o.connection.state === "sign-in" && o.operations.some((x) => x.path === "cell.v" && !x.finishedAt), JSON.stringify(o.connection));
+      }],
+      ["the sign-in page", () => ask("menu", "sign-in"), true],
+      ["signing in again sends it", async () => {
+        fill(await need("code-email"), LEARNER);
+        await press("email-send-code");
+        fill(await need("code-input"), await lastCode(LEARNER));
+        await press("email-verify");
+      }, true],
+      ["and it is in the account", async () => {
+        await inSync(vars.id);
+        assert((await cloudFiles(vars.id))["cell.v"] === LEAF("after the session"), "the account");
       }],
     ],
     offline: [
@@ -1048,7 +1315,7 @@
       } catch (e) {
         const page = [el("git-failure"), el("app-notice"), el("git-sign-in")].map((x) => x?.textContent).filter(Boolean).join(" | ") || `${location.pathname}: ${document.body.innerText.replace(/\s+/g, " ").slice(0, 400)}`;
         state.results.push({ name, ok: false, note: `${e?.message ?? e} [${page}]`, ms: Date.now() - from });
-        if (phase === "projects" || phase === "again" || phase.startsWith("engines")) await shot("failed").catch(() => {});
+        if (phase === "projects" || phase === "again" || phase === "centre" || phase === "browser" || phase === "accounts" || phase.startsWith("engines")) await shot("failed").catch(() => {});
         await keep();
         break;
       }

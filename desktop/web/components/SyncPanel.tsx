@@ -3,29 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
-import { Dialog } from "@/features/chip-lab/projects/Dialog";
-import type { ConflictKind } from "@/features/chip-lab/sync/merge";
 import { finishBeforeClose } from "@/features/chip-lab/platform/device";
 import { callAccount, failureMessage, syncText, type SyncState } from "../lib/account";
-import { call } from "../lib/bridge";
+import { ConflictList, when } from "./ConflictDialog";
+import { HeldDeletions } from "./SyncCentre";
 import { useDesktop } from "./Shell";
-
-type Choice = "mine" | "theirs" | "both";
-const WHAT: Record<ConflictKind, string> = {
-  "changed-both": "changed here and on another device",
-  "renamed-both": "given two different names",
-  "deleted-there": "changed here, deleted on another device",
-  "deleted-here": "deleted here, changed on another device",
-  "same-name": "two different files with this name",
-};
-const CHOICES: Record<ConflictKind, [Choice, string][]> = {
-  "changed-both": [["mine", "This Mac's"], ["theirs", "The account's"], ["both", "Both, side by side"]],
-  "same-name": [["mine", "This Mac's"], ["theirs", "The account's"], ["both", "Both, side by side"]],
-  "renamed-both": [["mine", "This Mac's name"], ["theirs", "The account's name"]],
-  "deleted-there": [["mine", "Keep the file"], ["theirs", "Delete it here too"]],
-  "deleted-here": [["mine", "Delete it there too"], ["theirs", "Bring it back"]],
-};
-const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 
 /** Beside an open project: whether it is kept in the account too, and what the person has to decide. */
 export function SyncPanel({ id }: { id: string }) {
@@ -75,7 +57,13 @@ export function SyncPanel({ id }: { id: string }) {
             {s.largeFiles > 0 && <p className="text-xs text-muted-foreground">{s.largeFiles === 1 ? "1 file is" : `${s.largeFiles} files are`} too large for the website&apos;s editor. Your account keeps them, and other Macs get them.</p>}
           </div>
           {s.message && <Alert variant="warning">{s.message}</Alert>}
-          {s.status === "conflict" && <Conflicts key={s.seenRevision} id={id} state={s} busy={busy} online={online} onChoose={(choices) => void run("sync_resolve", { seen: s.seenRevision, choices })} />}
+          {s.status === "conflict" && (
+            <div className="space-y-2">
+              <p>Both copies stay as they are until you choose. The other files of this project go on syncing, unless names are part of the disagreement.</p>
+              <ConflictList state={s} />
+            </div>
+          )}
+          {s.held > 0 && <HeldDeletions id={id} n={s.held} />}
           {s.status === "deleted" && (
             <Alert variant="warning">
               <p>It was moved to the trash on another device after you changed it here. This Mac&apos;s copy is untouched.</p>
@@ -96,55 +84,12 @@ export function SyncPanel({ id }: { id: string }) {
               {s.status === "gone" ? "Keep on this Mac only" : "Pause"}
             </Button>
           </div>
+          <a href="/sync/" className="inline-block text-xs text-brand underline underline-offset-2">
+            Open the Sync Centre
+          </a>
           {online && s.revision !== null && s.status !== "gone" && <AccountRuns id={id} />}
         </>
       )}
-    </div>
-  );
-}
-
-function Conflicts({ id, state, busy, online, onChoose }: { id: string; state: SyncState; busy: boolean; online: boolean; onChoose: (c: Record<string, Choice>) => void }) {
-  const [choices, setChoices] = useState<Record<string, Choice>>({});
-  const [texts, setTexts] = useState<{ path: string; mine: string | null; theirs: string | null } | null>(null);
-  const look = (path: string) => void call<{ mine: string | null; theirs: string | null }>("sync_conflict", { id, path }).then((t) => setTexts({ path, ...t }), () => {});
-  return (
-    <div className="space-y-3" data-testid="sync-conflicts">
-      <p>Choose for each file. Until then both copies stay as they are, and nothing else of this project is sent.</p>
-      <ul className="space-y-3">
-        {state.conflicts.map((c) => (
-          <li key={c.file} className="rounded-lg border border-border p-2" data-testid="sync-conflict" data-path={c.path} data-kind={c.kind}>
-            <p className="break-all font-mono text-xs">{c.path}</p>
-            <p className="text-xs text-muted-foreground">
-              {WHAT[c.kind]}.{" "}
-              <button type="button" onClick={() => look(c.path)} className="text-brand underline underline-offset-2" data-testid="sync-compare">
-                See both
-              </button>
-            </p>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1" role="radiogroup" aria-label={`What to keep of ${c.path}`}>
-              {CHOICES[c.kind].map(([choice, label]) => (
-                <label key={choice} className="flex items-center gap-1.5">
-                  <input type="radio" name={c.file} checked={choices[c.file] === choice} onChange={() => setChoices({ ...choices, [c.file]: choice })} data-testid={`sync-keep-${choice}`} />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </li>
-        ))}
-      </ul>
-      <Button size="sm" disabled={busy || !online || state.conflicts.some((c) => !choices[c.file])} onClick={() => onChoose(choices)} data-testid="sync-resolve">
-        Keep these
-      </Button>
-      <p className="text-xs text-muted-foreground">The text you don&apos;t keep can still be found in the version history. If you keep both, rename the module in one of them before you compile.</p>
-      <Dialog open={!!texts} onClose={() => setTexts(null)} title={texts?.path ?? ""} wide testId="sync-texts">
-        <div className="grid gap-3 md:grid-cols-2">
-          {([["On this Mac", texts?.mine], ["In your account", texts?.theirs]] as const).map(([title, text]) => (
-            <section key={title} className="min-w-0">
-              <h3 className="mb-1 text-sm font-medium">{title}</h3>
-              {text === null || text === undefined ? <p className="text-sm text-muted-foreground">Deleted</p> : <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border p-3 font-mono text-xs">{text.slice(0, 500_000)}</pre>}
-            </section>
-          ))}
-        </div>
-      </Dialog>
     </div>
   );
 }

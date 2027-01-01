@@ -1,7 +1,7 @@
 //! The synchronization service as this app sees it: the requests and answers of the functions in migration
 //! 20261227002500_chip_lab_sync.sql. The website's side of the same contract is src/features/chip-lab/sync/contract.ts, and
 //! docs/CHIP_LAB_SYNC.md describes the rules.
-use crate::account::{session::Identity, Failure, Session};
+use crate::account::{health::Part, session::Identity, Failure, Session};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::sync::Mutex;
@@ -80,6 +80,15 @@ pub enum Change {
     Delete { file_id: String, revision_id: String, base_revision_id: String },
 }
 
+impl Change {
+    /// (the file, the revision it will be)
+    pub fn names(&self) -> (String, String) {
+        match self {
+            Self::Put { file_id, revision_id, .. } | Self::Rename { file_id, revision_id, .. } | Self::Delete { file_id, revision_id, .. } => (file_id.clone(), revision_id.clone()),
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 pub struct Committed {
     pub revision: i64,
@@ -101,7 +110,14 @@ pub struct Reconciled {
 #[derive(Debug, Deserialize)]
 pub struct ReconciledProject {
     pub project_id: String,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub known_revision: Option<i64>,
+    pub revision: i64,
+    pub name: String,
+    pub language: String,
+    pub kind: String,
+    pub updated_at: String,
+    pub deleted_at: Option<String>,
 }
 
 fn read<T: for<'a> Deserialize<'a>>(v: Value) -> Result<T> {
@@ -163,31 +179,45 @@ impl<'a> Remote<'a> {
         self.write("chip_lab_sync_ack", &json!({ "p_device": self.who.device, "p_project": project, "p_revision": revision })).map(|_| ())
     }
 
-    /// The bytes of file revisions, in the order asked for, each checked against its hash.
-    pub fn contents(&self, project: &str, files: &[&ManifestFile]) -> Result<Vec<Vec<u8>>> {
-        let mut out = std::collections::HashMap::new();
+    /// Gets the contents of file revisions, and hands over each as it arrives, so that an interruption loses only what was on
+    /// its way. `keep` checks the hash. A file that can't be had doesn't keep the others from arriving.
+    pub fn contents(&self, project: &str, files: &[&ManifestFile], mut keep: impl FnMut(&ManifestFile, &[u8]) -> Result<()>) -> Result<()> {
+        let mut trouble = None;
+        let mut note = |r: Result<()>| match r {
+            Err(e) if e.is_network() || ["signed_out", "session_expired"].contains(&e.code.as_str()) => Err(e),
+            Err(e) => {
+                trouble.get_or_insert(e);
+                Ok(())
+            }
+            Ok(()) => Ok(()),
+        };
         let mut texts = files.iter().filter(|f| f.storage_path.is_none()).peekable();
         while texts.peek().is_some() {
             let (mut batch, mut bytes) = (vec![], 0);
             while let Some(f) = texts.next_if(|f| batch.is_empty() || (batch.len() < DOWNLOAD_FILES && bytes + f.bytes <= DOWNLOAD_BYTES)) {
                 bytes += f.bytes;
-                batch.push(&f.revision_id);
+                batch.push(*f);
             }
-            let got: Download = read(self.rpc("chip_lab_sync_download", &json!({ "p_project": project, "p_revisions": batch }))?)?;
-            out.extend(got.files.into_iter().filter_map(|f| Some((f.revision_id, f.content?.into_bytes()))));
+            let ids: Vec<_> = batch.iter().map(|f| &f.revision_id).collect();
+            let got: Download = read(self.rpc("chip_lab_sync_download", &json!({ "p_project": project, "p_revisions": ids }))?)?;
+            let mut got: std::collections::HashMap<_, _> = got.files.into_iter().filter_map(|f| Some((f.revision_id, f.content?))).collect();
+            for f in batch {
+                let text = got.remove(&f.revision_id).ok_or_else(|| Failure::new("content_missing", format!("The account's copy of {} couldn't be read. It is tried again.", f.path)));
+                note(text.and_then(|t| keep(f, t.as_bytes())))?;
+            }
         }
         for f in files {
             if let Some(path) = &f.storage_path {
-                out.insert(f.revision_id.clone(), self.session.ask(self.who.account, |cloud, token| super::upload::download(cloud, token, path))?);
+                note(self.session.ask_of(Part::Storage, self.who.account, |cloud, token| super::upload::download(cloud, token, path)).and_then(|bytes| keep(f, &bytes)))?;
             }
         }
-        files
-            .iter()
-            .map(|f| {
-                let bytes = out.remove(&f.revision_id).filter(|b| crate::schema::sha256(b) == f.sha256);
-                bytes.ok_or_else(|| Failure::new("content_missing", format!("The account's copy of {} couldn't be read whole. It is tried again.", f.path)))
-            })
-            .collect()
+        trouble.map_or(Ok(()), Err)
+    }
+
+    /// Who made a file's revision in the account, and when. Only shown, so a failure is no trouble.
+    pub fn about(&self, revision: &str) -> Option<(String, String)> {
+        let rows = self.session.ask(self.who.account, |cloud, token| cloud.get("/rest/v1/chip_lab_file_revisions", &[("select", "created_at,source_client"), ("id", &format!("eq.{revision}"))], token)).ok()?;
+        Some((rows[0]["created_at"].as_str()?.to_owned(), rows[0]["source_client"].as_str()?.to_owned()))
     }
 
     /// The runs kept with a project in the account, newest first: from the website, each with the source state it ran on.

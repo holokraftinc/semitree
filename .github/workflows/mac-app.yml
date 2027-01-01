@@ -87,6 +87,7 @@ jobs:
             semitree-chip-lab.zip
             results/*.json
             results/accounts/*.json
+            results/accounts/shots/*.png
             results/engines/*.json
             results/engines/*.log
             results/projects/*.log

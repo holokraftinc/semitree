@@ -4,7 +4,7 @@ use rusqlite::{params, Connection};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
-pub const STEPS: [Step; 4] = [projects_versions_runs, local_workspace, synthesis_runs, synchronization];
+pub const STEPS: [Step; 5] = [projects_versions_runs, local_workspace, synthesis_runs, synchronization, offline_sync];
 
 pub fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
@@ -70,6 +70,54 @@ fn synchronization(db: &Connection) -> rusqlite::Result<()> {
          create table snapshots (
            project_id text not null references projects on delete cascade, revision integer not null, files text not null, primary key (project_id, revision)) without rowid;
          insert into snapshots select id, revision, files from projects;",
+    )
+}
+
+/// The queue of single operations, and what working offline for long needs (docs/CHIP_LAB_MAC_SYNC.md).
+/// sync_operations has a row for every change of a file or of a project's settings, and for every download. It takes the
+/// place of sync_queue. The rows say what is to be done and what came of it; which they are follows from the project's
+/// files and sync_files, so the queue can be made again if it is ever damaged (sync/queue.rs).
+/// deleted_files are the texts of deleted files, for the time they can be brought back.
+/// downloads are contents that arrived and were checked, before the whole project revision they belong to is taken in.
+fn offline_sync(db: &Connection) -> rusqlite::Result<()> {
+    db.execute_batch(
+        "drop table sync_queue;
+         create table sync_operations (
+           id text primary key, project_id text not null references sync_state on delete cascade,
+           type text not null check (type in ('create-project', 'settings', 'trash', 'restore', 'add', 'update', 'rename', 'move', 'delete', 'download')),
+           file_id text, path text, previous_path text, folder text,
+           base_revision integer, base_revision_id text, revision_id text, payload text, bytes integer, detail text,
+           local_revision integer, device_id text, source text, modified_at text not null,
+           batch text, held text check (held in ('confirm')),
+           status text not null default 'pending' check (status in ('pending', 'uploading', 'downloading', 'committed', 'conflict', 'retry', 'failed', 'cancelled')),
+           tries integer not null default 0, created_at text not null, attempted_at text, finished_at text, last_error text);
+         create index sync_operations_by_project on sync_operations (project_id, status);
+         create unique index one_open_operation on sync_operations (project_id, coalesce(file_id, type)) where batch is null and type <> 'download' and status in ('pending', 'retry', 'failed', 'conflict');
+
+         alter table sync_state add column there_revision integer;
+         alter table sync_state add column there_files text;
+         alter table sync_state add column keep_offline integer not null default 0;
+         alter table sync_state add column one_by_one integer not null default 0;
+         alter table sync_state add column decisions text not null default '{}';
+
+         alter table conflicts rename to conflicts_before;
+         drop index one_open_conflict;
+         create table conflicts (
+           id integer primary key, project_id text not null references projects on delete cascade, path text not null,
+           other text not null check (other in ('outside', 'git', 'cloud')), mine_sha256 text, other_sha256 text, found_at text not null,
+           settled_at text, kept text check (kept in ('mine', 'other', 'both', 'merged')),
+           file_id text, kind text, mine_path text, other_path text, base_path text, base_sha256 text, merged_sha256 text,
+           mine_revision integer, mine_modified_at text, base_revision_id text, base_revision integer, other_revision_id text, other_revision integer, other_modified_at text, other_client text);
+         insert into conflicts (id, project_id, path, other, mine_sha256, other_sha256, found_at, settled_at, kept) select id, project_id, path, other, mine_sha256, other_sha256, found_at, settled_at, kept from conflicts_before;
+         drop table conflicts_before;
+         create unique index one_open_conflict on conflicts (project_id, path, other) where settled_at is null;
+
+         create table deleted_files (
+           id integer primary key, project_id text not null references projects on delete cascade, path text not null, sha256 text not null, bytes integer not null,
+           file_id text, source text not null, deleted_at text not null, sent_at text, restored_at text);
+         create index deleted_files_by_project on deleted_files (project_id, id desc);
+         create table downloads (sha256 text primary key, local_sha256 text not null, at text not null) without rowid;
+         create table sync_settings (name text primary key, value text not null) without rowid;",
     )
 }
 

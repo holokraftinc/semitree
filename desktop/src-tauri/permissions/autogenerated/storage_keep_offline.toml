@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-storage-keep-offline"
+description = "Enables the storage_keep_offline command without any pre-configured scope."
+commands.allow = ["storage_keep_offline"]
+
+[[permission]]
+identifier = "deny-storage-keep-offline"
+description = "Denies the storage_keep_offline command without any pre-configured scope."
+commands.deny = ["storage_keep_offline"]

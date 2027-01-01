@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sync-undecide"
+description = "Enables the sync_undecide command without any pre-configured scope."
+commands.allow = ["sync_undecide"]
+
+[[permission]]
+identifier = "deny-sync-undecide"
+description = "Denies the sync_undecide command without any pre-configured scope."
+commands.deny = ["sync_undecide"]

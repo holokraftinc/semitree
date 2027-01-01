@@ -1,21 +1,25 @@
 //! A Mac and the website on one account: the brief's scenarios A to J against the test copy of the website's database (the
 //! real migrations, Row Level Security and storage rules) and the website's own project code as the other device
 //! (desktop/test-website-client.mts). Run by desktop/test-accounts.mjs.
-use super::{records::Linked, *};
+use super::{
+    records::{Choice, Decision, Linked},
+    *,
+};
 use crate::{
-    account::cloud::Cloud,
+    account::{cloud::Cloud, Session},
     store::{NewProject, Patch, SaveMode},
 };
-use std::collections::BTreeMap;
+use serde_json::Value;
+use std::{collections::BTreeMap, sync::mpsc::channel, time::Duration};
 
-struct Desk(Mutex<Store>);
+pub(super) struct Desk(pub(super) Mutex<Store>);
 impl Shelf for Desk {
     fn with<T>(&self, f: impl FnOnce(&Store) -> std::result::Result<T, String>) -> std::result::Result<T, String> {
         f(&lock(&self.0))
     }
 }
 
-fn ask(url: &str, body: &Value) -> Value {
+pub(super) fn ask(url: &str, body: &Value) -> Value {
     let mut r = ureq::post(url).config().http_status_as_error(false).build().send_json(body).unwrap();
     let v: Value = r.body_mut().read_json().unwrap();
     assert!(r.status().is_success(), "{v}");
@@ -23,13 +27,13 @@ fn ask(url: &str, body: &Value) -> Value {
 }
 /// One test at a time: the faults are the whole service's.
 static TURN: Mutex<()> = Mutex::new(());
-struct Service {
-    cloud: String,
+pub(super) struct Service {
+    pub(super) cloud: String,
     site: String,
     _turn: MutexGuard<'static, ()>,
 }
 impl Service {
-    fn new() -> Option<Self> {
+    pub(super) fn new() -> Option<Self> {
         let get = |n| std::env::var(n).ok();
         let (Some(cloud), Some(site)) = (get("SEMITREE_TEST_SYNC_URL"), get("SEMITREE_TEST_WEBSITE_URL")) else {
             eprintln!("skipped: run desktop/test-accounts.mjs");
@@ -39,31 +43,31 @@ impl Service {
         service.faults(json!([]));
         Some(service)
     }
-    fn sql(&self, sql: &str) -> Value {
+    pub(super) fn sql(&self, sql: &str) -> Value {
         ask(&format!("{}/__test/sql", self.cloud), &json!({ "sql": sql }))
     }
-    fn faults(&self, faults: Value) {
+    pub(super) fn faults(&self, faults: Value) {
         ask(&format!("{}/__test/faults", self.cloud), &faults);
     }
-    fn number(&self, sql: &str) -> i64 {
+    pub(super) fn number(&self, sql: &str) -> i64 {
         self.sql(&format!("select ({sql})::int as n"))[0]["n"].as_i64().unwrap()
     }
 }
 
 /// One Mac, signed in.
-struct Mac<'a> {
+pub(super) struct Mac<'a> {
     service: &'a Service,
-    session: Session,
-    desk: Desk,
-    dir: tempfile::TempDir,
+    pub(super) session: Session,
+    pub(super) desk: Desk,
+    pub(super) dir: tempfile::TempDir,
 }
-type Files = BTreeMap<String, String>;
-fn files(list: &[(&str, &str)]) -> Files {
+pub(super) type Files = BTreeMap<String, String>;
+pub(super) fn files(list: &[(&str, &str)]) -> Files {
     list.iter().map(|(p, t)| (p.to_string(), t.to_string())).collect()
 }
 
 impl<'a> Mac<'a> {
-    fn new(service: &'a Service, email: &str) -> Self {
+    pub(super) fn new(service: &'a Service, email: &str) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let session = Session::open(dir.path(), &format!("in.semitree.chiplab.sync-test.{}", Uuid::new_v4()), Cloud::new(&service.cloud, "test-anon-key")).unwrap();
         session.send_code(email, true).unwrap();
@@ -72,49 +76,56 @@ impl<'a> Mac<'a> {
         let (_, store) = session.adopt(session.verify_code(email, &code).unwrap()).unwrap().unwrap();
         Self { service, session, desk: Desk(Mutex::new(store)), dir }
     }
-    fn remote(&self) -> Remote<'_> {
+    pub(super) fn remote(&self) -> Remote<'_> {
         Remote::new(&self.session).unwrap()
     }
-    fn user(&self) -> String {
+    pub(super) fn user(&self) -> String {
         self.remote().who.user
     }
     /// The website, signed in as the same person.
-    fn web(&self, mut what: Value) -> Value {
+    pub(super) fn web(&self, mut what: Value) -> Value {
         what["token"] = self.session.ask(self.remote().who.account, |_, t| Ok(t.expose().to_owned())).unwrap().into();
         ask(&self.service.site, &what)
     }
-    fn web_open(&self, id: &str) -> (i64, Files) {
+    pub(super) fn web_open(&self, id: &str) -> (i64, Files) {
         let d = self.web(json!({ "do": "open", "id": id }));
         (d["revision"].as_i64().unwrap(), serde_json::from_value(d["files"].clone()).unwrap())
     }
-    fn web_save(&self, id: &str, revision: i64, files: &Files) -> Value {
+    pub(super) fn web_save(&self, id: &str, revision: i64, files: &Files) -> Value {
         self.web(json!({ "do": "save", "id": id, "revision": revision, "files": files }))
     }
-    fn sync(&self, id: &str) -> Result<()> {
-        round(&self.desk, &self.remote(), id, None)
+    pub(super) fn sync(&self, id: &str) -> Result<()> {
+        round(&self.desk, &self.remote(), id)
     }
-    fn resolve(&self, id: &str, choice: Choice) {
-        let state = self.state(id);
-        let choices = state["conflicts"].as_array().unwrap().iter().map(|c| (c["file"].as_str().unwrap().to_owned(), choice)).collect();
-        round(&self.desk, &self.remote(), id, Some((state["seenRevision"].as_i64().unwrap(), choices))).unwrap();
+    pub(super) fn resolve(&self, id: &str, choice: Choice) {
+        for c in self.state(id)["conflicts"].as_array().unwrap() {
+            self.choose(id, c, choice, None);
+        }
+        self.sync(id).unwrap();
     }
-    fn state(&self, id: &str) -> Value {
+    /// As the conflict screen does: with the two copies that were looked at.
+    pub(super) fn choose(&self, id: &str, c: &Value, choice: Choice, text: Option<String>) {
+        let word = |v: &Value| v.as_str().map(str::to_owned);
+        let d = Decision { choice, there: word(&c["thereRevision"]), mine: word(&c["mine"]), text, merged: None };
+        self.desk.with(|s| s.decide(id, HashMap::from([(c["file"].as_str().unwrap().to_owned(), d)]))).unwrap();
+    }
+    pub(super) fn state(&self, id: &str) -> Value {
         self.desk.with(|s| s.sync_states()).unwrap().into_iter().find(|s| s["project"] == id).unwrap_or_default()
     }
-    fn linked(&self, id: &str) -> Linked {
+    pub(super) fn linked(&self, id: &str) -> Linked {
         self.desk.with(|s| s.linked(id)).unwrap().unwrap()
     }
-    fn files(&self, id: &str) -> Files {
+    pub(super) fn files(&self, id: &str) -> Files {
         self.desk.with(|s| s.current(id)).unwrap().unwrap().files
     }
-    fn create(&self, list: &[(&str, &str)]) -> String {
+    pub(super) fn create(&self, list: &[(&str, &str)]) -> String {
         let new = NewProject { name: "Counter".into(), language: "systemverilog".into(), description: String::new(), files: files(list), top: Some("top".into()), template_id: None, simulation_summary: None };
         self.desk.with(|s| s.create(new)).unwrap()
     }
-    fn edit(&self, id: &str, change: impl FnOnce(&mut Files)) {
+    pub(super) fn edit(&self, id: &str, change: impl FnOnce(&mut Files)) {
         self.edit_renaming(id, &[], change);
     }
-    fn edit_renaming(&self, id: &str, renamed: &[(&str, &str)], change: impl FnOnce(&mut Files)) {
+    pub(super) fn edit_renaming(&self, id: &str, renamed: &[(&str, &str)], change: impl FnOnce(&mut Files)) {
         let saved = self.desk.with(|s| {
             let p = s.current(id)?.unwrap();
             let mut f = p.files.clone();
@@ -124,7 +135,7 @@ impl<'a> Mac<'a> {
         assert_eq!(saved.unwrap()["status"], "saved");
     }
     /// Both have it, and agree.
-    fn agreed(&self, id: &str) -> Files {
+    pub(super) fn agreed(&self, id: &str) -> Files {
         let mine = self.files(id);
         let (revision, theirs) = self.web_open(id);
         assert_eq!(mine, theirs);
@@ -133,7 +144,7 @@ impl<'a> Mac<'a> {
         mine
     }
     /// The revisions of a file (by its present or last path), oldest first.
-    fn revisions(&self, id: &str, path: &str) -> Vec<Value> {
+    pub(super) fn revisions(&self, id: &str, path: &str) -> Vec<Value> {
         self.service
             .sql(&format!(
                 "select r.id, r.parent_id, r.change, r.path, r.sha256, r.source_client, r.device_id, r.user_id, f.id as file, f.deleted_at from public.chip_lab_file_revisions r join public.chip_lab_files f on f.id = r.file_id
@@ -144,14 +155,14 @@ impl<'a> Mac<'a> {
             .clone()
     }
 }
-fn shared(mac: &Mac) -> String {
+pub(super) fn shared(mac: &Mac) -> String {
     let id = mac.create(&[("rtl/top.sv", "module top; endmodule\n"), ("rtl/sub.sv", "module sub; endmodule\n")]);
     mac.desk.with(|s| s.link(&id)).unwrap();
     mac.sync(&id).unwrap();
     mac.agreed(&id);
     id
 }
-fn text(f: &str, more: &str) -> String {
+pub(super) fn text(f: &str, more: &str) -> String {
     format!("module {f}; endmodule\n// {more}\n")
 }
 
@@ -224,7 +235,9 @@ fn c_and_d_different_files_are_put_together_and_the_same_file_is_a_conflict() {
             let state = mac.state(&id);
             assert_eq!((state["status"].as_str(), state["conflicts"][0]["kind"].as_str(), state["conflicts"][0]["path"].as_str()), (Some("conflict"), Some("changed-both"), Some("rtl/top.sv")));
             assert_eq!((&mac.files(&id)["rtl/top.sv"], &mac.web_open(&id).1["rtl/top.sv"]), (&ours, &theirs));
-            assert_eq!(mac.desk.with(|s| s.conflict_texts(&id, "rtl/top.sv")).unwrap(), json!({ "mine": ours, "theirs": theirs }));
+            let c = mac.desk.with(|s| s.conflict(&id, state["conflicts"][0]["file"].as_str().unwrap())).unwrap();
+            assert_eq!((c["mine"]["text"].as_str(), c["theirs"]["text"].as_str(), c["theirs"]["client"].as_str()), (Some(&*ours), Some(&*theirs), Some("web")));
+            assert!(["mine", "theirs"].iter().all(|s| c[s]["modifiedAt"].is_string() && c[s]["revision"].is_i64()) && c["base"]["text"].is_string() && c["base"]["revisionId"].is_string(), "{c}");
         }
         mac.resolve(&id, choice);
         let now = mac.agreed(&id);
@@ -372,7 +385,7 @@ fn g_a_large_upload_that_is_interrupted_goes_on() {
     assert_eq!(mac.state(&id)["status"], "synced");
     let stored = service.sql(&format!("select id, bytes, sha256, storage_path from public.chip_lab_file_revisions where project_id = '{id}' and storage_path is not null"));
     assert_eq!((stored.as_array().unwrap().len(), stored[0]["id"].as_str()), (1, Some(begun.0.as_str())), "the upload that was begun, and no second one");
-    assert_eq!(service.number("select count(*) from storage.objects where bucket_id = 'chip-lab-sources'"), 1);
+    assert_eq!(service.number(&format!("select count(*) from storage.objects where bucket_id = 'chip-lab-sources' and name like '%{id}%'")), 1);
     assert_eq!(mac.state(&id)["largeFiles"], 1);
     // Its answer is lost after the last part, or its address has expired: it still ends in one revision.
     service.faults(json!([{ "match": "PATCH /storage/v1/upload/resumable", "action": "lose-answer", "times": 1 }]));

@@ -102,6 +102,8 @@ export function Library({ start = "recent", onChanged }: { start?: View; onChang
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                 {r.pinned_at && <Badge>Pinned</Badge>}
                 {r.archived_at && <Badge>Archived</Badge>}
+                {account?.account && !sync[r.id] && <Badge>On this Mac only</Badge>}
+                {sync[r.id]?.keepOffline && <Badge>Always kept here</Badge>}
                 {sync[r.id] && (
                   <span data-testid="sync-badge" data-status={sync[r.id].paused ? "paused" : sync[r.id].status}>
                     <Badge>{syncText(sync[r.id], account?.state === "online")}</Badge>

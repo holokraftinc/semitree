@@ -3,11 +3,13 @@
 //!
 //! - cloud.rs: the requests to Supabase (sign-in, sessions, and reading as the signed-in person)
 //! - callback.rs: brings a sign-in back from the person's browser
+//! - health.rs: which of the services can be reached
 //! - keychain.rs: where the session is kept between launches
 //! - registry.rs: which accounts have projects on this Mac (no secrets)
 //! - session.rs: the session's states, and signing in and out
 mod callback;
 pub mod cloud;
+pub mod health;
 pub mod keychain;
 mod registry;
 pub mod session;

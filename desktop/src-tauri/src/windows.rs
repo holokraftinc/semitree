@@ -297,6 +297,7 @@ pub fn on_event(window: &Window, event: &WindowEvent) {
             state.projects.lock().unwrap_or_else(|e| e.into_inner()).remove(&label);
             state.accounts.lock().unwrap_or_else(|e| e.into_inner()).remove(&label);
             app.state::<crate::watch::Watch>().show(&label, None);
+            app.state::<crate::sync::Sync>().nudge(crate::sync::Nudge::Closed);
             engine::end_all_of(app, &label);
             log::info!("window {label} closed");
             if pages(app).is_empty() {

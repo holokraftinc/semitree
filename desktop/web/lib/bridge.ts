@@ -44,6 +44,8 @@ export type AppEvent =
   | "folder-changed"
   /** How a project stands with the account changed (src-tauri/src/sync). */
   | "sync"
+  | "sync-centre"
+  | "sync-all"
   /** The check of the app's own parts is done (src-tauri/src/offline.rs). */
   | "offline-checked"
   | "closing";

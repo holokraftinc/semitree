@@ -373,6 +373,9 @@ pub fn app_info(app: AppHandle) -> Value {
 #[tauri::command(async)]
 pub fn project_open(app: AppHandle, window: WebviewWindow, projects: Projects, id: Option<String>) -> Result<()> {
     windows::set_project_open(&window, id.is_some());
+    if id.is_none() {
+        app.state::<Sync>().nudge(Nudge::Closed);
+    }
     crate::local::show_in(&app, &window, &projects, id.as_deref())
 }
 

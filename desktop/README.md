@@ -1,6 +1,6 @@
 # Semitree Chip Lab for macOS
 
-The website's Chip Lab as a Mac app. How it is put together: [docs/CHIP_LAB_MAC_APP.md](../docs/CHIP_LAB_MAC_APP.md). Projects, folders and Git: [docs/CHIP_LAB_MAC_PROJECTS.md](../docs/CHIP_LAB_MAC_PROJECTS.md).
+The website's Chip Lab as a Mac app. How it is put together: [docs/CHIP_LAB_MAC_APP.md](../docs/CHIP_LAB_MAC_APP.md). Projects, folders and Git: [docs/CHIP_LAB_MAC_PROJECTS.md](../docs/CHIP_LAB_MAC_PROJECTS.md). Sync, conflicts and storage: [docs/CHIP_LAB_MAC_SYNC.md](../docs/CHIP_LAB_MAC_SYNC.md).
 
 ## Build it on a Mac
 
@@ -40,7 +40,9 @@ node desktop/test-accounts.mjs --app "desktop/src-tauri/target/release/bundle/ma
 desktop/check-app.sh "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app" results
 ```
 
-`.github/workflows/mac-app.yml` does all of this on an Apple Silicon and an Intel Mac for every pull request that touches Chip Lab, with
+With `--browser` instead of `--app`, `test-accounts.mjs` drives the app together with the website in a real browser (`npm run build:accounts-e2e` first).
+
+`.github/workflows/mac-app.yml` does all but that on an Apple Silicon and an Intel Mac for every pull request that touches Chip Lab, with
 the internet blocked while the app is driven, and keeps the app and pictures of it for two weeks.
 
 On Linux the same self-test runs with `libwebkit2gtk-4.1-dev`: build with `npx tauri build --no-bundle --features self-test --config

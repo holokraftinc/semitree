@@ -2,7 +2,7 @@
 //! in). A notice says that a project changed on another device. Nothing depends on it: a notice may be lost, the connection
 //! may be down for days, and the regular comparison of revisions (mod.rs) finds the same changes, only later.
 use super::{Nudge, Sync};
-use crate::account::{cloud::Cloud, Failure, Secret, Session};
+use crate::account::{cloud::Cloud, health::Part, Failure, Secret, Session};
 use rustls::{pki_types::ServerName, ClientConfig, ClientConnection, StreamOwned};
 use rustls_platform_verifier::ConfigVerifierExt;
 use serde_json::{json, Value};
@@ -95,7 +95,7 @@ pub(super) fn stay(session: &Session, mut heard: impl FnMut(Option<&str>)) -> Re
     let who = session.identity().ok_or_else(|| Failure::new("signed_out", "Sign in first."))?;
     let token = |a| session.ask(a, |_, t| Ok(t.clone()));
     let mut now = token(who.account)?;
-    let mut socket = session.ask(who.account, |cloud, _| connect(cloud))?;
+    let mut socket = session.ask_of(Part::Notices, who.account, |cloud, _| connect(cloud))?;
     let topic = format!("realtime:chip-lab:{}", who.user);
     let mut n = 0;
     let join = json!({ "config": { "broadcast": { "ack": false, "self": false }, "presence": { "key": "" }, "postgres_changes": [], "private": true }, "access_token": now.expose() });

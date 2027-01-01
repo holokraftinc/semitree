@@ -3,6 +3,7 @@
 use crate::{
     commands::AppState,
     store::Source,
+    sync::{Nudge, Sync},
     windows,
 };
 use notify::{RecommendedWatcher, RecursiveMode, Watcher as _};
@@ -105,6 +106,14 @@ impl Watch {
         }
     }
 
+    pub fn is_busy(&self, project: &str) -> bool {
+        lock(&self.busy).contains(project)
+    }
+    /// Whether any window shows it.
+    pub fn is_open(&self, project: &str) -> bool {
+        lock(&self.open).values().any(|o| o.project == project)
+    }
+
     /// Runs work that changes the project's files itself.
     pub fn during<T>(&self, project: &str, work: impl FnOnce() -> T) -> T {
         lock(&self.busy).insert(project.into());
@@ -160,6 +169,7 @@ impl Watch {
             let Some(page) = tauri::Manager::get_webview_window(app, &window) else { continue };
             if what.contains(&Means::Files) {
                 take_in(app, &window, &project);
+                app.state::<Sync>().nudge(Nudge::Saved);
                 windows::tell(&page, "files-changed");
             } else {
                 windows::tell(&page, "git-changed");

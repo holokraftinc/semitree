@@ -1,6 +1,6 @@
 /** The person's Semitree account, as the app's native side tells it (desktop/src-tauri/src/account). No token ever comes here. */
 import { invoke, isTauri, type InvokeArgs } from "@tauri-apps/api/core";
-import type { ConflictKind } from "@/features/chip-lab/sync/merge";
+import type { OpenConflict } from "./sync";
 import { callbackErrorMessage } from "@/lib/auth/errors";
 import { codeMessage } from "@/lib/auth/provider";
 
@@ -44,12 +44,17 @@ export interface SyncState {
   message: string | null;
   syncedAt: string | null;
   revision: number | null;
-  seenRevision: number | null;
-  conflicts: { file: string; path: string; kind: ConflictKind }[];
+  /** The newest revision the account was seen at. */
+  thereRevision: number | null;
+  conflicts: OpenConflict[];
   /** Changed files not sent yet. */
   waiting: number;
   sending: boolean;
   largeFiles: number;
+  downloads: number;
+  /** Deletions that wait for the person to confirm them. */
+  held: number;
+  keepOffline: boolean;
 }
 
 export function syncText(s: SyncState, online: boolean): string {
@@ -58,6 +63,7 @@ export function syncText(s: SyncState, online: boolean): string {
   if (s.status === "deleted") return "In the trash there";
   if (s.status === "gone") return "Deleted from your account";
   if (s.status === "error") return "Couldn't sync";
+  if (s.held) return "Files disappeared";
   if (s.status === "synced" && !s.waiting && !s.sending) return "Synced";
   return online ? "Syncing" : "Waiting for a connection";
 }
