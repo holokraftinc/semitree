@@ -169,7 +169,7 @@ export function Reviewed({ db, q, n, children, plain = false }: { db: Db; q: Ans
     <li className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-card sm:p-5" data-testid="reviewed-question" data-verdict={v} id={`q-${q.question_id}`}>
       {!plain && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <p className="text-muted-foreground">
-          Question {n}, {inText(kindLabel(q.kind))}
+          Question {n}, {q.kind === "rtl" ? "coding task" : inText(kindLabel(q.kind))}
         </p>
         <p className="flex items-center gap-2">
           <Badge variant={VERDICT[v][1]}>{VERDICT[v][0]}</Badge>
@@ -179,7 +179,7 @@ export function Reviewed({ db, q, n, children, plain = false }: { db: Db; q: Ans
         </p>
       </div>}
       <Asked db={db} q={q} />
-      {options ? (
+      {q.kind === "rtl" ? null : options ? (
         <ul className="space-y-1.5">
           {options.map((o, i) => (
             <li key={i} className={cn("flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm", shown && good(i) ? "border-success/50 bg-success/5" : mine(i) ? "border-foreground/40" : "border-border")}>
@@ -228,9 +228,9 @@ export function Tiles({ rows }: { rows: Array<[string, ReactNode] | false | null
 }
 
 /** When results come out, in a sentence for students (`you`) or teachers. */
-export function releaseWords(mode: string, level: string, at: string | null): string {
+export function releaseWords(mode: string, level: string, at: string | null, word = "quiz"): string {
   const what = RELEASE_LEVELS.find((l) => l.value === level);
-  const when = { manual: "when the teacher releases them", immediately: "right after handing in", after_close: at ? `when the quiz ends, ${moment(at)}` : "when the quiz ends", on_date: at ? `on ${moment(at)}` : "on a date" }[mode] ?? "";
+  const when = { manual: "when the teacher releases them", immediately: "right after handing in", after_close: at ? `when the ${word} ends, ${moment(at)}` : `when the ${word} ends`, on_date: at ? `on ${moment(at)}` : "on a date" }[mode] ?? "";
   const parts = ["the score", "which answers were right", "the right answers", "the explanations", "the class average"].slice(0, ["score", "correctness", "answers", "explanations", "full"].indexOf(what?.value ?? "score") + 1);
   return `${when.charAt(0).toUpperCase()}${when.slice(1)}: ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0]}.`;
 }

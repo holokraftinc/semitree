@@ -7,6 +7,7 @@ import type { Json, Tables } from "@/lib/supabase/database.types";
 import { ask, PAGE, wrote, type Answer, type Db, type Page } from "./api";
 import type { Problem } from "./assignments";
 import type { Course } from "./courses";
+import type { CodeFeedback, ExamPart, PartResult } from "./exams";
 import { redraw } from "./logo";
 
 export type Quiz = Tables<"assessments">;
@@ -248,14 +249,14 @@ export type QuizInput = Pick<
   "title" | "description" | "instructions" | "section_id" | "opens_at" | "closes_at" | "duration_minutes" | "max_attempts" | "passing_marks" | "shuffle_questions" | "shuffle_options" | "negative_marking" | "release_mode" | "release_at" | "release_level" | "status"
 > & { items?: Item[]; pools?: Pool[] };
 export const saveQuiz = (db: Db, course: string, id: string | null, v: QuizInput) => ask<string>(db.rpc("academic_save_quiz", { p_course: course, p_quiz: id, p_data: v as unknown as Json }), "The quiz couldn't be saved. Check the form and try again.");
-export const readQuiz = async (db: Db, id: string): Promise<Answer<Quiz | null>> => (isId(id) ? ask<Quiz | null>(db.from("assessments").select("*").eq("id", id).eq("kind", "quiz").maybeSingle()) : { data: null, error: null });
+export const readQuiz = async (db: Db, id: string, kind: "quiz" | "exam" = "quiz"): Promise<Answer<Quiz | null>> => (isId(id) ? ask<Quiz | null>(db.from("assessments").select("*").eq("id", id).eq("kind", kind).maybeSingle()) : { data: null, error: null });
 export interface ItemRow extends Item {
   question: Pick<QuestionRow, "id" | "kind" | "prompt" | "subject" | "difficulty" | "status"> | null;
 }
-export async function readQuestionsOf(db: Db, quiz: string): Promise<Answer<{ items: ItemRow[]; pools: Pool[] }>> {
+export async function readQuestionsOf(db: Db, quiz: string): Promise<Answer<{ items: Array<ItemRow & { part_id: string | null }>; pools: Array<Pool & { part_id: string | null }> }>> {
   const [i, p] = await Promise.all([
-    ask<Item[]>(db.from("assessment_items").select("question_id, marks, negative_marks, position").eq("assessment_id", quiz).order("position").limit(300)),
-    ask<Pool[]>(db.from("assessment_pools").select("bank_id, pick, marks, negative_marks, position, subject, topic, difficulty, kind, tag").eq("assessment_id", quiz).order("position").limit(100)),
+    ask<Array<Item & { part_id: string | null }>>(db.from("assessment_items").select("question_id, marks, negative_marks, position, part_id").eq("assessment_id", quiz).order("position").limit(300)),
+    ask<Array<Pool & { part_id: string | null }>>(db.from("assessment_pools").select("bank_id, pick, marks, negative_marks, position, subject, topic, difficulty, kind, tag, part_id").eq("assessment_id", quiz).order("position").limit(100)),
   ]);
   const bad = i.error ?? p.error;
   if (bad !== null) return { data: null, error: bad };
@@ -340,8 +341,10 @@ export interface ListedQuiz {
   attempts: number;
   waiting: number;
   average: number | null;
+  /** Examinations only (exams.ts). */
+  exam_type: string | null;
 }
-export const listQuizzes = (db: Db, course: string) => ask<{ now: string; rows: ListedQuiz[] }>(db.rpc("academic_list_quizzes", { p_course: course }));
+export const listQuizzes = (db: Db, course: string, kind: "quiz" | "exam" = "quiz") => ask<{ now: string; rows: ListedQuiz[] }>(db.rpc("academic_list_quizzes", { p_course: course, p_kind: kind }));
 /** The status with the clock in it: "scheduled" until it opens, "ended" once the time is over. */
 export function shownQuizStatus(q: Pick<Quiz, "status" | "opens_at" | "closes_at">, now: number): string {
   if (q.status !== "published" && q.status !== "scheduled") return q.status;
@@ -423,6 +426,8 @@ export interface AnsweredQuestion extends PaperQuestion {
   tolerance?: number | null;
   accepted?: string[] | null;
   explanation?: string | null;
+  /** Marked by tests that don't cover all its marks: a teacher still looks. */
+  provisional?: boolean;
 }
 export interface ReviewedAttempt {
   attempt_id: string;
@@ -470,6 +475,9 @@ export interface StudentQuizRow {
   released: boolean;
   marks: number | null;
   provisional: boolean;
+  /** Examinations only: what sort, and until when it can be started for the first time. */
+  exam_type: string | null;
+  late_until: string | null;
   attempts: Array<{ id: string; number: number; status: string; started_at: string; submitted_at: string | null; score: number | null }>;
 }
 export interface MyQuiz extends StudentQuizRow {
@@ -481,8 +489,10 @@ export interface MyQuiz extends StudentQuizRow {
   release_at: string | null;
   version: number;
   course_title: string;
+  /** The sections of an examination. null for a quiz. */
+  parts: ExamPart[] | null;
 }
-export const studentQuizzes = (db: Db, course?: string) => ask<StudentQuizRow[]>(db.rpc("academic_student_quizzes", { p_course: course }));
+export const studentQuizzes = (db: Db, course?: string, kind: "quiz" | "exam" = "quiz") => ask<StudentQuizRow[]>(db.rpc("academic_student_quizzes", { p_course: course, p_kind: kind }));
 /** null when it doesn't exist, isn't published, or the caller isn't a student it is for. */
 export const myQuiz = async (db: Db, id: string): Promise<Answer<MyQuiz | null>> => (isId(id) ? ask<MyQuiz | null>(db.rpc("academic_my_quiz", { p_quiz: id })) : { data: null, error: null });
 export interface Attempt {
@@ -499,7 +509,7 @@ export interface Attempt {
 }
 export type Responses = Record<string, unknown>;
 export const startQuiz = (db: Db, quiz: string) => ask<Attempt>(db.rpc("academic_start_attempt", { p_assessment: quiz }));
-export const saveAnswers = (db: Db, attempt: string, answers: Responses) => ask<{ status: string; server_time?: string }>(db.rpc("academic_save_answers", { p_attempt: attempt, p_answers: answers as Json }));
+export const saveAnswers = (db: Db, attempt: string, answers: Responses) => ask<{ status: string; server_time?: string; /** Of a section whose time was over. */ refused?: string[] }>(db.rpc("academic_save_answers", { p_attempt: attempt, p_answers: answers as Json }));
 export const submitQuiz = (db: Db, attempt: string, answers: Responses) => ask<{ status: string }>(db.rpc("academic_submit_attempt", { p_attempt: attempt, p_answers: answers as Json }));
 export const flagQuestions = (db: Db, attempt: string, ids: string[]) => ask<null>(db.rpc("academic_flag_questions", { p_attempt: attempt, p_questions: ids }));
 export interface AttemptResult {
@@ -527,6 +537,9 @@ export interface AttemptResult {
   incorrect?: number;
   unanswered?: number;
   questions?: AnsweredQuestion[];
+  /** Examinations only. */
+  parts?: PartResult[] | null;
+  code?: Record<string, CodeFeedback>;
   class?: { average: number; students: number };
 }
 export const attemptResult = async (db: Db, id: string): Promise<Answer<AttemptResult>> => (isId(id) ? ask<AttemptResult>(db.rpc("academic_attempt_result", { p_attempt: id })) : { data: null, error: "This attempt doesn't exist." });
@@ -538,10 +551,12 @@ export function isAnswered(v: unknown): boolean {
   return typeof v === "number" || typeof v === "boolean" || (!!v && typeof v === "object" && Object.keys(v).length > 0);
 }
 /** Can this student press Start or Continue, and if not, why not? */
-export function standing(q: Pick<StudentQuizRow, "open" | "upcoming" | "attempts" | "max_attempts">): "continue" | "start" | "upcoming" | "used" | "closed" {
+export function standing(q: Pick<StudentQuizRow, "open" | "upcoming" | "attempts" | "max_attempts"> & { late_until?: string | null }, now = Date.now()): "continue" | "start" | "upcoming" | "used" | "closed" {
   if (q.attempts.some((a) => a.status === "in_progress")) return "continue";
   if (q.upcoming) return "upcoming";
   if (!q.open) return "closed";
+  // Too late for a first start of an examination. The second attempt of somebody who was in time isn't late.
+  if (q.attempts.length === 0 && q.late_until && now > Date.parse(q.late_until)) return "closed";
   return q.attempts.length < q.max_attempts ? "start" : "used";
 }
 /** "1:02:05" or "9:58". */
@@ -564,9 +579,9 @@ export function answerWords(q: Pick<PaperQuestion, "kind" | "body">, v: unknown,
 }
 export const isCodeText = (kind: string) => kind === "code" || kind === "testbench" || kind === "output";
 /** How a marked question went. null: it still waits for a teacher, or it isn't released. */
-export function verdict(q: Pick<AnsweredQuestion, "answered" | "awarded" | "marks">): "right" | "partly" | "wrong" | "empty" | "waiting" {
+export function verdict(q: Pick<AnsweredQuestion, "answered" | "awarded" | "marks" | "provisional">): "right" | "partly" | "wrong" | "empty" | "waiting" {
   if (!q.answered) return "empty";
-  if (q.awarded === null) return "waiting";
+  if (q.awarded === null || q.provisional) return "waiting";
   return q.awarded >= q.marks ? "right" : q.awarded > 0 ? "partly" : "wrong";
 }
 

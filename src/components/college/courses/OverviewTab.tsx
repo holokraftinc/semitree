@@ -29,6 +29,7 @@ export function OverviewTab({ db, course, rights, go, reload }: CourseProps) {
     ["Published materials", n.materials, "materials"],
     ["Open and closed assignments", n.assignments, "assignments"],
     ["Open and closed quizzes", n.quizzes, "quizzes"],
+    ["Open and closed examinations", n.exams, "exams"],
     ["Published announcements", n.announcements, "announcements"],
   ];
   const todo = (

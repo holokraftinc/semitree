@@ -32,6 +32,7 @@ import {
   SUBJECTS,
   subjectLabel,
   totalMarks,
+  type ItemRow,
   type ListedBank,
   type Pool,
   type Quiz,
@@ -45,7 +46,7 @@ import { Problems } from "../assignments/editors";
 import { bankLabel, QuestionBrowser } from "./QuestionBrowser";
 import { number } from "./shared";
 
-interface Row {
+export interface Row {
   id: string;
   prompt: string;
   kind: string;
@@ -53,7 +54,9 @@ interface Row {
   marks: string;
   negative: string;
 }
-type DrawRow = Omit<Pool, "pick" | "marks" | "negative_marks" | "position"> & { key: string; pick: string; marks: string; negative: string };
+export type DrawRow = Omit<Pool, "pick" | "marks" | "negative_marks" | "position"> & { key: string; pick: string; marks: string; negative: string };
+export const rowOf = (i: ItemRow): Row => ({ id: i.question_id, prompt: i.question?.prompt ?? "A question of a bank you can't open", kind: i.question?.kind ?? "", subject: i.question?.subject ?? "", marks: number(i.marks), negative: number(i.negative_marks) });
+export const drawOf = (p: Pool, i: number): DrawRow => ({ key: `p${i}`, bank_id: p.bank_id, subject: p.subject ?? "", topic: p.topic ?? "", difficulty: p.difficulty ?? "", kind: p.kind ?? "", tag: p.tag ?? "", pick: String(p.pick), marks: number(p.marks), negative: number(p.negative_marks) });
 interface Loaded {
   opened: OpenedCourse;
   quiz: Quiz | null;
@@ -84,8 +87,8 @@ async function load(db: Db, q: { course: string; id: string }): Promise<{ data: 
       topics: l.data!.topics,
       tags: l.data!.tags,
       started: (n?.data?.rows.find((x) => x.id === quiz?.id)?.attempts ?? 0) > 0,
-      rows: (r?.data?.items ?? []).map((i) => ({ id: i.question_id, prompt: i.question?.prompt ?? "A question of a bank you can't open", kind: i.question?.kind ?? "", subject: i.question?.subject ?? "", marks: number(i.marks), negative: number(i.negative_marks) })),
-      draws: (r?.data?.pools ?? []).map((p, i) => ({ key: `p${i}`, bank_id: p.bank_id, subject: p.subject ?? "", topic: p.topic ?? "", difficulty: p.difficulty ?? "", kind: p.kind ?? "", tag: p.tag ?? "", pick: String(p.pick), marks: number(p.marks), negative: number(p.negative_marks) })),
+      rows: (r?.data?.items ?? []).map(rowOf),
+      draws: (r?.data?.pools ?? []).map(drawOf),
     },
     error: null,
   };
@@ -122,8 +125,8 @@ function Loader() {
 }
 
 /** Which questions a draw takes. */
-const fits = (d: DrawRow) => ({ bank_id: d.bank_id, subject: d.subject, topic: d.topic, difficulty: d.difficulty, kind: d.kind, tag: d.tag });
-const int = (s: string) => (s.trim() === "" ? null : Number(s));
+export const fits = (d: DrawRow) => ({ bank_id: d.bank_id, subject: d.subject, topic: d.topic, difficulty: d.difficulty, kind: d.kind, tag: d.tag });
+export const int = (s: string) => (s.trim() === "" ? null : Number(s));
 
 function Form({ db, opened, quiz: a, rows: firstRows, draws: firstDraws, banks, topics, tags, started }: Loaded & { db: Db }) {
   const router = useRouter();
@@ -334,7 +337,7 @@ function Form({ db, opened, quiz: a, rows: firstRows, draws: firstDraws, banks, 
 
 const small = cn(fieldBase, "h-9 w-20 px-2");
 
-function Rows({ rows, negative, onChange }: { rows: Row[]; negative: boolean; onChange: (r: Row[]) => void }) {
+export function Rows({ rows, negative, onChange }: { rows: Row[]; negative: boolean; onChange: (r: Row[]) => void }) {
   const set = (i: number, v: Partial<Row>) => onChange(rows.map((r, n) => (n === i ? { ...r, ...v } : r)));
   const move = (i: number, d: -1 | 1) => {
     const next = rows.slice();
@@ -376,7 +379,7 @@ function Rows({ rows, negative, onChange }: { rows: Row[]; negative: boolean; on
   );
 }
 
-function Draws({ db, draws, banks, topics, tags, negative, onChange }: { db: Db; draws: DrawRow[]; banks: ListedBank[]; topics: string[]; tags: string[]; negative: boolean; onChange: (d: DrawRow[]) => void }) {
+export function Draws({ db, draws, banks, topics, tags, negative, onChange }: { db: Db; draws: DrawRow[]; banks: ListedBank[]; topics: string[]; tags: string[]; negative: boolean; onChange: (d: DrawRow[]) => void }) {
   const next = useRef(draws.length);
   const set = (i: number, v: Partial<DrawRow>) => onChange(draws.map((r, n) => (n === i ? { ...r, ...v } : r)));
   const any = (label: string, list: Array<{ value: string; label: string }>) => [{ value: "", label }, ...list];

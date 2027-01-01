@@ -19,7 +19,7 @@ export interface CourseProps extends OpenedCourse {
   reload: () => void;
   go: (tab: TabId) => void;
 }
-export type TabId = "overview" | "sections" | "teachers" | "students" | "materials" | "assignments" | "quizzes" | "questions" | "announcements" | "activity" | "settings";
+export type TabId = "overview" | "sections" | "teachers" | "students" | "materials" | "assignments" | "quizzes" | "exams" | "questions" | "announcements" | "activity" | "settings";
 
 export function Textarea({ label, help, error, className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; help?: string; error?: string }) {
   const id = useId();

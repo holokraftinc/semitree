@@ -10,14 +10,17 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingState } from "@/components/ui/Loading";
 import type { Db } from "@/lib/college/api";
 import { attemptResult, clock, standing, startQuiz, type Attempt, type AttemptResult, type MyQuiz } from "@/lib/college/quizzes";
+import type { ExamAttempt } from "@/lib/college/exams";
 import { courseHref } from "@/lib/college/routes";
 import { moment } from "@/lib/college/text";
 import { Facts, useServerNow } from "../assignments/shared";
 import { Panel, useLoad } from "../ui";
+import { AboutExam, CodeResult, ExamRules, SectionScores } from "../exams/StudentExam";
+import { ExamPlayer } from "../exams/ExamPlayer";
 import { QuizPlayer } from "./QuizPlayer";
 import { number, releaseWords, Reviewed, Tiles, took } from "./shared";
 
-/** A quiz for its student: the rules, then the questions, then the result. The address says which (&view=take, &attempt=…). */
+/** A quiz or an examination for its student: the rules, then the questions, then the result. The address says which (&view=take, &attempt=…). */
 export function StudentQuiz({ db, quiz: q, reload }: { db: Db; quiz: MyQuiz; reload: () => Promise<void> }) {
   const [query, setQuery] = useState<{ view: string | null; attempt: string | null } | null>(null);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
@@ -42,7 +45,8 @@ export function StudentQuiz({ db, quiz: q, reload }: { db: Db; quiz: MyQuiz; rel
     },
     [q.id],
   );
-  const state = standing(q);
+  const exam = q.parts !== null;
+  const state = standing(q, now);
   const begin = useCallback(async () => {
     setStarting(true);
     setError(null);
@@ -76,6 +80,12 @@ export function StudentQuiz({ db, quiz: q, reload }: { db: Db; quiz: MyQuiz; rel
     if (due) void reload();
   }, [due, reload]);
 
+  const done = (wasLate: boolean) => {
+    setLate(wasLate);
+    go({ attempt: attempt!.attempt_id }, true);
+    setAttempt(null);
+    void reload();
+  };
   const taking = query?.view === "take" && attempt;
   return (
     <Container className="space-y-6 py-8 sm:py-10" data-testid="student-quiz" data-state={state}>
@@ -84,7 +94,7 @@ export function StudentQuiz({ db, quiz: q, reload }: { db: Db; quiz: MyQuiz; rel
           {taking ? (
             `${q.course} ${q.course_title}`
           ) : (
-            <Link href={courseHref(q.course_id, "quizzes")} className="hover:text-foreground hover:underline">
+            <Link href={courseHref(q.course_id, exam ? "exams" : "quizzes")} className="hover:text-foreground hover:underline">
               {q.course} {q.course_title}
             </Link>
           )}
@@ -93,24 +103,18 @@ export function StudentQuiz({ db, quiz: q, reload }: { db: Db; quiz: MyQuiz; rel
       </div>
       {error && <Alert variant="danger">{error}</Alert>}
       {taking ? (
-        <QuizPlayer
-          db={db}
-          title={q.title}
-          attempt={attempt}
-          onDone={(wasLate) => {
-            setLate(wasLate);
-            setAttempt(null);
-            go({ attempt: attempt.attempt_id }, true);
-            void reload();
-          }}
-        />
+        exam ? (
+          <ExamPlayer db={db} title={q.title} attempt={attempt as ExamAttempt} onDone={done} />
+        ) : (
+          <QuizPlayer db={db} title={q.title} attempt={attempt} onDone={done} />
+        )
       ) : query?.attempt ? (
         <>
-          {late && <Alert variant="warning">The time was over, so the quiz was handed in with the answers saved until then.</Alert>}
+          {late && <Alert variant="warning">The time was over, so the {exam ? "examination was submitted with the answers and code" : "quiz was handed in with the answers"} saved until then.</Alert>}
           <Result db={db} id={query.attempt} quiz={q} back={() => go({})} />
         </>
       ) : starting && query?.view === "take" ? (
-        <LoadingState label="Opening your quiz…" />
+        <LoadingState label={exam ? "Opening your examination…" : "Opening your quiz…"} />
       ) : (
         <Intro q={q} state={state} now={now} starting={starting} begin={() => void begin()} open={(id) => { setLate(false); go({ attempt: id }); }} />
       )}
@@ -118,9 +122,13 @@ export function StudentQuiz({ db, quiz: q, reload }: { db: Db; quiz: MyQuiz; rel
   );
 }
 
+/** quiz or examination, in the words of the page. */
+const word = (q: MyQuiz) => (q.parts ? "examination" : "quiz");
+
 function Intro({ q, state, now, starting, begin, open }: { q: MyQuiz; state: ReturnType<typeof standing>; now: number; starting: boolean; begin: () => void; open: (attempt: string) => void }) {
   const done = q.attempts.filter((a) => a.status === "submitted");
   const opens = q.opens_at ? Date.parse(q.opens_at) : null;
+  const exam = q.parts !== null;
   const minutesLeft = q.closes_at ? (Date.parse(q.closes_at) - now) / 60_000 : null;
   const short = state === "start" && q.duration_minutes !== null && minutesLeft !== null && minutesLeft < q.duration_minutes;
   return (
@@ -132,22 +140,24 @@ function Intro({ q, state, now, starting, begin, open }: { q: MyQuiz; state: Ret
             {q.instructions && <p className="whitespace-pre-wrap break-words" data-testid="instructions">{q.instructions}</p>}
             <ul className="list-disc space-y-1 pl-5">
               {q.duration_minutes !== null && <li>You have {q.duration_minutes} minutes from the moment you press Start. The clock keeps running if you close the page.</li>}
-              {q.duration_minutes === null && q.closes_at && <li>There is no time limit other than the end of the quiz.</li>}
+              {q.duration_minutes === null && q.closes_at && <li>There is no time limit other than the end of the {word(q)}.</li>}
+              {exam && q.late_until && state !== "continue" && <li>You can start until {moment(q.late_until)}. After that the examination can&apos;t be started any more.</li>}
               <li>Your answers are saved as you go. After a reload or a lost connection you can carry on.</li>
               <li>You can go back and change answers until you hand in.{(q.duration_minutes !== null || q.closes_at) && " When the time is over, what is saved is handed in for you."}</li>
               {q.negative_marking && <li>Wrong answers can cost marks. Each question says how many. A question without an answer costs nothing.</li>}
             </ul>
-            {short && <Alert variant="warning">The quiz ends at {moment(q.closes_at!)}, so you have less than {q.duration_minutes} minutes if you start now.</Alert>}
+            {short && <Alert variant="warning">The {word(q)} ends at {moment(q.closes_at!)}, so you have less than {q.duration_minutes} minutes if you start now.</Alert>}
             {state === "upcoming" && <Alert variant="info">Opens {moment(q.opens_at!)}{opens && opens - now < 3_600_000 ? `, in ${clock((opens - now) / 1000)}` : ""}.</Alert>}
-            {state === "closed" && <Alert variant="neutral">{done.length ? "This quiz is closed." : "This quiz is closed, and you didn't take it."}</Alert>}
+            {state === "closed" && <Alert variant="neutral">{done.length ? `This ${word(q)} is closed.` : exam && q.open ? "It is too late to start this examination. Talk to your teacher." : `This ${word(q)} is closed, and you didn't take it.`}</Alert>}
             {state === "used" && <Alert variant="neutral">You have used {q.max_attempts === 1 ? "your attempt" : `all ${q.max_attempts} attempts`}.</Alert>}
             {(state === "start" || state === "continue") && (
               <Button size="lg" disabled={starting} onClick={begin} data-testid="start-quiz">
-                {starting ? "Opening…" : state === "continue" ? "Continue" : done.length ? "Start another attempt" : "Start the quiz"}
+                {starting ? "Opening…" : state === "continue" ? "Continue" : done.length ? "Start another attempt" : `Start the ${word(q)}`}
               </Button>
             )}
           </div>
         </Panel>
+        {exam && <AboutExam q={q} />}
         {q.attempts.length > 0 && (
           <Panel title="Your attempts" testId="my-attempts">
             <ul className="divide-y divide-border text-sm">
@@ -181,6 +191,7 @@ function Intro({ q, state, now, starting, begin, open }: { q: MyQuiz; state: Ret
       <Panel title="Rules">
         <Facts
           rows={[
+            ...(exam ? ExamRules(q) : []),
             ["Questions", q.questions],
             ["Total marks", number(q.total_marks)],
             ["To pass", q.passing_marks !== null ? number(q.passing_marks) : null],
@@ -189,7 +200,7 @@ function Intro({ q, state, now, starting, begin, open }: { q: MyQuiz; state: Ret
             ["Ends", q.closes_at ? moment(q.closes_at) : null],
             ["Attempts", `${q.attempts.length} of ${q.max_attempts} used`],
             ["Negative marks", q.negative_marking ? "Yes" : "No"],
-            ["Results", releaseWords(q.release_mode, q.release_level, q.release_at)],
+            ["Results", releaseWords(q.release_mode, q.release_level, q.release_at, word(q))],
           ]}
         />
       </Panel>
@@ -203,7 +214,7 @@ function Result({ db, id, quiz: q, back }: { db: Db; id: string; quiz: MyQuiz; b
   const more = standing(q) === "start";
   const go = (
     <Button size="sm" variant="outline" onClick={back} data-testid="back-to-quiz">
-      {more ? "Back, with another attempt left" : "Back to the quiz"}
+      {more ? "Back, with another attempt left" : `Back to the ${word(q)}`}
     </Button>
   );
   if (!r.released)
@@ -227,6 +238,7 @@ function Result({ db, id, quiz: q, back }: { db: Db; id: string; quiz: MyQuiz; b
         <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
           Result of attempt {r.number}
           {pass !== null && <Badge variant={pass ? "success" : "danger"}>{pass ? "Passed" : "Not passed"}</Badge>}
+          {!!r.waiting && <Badge variant="info">Not final</Badge>}
         </h2>
         {go}
       </div>
@@ -242,7 +254,8 @@ function Result({ db, id, quiz: q, back }: { db: Db; id: string; quiz: MyQuiz; b
         ]}
       />
       {!!r.waiting && <Alert variant="info">{r.waiting === 1 ? "1 answer still waits" : `${r.waiting} answers still wait`} for your teacher, so the score can go up.</Alert>}
-      {r.answers_later && <Alert variant="info">The right answers appear here when you have no attempt left, or when the quiz ends.</Alert>}
+      {r.answers_later && <Alert variant="info">The right answers appear here when you have no attempt left, or when the {word(q)} ends.</Alert>}
+      {r.parts && <SectionScores parts={r.parts} />}
       {!!r.feedback?.length && (
         <Panel title="Feedback" testId="feedback">
           <ul className="space-y-3 text-sm">
@@ -258,7 +271,9 @@ function Result({ db, id, quiz: q, back }: { db: Db; id: string; quiz: MyQuiz; b
       {r.questions && (
         <ol className="space-y-4">
           {r.questions.map((x, i) => (
-            <Reviewed key={x.question_id} db={db} q={x} n={i + 1} />
+            <Reviewed key={x.question_id} db={db} q={x} n={i + 1}>
+              {x.kind === "rtl" && <CodeResult name={x.prompt} code={r.code?.[x.question_id]} />}
+            </Reviewed>
           ))}
         </ol>
       )}

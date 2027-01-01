@@ -5,30 +5,39 @@ import { Alert } from "@/components/ui/Alert";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import type { Db } from "@/lib/college/api";
 import { asFiles, assignmentOfDesign, span, type Files, type MyAssignment } from "@/lib/college/assignments";
+import { examOfDesign, type ExamOfDesign } from "@/lib/college/exams";
 import { assignmentHref, COLLEGE } from "@/lib/college/routes";
 import { moment } from "@/lib/college/text";
+import { ExamBar } from "../exams/ExamBar";
 import { useServerNow } from "./shared";
 
 /**
  * Above the Chip Lab editor when the project is a student's working copy of an assignment: which one, how long it is open, the way back
  * and to handing in. The editor below is the ordinary one.
  */
-export function AssignmentBar({ db, designId, save, reset }: { db: Db; designId: string; /** Saves what is in the editor. false: it couldn't. */ save: () => Promise<boolean>; reset: (starter: Files) => void }) {
+export function AssignmentBar({ db, designId, save, reset, autosave }: { db: Db; designId: string; /** Saves what is in the editor. false: it couldn't. */ save: () => Promise<boolean>; reset: (starter: Files) => void; /** Turns the editor's autosave on, for an examination. */ autosave: () => void }) {
   const [data, setData] = useState<MyAssignment | null | undefined>(undefined);
+  const [exam, setExam] = useState<ExamOfDesign | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let live = true;
-    void assignmentOfDesign(db, designId).then((r) => {
+    void (async () => {
+      const r = await assignmentOfDesign(db, designId);
+      // No assignment of theirs: then it may be the code of an examination, which isn't listed among the assignments.
+      const e = r.data === null ? await examOfDesign(db, designId) : null;
       if (!live) return;
+      if (e?.data) return setExam(e.data);
+      if (e && e.error !== null) return setError(e.error);
       setData(r.data);
       setError(r.error);
-    });
+    })();
     return () => {
       live = false;
     };
   }, [db, designId]);
   const now = useServerNow(data?.now ?? null);
+  if (exam) return <ExamBar db={db} designId={designId} exam={exam} save={save} reset={reset} autosave={autosave} />;
   if (error) return <Alert variant="warning">The assignment&apos;s details couldn&apos;t be loaded. You can keep working; your code is saved as usual.</Alert>;
   if (data === undefined) return <p className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">Loading the assignment…</p>;
   if (data === null)

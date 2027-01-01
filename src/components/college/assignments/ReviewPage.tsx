@@ -139,7 +139,7 @@ export function ReviewPage({ db, data, enrolment, back }: { db: Db; data: StaffD
 }
 
 /** The teacher's own copy in Chip Lab, to compile and simulate. The student's version isn't touched. */
-function TryIt({ db, name, files, top, hidden }: { db: Db; name: string; files: Record<string, string>; top: string | null; hidden: Record<string, string> }) {
+export function TryIt({ db, name, files, top, hidden }: { db: Db; name: string; files: Record<string, string>; top: string | null; hidden: Record<string, string> }) {
   const [open, setOpen] = useState(false);
   const has = Object.keys(hidden).length > 0;
   const [tests, setTests] = useState(has);
@@ -177,7 +177,7 @@ function TryIt({ db, name, files, top, hidden }: { db: Db; name: string; files: 
   );
 }
 
-function Key({ m }: { m: Materials }) {
+export function Key({ m }: { m: Materials }) {
   const cases = asCases(m.test_cases);
   const solution = asFiles(m.solution_files);
   if (!m.answer_key && !m.marking_notes && !cases.length && !Object.keys(solution).length) return null;

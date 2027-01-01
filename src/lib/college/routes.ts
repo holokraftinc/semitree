@@ -21,6 +21,10 @@ export const COLLEGE = {
   quiz: "/college/quiz/",
   /** Building one (?course=<course>) or changing it (?id=<quiz>). */
   quizForm: "/college/quiz/edit/",
+  /** One examination, as a quiz: for a student to take, for a teacher to watch, mark and release. */
+  exam: "/college/exam/",
+  /** Building one (?course=<course>) or changing it (?id=<examination>). */
+  examForm: "/college/exam/edit/",
   /** A question of a bank: ?course=<course>&id=<question>, or &bank=<bank> for a new one. */
   question: "/college/question/",
   /** Joining a course with a code (#c=<code>). */
@@ -39,5 +43,10 @@ export const editAssignmentHref = (assignment: string) => `${COLLEGE.assignmentF
 export const quizHref = (quiz: string, v: { view?: string; attempt?: string } = {}) => `${COLLEGE.quiz}?id=${encodeURIComponent(quiz)}${v.view ? `&view=${v.view}` : ""}${v.attempt ? `&attempt=${encodeURIComponent(v.attempt)}` : ""}`;
 export const newQuizHref = (course: string) => `${COLLEGE.quizForm}?course=${encodeURIComponent(course)}`;
 export const editQuizHref = (quiz: string) => `${COLLEGE.quizForm}?id=${encodeURIComponent(quiz)}`;
+export const examHref = (exam: string, v: { view?: string; attempt?: string } = {}) => quizHref(exam, v).replace(COLLEGE.quiz, COLLEGE.exam);
+export const newExamHref = (course: string) => `${COLLEGE.examForm}?course=${encodeURIComponent(course)}`;
+export const editExamHref = (exam: string) => `${COLLEGE.examForm}?id=${encodeURIComponent(exam)}`;
+/** A new coding task in a section of an examination. An existing one opens as an assignment does. */
+export const newTaskHref = (exam: string, part: string) => `${COLLEGE.assignmentForm}?exam=${encodeURIComponent(exam)}&part=${encodeURIComponent(part)}`;
 export const questionHref = (course: string, v: { id?: string; bank?: string }) => `${COLLEGE.question}?course=${encodeURIComponent(course)}${v.id ? `&id=${encodeURIComponent(v.id)}` : ""}${v.bank ? `&bank=${encodeURIComponent(v.bank)}` : ""}`;
 export const joinLink = (origin: string, code: string) => `${origin}${COLLEGE.join}#c=${code}`;
