@@ -187,3 +187,47 @@ same "migration 33 undone"; verify "migration 33 undone"
 [[ "$(schema)" == "$P5" ]] && echo "ok - after its rollback the whole schema is what it was before migration 33" || { diff <(echo "$P5") <(schema) | head -60; fail "the rollback of migration 33 left something"; }
 run "$S"/migrations/20270101003300*.sql || { cat "$WORK/out"; fail "migration 33 again"; }
 echo "ok - migration 33 can be applied again"
+
+# Migration 34 (examinations) on top, with a quiz taken before it and an examination from before there was a page for them; then its rollback.
+ask "insert into public.question_banks (id, course_id, name) values ('00000000-0000-4000-8000-000000000a11', '00000000-0000-4000-8000-0000000000d1', 'Bank');
+     insert into public.bank_questions (id, bank_id, institution_id, kind, prompt, body) values ('00000000-0000-4000-8000-000000000a12', '00000000-0000-4000-8000-000000000a11', null, 'mcq', 'Which?', '{\"options\": [\"a\", \"b\"]}');
+     insert into public.bank_question_keys (question_id, key) values ('00000000-0000-4000-8000-000000000a12', '{\"answer\": 1}');
+     insert into public.assessments (id, course_id, institution_id, kind, title, max_attempts, opens_at, closes_at, duration_minutes) values ('00000000-0000-4000-8000-000000000a13', '00000000-0000-4000-8000-0000000000d1', null, 'quiz', 'Quiz', 2, null, null, null),
+       ('00000000-0000-4000-8000-000000000a14', '00000000-0000-4000-8000-0000000000d1', null, 'exam', 'Old examination', 1, now() - interval '1 hour', now() + interval '1 hour', 60);
+     insert into public.assessment_items (assessment_id, institution_id, question_id, marks) select id, null, '00000000-0000-4000-8000-000000000a12', 4 from public.assessments;
+     update public.assessments set status = 'published'" >/dev/null
+ask "$AS3; select public.academic_submit_attempt((public.academic_start_attempt('00000000-0000-4000-8000-000000000a13') ->> 'attempt_id')::uuid, '{\"00000000-0000-4000-8000-000000000a12\": 1}'); select public.academic_start_attempt('00000000-0000-4000-8000-000000000a13')" >/dev/null
+ask "$AS3; select public.academic_start_attempt('00000000-0000-4000-8000-000000000a14')" >/dev/null
+QUIZ34="select md5(string_agg(to_jsonb(t)::text, '' order by t.id) || (select string_agg(r.score || '/' || r.total_marks, '') from public.assessment_results r join public.assessments x on x.id = r.assessment_id where x.kind = 'quiz')) from (select a.id, a.status, a.paper, a.deadline_at, a.submitted_at from public.assessment_attempts a join public.assessments x on x.id = a.assessment_id where x.kind = 'quiz') t"
+P6="$(schema)"; TAKEN="$(ask "$QUIZ34")"
+run "$S"/migrations/20270101003400*.sql || { cat "$WORK/out"; fail "migration 34"; }
+same "migration 34"; verify "migration 34"
+bad="$(for v in college_onboarding course_classrooms verilog_assignments automatic_evaluation course_quizzes examinations; do psql "$URL" -X -t -A -F '|' -f "$S/verify/verify_$v.sql"; done | grep -v '|OK$' || true)"
+[[ -z "$bad" ]] && echo "ok - migration 34: all check scripts say OK for every row" || fail "migration 34: $bad"
+[[ "$(ask "$QUIZ34")" == "$TAKEN" && "$(ask "$WORK31")" == "$HANDED" && "$(ask "select string_agg(title || ' ' || coalesce(exam_type, '-'), ',' order by id) from public.assessments")" == "Quiz -,Old examination theory" ]] && echo "ok - attempts, results and submissions from before are unchanged" || fail "old data after migration 34"
+ask "$AS3; select public.academic_submit_attempt(id, '{\"00000000-0000-4000-8000-000000000a12\": 1}') from public.assessment_attempts where status = 'in_progress'" >/dev/null
+[[ "$(ask "select string_agg(r.score || '/' || r.total_marks, ',') from public.assessment_results r")" == "4.00/4.00,4.00/4.00,4.00/4.00" ]] && echo "ok - attempts that were open during the migration are finished and marked" || fail "open attempts after migration 34"
+if run "$S"/migrations/20270101003400*.sql; then fail "a second run of migration 34 was accepted"; fi
+if run "$WORK/undo33.sql"; then fail "migration 33 was undone under migration 34"; fi
+if run "$S"/rollback/20270101003400_*.sql; then fail "the rollback of migration 34 ran without being told to"; fi
+echo "ok - a second run, an unconfirmed rollback and undoing in the wrong order are refused"
+# With a coding task, code, and its evaluation in it.
+ask "insert into public.assessments (id, course_id, institution_id, kind, exam_type, title, opens_at, closes_at, duration_minutes) values ('00000000-0000-4000-8000-000000000a15', '00000000-0000-4000-8000-0000000000d1', null, 'exam', 'practical', 'Lab examination', now() - interval '1 hour', now() + interval '1 hour', 60);
+     insert into public.assessment_parts (id, assessment_id, institution_id, title) values ('00000000-0000-4000-8000-000000000a16', '00000000-0000-4000-8000-000000000a15', null, 'RTL');
+     insert into public.assignments (id, course_id, institution_id, exam_id, part_id, title, instructions, top_module, max_marks) values ('00000000-0000-4000-8000-000000000a17', '00000000-0000-4000-8000-0000000000d1', null, '00000000-0000-4000-8000-000000000a15', '00000000-0000-4000-8000-000000000a16', 'Lab task', 'Do it', 'm', 5);
+     insert into public.assignment_materials (assignment_id, hidden_files, solution_files, test_cases) values ('00000000-0000-4000-8000-000000000a17', '{\"t.v\": \"module t; endmodule\"}', '{\"m.v\": \"module m; endmodule\"}', '[{\"name\": \"t\", \"marks\": 5, \"testbench\": \"t.v\", \"mode\": \"self_check\"}]');
+     update public.assessments set status = 'published' where id = '00000000-0000-4000-8000-000000000a15'" >/dev/null
+ask "$AS3; select public.academic_open_code((public.academic_start_attempt('00000000-0000-4000-8000-000000000a15') ->> 'attempt_id')::uuid, '00000000-0000-4000-8000-000000000a17')" >/dev/null
+ask "$AS3; update public.chip_lab_designs set files = '{\"m.v\": \"module m; wire w; endmodule\"}' where name = 'Lab examination: Lab task'" >/dev/null
+ask "$AS3; select public.academic_submit_attempt(id) from public.assessment_attempts where status = 'in_progress'" >/dev/null
+ask "select private.evaluation_enqueue('00000000-0000-4000-8000-000000000a17', (select id from public.submission_versions where attempt_id is not null), 'rerun')" >/dev/null
+[[ "$(ask "select count(*) from public.evaluation_jobs where assignment_id = '00000000-0000-4000-8000-000000000a17'")" == 1 ]] || fail "no evaluated code before the rollback of migration 34"
+{ echo "set local semitree.delete_exam_data = 'yes';"; cat "$S"/rollback/20270101003400_*.sql; } > "$WORK/undo34.sql"
+run "$WORK/undo34.sql" || { cat "$WORK/out"; fail "rollback of migration 34"; }
+[[ "$(ask "select count(*) from public.chip_lab_designs where name = 'Lab examination: Lab task' and origin = 'chip-lab'")" == 1 && "$(ask "$WORK31")" == "$HANDED" && "$(ask "select string_agg(kind, ',') from public.assessments")" == quiz && "$(ask "select count(*) from public.assessment_attempts where status = 'submitted'")" == 2 ]] \
+  && echo "ok - after its rollback quizzes and assignments are all there, and the student keeps the code as a saved design" || fail "data after the rollback of migration 34"
+ask "delete from public.chip_lab_designs where name = 'Lab examination: Lab task'" >/dev/null
+same "migration 34 undone"; verify "migration 34 undone"
+[[ "$(schema)" == "$P6" ]] && echo "ok - after its rollback the whole schema is what it was before migration 34" || { diff <(echo "$P6") <(schema) | head -60; fail "the rollback of migration 34 left something"; }
+run "$S"/migrations/20270101003400*.sql || { cat "$WORK/out"; fail "migration 34 again"; }
+echo "ok - migration 34 can be applied again"

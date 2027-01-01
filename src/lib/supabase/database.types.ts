@@ -1813,6 +1813,8 @@ export type Database = {
           updated_at: string;
           assessment_version: number;
           flagged: string[];
+          parts: Json | null;
+          client: string | null;
         };
         Insert: {
           id?: string;
@@ -1829,6 +1831,8 @@ export type Database = {
           updated_at?: string;
           assessment_version?: number;
           flagged?: string[];
+          parts?: Json | null;
+          client?: string | null;
         };
         Update: {
           id?: string;
@@ -1845,6 +1849,8 @@ export type Database = {
           updated_at?: string;
           assessment_version?: number;
           flagged?: string[];
+          parts?: Json | null;
+          client?: string | null;
         };
         Relationships: [
           { foreignKeyName: "assessment_attempts_course_id_assessment_id_fkey"; columns: ["course_id", "assessment_id"]; isOneToOne: false; referencedRelation: "assessments"; referencedColumns: ["course_id", "id"] },
@@ -1861,6 +1867,7 @@ export type Database = {
           marks: number;
           negative_marks: number;
           created_at: string;
+          part_id: string | null;
         };
         Insert: {
           id?: string;
@@ -1871,6 +1878,7 @@ export type Database = {
           marks?: number;
           negative_marks?: number;
           created_at?: string;
+          part_id?: string | null;
         };
         Update: {
           id?: string;
@@ -1881,8 +1889,10 @@ export type Database = {
           marks?: number;
           negative_marks?: number;
           created_at?: string;
+          part_id?: string | null;
         };
         Relationships: [
+          { foreignKeyName: "assessment_items_assessment_id_part_id_fkey"; columns: ["assessment_id", "part_id"]; isOneToOne: false; referencedRelation: "assessment_parts"; referencedColumns: ["assessment_id", "id"] },
           { foreignKeyName: "assessment_items_institution_id_assessment_id_fkey"; columns: ["institution_id", "assessment_id"]; isOneToOne: false; referencedRelation: "assessments"; referencedColumns: ["institution_id", "id"] },
           { foreignKeyName: "assessment_items_institution_id_question_id_fkey"; columns: ["institution_id", "question_id"]; isOneToOne: false; referencedRelation: "bank_questions"; referencedColumns: ["institution_id", "id"] },
         ];
@@ -1898,6 +1908,7 @@ export type Database = {
           source: string;
           marked_by: string | null;
           marked_at: string;
+          provisional: boolean;
         };
         Insert: {
           attempt_id: string;
@@ -1909,6 +1920,7 @@ export type Database = {
           source: string;
           marked_by?: string | null;
           marked_at?: string;
+          provisional?: boolean;
         };
         Update: {
           attempt_id?: string;
@@ -1920,6 +1932,7 @@ export type Database = {
           source?: string;
           marked_by?: string | null;
           marked_at?: string;
+          provisional?: boolean;
         };
         Relationships: [
           { foreignKeyName: "assessment_marks_assessment_id_fkey"; columns: ["assessment_id"]; isOneToOne: false; referencedRelation: "assessments"; referencedColumns: ["id"] },
@@ -1942,6 +1955,7 @@ export type Database = {
           kind: string | null;
           tag: string | null;
           created_at: string;
+          part_id: string | null;
         };
         Insert: {
           id?: string;
@@ -1958,6 +1972,7 @@ export type Database = {
           kind?: string | null;
           tag?: string | null;
           created_at?: string;
+          part_id?: string | null;
         };
         Update: {
           id?: string;
@@ -1974,8 +1989,10 @@ export type Database = {
           kind?: string | null;
           tag?: string | null;
           created_at?: string;
+          part_id?: string | null;
         };
         Relationships: [
+          { foreignKeyName: "assessment_pools_assessment_id_part_id_fkey"; columns: ["assessment_id", "part_id"]; isOneToOne: false; referencedRelation: "assessment_parts"; referencedColumns: ["assessment_id", "id"] },
           { foreignKeyName: "assessment_pools_institution_id_assessment_id_fkey"; columns: ["institution_id", "assessment_id"]; isOneToOne: false; referencedRelation: "assessments"; referencedColumns: ["institution_id", "id"] },
           { foreignKeyName: "assessment_pools_institution_id_bank_id_fkey"; columns: ["institution_id", "bank_id"]; isOneToOne: false; referencedRelation: "question_banks"; referencedColumns: ["institution_id", "id"] },
         ];
@@ -1994,6 +2011,7 @@ export type Database = {
           waiting: number;
           seconds: number;
           updated_at: string;
+          parts: Json | null;
         };
         Insert: {
           attempt_id: string;
@@ -2008,6 +2026,7 @@ export type Database = {
           waiting: number;
           seconds: number;
           updated_at?: string;
+          parts?: Json | null;
         };
         Update: {
           attempt_id?: string;
@@ -2022,10 +2041,84 @@ export type Database = {
           waiting?: number;
           seconds?: number;
           updated_at?: string;
+          parts?: Json | null;
         };
         Relationships: [
           { foreignKeyName: "assessment_results_assessment_id_fkey"; columns: ["assessment_id"]; isOneToOne: false; referencedRelation: "assessments"; referencedColumns: ["id"] },
           { foreignKeyName: "assessment_results_attempt_id_enrolment_id_fkey"; columns: ["attempt_id", "enrolment_id"]; isOneToOne: false; referencedRelation: "assessment_attempts"; referencedColumns: ["id", "enrolment_id"] },
+        ];
+      };
+      assessment_parts: {
+        Row: {
+          id: string;
+          institution_id: string;
+          assessment_id: string;
+          position: number;
+          title: string;
+          instructions: string;
+          minutes: number | null;
+          marks: number | null;
+          marking: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          assessment_id: string;
+          position?: number;
+          title: string;
+          instructions?: string;
+          minutes?: number | null;
+          marks?: number | null;
+          marking?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          assessment_id?: string;
+          position?: number;
+          title?: string;
+          instructions?: string;
+          minutes?: number | null;
+          marks?: number | null;
+          marking?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "assessment_parts_institution_id_assessment_id_fkey"; columns: ["institution_id", "assessment_id"]; isOneToOne: false; referencedRelation: "assessments"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
+      attempt_events: {
+        Row: {
+          id: number;
+          attempt_id: string;
+          enrolment_id: string;
+          assessment_id: string;
+          at: string;
+          kind: string;
+          detail: Json;
+        };
+        Insert: {
+          id?: number;
+          attempt_id: string;
+          enrolment_id: string;
+          assessment_id: string;
+          at?: string;
+          kind: string;
+          detail?: Json;
+        };
+        Update: {
+          id?: number;
+          attempt_id?: string;
+          enrolment_id?: string;
+          assessment_id?: string;
+          at?: string;
+          kind?: string;
+          detail?: Json;
+        };
+        Relationships: [
+          { foreignKeyName: "attempt_events_attempt_id_enrolment_id_fkey"; columns: ["attempt_id", "enrolment_id"]; isOneToOne: false; referencedRelation: "assessment_attempts"; referencedColumns: ["id", "enrolment_id"] },
         ];
       };
       assessments: {
@@ -2055,6 +2148,9 @@ export type Database = {
           created_by: string | null;
           created_at: string;
           updated_at: string;
+          exam_type: string | null;
+          section_ids: string[] | null;
+          late_start_minutes: number | null;
         };
         Insert: {
           id?: string;
@@ -2082,6 +2178,9 @@ export type Database = {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          exam_type?: string | null;
+          section_ids?: string[] | null;
+          late_start_minutes?: number | null;
         };
         Update: {
           id?: string;
@@ -2109,6 +2208,9 @@ export type Database = {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          exam_type?: string | null;
+          section_ids?: string[] | null;
+          late_start_minutes?: number | null;
         };
         Relationships: [
           { foreignKeyName: "assessments_course_id_section_id_fkey"; columns: ["course_id", "section_id"]; isOneToOne: false; referencedRelation: "course_sections"; referencedColumns: ["course_id", "id"] },
@@ -2242,6 +2344,7 @@ export type Database = {
           design_id: string | null;
           started_at: string;
           updated_at: string;
+          attempt_id: string | null;
         };
         Insert: {
           id?: string;
@@ -2252,6 +2355,7 @@ export type Database = {
           design_id?: string | null;
           started_at?: string;
           updated_at?: string;
+          attempt_id?: string | null;
         };
         Update: {
           id?: string;
@@ -2262,6 +2366,7 @@ export type Database = {
           design_id?: string | null;
           started_at?: string;
           updated_at?: string;
+          attempt_id?: string | null;
         };
         Relationships: [
           { foreignKeyName: "assignment_workspaces_course_id_assignment_id_fkey"; columns: ["course_id", "assignment_id"]; isOneToOne: false; referencedRelation: "assignments"; referencedColumns: ["course_id", "id"] },
@@ -2303,6 +2408,9 @@ export type Database = {
           sample_tests: Json;
           late_penalty: number;
           published_at: string | null;
+          exam_id: string | null;
+          part_id: string | null;
+          exam_position: number;
         };
         Insert: {
           id?: string;
@@ -2337,6 +2445,9 @@ export type Database = {
           sample_tests?: Json;
           late_penalty?: number;
           published_at?: string | null;
+          exam_id?: string | null;
+          part_id?: string | null;
+          exam_position?: number;
         };
         Update: {
           id?: string;
@@ -2371,8 +2482,12 @@ export type Database = {
           sample_tests?: Json;
           late_penalty?: number;
           published_at?: string | null;
+          exam_id?: string | null;
+          part_id?: string | null;
+          exam_position?: number;
         };
         Relationships: [
+          { foreignKeyName: "assignments_course_id_exam_id_fkey"; columns: ["course_id", "exam_id"]; isOneToOne: false; referencedRelation: "assessments"; referencedColumns: ["course_id", "id"] },
           { foreignKeyName: "assignments_course_id_section_id_fkey"; columns: ["course_id", "section_id"]; isOneToOne: false; referencedRelation: "course_sections"; referencedColumns: ["course_id", "id"] },
           { foreignKeyName: "assignments_course_id_topic_id_fkey"; columns: ["course_id", "topic_id"]; isOneToOne: false; referencedRelation: "course_topics"; referencedColumns: ["course_id", "id"] },
           { foreignKeyName: "assignments_institution_id_course_id_fkey"; columns: ["institution_id", "course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["institution_id", "id"] },
@@ -3388,6 +3503,7 @@ export type Database = {
           submitted_at: string;
           submitted_by: string | null;
           practice_run: Json | null;
+          attempt_id: string | null;
         };
         Insert: {
           id?: string;
@@ -3404,6 +3520,7 @@ export type Database = {
           submitted_at?: string;
           submitted_by?: string | null;
           practice_run?: Json | null;
+          attempt_id?: string | null;
         };
         Update: {
           id?: string;
@@ -3420,6 +3537,7 @@ export type Database = {
           submitted_at?: string;
           submitted_by?: string | null;
           practice_run?: Json | null;
+          attempt_id?: string | null;
         };
         Relationships: [
           { foreignKeyName: "submission_versions_submission_id_enrolment_id_fkey"; columns: ["submission_id", "enrolment_id"]; isOneToOne: false; referencedRelation: "assignment_submissions"; referencedColumns: ["id", "enrolment_id"] },
@@ -3607,12 +3725,19 @@ export type Database = {
       academic_save_quiz: { Args: { p_course: string; p_quiz: string | null; p_data: Json }; Returns: string };
       academic_list_questions: { Args: { p_institution: string; p_filter?: Json; p_limit?: number; p_offset?: number }; Returns: Json };
       academic_count_questions: { Args: { p_pool: Json }; Returns: number };
-      academic_list_quizzes: { Args: { p_course: string }; Returns: Json };
+      academic_list_quizzes: { Args: { p_course: string; p_kind?: string }; Returns: Json };
       academic_quiz_results: { Args: { p_quiz: string; p_state?: string; p_section?: string; p_search?: string; p_limit?: number; p_offset?: number }; Returns: Json };
       academic_quiz_questions: { Args: { p_quiz: string }; Returns: Json };
       academic_review_attempt: { Args: { p_attempt: string }; Returns: Json };
       academic_remark_question: { Args: { p_quiz: string; p_question: string }; Returns: number };
-      academic_student_quizzes: { Args: { p_course?: string }; Returns: Json };
+      academic_student_quizzes: { Args: { p_course?: string; p_kind?: string }; Returns: Json };
+      academic_open_part: { Args: { p_attempt: string; p_part: string }; Returns: Json };
+      academic_open_code: { Args: { p_attempt: string; p_task: string }; Returns: Json };
+      academic_submit_code: { Args: { p_attempt: string; p_task: string; p_revision: number }; Returns: Json };
+      academic_exam_of_design: { Args: { p_design: string }; Returns: Json };
+      academic_report_events: { Args: { p_attempt: string; p_client: string; p_events?: Json }; Returns: undefined };
+      academic_exam_watch: { Args: { p_exam: string }; Returns: Json };
+      academic_review_exam: { Args: { p_attempt: string }; Returns: Json };
       academic_my_quiz: { Args: { p_quiz: string }; Returns: Json };
       academic_attempt_result: { Args: { p_attempt: string }; Returns: Json };
       academic_flag_questions: { Args: { p_attempt: string; p_questions: string[] }; Returns: undefined };

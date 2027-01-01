@@ -391,6 +391,7 @@ select tests.keep('exam', (select id from public.assessments where title = 'Mid 
 select tests.keep('later', (select id from public.assessments where title = 'Later quiz'));
 select tests.refused($$insert into public.assessments (institution_id, course_id, kind, title, status) values (tests.id('A'), tests.id('c1'), 'exam', 'Untimed', 'published')$$, 'an exam needs its times before it is published');
 insert into public.assessment_items (institution_id, assessment_id, question_id, position, marks) values (tests.id('A'), tests.id('exam'), tests.id('q1'), 1, 2), (tests.id('A'), tests.id('exam'), tests.id('q2'), 2, 3), (tests.id('A'), tests.id('exam'), tests.id('q3'), 3, 5), (tests.id('A'), tests.id('later'), tests.id('q1'), 1, 1);
+insert into public.assessment_parts (institution_id, assessment_id, title) values (tests.id('A'), tests.id('exam'), 'Section A');
 select tests.keep('gx', (select id from public.grade_items where assessment_id = tests.id('exam')));
 select tests.ok((select max_marks from public.grade_items where id = tests.id('gx')) = 10, 'the paper''s total is worked out from its questions');
 select tests.be('teacher2');
@@ -464,7 +465,7 @@ do $$
 declare t text; n bigint; own text;
 begin
   for t in select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
-             and (c.relname in ('institutions', 'departments', 'courses', 'academic_terms', 'assignments', 'assessments') or c.relname ~ '^(institution|course|academic|assignment|submission|question|bank|assessment|grade)_' or c.relname = 'teacher_feedback')
+             and (c.relname in ('institutions', 'departments', 'courses', 'academic_terms', 'assignments', 'assessments') or c.relname ~ '^(institution|course|academic|assignment|submission|question|bank|assessment|attempt|grade)_' or c.relname = 'teacher_feedback')
              -- The list of kinds of assignment is the same for everybody.
              and c.relname <> 'assignment_types'
              -- Nobody may use these through the API at all (checked right below, and in test 025).
@@ -477,7 +478,7 @@ begin
     if n = 0 then raise exception 'FAIL: the test has no college A row in %', t; end if;
     insert into tests.a_rows values (t, own, n);
   end loop;
-  if (select count(*) from tests.a_rows) <> 35 then raise exception 'FAIL: % academic tables, expected 35', (select count(*) from tests.a_rows); end if;
+  if (select count(*) from tests.a_rows) <> 37 then raise exception 'FAIL: % academic tables, expected 37', (select count(*) from tests.a_rows); end if;
   if exists (select 1 from unnest(array['assignment_grading', 'evaluation_configs', 'evaluation_jobs', 'evaluation_log', 'submission_evaluations']) x, unnest(array['anon', 'authenticated']) w
               where has_any_column_privilege(w, 'public.' || x, 'select, insert, update') or has_table_privilege(w, 'public.' || x, 'select, insert, update, delete')) then
     raise exception 'FAIL: an evaluation table is open to the API';
