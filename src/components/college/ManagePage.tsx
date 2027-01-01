@@ -8,9 +8,10 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { AuthCard, PageSpinner, RequireAccount } from "@/components/auth/pages/shared";
 import { useAuth } from "@/components/auth/context";
 import { listDepartments, listTerms, myColleges, type Answer, type Db, type Department, type Institution, type Term } from "@/lib/college/api";
-import { COLLEGE } from "@/lib/college/routes";
+import { COLLEGE, newCourseHref } from "@/lib/college/routes";
 import { collegeStatus } from "@/lib/college/text";
 import { cn } from "@/lib/utils/cn";
+import { CourseList } from "./courses/CourseList";
 import { ActivityTab } from "./manage/ActivityTab";
 import { DepartmentsTab } from "./manage/DepartmentsTab";
 import { InvitationsTab } from "./manage/InvitationsTab";
@@ -18,7 +19,7 @@ import { OverviewTab } from "./manage/OverviewTab";
 import { PeopleTab } from "./manage/PeopleTab";
 import { SettingsTab } from "./manage/SettingsTab";
 import { TermsTab } from "./manage/TermsTab";
-import { CollegeLogo, useLoad } from "./ui";
+import { CollegeLogo, Panel, useLoad } from "./ui";
 
 /** What every tab gets. */
 export interface College {
@@ -36,6 +37,7 @@ const TABS = [
   { id: "overview", label: "Overview", whole: true },
   { id: "students", label: "Students", whole: false },
   { id: "staff", label: "Teachers and staff", whole: false },
+  { id: "courses", label: "Courses", whole: false },
   { id: "invitations", label: "Invitations", whole: false },
   { id: "departments", label: "Departments", whole: true },
   { id: "terms", label: "Academic years", whole: true },
@@ -153,6 +155,19 @@ function Manage() {
       {current === "overview" && <OverviewTab {...college} />}
       {current === "students" && <PeopleTab key="students" kind="students" {...college} />}
       {current === "staff" && <PeopleTab key="staff" kind="staff" {...college} />}
+      {current === "courses" && (
+        <Panel
+          title="Courses"
+          testId="courses"
+          action={
+            <ButtonLink href={newCourseHref(c.id)} size="sm" data-testid="new-course">
+              Add a course
+            </ButtonLink>
+          }
+        >
+          <CourseList db={db} institution={c.id} departments={data.departments} terms={data.terms} create />
+        </Panel>
+      )}
       {current === "invitations" && <InvitationsTab {...college} />}
       {current === "departments" && <DepartmentsTab {...college} />}
       {current === "terms" && <TermsTab {...college} />}

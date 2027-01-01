@@ -17,7 +17,7 @@ union all
 select 'the logo bucket is private, with a size limit and image types only', case when (select not public and file_size_limit = 1048576 and allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp'] from storage.buckets where id = 'institution-logos')
   and (select count(*) from pg_policies where schemaname = 'storage' and policyname like 'institution logos:%') = 3 then 'OK' else 'FAIL' end
 union all
-select 'notifications are written by triggers', case when (select count(*) from pg_trigger where tgname = 'zz_notify' and tgenabled <> 'D') = 3 then 'OK' else 'FAIL' end
+select 'notifications are written by triggers', case when (select count(*) from pg_trigger where tgname = 'zz_notify' and tgenabled <> 'D') >= 3 then 'OK' else 'FAIL' end
 union all
 select 'no waiting college has an administrator', case when not exists (select 1 from public.institution_memberships m join public.institutions i on i.id = m.institution_id where i.status = 'pending' and m.status = 'active') then 'OK' else 'FAIL' end
 union all

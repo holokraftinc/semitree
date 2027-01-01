@@ -29,7 +29,7 @@ export function SettingsTab(college: College) {
         <Panel title="Contact person" intro="Only the college's administrators and Semitree see this.">
           {contact.loading && !contact.data ? <Spinner /> : contact.data ? <ContactForm {...college} contact={contact.data} saved={() => void contact.reload()} /> : <p className="text-sm text-muted-foreground">{contact.error ?? "No contact person is recorded."}</p>}
         </Panel>
-        <Panel title="Joining the college">
+        <Panel title="Joining and courses">
           <JoinSettings {...college} />
         </Panel>
       </div>
@@ -122,6 +122,7 @@ function ContactForm({ db, institution, contact, saved }: College & { contact: C
 function JoinSettings({ db, institution, reload }: College) {
   const [days, setDays] = useState(String(institution.invitation_days));
   const [codes, setCodes] = useState(institution.join_codes_enabled);
+  const [teachers, setTeachers] = useState(institution.teachers_create_courses);
   const { busy, error, setError, save } = useSaver(reload);
   return (
     <form
@@ -131,7 +132,7 @@ function JoinSettings({ db, institution, reload }: College) {
         e.preventDefault();
         const n = Number(days);
         if (!Number.isInteger(n) || n < 1 || n > 60) return setError("An invitation can stay open for 1 to 60 days.");
-        void save(() => saveInstitution(db, institution.id, { invitation_days: n, join_codes_enabled: codes }));
+        void save(() => saveInstitution(db, institution.id, { invitation_days: n, join_codes_enabled: codes, teachers_create_courses: teachers }));
       }}
     >
       <Input label="Invitations stay open for (days)" name="invitation_days" type="number" min={1} max={60} value={days} help="For new invitations, and when you send one again." onChange={(e) => setDays(e.target.value)} />
@@ -140,6 +141,13 @@ function JoinSettings({ db, institution, reload }: College) {
         <span>
           Students may join a course with a code from their teacher
           <span className="block text-muted-foreground">Switched off, only people you invite can join the college.</span>
+        </span>
+      </label>
+      <label className="flex items-start gap-2.5 text-sm">
+        <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[rgb(var(--brand))]" checked={teachers} onChange={(e) => setTeachers(e.target.checked)} name="teachers_create_courses" />
+        <span>
+          Teachers may add their own courses
+          <span className="block text-muted-foreground">Switched off, only administrators add courses and choose their teachers.</span>
         </span>
       </label>
       {error && <Alert variant="danger">{error}</Alert>}

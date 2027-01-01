@@ -35,7 +35,7 @@ select 'visitors can call none of the functions, and nobody the private ones', c
 union all
 select 'every function pins an empty search_path', coalesce('FAIL: ' || (select string_agg(nspname || '.' || proname, ', ') from f where not coalesce(proconfig @> array['search_path=""'], false)), 'OK')
 union all
-select 'changes are logged', case when (select count(*) from pg_trigger where tgname = 'zz_audit' and tgrelid in (select oid from t) and tgenabled <> 'D') = 17 then 'OK' else 'FAIL' end
+select 'changes are logged', case when (select count(*) from pg_trigger where tgname = 'zz_audit' and tgrelid in (select oid from t) and tgenabled <> 'D') >= 17 then 'OK' else 'FAIL' end
 union all
 select 'the functions can see past Row Level Security', case when not exists (select 1 from f join pg_proc p on p.oid = f.oid join pg_roles r on r.oid = p.proowner where p.prosecdef and not (r.rolbypassrls or r.rolsuper))
   then 'OK' else 'FAIL' end

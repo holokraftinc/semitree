@@ -7,6 +7,7 @@
 -- The logo files stay in the storage bucket institution-logos: empty and delete it in the dashboard (Storage).
 do $$
 begin
+  if to_regclass('public.course_topics') is not null then raise exception 'Undo courses and classrooms (migration 30) first. Nothing was changed.'; end if;
   if to_regclass('public.institution_contacts') is null then raise exception 'College onboarding isn''t here. Nothing was changed.'; end if;
   if exists (select 1 from public.institutions) and coalesce(current_setting('semitree.delete_onboarding_data', true), '') <> 'yes' then
     raise exception 'There are colleges. Nothing was changed. Read the top of this file first.';

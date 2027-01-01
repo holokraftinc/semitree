@@ -2,7 +2,8 @@
 
 The tables, rules and functions that let colleges, teachers and students use Semitree. Phase 1
 is the database only, so nothing on the site changes when it is applied. The pages for registering a college and managing its people,
-with migration 29, came in Phase 2: see [COLLEGE_ONBOARDING.md](./COLLEGE_ONBOARDING.md).
+with migration 29, came in Phase 2: see [COLLEGE_ONBOARDING.md](./COLLEGE_ONBOARDING.md). Courses and classrooms, with migration 30, came in Phase 3: see
+[COURSES_AND_CLASSROOMS.md](./COURSES_AND_CLASSROOMS.md).
 
 | What | Where |
 |---|---|
@@ -98,9 +99,9 @@ a course resource. `chip_lab_designs` is what a student hands in, copied by the 
 | Departments | | all | edit own | | | |
 | Terms | | yes | | | | |
 | Invite and switch off people | | any role | teachers, assistants, students of own department | | | |
-| Courses: add, delete, code, department, term | | yes | own department | | | |
+| Courses: add, delete, code, department, term | | yes | own department | since migration 30: add, unless the college switches it off; correct and delete own drafts | | |
 | Course title, description, status, sections | | yes | own department | yes | | |
-| Assign teachers | | yes | own department | | | |
+| Assign teachers | | yes | own department | since migration 30: the teacher of the whole course | | |
 | Assign teaching assistants | | yes | own department | yes | | |
 | Enrol, approve, move students; join codes | | yes | own department | yes | `manage_enrolments` | join with a code |
 | Announcements / resources | | yes | own department | yes | `manage_announcements` / `manage_resources` | read published |

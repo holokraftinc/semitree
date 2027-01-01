@@ -1,5 +1,5 @@
 /**
- * Everything the college pages ask the database. The rules are the database's (migrations 26 to 29): these functions only
+ * Everything the college pages ask the database. The rules are the database's (migrations 26 to 30): these functions only
  * give the answers a type and the errors plain words. What a page hides or shows protects nothing.
  */
 import type { Json, Tables } from "@/lib/supabase/database.types";
@@ -29,7 +29,7 @@ export function plainError(e: DbError | null | undefined, fallback = "That didn'
   if (e?.code === "PGRST202" || e?.code === "PGRST205" || e?.code === "42883") return "This isn't available yet.";
   return fallback;
 }
-async function ask<T>(q: PromiseLike<{ data: unknown; error: DbError | null }>, fallback?: string): Promise<Answer<T>> {
+export async function ask<T>(q: PromiseLike<{ data: unknown; error: DbError | null }>, fallback?: string): Promise<Answer<T>> {
   try {
     const { data, error } = await q;
     return error ? { data: null, error: plainError(error, fallback) } : { data: data as T, error: null };
@@ -280,12 +280,12 @@ export const listTerms = (db: Db, id: string) => ask<Term[]>(db.from("academic_t
 export const listCourses = (db: Db, id: string) => ask<Array<{ id: string; code: string; title: string }>>(db.from("courses").select("id, code, title").eq("institution_id", id).order("code").limit(500));
 
 /** A write whose policy hides the row changes nothing and is no error: ask for the row back. */
-async function wrote(q: PromiseLike<{ data: unknown; error: DbError | null }>): Promise<Answer<true>> {
+export async function wrote(q: PromiseLike<{ data: unknown; error: DbError | null }>): Promise<Answer<true>> {
   const r = await ask<unknown[] | null>(q);
   if (r.error !== null) return r;
   return r.data?.length ? { data: true, error: null } : { data: null, error: "You don't have permission to do that, or it no longer exists." };
 }
-export const saveInstitution = (db: Db, id: string, v: Partial<Pick<Institution, "address" | "country" | "website" | "state" | "city" | "institution_type" | "logo_path" | "invitation_days" | "join_codes_enabled">>) =>
+export const saveInstitution = (db: Db, id: string, v: Partial<Pick<Institution, "address" | "country" | "website" | "state" | "city" | "institution_type" | "logo_path" | "invitation_days" | "join_codes_enabled" | "teachers_create_courses">>) =>
   wrote(db.from("institutions").update(v).eq("id", id).select("id"));
 export const saveContact = (db: Db, id: string, v: Pick<Contact, "contact_name" | "contact_email">) => wrote(db.from("institution_contacts").update(v).eq("institution_id", id).select("institution_id"));
 export const saveDepartment = (db: Db, institution: string, v: { id?: string; name: string; code: string; status: string }) =>

@@ -2210,6 +2210,7 @@ export type Database = {
           created_by: string | null;
           created_at: string;
           updated_at: string;
+          published_at: string | null;
         };
         Insert: {
           id?: string;
@@ -2223,6 +2224,7 @@ export type Database = {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          published_at?: string | null;
         };
         Update: {
           id?: string;
@@ -2236,6 +2238,7 @@ export type Database = {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          published_at?: string | null;
         };
         Relationships: [
           { foreignKeyName: "course_announcements_course_id_section_id_fkey"; columns: ["course_id", "section_id"]; isOneToOne: false; referencedRelation: "course_sections"; referencedColumns: ["course_id", "id"] },
@@ -2333,6 +2336,33 @@ export type Database = {
           { foreignKeyName: "course_join_codes_institution_id_course_id_fkey"; columns: ["institution_id", "course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["institution_id", "id"] },
         ];
       };
+      course_resource_progress: {
+        Row: {
+          enrolment_id: string;
+          resource_id: string;
+          institution_id: string;
+          course_id: string;
+          done_at: string;
+        };
+        Insert: {
+          enrolment_id: string;
+          resource_id: string;
+          institution_id: string;
+          course_id: string;
+          done_at?: string;
+        };
+        Update: {
+          enrolment_id?: string;
+          resource_id?: string;
+          institution_id?: string;
+          course_id?: string;
+          done_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "course_resource_progress_course_id_enrolment_id_fkey"; columns: ["course_id", "enrolment_id"]; isOneToOne: false; referencedRelation: "course_enrolments"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "course_resource_progress_resource_id_fkey"; columns: ["resource_id"]; isOneToOne: false; referencedRelation: "course_resources"; referencedColumns: ["id"] },
+        ];
+      };
       course_resources: {
         Row: {
           id: string;
@@ -2349,6 +2379,14 @@ export type Database = {
           created_by: string | null;
           created_at: string;
           updated_at: string;
+          topic_id: string | null;
+          description: string | null;
+          category: string | null;
+          file_path: string | null;
+          file_name: string | null;
+          file_size: number | null;
+          mime_type: string | null;
+          published_at: string | null;
         };
         Insert: {
           id?: string;
@@ -2365,6 +2403,14 @@ export type Database = {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          topic_id?: string | null;
+          description?: string | null;
+          category?: string | null;
+          file_path?: string | null;
+          file_name?: string | null;
+          file_size?: number | null;
+          mime_type?: string | null;
+          published_at?: string | null;
         };
         Update: {
           id?: string;
@@ -2381,6 +2427,14 @@ export type Database = {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          topic_id?: string | null;
+          description?: string | null;
+          category?: string | null;
+          file_path?: string | null;
+          file_name?: string | null;
+          file_size?: number | null;
+          mime_type?: string | null;
+          published_at?: string | null;
         };
         Relationships: [
           { foreignKeyName: "course_resources_course_id_section_id_fkey"; columns: ["course_id", "section_id"]; isOneToOne: false; referencedRelation: "course_sections"; referencedColumns: ["course_id", "id"] },
@@ -2398,6 +2452,9 @@ export type Database = {
           status: string;
           created_at: string;
           updated_at: string;
+          starts_on: string | null;
+          ends_on: string | null;
+          schedule: string | null;
         };
         Insert: {
           id?: string;
@@ -2409,6 +2466,9 @@ export type Database = {
           status?: string;
           created_at?: string;
           updated_at?: string;
+          starts_on?: string | null;
+          ends_on?: string | null;
+          schedule?: string | null;
         };
         Update: {
           id?: string;
@@ -2420,6 +2480,9 @@ export type Database = {
           status?: string;
           created_at?: string;
           updated_at?: string;
+          starts_on?: string | null;
+          ends_on?: string | null;
+          schedule?: string | null;
         };
         Relationships: [
           { foreignKeyName: "course_sections_institution_id_course_id_fkey"; columns: ["institution_id", "course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["institution_id", "id"] },
@@ -2471,6 +2534,50 @@ export type Database = {
           { foreignKeyName: "course_staff_institution_id_membership_id_fkey"; columns: ["institution_id", "membership_id"]; isOneToOne: false; referencedRelation: "institution_memberships"; referencedColumns: ["institution_id", "id"] },
         ];
       };
+      course_topics: {
+        Row: {
+          id: string;
+          institution_id: string;
+          course_id: string;
+          title: string;
+          description: string | null;
+          position: number;
+          status: string;
+          published_at: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          course_id: string;
+          title: string;
+          description?: string | null;
+          position?: number;
+          status?: string;
+          published_at?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          course_id?: string;
+          title?: string;
+          description?: string | null;
+          position?: number;
+          status?: string;
+          published_at?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "course_topics_institution_id_course_id_fkey"; columns: ["institution_id", "course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
       courses: {
         Row: {
           id: string;
@@ -2484,6 +2591,9 @@ export type Database = {
           created_by: string | null;
           created_at: string;
           updated_at: string;
+          starts_on: string | null;
+          ends_on: string | null;
+          thumbnail_path: string | null;
         };
         Insert: {
           id?: string;
@@ -2497,6 +2607,9 @@ export type Database = {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          starts_on?: string | null;
+          ends_on?: string | null;
+          thumbnail_path?: string | null;
         };
         Update: {
           id?: string;
@@ -2510,6 +2623,9 @@ export type Database = {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          starts_on?: string | null;
+          ends_on?: string | null;
+          thumbnail_path?: string | null;
         };
         Relationships: [
           { foreignKeyName: "courses_institution_id_department_id_fkey"; columns: ["institution_id", "department_id"]; isOneToOne: false; referencedRelation: "departments"; referencedColumns: ["institution_id", "id"] },
@@ -2780,6 +2896,7 @@ export type Database = {
           logo_path: string | null;
           invitation_days: number;
           join_codes_enabled: boolean;
+          teachers_create_courses: boolean;
         };
         Insert: {
           id?: string;
@@ -2801,6 +2918,7 @@ export type Database = {
           logo_path?: string | null;
           invitation_days?: number;
           join_codes_enabled?: boolean;
+          teachers_create_courses?: boolean;
         };
         Update: {
           id?: string;
@@ -2822,6 +2940,7 @@ export type Database = {
           logo_path?: string | null;
           invitation_days?: number;
           join_codes_enabled?: boolean;
+          teachers_create_courses?: boolean;
         };
         Relationships: [];
       };
@@ -3102,6 +3221,22 @@ export type Database = {
       start_quiz_attempt: { Args: { p_quiz_id: string; p_fresh?: boolean }; Returns: Json };
       submit_quiz_attempt: { Args: { p_quiz_id: string; p_answers: Json; p_seconds?: number }; Returns: Json } | { Args: { p_attempt_id: string; p_answers: Json; p_timed?: boolean }; Returns: Json };
       username_available: { Args: { p_username: string }; Returns: boolean };
+      academic_course_activity: { Args: { p_course: string; p_before?: number; p_limit?: number }; Returns: Json };
+      academic_course_directory: { Args: { p_course: string; p_role: string; p_section?: string; p_search?: string; p_department?: string; p_academic_year?: string; p_limit?: number; p_offset?: number }; Returns: Json };
+      academic_course_overview: { Args: { p_course: string }; Returns: Json };
+      academic_course_rights: { Args: { p_course: string }; Returns: Json };
+      academic_create_course: { Args: { p_institution: string; p_code: string; p_title: string; p_description?: string; p_department?: string; p_term?: string; p_starts_on?: string; p_ends_on?: string; p_status?: string }; Returns: string };
+      academic_enrol_list: { Args: { p_course: string; p_lines: string[]; p_section?: string; p_commit?: boolean }; Returns: Json };
+      academic_enrol_students: { Args: { p_course: string; p_memberships: string[]; p_section?: string }; Returns: Json };
+      academic_list_course_staff: { Args: { p_course: string }; Returns: Json };
+      academic_list_courses: { Args: { p_institution?: string; p_status?: string; p_term?: string; p_department?: string; p_search?: string; p_limit?: number; p_offset?: number }; Returns: Json };
+      academic_list_enrolments: { Args: { p_course: string; p_section?: string; p_status?: string; p_search?: string; p_limit?: number; p_offset?: number }; Returns: Json };
+      academic_mark_resource: { Args: { p_resource: string; p_done?: boolean }; Returns: undefined };
+      academic_may_write_course_file: { Args: { p_path: string; p_owner: string; p_new: boolean }; Returns: boolean };
+      academic_order_topics: { Args: { p_course: string; p_topics: string[] }; Returns: undefined };
+      academic_student_courses: { Args: Record<PropertyKey, never>; Returns: Json };
+      academic_student_items: { Args: { p_course?: string }; Returns: Json };
+      academic_update_enrolments: { Args: { p_enrolments: string[]; p_status?: string; p_section?: string }; Returns: number };
       academic_accept_invitation: { Args: { p_token: string; p_accept?: boolean }; Returns: Json };
       academic_activity: { Args: { p_institution: string; p_before?: number; p_limit?: number }; Returns: Json };
       academic_apply_institution: { Args: { p_name: string; p_country: string; p_official_email: string; p_contact_name: string; p_contact_email: string; p_website?: string; p_state?: string; p_city?: string; p_address?: string; p_type?: string }; Returns: string };

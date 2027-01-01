@@ -223,7 +223,7 @@ export function DownloadButton({ name, text, children, variant = "outline", test
       variant={variant}
       data-testid={testId}
       onClick={() => {
-        const url = URL.createObjectURL(new Blob([text()], { type: "text/csv;charset=utf-8" }));
+        const url = URL.createObjectURL(new Blob([text()], { type: `text/${name.endsWith(".csv") ? "csv" : "plain"};charset=utf-8` }));
         const a = document.createElement("a");
         a.href = url;
         a.download = name;

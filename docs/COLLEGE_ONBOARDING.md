@@ -110,5 +110,5 @@ It refuses while a college exists, unless told that deleting is meant (see its f
 
 ## Not in Phase 2
 
-Pages for courses (the count and the filter read courses that a later phase creates), assignments, exams and marks; moving a person
+Courses (Phase 3, [COURSES_AND_CLASSROOMS.md](./COURSES_AND_CLASSROOMS.md)), assignments, exams and marks; moving a person
 between roles (remove, then invite with the other role); changing a college's name or official address from the site.

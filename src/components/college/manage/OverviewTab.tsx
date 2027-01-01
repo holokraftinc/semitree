@@ -16,13 +16,14 @@ export function OverviewTab({ db, institution, go }: College) {
     ["Students", data.students, "students", "students"],
     ["Teachers", data.teachers, "staff", "teachers"],
     ["Departments", data.departments, "departments", "departments"],
-    ["Courses", data.courses, null, "courses"],
+    ["Courses", data.courses, "courses", "courses"],
     ["Pending invitations", data.pending_invitations, "invitations", "pending"],
   ];
   const start: Array<[string, string, TabId, boolean]> = [
     ["Add your departments", "Teachers, students and courses belong to them.", "departments", data.departments > 0],
     ["Add the academic year and its semesters", "Courses take place in a semester.", "terms", data.terms.length > 0],
     ["Invite your teachers", "They get a link by email and join with their own account.", "staff", data.teachers > 0],
+    ["Add your courses", "Or leave it to your teachers, who can add their own.", "courses", data.courses > 0],
     ["Invite your students", "One by one, or a whole class from a CSV file.", "students", data.students > 0],
   ];
   const todo = start.filter((s) => !s[3]);

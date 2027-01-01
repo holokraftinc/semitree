@@ -219,7 +219,8 @@ select tests.be('teacher2');
 select tests.refused($$select public.academic_assign_staff(tests.id('c1'), tests.id('m_teacher2_faculty'), 'instructor')$$, 'a teacher can''t assign themselves to a course');
 select tests.refused($$insert into public.course_staff (institution_id, course_id, membership_id, role) values (tests.id('A'), tests.id('c1'), tests.id('m_teacher2_faculty'), 'instructor')$$, 'or write the assignment');
 select tests.be('teacher1');
-select tests.refused($$select public.academic_assign_staff(tests.id('c1'), tests.id('m_teacher2_faculty'), 'instructor')$$, 'or add another teacher');
+-- Since migration 30 the teacher of a whole course may add another teacher to it (test 023), still not to anybody else's course.
+select tests.refused($$select public.academic_assign_staff(tests.id('c2'), tests.id('m_teacher1_faculty'), 'instructor')$$, 'or to add a teacher to somebody else''s course');
 select tests.keep('ta_row', public.academic_assign_staff(tests.id('c1'), tests.id('m_ta_teaching_assistant'), 'teaching_assistant', tests.id('s1')));
 select tests.ok((select array_agg(code) from public.courses where institution_id = tests.id('A')) = array['EC201'], 'a teacher sees only the courses they are assigned to');
 select tests.ok(tests.touched($$update public.courses set title = 'Digital design with Verilog' where id = tests.id('c1')$$) = 1, 'and edits them');
@@ -452,7 +453,9 @@ select tests.ok(jsonb_array_length(public.academic_export_my_data() -> 'submissi
 -- For every academic table: people of college B, an outsider and a visitor can't read, change or delete one row of college A.
 select tests.be('admin_a');
 select public.academic_invite_member(tests.id('A'), 'open@example.test', 'student');
+insert into public.course_topics (course_id, title) values (tests.id('c1'), 'Topic');
 reset role;
+insert into public.course_resource_progress (enrolment_id, resource_id, course_id) select tests.id('e_asha'), r.id, r.course_id from public.course_resources r where r.course_id = tests.id('c1') limit 1;
 create table tests.a_rows (t text, id_col text, n bigint);
 grant all on tests.a_rows to authenticated, anon;
 do $$
@@ -468,7 +471,7 @@ begin
     if n = 0 then raise exception 'FAIL: the test has no college A row in %', t; end if;
     insert into tests.a_rows values (t, own, n);
   end loop;
-  if (select count(*) from tests.a_rows) <> 29 then raise exception 'FAIL: % academic tables, expected 29', (select count(*) from tests.a_rows); end if;
+  if (select count(*) from tests.a_rows) <> 31 then raise exception 'FAIL: % academic tables, expected 31', (select count(*) from tests.a_rows); end if;
 end $$;
 set local role authenticated;
 do $$
@@ -485,7 +488,7 @@ begin
       end loop;
     end loop;
   end loop;
-  raise notice 'ok - an administrator, teacher and student of another college, and somebody without one, read, change and delete nothing in 29 tables';
+  raise notice 'ok - an administrator, teacher and student of another college, and somebody without one, read, change and delete nothing in 31 tables';
 end $$;
 -- The functions, with college A's ids, called by college B's administrator and teacher.
 do $$

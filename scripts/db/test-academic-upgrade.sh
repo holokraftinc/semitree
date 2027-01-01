@@ -84,3 +84,25 @@ same "migration 29 undone"; verify "migration 29 undone"
 [[ "$(schema)" == "$P1" ]] && echo "ok - after its rollback the whole schema is what it was before migration 29" || { diff <(echo "$P1") <(schema) | head -40; fail "the rollback of migration 29 left something"; }
 run "$S"/migrations/202612310029*.sql || { cat "$WORK/out"; fail "migration 29 again"; }
 echo "ok - migration 29 can be applied again"
+
+# Migration 30 (courses and classrooms) on top, with a course, an announcement and a link from before it; then its rollback.
+ask "insert into public.courses (id, institution_id, code, title, status) values ('00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000c1', 'EC1', 'Old course', 'active');
+     insert into public.course_announcements (course_id, institution_id, title, status) values ('00000000-0000-4000-8000-0000000000d1', null, 'Old news', 'published');
+     insert into public.course_resources (course_id, institution_id, kind, title, url, status) values ('00000000-0000-4000-8000-0000000000d1', null, 'link', 'Old link', 'https://example.test/', 'published')" >/dev/null
+P2="$(schema)"
+run "$S"/migrations/202612310030*.sql || { cat "$WORK/out"; fail "migration 30"; }
+same "migration 30"; verify "migration 30"
+bad="$(for v in college_onboarding course_classrooms; do psql "$URL" -X -t -A -F '|' -f "$S/verify/verify_$v.sql"; done | grep -v '|OK$' || true)"
+[[ -z "$bad" ]] && echo "ok - migration 30: both check scripts say OK for every row" || fail "migration 30: $bad"
+[[ "$(ask "select count(*) from public.course_announcements a, public.course_resources r where a.published_at is not null and r.published_at is not null")" == 1 ]] && echo "ok - what was published before has a date" || fail "published_at"
+if run "$S"/migrations/202612310030*.sql; then fail "a second run of migration 30 was accepted"; fi
+if run "$S"/rollback/20261231003000_*.sql; then fail "the rollback of migration 30 ran without being told to"; fi
+if run "$WORK/undo29.sql"; then fail "migration 29 was undone under migration 30"; fi
+echo "ok - a second run, an unconfirmed rollback and undoing in the wrong order are refused"
+{ echo "set local semitree.delete_classroom_data = 'yes';"; cat "$S"/rollback/20261231003000_*.sql; } > "$WORK/undo30.sql"
+run "$WORK/undo30.sql" || { cat "$WORK/out"; fail "rollback of migration 30"; }
+same "migration 30 undone"; verify "migration 30 undone"
+[[ "$(schema)" == "$P2" ]] && echo "ok - after its rollback the whole schema is what it was before migration 30" || { diff <(echo "$P2") <(schema) | head -60; fail "the rollback of migration 30 left something"; }
+[[ "$(ask "select count(*) from public.course_resources, public.course_announcements, public.courses")" == 1 ]] || fail "the rollback of migration 30 deleted a course's content"
+run "$S"/migrations/202612310030*.sql || { cat "$WORK/out"; fail "migration 30 again"; }
+echo "ok - migration 30 can be applied again"
