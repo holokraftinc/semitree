@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { Input } from "@/components/ui/Input";
+import { ACADEMIC_ENABLED } from "@/lib/features";
 import { deleteMyAccount } from "@/lib/privacy/account-deletion";
 import { buildAccountExport, downloadJson, exportFileName } from "@/lib/privacy/data-export";
 import { formFromProfile, validateProfile, type FormErrors, type ProfileForm } from "@/lib/auth/profile";
@@ -225,6 +226,11 @@ function Settings() {
 
       <Panel id="delete" title="Delete account" intro="This permanently deletes your account, profile, saved explorations, share links, notes, bookmarks, progress, quiz attempts and answers, approximate location, Chip Lab designs and uploaded files. It can't be undone.">
         <div className="max-w-sm space-y-3">
+          {ACADEMIC_ENABLED && (
+            <Alert variant="info" data-testid="delete-college">
+              If you belong to a college on Semitree: your name, email address and account are taken off its records, but the college keeps the work you handed in, your marks and your roll number. Download your data first if you want a copy. To have the college&apos;s copy corrected or deleted, ask the college.
+            </Alert>
+          )}
           <Input label={`Type ${deleteWord} to confirm`} value={confirmDelete} onChange={(e) => setConfirmDelete(e.target.value)} autoComplete="off" data-testid="delete-confirm" />
           {deleteError && <Alert variant="danger">{deleteError}</Alert>}
           <Button variant="danger" disabled={deleting || confirmDelete.trim().toLowerCase() !== deleteWord.toLowerCase()} onClick={() => void deleteAccount()} data-testid="delete-account">

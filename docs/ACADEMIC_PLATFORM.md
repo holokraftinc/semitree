@@ -8,6 +8,7 @@ Automatic evaluation, with migration 32 and a separate worker, came in Phase 5: 
 Question banks and course quizzes, with migration 33, came in Phase 6: see [COURSE_QUIZZES.md](./COURSE_QUIZZES.md).
 Examinations, with migration 34, came in Phase 7: see [EXAMINATIONS.md](./EXAMINATIONS.md).
 The gradebook, final results and analytics, with migration 35, came in Phase 8: see [GRADEBOOK.md](./GRADEBOOK.md).
+Phase 9 checked everything together (migration 36): [PRODUCTION_READINESS.md](./PRODUCTION_READINESS.md), [PRODUCTION_DEPLOYMENT.md](./PRODUCTION_DEPLOYMENT.md), [PRIVACY_AND_DATA.md](./PRIVACY_AND_DATA.md).
 
 | What | Where |
 |---|---|
@@ -173,7 +174,7 @@ Every table has it, every policy is for `authenticated` only, and visitors have 
   link to the account and the name on the membership are removed. Say so in the privacy policy, and in the wording of the "Delete
   account" page, before the first college starts.
 * **Data export.** `academic_export_my_data()` gives a student their college records. `export_my_data()` is untouched; the page
-  "Download my data" has to call both once colleges are switched on.
+  "Download my data" puts both in one file when colleges are switched on.
 
 ## Applying it
 

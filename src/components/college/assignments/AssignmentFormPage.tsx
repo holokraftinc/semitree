@@ -75,7 +75,7 @@ async function load(db: Db, q: Query): Promise<{ data: Loaded | null; error: nul
 
 export function AssignmentFormPage() {
   return (
-    <RequireAccount>
+    <RequireAccount keep>
       <Loader />
     </RequireAccount>
   );

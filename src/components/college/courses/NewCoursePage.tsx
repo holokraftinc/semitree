@@ -17,7 +17,7 @@ import { CourseForm, EMPTY_COURSE } from "./CourseForm";
 
 export function NewCoursePage() {
   return (
-    <RequireAccount>
+    <RequireAccount keep>
       <NewCourse />
     </RequireAccount>
   );

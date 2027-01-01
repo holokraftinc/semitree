@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { applicationErrors, tidyWebsite, websiteError } from "./application";
-import { plainError, type Application } from "./api";
+import { ask, maybeSaved, NO_ANSWER, plainError, type Application } from "./api";
 import { csvCell, MAX_ROWS, readClassList, sampleCsv } from "./csv";
 import { forgetToken, keepToken, keptToken, tokenFromHash, type TokenStore } from "./invitation-token";
 import { invitationLink } from "./routes";
@@ -108,6 +108,24 @@ describe("words", () => {
   it("says what happened", () => {
     expect(notificationText({ kind: "membership_changed", data: { institution: "College A", role: "faculty", status: "suspended" } })).toBe("College A deactivated your membership as a teacher.");
     expect(activityText({ id: 1, at: "", action: "insert", entity: "institution_invitations", about: "a@b.co", actor: "You", detail: { new: { role: "student" } } })).toBe("You invited a@b.co as a student");
+    expect(activityText({ id: 1, at: "", action: "insert", entity: "grade_entries", about: "Counter, Asha", actor: null, detail: { new: { marks: 5, source: "automatic" } } })).toBe("Counter, Asha was marked automatically");
+    expect(activityText({ id: 1, at: "", action: "update", entity: "assignment_submissions", about: "Counter, Asha", actor: "Asha", detail: { new: { current_version: 1 } } })).toBe("Asha handed in Counter, version 1");
     expect(activityText({ id: 1, at: "", action: "update", entity: "something_new", about: null, actor: null, detail: {} })).toBe("Somebody changed a record");
+  });
+});
+
+describe("a connection that hangs", () => {
+  it("ends with a sentence instead of waiting for ever, and counts as maybe saved", async () => {
+    vi.useFakeTimers();
+    const r = ask(new Promise<never>(() => {}));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await r).toEqual({ data: null, error: NO_ANSWER });
+    vi.useRealTimers();
+    expect(maybeSaved(NO_ANSWER)).toBe(true);
+    const lost = await ask(Promise.reject(new TypeError("Failed to fetch")));
+    expect(maybeSaved(lost.error!)).toBe(true);
+    const refused = await ask(Promise.resolve({ data: null, error: { code: "42501", message: "You can't do that." } }));
+    expect(refused.error).toBe("You can't do that.");
+    expect(maybeSaved(refused.error!)).toBe(false);
   });
 });

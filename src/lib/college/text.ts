@@ -150,7 +150,8 @@ const THING: Record<string, string> = {
 export function activityText(a: ActivityItem): string {
   const kind = (a.detail?.new?.kind ?? a.detail?.old?.kind) as string | undefined;
   const who = a.actor ?? "Somebody";
-  const about = a.about ?? "";
+  // "Asha handed in Counter, Asha" says it twice.
+  const about = a.actor && a.about?.endsWith(`, ${a.actor}`) ? a.about.slice(0, -a.actor.length - 2) : (a.about ?? "");
   const now = (a.detail?.new ?? {}) as Record<string, unknown>;
   if (a.entity === "institution_invitations") {
     const person = about || "somebody";
@@ -203,6 +204,7 @@ export function activityText(a: ActivityItem): string {
   if (a.entity === "grade_entries" && "reviewed" in now) return now.reviewed ? `${who} reviewed the work of ${about || "a student"}` : `${who} put the work of ${about || "a student"} back on the list to review`;
   if ((a.entity === "grade_entries" || a.entity === "assessment_marks") && a.action === "update" && now.source === "teacher") return `${who} changed marks of ${about || "a student's work"}`;
   if (a.entity === "assessment_marks") return `${who} marked a question of ${about || "a student's work"}`;
+  if (a.entity === "grade_entries" && !a.actor && now.source !== "teacher") return `${about || "A student's work"} was marked automatically`;
   if (a.entity === "grade_entries") return `${who} marked ${about || "a student's work"}`;
   if (a.entity === "teacher_feedback") return `${who} ${a.action === "insert" ? "wrote" : a.action === "delete" ? "deleted" : "changed"} feedback on ${about || "a student's work"}`;
   // "Quiz 1, Asha": whoever looks at the quiz can be the one whose visit closes an attempt whose time is over.

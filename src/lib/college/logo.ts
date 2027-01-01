@@ -1,5 +1,5 @@
 /** College logos: redrawn in the browser at no more than 512 px (small, no metadata), in the private bucket institution-logos. */
-import { saveInstitution, type Db } from "./api";
+import { maybeSaved, saveInstitution, type Db } from "./api";
 
 export const LOGO_BUCKET = "institution-logos";
 const SIDE = 512;
@@ -43,7 +43,7 @@ export async function uploadLogo(db: Db, institution: string, file: File, old: s
   if (error) return { path: null, error: "The logo couldn't be uploaded. Please try again." };
   const saved = await saveInstitution(db, institution, { logo_path: path });
   if (saved.error !== null) {
-    await bucket.remove([path]);
+    if (!maybeSaved(saved.error)) await bucket.remove([path]);
     return { path: null, error: saved.error };
   }
   if (old) await bucket.remove([old]);

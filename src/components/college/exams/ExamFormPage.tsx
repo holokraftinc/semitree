@@ -53,7 +53,7 @@ async function load(db: Db, q: { course: string; id: string }): Promise<{ data: 
 
 export function ExamFormPage() {
   return (
-    <RequireAccount>
+    <RequireAccount keep>
       <Loader />
     </RequireAccount>
   );

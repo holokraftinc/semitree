@@ -17,7 +17,7 @@ import { INSTITUTION_TYPES } from "@/lib/college/text";
 
 export function RegisterPage() {
   return (
-    <RequireAccount>
+    <RequireAccount keep>
       <Register />
     </RequireAccount>
   );

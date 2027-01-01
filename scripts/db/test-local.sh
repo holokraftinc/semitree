@@ -51,7 +51,8 @@ BAD="$(psql "$URL" -X -t -A -F "|" -f "$ROOT/supabase/seed/verify_phase8.sql" | 
 if [[ "$BAD" != "0" ]]; then echo "    FAILED: verify_phase8 has rows that are not OK"; psql "$URL" -X -f "$ROOT/supabase/seed/verify_phase8.sql"; exit 1; fi
 for v in "$ROOT"/supabase/verify/*.sql; do
   echo "  verify  $(basename "$v")"
-  BAD="$(psql "$URL" -X -t -A -F "|" -f "$v" | grep -vc "|OK$" || true)"
+  # "TO DO" is a step for the live project only (a platform administrator, a running worker), not a fault.
+  BAD="$(psql "$URL" -X -t -A -F "|" -f "$v" | grep -vc "|OK$\||TO DO$" || true)"
   if [[ "$BAD" != "0" ]]; then echo "    FAILED: $(basename "$v") has rows that are not OK"; psql "$URL" -X -f "$v"; exit 1; fi
 done
 status=0

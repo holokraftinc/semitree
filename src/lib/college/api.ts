@@ -18,23 +18,37 @@ interface DbError {
   message?: string;
   code?: string;
 }
+const NOT_REACHED = "Couldn't reach Semitree. Check your connection and try again.";
+export const NO_ANSWER = "Semitree didn't answer in time. Check your connection, look whether it was saved, and try again.";
+/** The change may have been made although we got no answer, so nothing that belongs to it may be cleaned up. */
+export const maybeSaved = (error: string) => error === NOT_REACHED || error === NO_ANSWER;
+
 /** Our own functions raise plain sentences, which are shown as they are. PostgreSQL's words never are. */
 export function plainError(e: DbError | null | undefined, fallback = "That didn't work. Please try again."): string {
   const m = e?.message ?? "";
   if (/^[A-Z].*[.]$/.test(m) && !/violates|permission denied|syntax/i.test(m) && ["42501", "23514", "23505", "23503", "P0001", "54000", "PT429"].includes(e?.code ?? "")) return m;
-  if (/fetch|network/i.test(m)) return "Couldn't reach Semitree. Check your connection and try again.";
+  if (/fetch|network/i.test(m)) return NOT_REACHED;
   if (e?.code === "23505") return "That already exists.";
   if (e?.code === "23503") return "It is still in use, so it can't be deleted.";
   if (e?.code === "42501") return "You don't have permission to do that.";
   if (e?.code === "PGRST202" || e?.code === "PGRST205" || e?.code === "42883") return "This isn't available yet.";
   return fallback;
 }
+/** Nothing on these pages takes this long. Without a limit a connection that hangs would leave "Saving…" on the screen for ever. */
+const PATIENCE_MS = 60_000;
+
 export async function ask<T>(q: PromiseLike<{ data: unknown; error: DbError | null }>, fallback?: string): Promise<Answer<T>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const { data, error } = await q;
+    const late = new Promise<"late">((r) => (timer = setTimeout(() => r("late"), PATIENCE_MS)));
+    const r = await Promise.race([q, late]);
+    if (r === "late") return { data: null, error: NO_ANSWER };
+    const { data, error } = r;
     return error ? { data: null, error: plainError(error, fallback) } : { data: data as T, error: null };
   } catch {
     return { data: null, error: plainError({ message: "fetch" }) };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
