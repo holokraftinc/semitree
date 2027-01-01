@@ -1,5 +1,5 @@
 /** The words of the academic platform: roles, statuses, notifications and the activity log. */
-import { assignmentHref } from "./routes";
+import { assignmentHref, quizHref } from "./routes";
 import type { ActivityItem, NotificationRow } from "./api";
 
 export const ROLES = ["institution_admin", "department_admin", "faculty", "teaching_assistant", "student"] as const;
@@ -33,6 +33,10 @@ const STATUS: Record<string, [string, Tone]> = {
   scheduled: ["Scheduled", "info"],
   closed: ["Closed", "neutral"],
   ended: ["Deadline over", "neutral"],
+  // Quizzes and questions.
+  open: ["Open", "success"],
+  over: ["Time is over", "neutral"],
+  retired: ["Retired", "neutral"],
   completed: ["Completed", "neutral"],
   withdrawn: ["Left the course", "neutral"],
 };
@@ -100,6 +104,10 @@ export function notificationText(n: Pick<NotificationRow, "kind" | "data">): str
       return `Your work on ${d.assignment ?? "an assignment"} was returned. Read the note and hand it in again.`;
     case "marks_released":
       return `Marks are out for ${d.assignment ?? "an assignment"}.`;
+    case "quiz_published":
+      return `New quiz: ${d.quiz ?? "open it in your course"}${d.opens_at && Date.parse(d.opens_at) > Date.now() ? `, opens ${moment(d.opens_at)}` : d.closes_at ? `, open until ${moment(d.closes_at)}` : ""}.`;
+    case "quiz_released":
+      return `Results are out for ${d.quiz ?? "a quiz"}.`;
     default:
       return `News from ${college}.`;
   }
@@ -107,8 +115,8 @@ export function notificationText(n: Pick<NotificationRow, "kind" | "data">): str
 
 /** Where a notification leads. */
 export function notificationHref(n: Pick<NotificationRow, "data">): string | null {
-  const id = ((n.data ?? {}) as Record<string, unknown>).assignment_id;
-  return typeof id === "string" ? assignmentHref(id) : null;
+  const d = (n.data ?? {}) as Record<string, unknown>;
+  return typeof d.assignment_id === "string" ? assignmentHref(d.assignment_id) : typeof d.quiz_id === "string" ? quizHref(d.quiz_id) : null;
 }
 
 const THING: Record<string, string> = {
@@ -125,7 +133,8 @@ const THING: Record<string, string> = {
   course_resources: "the material",
   assignments: "the assignment",
   assignment_submissions: "the work on",
-  assessments: "a quiz or exam",
+  assessments: "the quiz",
+  assessment_attempts: "an attempt at",
   grade_items: "a gradebook column",
   grade_entries: "a mark",
 };
@@ -183,8 +192,10 @@ export function activityText(a: ActivityItem): string {
   if (a.entity === "grade_items" && a.action === "update" && "released_at" in now) return `${who} ${now.released_at ? "released" : "hid"} the marks${about ? ` of ${about}` : ""}`;
   if (a.entity === "grade_entries") return `${who} marked ${about || "a student's work"}`;
   if (a.entity === "teacher_feedback") return `${who} ${a.action === "insert" ? "wrote" : a.action === "delete" ? "deleted" : "changed"} feedback on ${about || "a student's work"}`;
+  // "Quiz 1, Asha": whoever looks at the quiz can be the one whose visit closes an attempt whose time is over.
+  if (a.entity === "assessment_attempts") return a.action === "insert" ? `${who} started ${about || "a quiz"}` : now.status === "submitted" ? `${about || "An attempt at a quiz"} was handed in` : `${who} worked on ${about || "a quiz"}`;
   const thing = `${THING[a.entity] ?? "a record"}${about ? ` ${about}` : ""}`;
-  if (a.action === "update" && ["courses", "course_topics", "course_announcements", "course_resources", "course_sections", "assignments"].includes(a.entity)) {
+  if (a.action === "update" && ["courses", "course_topics", "course_announcements", "course_resources", "course_sections", "assignments", "assessments"].includes(a.entity)) {
     if (now.status === "published" || (a.entity === "courses" && now.status === "active")) return `${who} published ${thing}`;
     if (now.status === "draft") return `${who} hid ${thing} from students`;
     if (now.status === "scheduled") return `${who} scheduled ${thing}`;

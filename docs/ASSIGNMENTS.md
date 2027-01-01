@@ -86,4 +86,5 @@ ordinary saved designs. If there are assignments it asks for a confirmation in i
 
 ## Not in Phase 4
 
-Automatic grading and running private tests on a server came in Phase 5 ([AUTOMATIC_EVALUATION.md](./AUTOMATIC_EVALUATION.md)). Plagiarism checks, a gradebook, quizzes and examinations.
+Automatic grading and running private tests on a server came in Phase 5 ([AUTOMATIC_EVALUATION.md](./AUTOMATIC_EVALUATION.md)). Quizzes came in Phase 6
+([COURSE_QUIZZES.md](./COURSE_QUIZZES.md)). Plagiarism checks, a gradebook page and examinations.

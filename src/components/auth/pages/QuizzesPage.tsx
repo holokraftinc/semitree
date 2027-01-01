@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
@@ -9,10 +10,14 @@ import { attemptsFromActivity, revisionLessons, topicResults, type QuizActivityR
 import { listAnswerMarks, listAttempts, type AttemptRow } from "@/lib/learn/quizApi";
 import { attemptViews, historyStats, perQuiz } from "@/lib/learn/quizHistory";
 import { attemptHref, formatDuration } from "@/lib/learn/serverQuiz";
+import { ACADEMIC_ENABLED } from "@/lib/features";
 import { cn } from "@/lib/utils/cn";
 import { useAuth } from "../context";
 import { RequireAccount } from "./shared";
 import { WorkspaceNav } from "./WorkspaceNav";
+
+/** The quizzes of college courses are another thing (migration 33) and load only where the academic platform is on. */
+const CourseQuizHistory = ACADEMIC_ENABLED ? dynamic(() => import("@/components/college/quizzes/StudentQuizzes").then((m) => m.CourseQuizHistory), { ssr: false }) : null;
 
 const when = (s: string) => new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 const pc = (x: number) => `${Math.round(x * 100)}%`;
@@ -77,6 +82,7 @@ function Quizzes({ data }: { data: WorkspaceData }) {
         <p className="mt-1 text-sm text-muted-foreground">Every quiz attempt on your account, with scores, time taken and the topics to revisit. Only you can see this.</p>
       </div>
       <WorkspaceNav current="quizzes" />
+      {CourseQuizHistory && db && <CourseQuizHistory db={db} />}
       {error && <Alert variant="warning">Your quiz history couldn&apos;t be loaded. Refresh the page to try again.</Alert>}
       {!rows ? (
         !error && <p className="text-sm text-muted-foreground">Loading your quizzes…</p>

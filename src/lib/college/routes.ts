@@ -17,6 +17,12 @@ export const COLLEGE = {
   assignment: "/college/assignment/",
   /** Writing one (?course=<course>) or changing it (?id=<assignment>). */
   assignmentForm: "/college/assignment/edit/",
+  /** One quiz: for a student to take (&attempt=<attempt> for its result), for a teacher with its results (&view=…, &attempt=…). */
+  quiz: "/college/quiz/",
+  /** Building one (?course=<course>) or changing it (?id=<quiz>). */
+  quizForm: "/college/quiz/edit/",
+  /** A question of a bank: ?course=<course>&id=<question>, or &bank=<bank> for a new one. */
+  question: "/college/question/",
   /** Joining a course with a code (#c=<code>). */
   join: "/college/join/",
 } as const;
@@ -30,4 +36,8 @@ export const newCourseHref = (institution?: string) => `${COLLEGE.newCourse}${in
 export const assignmentHref = (assignment: string, view?: string) => `${COLLEGE.assignment}?id=${encodeURIComponent(assignment)}${view ? `&view=${view}` : ""}`;
 export const newAssignmentHref = (course: string) => `${COLLEGE.assignmentForm}?course=${encodeURIComponent(course)}`;
 export const editAssignmentHref = (assignment: string) => `${COLLEGE.assignmentForm}?id=${encodeURIComponent(assignment)}`;
+export const quizHref = (quiz: string, v: { view?: string; attempt?: string } = {}) => `${COLLEGE.quiz}?id=${encodeURIComponent(quiz)}${v.view ? `&view=${v.view}` : ""}${v.attempt ? `&attempt=${encodeURIComponent(v.attempt)}` : ""}`;
+export const newQuizHref = (course: string) => `${COLLEGE.quizForm}?course=${encodeURIComponent(course)}`;
+export const editQuizHref = (quiz: string) => `${COLLEGE.quizForm}?id=${encodeURIComponent(quiz)}`;
+export const questionHref = (course: string, v: { id?: string; bank?: string }) => `${COLLEGE.question}?course=${encodeURIComponent(course)}${v.id ? `&id=${encodeURIComponent(v.id)}` : ""}${v.bank ? `&bank=${encodeURIComponent(v.bank)}` : ""}`;
 export const joinLink = (origin: string, code: string) => `${origin}${COLLEGE.join}#c=${code}`;

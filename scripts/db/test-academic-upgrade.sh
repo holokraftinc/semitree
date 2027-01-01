@@ -157,3 +157,33 @@ same "migration 32 undone"; verify "migration 32 undone"
 [[ "$(schema)" == "$P4" ]] && echo "ok - after its rollback the whole schema is what it was before migration 32" || { diff <(echo "$P4") <(schema) | head -60; fail "the rollback of migration 32 left something"; }
 run "$S"/migrations/202612310032*.sql || { cat "$WORK/out"; fail "migration 32 again"; }
 echo "ok - migration 32 can be applied again"
+
+# Migration 33 (question banks and quizzes) on top, with a question, a paper and a handed-in and an open attempt from before it; then its rollback.
+ask "insert into public.question_banks (id, course_id, name) values ('00000000-0000-4000-8000-000000000a01', '00000000-0000-4000-8000-0000000000d1', 'Old bank');
+     insert into public.bank_questions (id, bank_id, institution_id, kind, prompt, body) values ('00000000-0000-4000-8000-000000000a02', '00000000-0000-4000-8000-000000000a01', null, 'mcq', 'Old?', '{\"options\": [\"a\", \"b\"]}');
+     insert into public.bank_question_keys (question_id, key) values ('00000000-0000-4000-8000-000000000a02', '{\"answer\": 1}');
+     insert into public.assessments (id, course_id, institution_id, kind, title, max_attempts) values ('00000000-0000-4000-8000-000000000a03', '00000000-0000-4000-8000-0000000000d1', null, 'quiz', 'Old quiz', 2);
+     insert into public.assessment_items (assessment_id, institution_id, question_id, marks) values ('00000000-0000-4000-8000-000000000a03', null, '00000000-0000-4000-8000-000000000a02', 4);
+     update public.assessments set status = 'published'" >/dev/null
+AS3="select set_config('request.jwt.claims', '{\"sub\": \"00000000-0000-4000-8000-00000000ab03\", \"role\": \"authenticated\"}', false)"
+ask "$AS3; select public.academic_submit_attempt((public.academic_start_attempt('00000000-0000-4000-8000-000000000a03') ->> 'attempt_id')::uuid, '{\"00000000-0000-4000-8000-000000000a02\": 1}')" >/dev/null
+ask "$AS3; select public.academic_start_attempt('00000000-0000-4000-8000-000000000a03')" >/dev/null
+P5="$(schema)"
+run "$S"/migrations/20270101003300*.sql || { cat "$WORK/out"; fail "migration 33"; }
+same "migration 33"; verify "migration 33"
+bad="$(for v in college_onboarding course_classrooms verilog_assignments automatic_evaluation course_quizzes; do psql "$URL" -X -t -A -F '|' -f "$S/verify/verify_$v.sql"; done | grep -v '|OK$' || true)"
+[[ -z "$bad" ]] && echo "ok - migration 33: all check scripts say OK for every row" || fail "migration 33: $bad"
+[[ "$(ask "select string_agg(r.score || '/' || r.total_marks, ',') from public.assessment_results r")" == "4.00/4.00" ]] || fail "results of attempts from before migration 33"
+ask "$AS3; select public.academic_submit_attempt((select id from public.assessment_attempts where status = 'in_progress'), '{\"00000000-0000-4000-8000-000000000a02\": 0}')" >/dev/null
+[[ "$(ask "select string_agg(r.score || '/' || r.correct || '/' || r.incorrect, ',' order by r.score) || ' ' || (select marks from public.grade_entries) from public.assessment_results r")" == "0.00/0/1,4.00/1/0 4.00" ]] && echo "ok - an attempt from before keeps its marks, and one that was open can be handed in and is marked" || fail "attempts from before migration 33"
+if run "$S"/migrations/20270101003300*.sql; then fail "a second run of migration 33 was accepted"; fi
+if run "$WORK/undo32.sql"; then fail "migration 32 was undone under migration 33"; fi
+if run "$S"/rollback/20270101003300_*.sql; then fail "the rollback of migration 33 ran without being told to"; fi
+echo "ok - a second run, an unconfirmed rollback and undoing in the wrong order are refused"
+{ echo "set local semitree.delete_quiz_data = 'yes';"; cat "$S"/rollback/20270101003300_*.sql; } > "$WORK/undo33.sql"
+run "$WORK/undo33.sql" || { cat "$WORK/out"; fail "rollback of migration 33"; }
+same "migration 33 undone"; verify "migration 33 undone"
+[[ "$(ask "$WORK31")" == "$HANDED" && "$(ask "select count(*) from public.grade_items")" == 2 ]] || fail "the rollback of migration 33 touched assignments"
+[[ "$(schema)" == "$P5" ]] && echo "ok - after its rollback the whole schema is what it was before migration 33" || { diff <(echo "$P5") <(schema) | head -60; fail "the rollback of migration 33 left something"; }
+run "$S"/migrations/20270101003300*.sql || { cat "$WORK/out"; fail "migration 33 again"; }
+echo "ok - migration 33 can be applied again"
