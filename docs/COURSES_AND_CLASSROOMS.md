@@ -64,8 +64,7 @@ Supabase's plan limits storage for the whole project. Look at **Project Settings
 ## The student's dashboard
 
 Everything comes from the database: progress is the share of published materials the student ticked as done; "Upcoming" reads the tables
-of assignments ([ASSIGNMENTS.md](./ASSIGNMENTS.md)), quizzes ([COURSE_QUIZZES.md](./COURSE_QUIZZES.md)) and exams. Nothing fills the
-last one yet, and teachers don't see it until it works. Notices about joining and leaving a course appear under My colleges and aren't emailed.
+of assignments ([ASSIGNMENTS.md](./ASSIGNMENTS.md)), quizzes ([COURSE_QUIZZES.md](./COURSE_QUIZZES.md)) and examinations ([EXAMINATIONS.md](./EXAMINATIONS.md)). Notices about joining and leaving a course appear under My colleges and aren't emailed.
 
 ## Turning it on
 
@@ -89,5 +88,5 @@ its first lines. The files stay in the bucket until you empty it.
 
 ## Not in Phase 3
 
-Assignments (Phase 4, [ASSIGNMENTS.md](./ASSIGNMENTS.md)), quizzes (Phase 6, [COURSE_QUIZZES.md](./COURSE_QUIZZES.md)), examinations; announcements that publish themselves at a set time; emails about courses; opening a code
+Assignments (Phase 4, [ASSIGNMENTS.md](./ASSIGNMENTS.md)), quizzes (Phase 6, [COURSE_QUIZZES.md](./COURSE_QUIZZES.md)), examinations (Phase 7, [EXAMINATIONS.md](./EXAMINATIONS.md)); announcements that publish themselves at a set time; emails about courses; opening a code
 example straight in Chip Lab.
