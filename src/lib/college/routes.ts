@@ -27,6 +27,8 @@ export const COLLEGE = {
   examForm: "/college/exam/edit/",
   /** A question of a bank: ?course=<course>&id=<question>, or &bank=<bank> for a new one. */
   question: "/college/question/",
+  /** A student's own marks in all courses. */
+  performance: "/college/performance/",
   /** Joining a course with a code (#c=<code>). */
   join: "/college/join/",
 } as const;

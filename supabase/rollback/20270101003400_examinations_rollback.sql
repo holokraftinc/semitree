@@ -9,6 +9,7 @@
 do $$
 begin
   if to_regclass('public.assessment_parts') is null then raise exception 'Examinations aren''t here. Nothing was changed.'; end if;
+  if to_regclass('public.course_grading') is not null then raise exception 'Run the rollback of migration 35 (gradebook) first. Nothing was changed.'; end if;
   if exists (select 1 from public.assessments where kind = 'exam') and coalesce(current_setting('semitree.delete_exam_data', true), '') <> 'yes' then
     raise exception 'There are examinations. Nothing was changed. Read the top of this file first.';
   end if;

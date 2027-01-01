@@ -459,6 +459,8 @@ reset role;
 insert into public.course_resource_progress (enrolment_id, resource_id, course_id) select tests.id('e_asha'), r.id, r.course_id from public.course_resources r where r.course_id = tests.id('c1') limit 1;
 insert into public.assignment_workspaces (institution_id, course_id, assignment_id, enrolment_id) values (tests.id('A'), tests.id('c1'), tests.id('as1'), tests.id('e_asha'));
 insert into public.assessment_pools (institution_id, assessment_id, bank_id, pick) values (tests.id('A'), tests.id('later'), tests.id('bank'), 1);
+insert into public.course_grading (institution_id, course_id) values (tests.id('A'), tests.id('c1'));
+insert into public.course_results (institution_id, course_id, enrolment_id, revision, total, total_marks, percent, rules, breakdown) values (tests.id('A'), tests.id('c1'), tests.id('e_asha'), 1, 50, 100, 50, '{}', '{}');
 create table tests.a_rows (t text, id_col text, n bigint);
 grant all on tests.a_rows to authenticated, anon;
 do $$
@@ -478,7 +480,7 @@ begin
     if n = 0 then raise exception 'FAIL: the test has no college A row in %', t; end if;
     insert into tests.a_rows values (t, own, n);
   end loop;
-  if (select count(*) from tests.a_rows) <> 37 then raise exception 'FAIL: % academic tables, expected 37', (select count(*) from tests.a_rows); end if;
+  if (select count(*) from tests.a_rows) <> 39 then raise exception 'FAIL: % academic tables, expected 39', (select count(*) from tests.a_rows); end if;
   if exists (select 1 from unnest(array['assignment_grading', 'evaluation_configs', 'evaluation_jobs', 'evaluation_log', 'submission_evaluations']) x, unnest(array['anon', 'authenticated']) w
               where has_any_column_privilege(w, 'public.' || x, 'select, insert, update') or has_table_privilege(w, 'public.' || x, 'select, insert, update, delete')) then
     raise exception 'FAIL: an evaluation table is open to the API';
@@ -515,7 +517,9 @@ begin
       $q$select public.academic_create_join_code(tests.id('c1'))$q$, $q$select public.academic_submit_assignment(tests.id('as1'), p_files => '{"a.v": "x"}')$q$,
       $q$select public.academic_start_attempt(tests.id('exam'))$q$, $q$select public.academic_save_answers(tests.id('att'), '{}')$q$, $q$select public.academic_submit_attempt(tests.id('att'))$q$,
       $q$select public.academic_mark_answer(tests.id('att'), tests.id('q3'), 0)$q$, $q$select public.academic_record_grade(tests.id('gi1'), tests.id('e_asha'), 0)$q$,
-      $q$select public.academic_release_grades(tests.id('gi1'))$q$, $q$select public.academic_review_institution(tests.id('A'), 'suspended')$q$] loop
+      $q$select public.academic_release_grades(tests.id('gi1'))$q$, $q$select public.academic_gradebook(tests.id('c1'))$q$, $q$select public.academic_export_gradebook(tests.id('c1'))$q$, $q$select public.academic_grade_history(tests.id('c1'))$q$, $q$select public.academic_course_analytics(tests.id('c1'))$q$,
+      $q$select public.academic_college_analytics(tests.id('A'))$q$, $q$select public.academic_export_college(tests.id('A'))$q$, $q$select public.academic_save_rules(tests.id('c1'), '{}')$q$, $q$select public.academic_approve_results(tests.id('c1'), array[tests.id('e_asha')], 'why')$q$,
+      $q$select public.academic_release_results(tests.id('c1'), array[tests.id('e_asha')])$q$, $q$select public.academic_mark_reviewed(tests.id('gi1'), array[tests.id('e_asha')])$q$, $q$select public.academic_use_calculated(tests.id('gi1'), tests.id('e_asha'), 'why')$q$, $q$select public.academic_review_institution(tests.id('A'), 'suspended')$q$] loop
       begin
         execute stmt;
         raise exception 'FAIL: % was allowed: %', who, stmt;

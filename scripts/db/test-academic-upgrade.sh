@@ -231,3 +231,27 @@ same "migration 34 undone"; verify "migration 34 undone"
 [[ "$(schema)" == "$P6" ]] && echo "ok - after its rollback the whole schema is what it was before migration 34" || { diff <(echo "$P6") <(schema) | head -60; fail "the rollback of migration 34 left something"; }
 run "$S"/migrations/20270101003400*.sql || { cat "$WORK/out"; fail "migration 34 again"; }
 echo "ok - migration 34 can be applied again"
+
+# Migration 35 (gradebook) on top, with marks from before it; then its rollback.
+MARKS35="select md5(string_agg(x, '' order by x)) from (select to_jsonb(e)::text as x from (select id, grade_item_id, enrolment_id, marks, status, source, graded_by, graded_at, updated_at from public.grade_entries) e union all select to_jsonb(m)::text from public.assessment_marks m union all select to_jsonb(f)::text from (select id, body, status, updated_at from public.teacher_feedback) f) t"
+[[ "$(ask "select count(*) > 0 from public.grade_entries")" == t ]] || fail "no marks before migration 35"
+P7="$(schema)"; MARKED="$(ask "$MARKS35")"; QUIZ35="$(ask "$QUIZ34")"
+run "$S"/migrations/20270101003500*.sql || { cat "$WORK/out"; fail "migration 35"; }
+same "migration 35"; verify "migration 35"
+bad="$(for v in college_onboarding course_classrooms verilog_assignments automatic_evaluation course_quizzes examinations gradebook; do psql "$URL" -X -t -A -F '|' -f "$S/verify/verify_$v.sql"; done | grep -v '|OK$' || true)"
+[[ -z "$bad" ]] && echo "ok - migration 35: all check scripts say OK for every row" || fail "migration 35: $bad"
+[[ "$(ask "$MARKS35")" == "$MARKED" && "$(ask "$WORK31")" == "$HANDED" && "$(ask "$QUIZ34")" == "$QUIZ35" ]] && echo "ok - marks, feedback, attempts and submissions from before are unchanged" || fail "old data after migration 35"
+[[ "$(ask "select bool_and((s.standing ->> 'marks')::numeric = (select sum(e.marks) from public.grade_entries e where e.enrolment_id = s.enrolment_id and e.status = 'final')) from private.academic_standing('00000000-0000-4000-8000-0000000000d1', array(select distinct enrolment_id from public.grade_entries where status = 'final'), false) s")" == t ]] && echo "ok - the gradebook adds up marks from before" || fail "old marks in the gradebook"
+if run "$S"/migrations/20270101003500*.sql; then fail "a second run of migration 35 was accepted"; fi
+if run "$WORK/undo34.sql"; then fail "migration 34 was undone under migration 35"; fi
+ask "insert into public.course_grading (course_id, institution_id) select id, institution_id from public.courses where id = '00000000-0000-4000-8000-0000000000d1';
+     insert into public.course_results (institution_id, course_id, enrolment_id, revision, total, total_marks, percent, rules, breakdown, released_at) select institution_id, course_id, id, 1, 50, 100, 50, '{}', '{}', now() from public.course_enrolments where course_id = '00000000-0000-4000-8000-0000000000d1' limit 1" >/dev/null
+if run "$S"/rollback/20270101003500_*.sql; then fail "the rollback of migration 35 ran without being told to"; fi
+echo "ok - a second run, an unconfirmed rollback and undoing in the wrong order are refused"
+{ echo "set local semitree.delete_gradebook_data = 'yes';"; cat "$S"/rollback/20270101003500_*.sql; } > "$WORK/undo35.sql"
+run "$WORK/undo35.sql" || { cat "$WORK/out"; fail "rollback of migration 35"; }
+same "migration 35 undone"; verify "migration 35 undone"
+[[ "$(ask "$MARKS35")" == "$MARKED" && "$(ask "$WORK31")" == "$HANDED" ]] && echo "ok - after its rollback all marks are there" || fail "marks after the rollback of migration 35"
+[[ "$(schema)" == "$P7" ]] && echo "ok - after its rollback the whole schema is what it was before migration 35" || { diff <(echo "$P7") <(schema) | head -60; fail "the rollback of migration 35 left something"; }
+run "$S"/migrations/20270101003500*.sql || { cat "$WORK/out"; fail "migration 35 again"; }
+echo "ok - migration 35 can be applied again"

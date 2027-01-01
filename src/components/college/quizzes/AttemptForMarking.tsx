@@ -13,6 +13,7 @@ import { addAttemptFeedback, attemptFeedback, markAnswer, quizResults, reviewAtt
 import { moment } from "@/lib/college/text";
 import { cn } from "@/lib/utils/cn";
 import { Panel, useLoad } from "../ui";
+import { FeedbackFields, FeedbackTag, metaRow, NEEDS_REASON, NO_META, Reason } from "../grades/shared";
 import { Check, count, Textarea } from "../courses/shared";
 import type { StaffQuizData } from "./QuizPage";
 import { number, Reviewed, Tiles, took } from "./shared";
@@ -91,12 +92,15 @@ export function Marks({ db, attempt, q, suggested = null, done }: { /** What the
   const waiting = verdict(q) === "waiting";
   const [open, setOpen] = useState(false);
   const [marks, setMarks] = useState(q.awarded === null ? "" : number(q.awarded));
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Marks that are final aren't replaced without a reason.
+  const fixed = q.awarded !== null && !q.provisional;
   if (!waiting && !open)
     return (
       <p className="text-sm text-muted-foreground">
-        {q.source === "manual" ? "Marked by hand. " : ""}
+        {q.source === "teacher" ? "Marked by hand. " : ""}
         <button type="button" className="font-medium text-brand hover:underline" onClick={() => setOpen(true)} data-testid="change-marks">
           Change the marks
         </button>
@@ -104,9 +108,10 @@ export function Marks({ db, attempt, q, suggested = null, done }: { /** What the
     );
   const save = async (n: number) => {
     if (!(n >= 0 && n <= q.marks)) return setError(`Enter marks from 0 to ${number(q.marks)}.`);
+    if (fixed && n !== Number(q.awarded) && reason.trim().length < 3) return setError(NEEDS_REASON);
     setBusy(true);
     setError(null);
-    const r = await markAnswer(db, attempt, q.question_id, n);
+    const r = await markAnswer(db, attempt, q.question_id, n, reason);
     setBusy(false);
     if (r.error !== null) return setError(r.error);
     setOpen(false);
@@ -137,6 +142,7 @@ export function Marks({ db, attempt, q, suggested = null, done }: { /** What the
           </Button>
         )}
       </div>
+      {fixed && <Reason value={reason} onChange={setReason} was={`${number(q.awarded!)} marks`} />}
       {error && <p role="alert" className="text-xs font-medium text-danger">{error}</p>}
     </form>
   );
@@ -145,6 +151,7 @@ export function Marks({ db, attempt, q, suggested = null, done }: { /** What the
 export function Feedback({ db, data, attempt: a, item, list, done }: { db: Db; data: StaffQuizData; attempt: Pick<ReviewedAttempt, "attempt_id" | "enrolment_id">; item: string; list: AttemptFeedback[]; done: () => void }) {
   const { user, notify } = useAuth();
   const [text, setText] = useState("");
+  const [meta, setMeta] = useState(NO_META);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const after = (r: { error: string | null }, said: string) => {
@@ -161,6 +168,7 @@ export function Feedback({ db, data, attempt: a, item, list, done }: { db: Db; d
           <ul className="space-y-3" aria-label={count(list.length, "comment")}>
             {list.map((f) => (
               <li key={f.id} className="rounded-lg bg-muted/50 p-3">
+                <FeedbackTag f={f} />
                 <p className="whitespace-pre-line break-words">{f.body}</p>
                 <p className="mt-1 flex justify-between gap-2 text-xs text-muted-foreground">
                   {moment(f.updated_at)}
@@ -174,6 +182,7 @@ export function Feedback({ db, data, attempt: a, item, list, done }: { db: Db; d
             ))}
           </ul>
         )}
+        <FeedbackFields value={meta} onChange={setMeta} />
         <Textarea label="Write a comment" name="feedback" rows={4} maxLength={20000} value={text} onChange={(e) => setText(e.target.value)} />
         {error && <Alert variant="danger">{error}</Alert>}
         <Button
@@ -182,8 +191,11 @@ export function Feedback({ db, data, attempt: a, item, list, done }: { db: Db; d
           data-testid="save-feedback"
           onClick={async () => {
             setBusy(true);
-            const r = await addAttemptFeedback(db, data.opened.course, { grade_item_id: item, enrolment_id: a.enrolment_id, attempt_id: a.attempt_id, body: text.trim() });
-            if (r.error === null) setText("");
+            const r = await addAttemptFeedback(db, data.opened.course, { grade_item_id: item, enrolment_id: a.enrolment_id, attempt_id: a.attempt_id, body: text.trim(), ...metaRow(meta) });
+            if (r.error === null) {
+              setText("");
+              setMeta(NO_META);
+            }
             after(r, "Saved.");
           }}
         >

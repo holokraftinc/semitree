@@ -295,7 +295,7 @@ select tests.ok(public.academic_my_evaluations() -> 0 @> '{"state": "delayed", "
 select tests.be('tara');
 select tests.ok(public.academic_evaluation_list(tests.id('a1')) -> (tests.val('e_asha')) @> '{"state": "failed", "outcome": "platform_failure", "marks": null}'::jsonb, 'the teacher sees which one failed');
 -- A teacher's marks are never overwritten.
-select public.academic_record_grade((select id from public.grade_items where assignment_id = tests.id('a1')), tests.id('e_asha'), 7.5);
+select public.academic_record_grade((select id from public.grade_items where assignment_id = tests.id('a1')), tests.id('e_asha'), 7.5, p_reason => 'Read by hand');
 select public.academic_evaluate(tests.id('a1'), (select (tests.last_eval()).submission_version_id));
 select tests.claim('j'); select tests.answer('j', tests.ran(E'SECRET 1\nwrong', 'PASS'));
 reset role;

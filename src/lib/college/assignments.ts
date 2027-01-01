@@ -76,7 +76,7 @@ export interface MyAssignment {
   versions: MyVersion[];
   released: boolean;
   marks: number | null;
-  feedback: Array<{ id: string; body: string; at: string; version_id: string | null }>;
+  feedback: Array<{ id: string; body: string; kind?: string; file?: string | null; line?: number | null; at: string; version_id: string | null }>;
 }
 const isId = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
 /** null when it doesn't exist, isn't open to the caller, or they aren't a student of its course. */
@@ -229,12 +229,12 @@ export const listSubmissions = (db: Db, id: string, f: { state?: string; section
 export const listVersions = (db: Db, submission: string) => ask<Version[]>(db.from("submission_versions").select("*").eq("submission_id", submission).order("version_number", { ascending: false }).limit(200));
 export type Feedback = Tables<"teacher_feedback">;
 export const listFeedback = (db: Db, item: string, enrolment: string) => ask<Feedback[]>(db.from("teacher_feedback").select("*").eq("grade_item_id", item).eq("enrolment_id", enrolment).order("created_at"));
-export const addFeedback = (db: Db, course: Pick<Course, "id" | "institution_id">, v: Pick<Feedback, "grade_item_id" | "enrolment_id" | "submission_version_id" | "body">) =>
+export const addFeedback = (db: Db, course: Pick<Course, "id" | "institution_id">, v: Pick<Feedback, "grade_item_id" | "enrolment_id" | "submission_version_id" | "body"> & Partial<Pick<Feedback, "kind" | "file" | "line">>) =>
   wrote(db.from("teacher_feedback").insert({ institution_id: course.institution_id, course_id: course.id, status: "published", ...v }).select("id"));
 export const editFeedback = (db: Db, id: string, body: string) => wrote(db.from("teacher_feedback").update({ body }).eq("id", id).select("id"));
 export const deleteFeedback = (db: Db, id: string) => wrote(db.from("teacher_feedback").delete().eq("id", id).select("id"));
-export const review = (db: Db, submission: string, status: string, v: { note?: string; marks?: number }) =>
-  ask<null>(db.rpc("academic_review_submission", { p_submission: submission, p_status: status, p_note: v.note, p_marks: v.marks }));
+export const review = (db: Db, submission: string, status: string, v: { note?: string; marks?: number; reason?: string }) =>
+  ask<null>(db.rpc("academic_review_submission", { p_submission: submission, p_status: status, p_note: v.note, p_marks: v.marks, p_reason: v.reason?.trim() || undefined }));
 export const releaseMarks = (db: Db, item: string, released: boolean) => ask<null>(db.rpc("academic_release_grades", { p_grade_item: item, p_released: released }));
 
 // ------------------------------------------------------------------ rules the pages share

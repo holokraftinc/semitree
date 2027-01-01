@@ -88,4 +88,5 @@ ordinary saved designs. If there are assignments it asks for a confirmation in i
 
 Automatic grading and running private tests on a server came in Phase 5 ([AUTOMATIC_EVALUATION.md](./AUTOMATIC_EVALUATION.md)). Quizzes came in Phase 6
 ([COURSE_QUIZZES.md](./COURSE_QUIZZES.md)). Examinations, whose coding tasks are
-assignments, came in Phase 7 ([EXAMINATIONS.md](./EXAMINATIONS.md)). Plagiarism checks and a gradebook page.
+assignments, came in Phase 7 ([EXAMINATIONS.md](./EXAMINATIONS.md)). The gradebook page came in Phase 8
+([GRADEBOOK.md](./GRADEBOOK.md)). Plagiarism checks.

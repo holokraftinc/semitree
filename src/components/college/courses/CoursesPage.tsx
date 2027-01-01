@@ -81,6 +81,11 @@ function Courses() {
           <h1 className="text-2xl font-bold tracking-tight">My courses</h1>
         </div>
         <div className="flex flex-wrap gap-2">
+          {now === "study" && !!data.student?.courses.length && (
+            <ButtonLink href={COLLEGE.performance} variant="outline" size="sm" data-testid="my-marks-link">
+              My marks
+            </ButtonLink>
+          )}
           {(now === "study" || both) && (
             <ButtonLink href={COLLEGE.join} variant="outline" size="sm" data-testid="join-course">
               Join with a code

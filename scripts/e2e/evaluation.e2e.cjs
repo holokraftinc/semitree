@@ -358,6 +358,7 @@ async function shot(page, name) {
   });
   await step("the teacher's own marks win over the automatic ones", async () => {
     await teacher.fill("input[name=marks]", "7");
+    await teacher.fill(id("reason-input"), "The step size is wrong");
     await teacher.fill("textarea[name=feedback]", "Look at the step size.");
     await teacher.click(id("save-review"));
     await teacher.waitForSelector("text=The student sees it when you release the marks.");

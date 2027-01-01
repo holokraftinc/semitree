@@ -124,4 +124,4 @@ stay in the bucket until you empty it.
 
 ## Not in Phase 6
 
-Examinations (they came in Phase 7, [EXAMINATIONS.md](./EXAMINATIONS.md)), a gradebook page, importing questions from files, automatic marking of quiz code, extra time for one student.
+Examinations (they came in Phase 7, [EXAMINATIONS.md](./EXAMINATIONS.md)), a gradebook page (Phase 8, [GRADEBOOK.md](./GRADEBOOK.md)), importing questions from files, automatic marking of quiz code, extra time for one student.

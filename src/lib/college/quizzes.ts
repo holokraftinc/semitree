@@ -445,15 +445,18 @@ export interface ReviewedAttempt {
   questions: AnsweredQuestion[];
 }
 export const reviewAttempt = async (db: Db, id: string): Promise<Answer<ReviewedAttempt>> => (isId(id) ? ask<ReviewedAttempt>(db.rpc("academic_review_attempt", { p_attempt: id })) : { data: null, error: "This attempt doesn't exist." });
-export const markAnswer = (db: Db, attempt: string, question: string, marks: number) => ask<null>(db.rpc("academic_mark_answer", { p_attempt: attempt, p_question: question, p_marks: marks }));
+export const markAnswer = (db: Db, attempt: string, question: string, marks: number, reason?: string) => ask<null>(db.rpc("academic_mark_answer", { p_attempt: attempt, p_question: question, p_marks: marks, p_reason: reason?.trim() || undefined }));
 export interface AttemptFeedback {
   id: string;
   body: string;
+  kind: string;
+  file: string | null;
+  line: number | null;
   created_by: string | null;
   updated_at: string;
 }
-export const attemptFeedback = (db: Db, attempt: string) => ask<AttemptFeedback[]>(db.from("teacher_feedback").select("id, body, created_by, updated_at").eq("attempt_id", attempt).order("created_at"));
-export const addAttemptFeedback = (db: Db, course: Pick<Course, "id" | "institution_id">, v: { grade_item_id: string; enrolment_id: string; attempt_id: string; body: string }) =>
+export const attemptFeedback = (db: Db, attempt: string) => ask<AttemptFeedback[]>(db.from("teacher_feedback").select("id, body, kind, file, line, created_by, updated_at").eq("attempt_id", attempt).order("created_at"));
+export const addAttemptFeedback = (db: Db, course: Pick<Course, "id" | "institution_id">, v: { grade_item_id: string; enrolment_id: string; attempt_id: string; body: string; kind?: string; file?: string | null; line?: number | null }) =>
   wrote(db.from("teacher_feedback").insert({ institution_id: course.institution_id, course_id: course.id, status: "published", ...v }).select("id"));
 
 // ------------------------------------------------------------------ a student's view
@@ -531,7 +534,7 @@ export interface AttemptResult {
   waiting?: number;
   passing_marks?: number | null;
   answers_later?: boolean;
-  feedback?: Array<{ id: string; body: string; at: string }>;
+  feedback?: Array<{ id: string; body: string; kind?: string; file?: string | null; line?: number | null; at: string }>;
   correct?: number;
   partly?: number;
   incorrect?: number;

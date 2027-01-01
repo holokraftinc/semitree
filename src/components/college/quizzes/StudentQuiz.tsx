@@ -13,6 +13,7 @@ import { attemptResult, clock, standing, startQuiz, type Attempt, type AttemptRe
 import type { ExamAttempt } from "@/lib/college/exams";
 import { courseHref } from "@/lib/college/routes";
 import { moment } from "@/lib/college/text";
+import { FeedbackTag } from "../grades/shared";
 import { Facts, useServerNow } from "../assignments/shared";
 import { Panel, useLoad } from "../ui";
 import { AboutExam, CodeResult, ExamRules, SectionScores } from "../exams/StudentExam";
@@ -261,6 +262,7 @@ function Result({ db, id, quiz: q, back }: { db: Db; id: string; quiz: MyQuiz; b
           <ul className="space-y-3 text-sm">
             {r.feedback.map((f) => (
               <li key={f.id}>
+                <FeedbackTag f={f} />
                 <p className="whitespace-pre-line break-words">{f.body}</p>
                 <p className="text-xs text-muted-foreground">{moment(f.at)}</p>
               </li>
