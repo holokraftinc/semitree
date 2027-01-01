@@ -10,7 +10,7 @@ import { useAuth } from "@/components/auth/context";
 import type { Db } from "@/lib/college/api";
 import { asCases, asFiles, deleteAssignment, readMaterials, setStatus, shownStatus } from "@/lib/college/assignments";
 import { can, canSomewhere } from "@/lib/college/courses";
-import { courseHref, editAssignmentHref } from "@/lib/college/routes";
+import { courseHref, editAssignmentHref, editExamHref, examHref } from "@/lib/college/routes";
 import { moment } from "@/lib/college/text";
 import { cn } from "@/lib/utils/cn";
 import { ConfirmDialog, Panel, StatusBadge, useLoad } from "../ui";
@@ -28,6 +28,9 @@ export function StaffAssignment({ db, data, reload }: { db: Db; data: StaffData;
   const { notify } = useAuth();
   const { assignment: a, opened, type } = data;
   const { course, rights, sections } = opened;
+  /** A coding task of an examination: it is published, handed in and marked with it. Here are only the task and its tests. */
+  const task = a.exam_id !== null;
+  const back = task ? editExamHref(a.exam_id!) : courseHref(course.id, "assignments");
   const edits = can(rights, "manage_activities", a.section_id);
   const grades = a.section_id ? can(rights, "grade", a.section_id) : canSomewhere(rights, "grade");
   const [query, setQuery] = useState<{ view: string | null; student: string | null }>({ view: null, student: null });
@@ -48,7 +51,7 @@ export function StaffAssignment({ db, data, reload }: { db: Db; data: StaffData;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const views: Array<[View, string]> = [["details", "Assignment"], ...(grades && a.status !== "draft" ? ([["submissions", "Submissions"]] as Array<[View, string]>) : []), ...(edits || grades ? ([["private", "Only for teachers"], ["grading", "Automatic grading"]] as Array<[View, string]>) : [])];
+  const views: Array<[View, string]> = [["details", task ? "Coding task" : "Assignment"], ...(grades && a.status !== "draft" ? ([["submissions", "Submissions"]] as Array<[View, string]>) : []), ...(edits || grades ? ([["private", "Only for teachers"], ["grading", "Automatic grading"]] as Array<[View, string]>) : [])];
   const view = views.find(([v]) => v === query.view)?.[0] ?? (grades && a.status !== "draft" ? "submissions" : "details");
   const shown = shownStatus(a, Date.now());
   const to = async (status: string, said: string) => {
@@ -65,20 +68,20 @@ export function StaffAssignment({ db, data, reload }: { db: Db; data: StaffData;
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm text-muted-foreground">
-            <Link href={courseHref(course.id, "assignments")} className="hover:text-foreground hover:underline">
-              {course.code} {course.title}
+            <Link href={back} className="hover:text-foreground hover:underline">
+              {task ? "Back to the examination" : `${course.code} ${course.title}`}
             </Link>
           </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{a.title}</h1>
-            <StatusBadge status={shown} />
+            {!task && <StatusBadge status={shown} />}
             {a.section_id && <SectionBadge name={sections.find((s) => s.id === a.section_id)?.name} />}
           </div>
-          <p className="text-sm text-muted-foreground">{type}</p>
+          <p className="text-sm text-muted-foreground">{task ? `Coding task of an examination. ${type}` : type}</p>
         </div>
         {edits && (
           <div className="flex flex-wrap gap-2">
-            {a.status === "draft" && (
+            {a.status === "draft" && !task && (
               <Button size="sm" disabled={busy || !a.instructions} title={a.instructions ? undefined : "Write the problem statement first."} onClick={() => void to(a.available_from && Date.parse(a.available_from) > Date.now() ? "scheduled" : "published", "The assignment is published.")} data-testid="publish">
                 Publish
               </Button>
@@ -113,7 +116,12 @@ export function StaffAssignment({ db, data, reload }: { db: Db; data: StaffData;
         )}
       </div>
       {error && <Alert variant="danger">{error}</Alert>}
-      {a.status === "draft" && <Alert variant="info">Only teachers see this draft.</Alert>}
+      {a.status === "draft" && !task && <Alert variant="info">Only teachers see this draft.</Alert>}
+      {task && (
+        <p className="text-sm text-muted-foreground">
+          Students get the task when they take the examination. Their code is on <Link href={examHref(a.exam_id!)} className="font-medium text-brand hover:underline">the page of the examination</Link>.
+        </p>
+      )}
       {shown === "scheduled" && <Alert variant="info">Students see this assignment from {moment(a.available_from!)} on.</Alert>}
       {a.status === "archived" && <Alert variant="info">Archived. Students who worked on it can still read it, their work and their marks.</Alert>}
       {query.student && grades ? (
@@ -121,7 +129,7 @@ export function StaffAssignment({ db, data, reload }: { db: Db; data: StaffData;
       ) : (
         <>
           {views.length > 1 && (
-            <nav aria-label="Assignment" className="flex flex-wrap gap-1.5">
+            <nav aria-label={task ? "Coding task" : "Assignment"} className="flex flex-wrap gap-1.5">
               {views.map(([v, label]) => (
                 <button
                   key={v}
@@ -140,7 +148,7 @@ export function StaffAssignment({ db, data, reload }: { db: Db; data: StaffData;
             <div className="grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
               <Brief a={a} />
               <Panel title="Rules">
-                <Facts rows={[["Opens", a.available_from ? moment(a.available_from) : null], ...rules(a)]} />
+                <Facts rows={task ? [["Marks", Number(a.max_marks)], ["Starter code", Object.keys(asFiles(a.starter_files)).length ? "Yes" : "An empty module with the ports"]] : [["Opens", a.available_from ? moment(a.available_from) : null], ...rules(a)]} />
               </Panel>
             </div>
           )}
@@ -157,11 +165,11 @@ export function StaffAssignment({ db, data, reload }: { db: Db; data: StaffData;
         danger
         run={async () => {
           const r = await deleteAssignment(db, a.id);
-          if (r.error === null) router.push(courseHref(course.id, "assignments"));
+          if (r.error === null) router.push(back);
           return r.error;
         }}
       >
-        This can&apos;t be undone. An assignment that a student has started can&apos;t be deleted, only closed and archived.
+        This can&apos;t be undone. {task ? "After a student has started the examination its coding tasks can't be deleted." : "An assignment that a student has started can't be deleted, only closed and archived."}
       </ConfirmDialog>
     </Container>
   );

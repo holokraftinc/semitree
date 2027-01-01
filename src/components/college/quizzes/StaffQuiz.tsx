@@ -166,7 +166,7 @@ export function StaffQuiz({ db, data, reload }: { db: Db; data: StaffQuizData; r
   );
 }
 
-const STATE = { not_started: ["Not started", "neutral"], in_progress: ["In progress", "info"], waiting: ["To mark", "brand"], marked: ["Marked", "success"] } as const;
+export const STATE = { not_started: ["Not started", "neutral"], in_progress: ["In progress", "info"], waiting: ["To mark", "brand"], marked: ["Marked", "success"] } as const;
 
 function Results({ db, data: { quiz: q, opened }, open }: { db: Db; data: StaffQuizData; open: (attempt: string) => void }) {
   const { notify } = useAuth();
@@ -292,7 +292,8 @@ function Results({ db, data: { quiz: q, opened }, open }: { db: Db; data: StaffQ
   );
 }
 
-function Questions({ db, data: { quiz: q, opened }, edits }: { db: Db; data: StaffQuizData; edits: boolean }) {
+/** Also for examinations. A coding task has no answer key to mark again with. */
+export function Questions({ db, data: { quiz: q, opened }, edits }: { db: Db; data: StaffQuizData; edits: boolean }) {
   const { notify } = useAuth();
   const { data, error, reload } = useLoad<QuestionStat[]>(() => quizQuestions(db, q.id), q.id);
   const [again, setAgain] = useState<QuestionStat | null>(null);
@@ -310,9 +311,9 @@ function Questions({ db, data: { quiz: q, opened }, edits }: { db: Db; data: Sta
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <p className="min-w-0 flex-1 basis-60 break-words">
                     <span className="line-clamp-2 font-medium">{x.prompt}</span>
-                    <span className="text-muted-foreground">{kindLabel(x.kind)}</span>
+                    <span className="text-muted-foreground">{x.kind === "rtl" ? "Coding task" : kindLabel(x.kind)}</span>
                   </p>
-                  {edits && (
+                  {edits && x.kind !== "rtl" && (
                     <span className="flex flex-wrap gap-2">
                       <ButtonLink size="sm" variant="outline" href={questionHref(opened.course.id, { id: x.question_id })}>
                         Open
@@ -349,7 +350,7 @@ function Questions({ db, data: { quiz: q, opened }, edits }: { db: Db; data: Sta
           return null;
         }}
       >
-        For when the answer key was wrong: correct the question in the bank first, then every handed-in attempt at this quiz gets the marks of the new key. Marks you gave by hand stay. Attempts with other words or other choices in the question stay as they are.
+        For when the answer key was wrong: correct the question in the bank first, then every handed-in attempt gets the marks of the new key. Marks you gave by hand stay. Attempts with other words or other choices in the question stay as they are.
       </ConfirmDialog>
     </Panel>
   );

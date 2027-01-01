@@ -36,7 +36,8 @@ import {
 } from "@/lib/college/assignments";
 import { can, listTopics, openCourse, type OpenedCourse, type Topic } from "@/lib/college/courses";
 import { testbenchPaths } from "@/lib/college/evaluation";
-import { assignmentHref, COLLEGE, courseHref } from "@/lib/college/routes";
+import { readQuiz, type Quiz } from "@/lib/college/quizzes";
+import { assignmentHref, COLLEGE, courseHref, editExamHref } from "@/lib/college/routes";
 import { Panel, StatusBadge, useLoad } from "../ui";
 import { sectionOptions, Textarea } from "../courses/shared";
 import { CasesField, FilesField, PortsField, Problems, toFiles, toRows } from "./editors";
@@ -47,17 +48,29 @@ interface Loaded {
   types: AssignmentType[];
   assignment: Assignment | null;
   materials: Materials | null;
+  /** The form writes a coding task for this examination, into this section. */
+  exam: Quiz | null;
+  part: string;
 }
-async function load(db: Db, q: { course: string; id: string }): Promise<{ data: Loaded | null; error: null } | { data: null; error: string }> {
+interface Query {
+  course: string;
+  id: string;
+  exam: string;
+  part: string;
+}
+async function load(db: Db, q: Query): Promise<{ data: Loaded | null; error: null } | { data: null; error: string }> {
   const a = q.id ? await readAssignment(db, q.id) : null;
   if (a && a.error !== null) return a;
   if (q.id && !a?.data) return { data: null, error: null };
-  const course = a?.data?.course_id ?? q.course;
+  const x = a?.data?.exam_id || q.exam ? await readQuiz(db, a?.data?.exam_id ?? q.exam, "exam") : null;
+  if (x && x.error !== null) return x;
+  if (x && !x.data) return { data: null, error: null };
+  const course = a?.data?.course_id ?? x?.data?.course_id ?? q.course;
   const [o, t, k, m] = await Promise.all([openCourse(db, course), listTopics(db, course), listTypes(db), q.id ? readMaterials(db, q.id) : null]);
   const bad = o.error ?? k.error ?? (o.data ? t.error : null) ?? m?.error ?? null;
   if (bad !== null) return { data: null, error: bad };
-  const allowed = o.data && (a?.data ? can(o.data.rights, "manage_activities", a.data.section_id) : sectionOptions(o.data, "manage_activities", "x").length > 0);
-  return { data: allowed ? { opened: o.data!, topics: t.data ?? [], types: k.data!, assignment: a?.data ?? null, materials: m?.data ?? null } : null, error: null };
+  const allowed = o.data && (a?.data ? can(o.data.rights, "manage_activities", a.data.section_id) : x?.data ? can(o.data.rights, "manage_activities", x.data.section_id) : sectionOptions(o.data, "manage_activities", "x").length > 0);
+  return { data: allowed ? { opened: o.data!, topics: t.data ?? [], types: k.data!, assignment: a?.data ?? null, materials: m?.data ?? null, exam: x?.data ?? null, part: a?.data?.part_id ?? q.part } : null, error: null };
 }
 
 export function AssignmentFormPage() {
@@ -70,12 +83,12 @@ export function AssignmentFormPage() {
 
 function Loader() {
   const { db, user } = useAuth();
-  const [query, setQuery] = useState<{ course: string; id: string } | null>(null);
+  const [query, setQuery] = useState<Query | null>(null);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    setQuery({ course: q.get("course") ?? "", id: q.get("id") ?? "" });
+    setQuery({ course: q.get("course") ?? "", id: q.get("id") ?? "", exam: q.get("exam") ?? "", part: q.get("part") ?? "" });
   }, []);
-  const { data, error, loading, reload } = useLoad(db && user && query ? () => load(db, query) : null, `${user?.id}:${query?.course}:${query?.id}`);
+  const { data, error, loading, reload } = useLoad(db && user && query ? () => load(db, query) : null, `${user?.id}:${query?.course}:${query?.id}:${query?.exam}`);
   if (!db || !query || (!data && loading)) return <PageSpinner label="Loading the form" />;
   if (!data && error) return <Container className="py-12"><ErrorState title="The form couldn't be loaded" description={error} onRetry={() => void reload()} /></Container>;
   if (!data)
@@ -99,10 +112,12 @@ const tidy = (c: TestCase[]): TestCase[] =>
   c.map((x) => ({ name: x.name.trim(), ...(x.input?.trim() && { input: x.input }), ...(x.expected?.trim() && { expected: x.expected }), ...(x.note?.trim() && { note: x.note }), ...(typeof x.marks === "number" && { marks: x.marks }),
     ...(x.testbench && { testbench: x.testbench, mode: x.mode ?? "compare", ...(x.args?.trim() && { args: x.args.trim() }), ...(x.seconds !== undefined && { seconds: x.seconds }), ...(x.partial && { partial: true }), ...(x.show && { show: true }) }) }));
 
-function Form({ db, opened, topics, types, assignment: a, materials: m }: Loaded & { db: Db }) {
+function Form({ db, opened, topics, types: allTypes, assignment: a, materials: m, exam, part }: Loaded & { db: Db }) {
   const router = useRouter();
   const { notify } = useAuth();
   const { course, sections } = opened;
+  // Students write a coding task in Chip Lab, so the types that are answered in words aren't for it.
+  const types = exam ? allTypes.filter((t) => t.answer_format !== "text") : allTypes;
   const [id, setId] = useState(a?.id ?? null);
   const options = sectionOptions(opened, "manage_activities", "Everybody in the course");
   if (a?.section_id && !options.some((o) => o.value === a.section_id)) options.push({ value: a.section_id, label: `Section ${sections.find((s) => s.id === a.section_id)?.name ?? ""}` });
@@ -194,7 +209,11 @@ function Form({ db, opened, topics, types, assignment: a, materials: m }: Loaded
       late_until: v.due && v.late === "until" ? fromLocalInput(v.late_until) : null,
     };
     const hiddenPart: PrivateInput = { test_cases: tidy(secret), hidden_files: toFiles(hidden), solution_files: toFiles(solution), answer_key: v.answer_key, marking_notes: v.marking_notes.trim() || null };
+    if (exam) Object.assign(input, { exam_id: exam.id, part_id: part, section_id: exam.section_id, submission_format: "files", submission_files: [], status: "draft", available_from: null, due_at: null, late_until: null, late_penalty: 0, max_versions: 1 });
     const list = checkAssignment(input, hiddenPart, Date.now());
+    if (exam && !input.instructions) list.push({ field: "instructions", text: "Write the problem statement." });
+    if (exam && !input.top_module && input.type_id !== "write_testbench") list.push({ field: "top_module", text: "Enter the name the module must have." });
+    if (exam && input.max_marks > 1000) list.push({ field: "max_marks", text: "Enter 1000 marks at most." });
     if (v.due && v.late === "until" && !v.late_until) list.push({ field: "late_until", text: "Enter the last date for late work." });
     for (const rows of [starter, hidden, solution]) if (new Set(rows.map((r) => r.path.trim())).size < rows.length) list.push({ field: "", text: "Two files have the same name." });
     setProblems(list);
@@ -210,24 +229,24 @@ function Form({ db, opened, topics, types, assignment: a, materials: m }: Loaded
     if (r.error !== null) return setError(r.error);
     dirty.current = false;
     notify(publish ? (later ? "The assignment is scheduled." : "The assignment is published.") : "Saved.");
-    router.push(assignmentHref(r.data));
+    router.push(exam ? `${editExamHref(exam.id)}#part-${part}` : assignmentHref(r.data));
   };
   return (
     <Container className="max-w-4xl space-y-6 py-8 sm:py-10" data-testid="assignment-form">
       <div>
         <p className="text-sm text-muted-foreground">
-          <Link href={courseHref(course.id, "assignments")} className="hover:text-foreground hover:underline">
-            {course.code} {course.title}
+          <Link href={exam ? editExamHref(exam.id) : courseHref(course.id, "assignments")} className="hover:text-foreground hover:underline">
+            {exam ? exam.title : `${course.code} ${course.title}`}
           </Link>
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{a ? "Edit the assignment" : "Write an assignment"}</h1>
-          {a && <StatusBadge status={a.status} />}
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{exam ? (a ? "Edit the coding task" : "Write a coding task") : a ? "Edit the assignment" : "Write an assignment"}</h1>
+          {a && !exam && <StatusBadge status={a.status} />}
         </div>
       </div>
       {live && <Alert variant="info">Students who already started keep the starter files they got. What was handed in never changes.</Alert>}
       <div ref={form} className="space-y-6" onInput={() => (dirty.current = true)}>
-        <Panel title="The assignment">
+        <Panel title={exam ? "The coding task" : "The assignment"}>
           <div className="space-y-4">
             <Select label="Type" options={types.map((t) => ({ value: t.id, label: t.name }))} help={type?.help} {...field("type_id")} onChange={(e) => {
               const next = types.find((t) => t.id === e.target.value);
@@ -235,14 +254,14 @@ function Form({ db, opened, topics, types, assignment: a, materials: m }: Loaded
               setV((x) => ({ ...x, type_id: e.target.value, format: !live && next && x.format === (type?.answer_format ?? "files") ? next.answer_format : x.format }));
             }} />
             <Input label="Title" required maxLength={200} {...field("title")} />
-            <Textarea label="Short description" rows={2} maxLength={2000} help="One or two lines, shown in the list of assignments." {...field("description")} />
+            {!exam && <Textarea label="Short description" rows={2} maxLength={2000} help="One or two lines, shown in the list of assignments." {...field("description")} />}
             <div className="grid gap-4 sm:grid-cols-2">
-              <Select label="For" options={options} {...field("section")} />
-              <Select label="Topic" options={[{ value: "", label: "Without a topic" }, ...topics.map((t) => ({ value: t.id, label: t.title }))]} {...field("topic")} />
-              <Select label="Difficulty" options={[{ value: "", label: "Not given" }, ...DIFFICULTIES]} {...field("difficulty")} />
+              {!exam && <Select label="For" options={options} {...field("section")} />}
+              {!exam && <Select label="Topic" options={[{ value: "", label: "Without a topic" }, ...topics.map((t) => ({ value: t.id, label: t.title }))]} {...field("topic")} />}
+              {!exam && <Select label="Difficulty" options={[{ value: "", label: "Not given" }, ...DIFFICULTIES]} {...field("difficulty")} />}
               <Input label="Maximum marks" type="number" min={0.5} step={0.5} required {...field("max_marks")} />
             </div>
-            <Textarea label="Learning objective" rows={2} maxLength={2000} {...field("learning_objective")} />
+            {!exam && <Textarea label="Learning objective" rows={2} maxLength={2000} {...field("learning_objective")} />}
           </div>
         </Panel>
         <Panel title="Specification">
@@ -272,7 +291,7 @@ function Form({ db, opened, topics, types, assignment: a, materials: m }: Loaded
             <CasesField label="Public examples" help="Students see these. Use them to make the task clear." cases={examples} onChange={setExamples} error={wrong("sample_tests")} testId="samples" />
           </div>
         </Panel>
-        <Panel title="Only for teachers" intro="Private tests, the solution and the answer key are never sent to students, not even after the due date." testId="private-part">
+        <Panel title="Only for teachers" intro={`Private tests, the solution and the answer key are never sent to students, not even after the ${exam ? "examination" : "due date"}.`} testId="private-part">
           <div className="space-y-6">
             <CasesField label="Private test cases" help="What the work is checked against: by you, or automatically with one of the private testbenches below." cases={secret} testbenches={testbenchPaths(hidden.map((f) => f.path))} onChange={setSecret} marks error={wrong("test_cases")} testId="private-cases" />
             <FilesField db={db} label="Private testbenches" help="For automatic tests, and to open a student's code together with them in Chip Lab when you review." rows={hidden} onChange={setHidden} error={wrong("hidden_files")} testId="hidden-files" />
@@ -283,7 +302,7 @@ function Form({ db, opened, topics, types, assignment: a, materials: m }: Loaded
             </div>
           </div>
         </Panel>
-        <Panel title="Dates and handing in">
+        {!exam && <Panel title="Dates and handing in">
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Input label="Start" type="datetime-local" help="Students see it from then on. Empty: as soon as it is published." {...field("start")} />
@@ -302,15 +321,15 @@ function Form({ db, opened, topics, types, assignment: a, materials: m }: Loaded
               <Textarea label="Files to hand in" rows={2} spellCheck={false} className="font-mono text-xs" placeholder="rtl/counter.v" help="One name per line. Exactly these are taken, and all of them have to be there. Empty: the whole project." {...field("files")} error={wrong("submission_files")} />
             )}
           </div>
-        </Panel>
+        </Panel>}
       </div>
       <Problems list={problems.map((p) => p.text)} />
       {error && <Alert variant="danger">{error}</Alert>}
-      {course.status !== "active" && <Alert variant="warning">This course isn&apos;t published, so students don&apos;t see its assignments yet.</Alert>}
+      {course.status !== "active" && !exam && <Alert variant="warning">This course isn&apos;t published, so students don&apos;t see its assignments yet.</Alert>}
       <div className="flex flex-wrap gap-2">
-        {live ? (
+        {live || exam ? (
           <Button disabled={busy} onClick={() => void save(false)} data-testid="save-assignment">
-            {busy ? "Saving…" : "Save the changes"}
+            {busy ? "Saving…" : exam ? "Save the coding task" : "Save the changes"}
           </Button>
         ) : (
           <>
@@ -322,7 +341,7 @@ function Form({ db, opened, topics, types, assignment: a, materials: m }: Loaded
             </Button>
           </>
         )}
-        <ButtonLink variant="ghost" href={a ? assignmentHref(a.id) : courseHref(course.id, "assignments")}>
+        <ButtonLink variant="ghost" href={exam ? editExamHref(exam.id) : a ? assignmentHref(a.id) : courseHref(course.id, "assignments")}>
           Cancel
         </ButtonLink>
       </div>

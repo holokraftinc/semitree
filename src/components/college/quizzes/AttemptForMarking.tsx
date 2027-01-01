@@ -87,7 +87,7 @@ export function AttemptForMarking({ db, data, id, back, open }: { db: Db; data: 
   );
 }
 
-function Marks({ db, attempt, q, done }: { db: Db; attempt: string; q: AnsweredQuestion; done: () => void }) {
+export function Marks({ db, attempt, q, suggested = null, done }: { /** What the tests give, for a teacher to take over. */ suggested?: number | null; db: Db; attempt: string; q: AnsweredQuestion; done: () => void }) {
   const waiting = verdict(q) === "waiting";
   const [open, setOpen] = useState(false);
   const [marks, setMarks] = useState(q.awarded === null ? "" : number(q.awarded));
@@ -131,13 +131,18 @@ function Marks({ db, attempt, q, done }: { db: Db; attempt: string; q: AnsweredQ
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => void save(Number(q.marks))}>
           Full marks
         </Button>
+        {suggested !== null && (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void save(suggested)} data-testid="take-suggested">
+            Take the {number(suggested)} of the tests
+          </Button>
+        )}
       </div>
       {error && <p role="alert" className="text-xs font-medium text-danger">{error}</p>}
     </form>
   );
 }
 
-function Feedback({ db, data, attempt: a, item, list, done }: { db: Db; data: StaffQuizData; attempt: ReviewedAttempt; item: string; list: AttemptFeedback[]; done: () => void }) {
+export function Feedback({ db, data, attempt: a, item, list, done }: { db: Db; data: StaffQuizData; attempt: Pick<ReviewedAttempt, "attempt_id" | "enrolment_id">; item: string; list: AttemptFeedback[]; done: () => void }) {
   const { user, notify } = useAuth();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);

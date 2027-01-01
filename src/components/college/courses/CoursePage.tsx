@@ -34,6 +34,7 @@ const TABS: Array<{ id: TabId; label: string; when: (r: Rights) => boolean }> = 
   { id: "materials", label: "Topics and materials", when: () => true },
   { id: "assignments", label: "Assignments", when: () => true },
   { id: "quizzes", label: "Quizzes", when: () => true },
+  { id: "exams", label: "Examinations", when: () => true },
   { id: "questions", label: "Question bank", when: (r) => canSomewhere(r, "manage_activities") },
   { id: "announcements", label: "Announcements", when: () => true },
   { id: "activity", label: "Activity", when: (r) => r.course.includes("manage_course") },
@@ -124,6 +125,7 @@ function CourseView() {
           {current === "materials" && <MaterialsTab {...props} />}
           {current === "assignments" && <AssignmentsTab {...props} />}
           {current === "quizzes" && <QuizzesTab {...props} />}
+          {current === "exams" && <QuizzesTab key="exams" kind="exam" {...props} />}
           {current === "questions" && <QuestionsTab {...props} />}
           {current === "announcements" && <AnnouncementsTab {...props} />}
           {current === "activity" && <ActivityTab {...props} />}

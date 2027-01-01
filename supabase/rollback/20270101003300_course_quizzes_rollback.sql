@@ -9,6 +9,7 @@
 do $$
 begin
   if to_regclass('public.assessment_pools') is null then raise exception 'Course quizzes aren''t here. Nothing was changed.'; end if;
+  if to_regclass('public.assessment_parts') is not null then raise exception 'Undo migration 34 (examinations) first. Nothing was changed.'; end if;
   if (exists (select 1 from public.question_banks) or exists (select 1 from public.assessments)) and coalesce(current_setting('semitree.delete_quiz_data', true), '') <> 'yes' then
     raise exception 'There are question banks or quizzes. Nothing was changed. Read the top of this file first.';
   end if;

@@ -8,6 +8,8 @@ compares, marks and keeps the record. Database: migration 32. Worker: [`grading-
 too little memory and CPU time for a simulator and aren't a sandbox for it. Without a worker everything else works: work is handed in,
 waits in the queue, and can be marked by hand.
 
+The coding tasks of examinations use the same worker and tests since Phase 7: see [EXAMINATIONS.md](./EXAMINATIONS.md).
+
 ## What the engine can do
 
 It is the engine Chip Lab already has, the same files: Icarus Verilog compiled to WebAssembly (`public/chip-lab/iverilog/s20260301-wasm1`),

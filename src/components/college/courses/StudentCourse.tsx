@@ -11,7 +11,7 @@ import { studentAssignments } from "@/lib/college/assignments";
 import { CATEGORIES, categoryLabel } from "@/lib/college/course-files";
 import { listAnnouncements, listDone, markDone, studentCourses, studentItems } from "@/lib/college/courses";
 import { studentQuizzes } from "@/lib/college/quizzes";
-import { assignmentHref, quizHref } from "@/lib/college/routes";
+import { assignmentHref, examHref, quizHref } from "@/lib/college/routes";
 import { moment } from "@/lib/college/text";
 import { StudentAssignments } from "../assignments/StudentAssignments";
 import { StudentQuizzes } from "../quizzes/StudentQuizzes";
@@ -23,10 +23,10 @@ import { people, Progress, type CourseProps } from "./shared";
 /** A course as its students see it: what is new, what is due, and the materials by topic. */
 export function StudentCourse({ db, course, tab }: CourseProps & { tab: string | null }) {
   const contents = useLoad(async () => {
-    const [c, d, n, i, mine, work, quizzes] = await Promise.all([loadContents(db, course.id), listDone(db, course.id), listAnnouncements(db, course.id), studentItems(db, course.id), studentCourses(db), studentAssignments(db, course.id), studentQuizzes(db, course.id)]);
-    const bad = c.error ?? d.error ?? n.error ?? i.error ?? mine.error ?? work.error ?? quizzes.error;
+    const [c, d, n, i, mine, work, quizzes, exams] = await Promise.all([loadContents(db, course.id), listDone(db, course.id), listAnnouncements(db, course.id), studentItems(db, course.id), studentCourses(db), studentAssignments(db, course.id), studentQuizzes(db, course.id), studentQuizzes(db, course.id, "exam")]);
+    const bad = c.error ?? d.error ?? n.error ?? i.error ?? mine.error ?? work.error ?? quizzes.error ?? exams.error;
     if (bad !== null) return { data: null, error: bad };
-    return { data: { ...c.data!, done: d.data!.map((x) => x.resource_id), announcements: n.data!, items: i.data!, work: work.data!, quizzes: quizzes.data!, mine: mine.data!.courses.find((x) => x.id === course.id) ?? null }, error: null };
+    return { data: { ...c.data!, done: d.data!.map((x) => x.resource_id), announcements: n.data!, items: i.data!, work: work.data!, quizzes: quizzes.data!, exams: exams.data!, mine: mine.data!.courses.find((x) => x.id === course.id) ?? null }, error: null };
   }, course.id);
   const [done, setDone] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
@@ -39,7 +39,7 @@ export function StudentCourse({ db, course, tab }: CourseProps & { tab: string |
   }, [data]);
   const ready = !!data;
   useEffect(() => {
-    if (ready && (tab === "announcements" || tab === "materials" || tab === "assignments" || tab === "quizzes")) document.getElementById(tab)?.scrollIntoView();
+    if (ready && (tab === "announcements" || tab === "materials" || tab === "assignments" || tab === "quizzes" || tab === "exams")) document.getElementById(tab)?.scrollIntoView();
   }, [ready, tab]);
   const groups = useMemo(() => {
     if (!data) return [];
@@ -98,13 +98,9 @@ export function StudentCourse({ db, course, tab }: CourseProps & { tab: string |
             <ul className="space-y-3 text-sm">
               {data.items.upcoming.map((u) => (
                 <li key={u.id}>
-                  {u.kind !== "exam" ? (
-                    <Link href={u.kind === "quiz" ? quizHref(u.id) : assignmentHref(u.id)} className="font-medium hover:underline">
-                      {u.title}
-                    </Link>
-                  ) : (
-                    <p className="font-medium">{u.title}</p>
-                  )}
+                  <Link href={{ quiz: quizHref, exam: examHref, assignment: assignmentHref }[u.kind](u.id)} className="font-medium hover:underline">
+                    {u.title}
+                  </Link>
                   <p className="text-xs text-muted-foreground">
                     {{ assignment: "Assignment, due", quiz: "Quiz,", exam: "Examination," }[u.kind]} {moment(u.at)}
                   </p>
@@ -148,6 +144,11 @@ export function StudentCourse({ db, course, tab }: CourseProps & { tab: string |
         <div id="quizzes" className="scroll-mt-24">
           <StudentQuizzes rows={data.quizzes} />
         </div>
+        {data.exams.length > 0 && (
+          <div id="exams" className="scroll-mt-24">
+            <StudentQuizzes rows={data.exams} title="Examinations" exams />
+          </div>
+        )}
         <div id="materials" className="scroll-mt-24">
           <Panel title="Materials" testId="materials">
             {error && (

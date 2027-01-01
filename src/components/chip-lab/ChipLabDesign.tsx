@@ -508,6 +508,7 @@ export function ChipLabDesign() {
     return true;
   };
 
+  const autosaveOn = () => setAutosave(true);
   const dirtyNow = () => !!(inWorkspace ? wsRef.current?.dirty : controllerRef.current?.dirty);
 
   return (
@@ -531,7 +532,7 @@ export function ChipLabDesign() {
           </p>
         </div>
 
-        {isAssignment && ACADEMIC_ENABLED && db && <AssignmentBar db={db} designId={row.id} save={saveNow} reset={setStarter} />}
+        {isAssignment && ACADEMIC_ENABLED && db && <AssignmentBar db={db} designId={row.id} save={saveNow} reset={setStarter} autosave={autosaveOn} />}
 
         <div role="toolbar" aria-label="Design" className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:thin]" data-testid="design-actions">
           {!isCircuit && !isAssignment && (

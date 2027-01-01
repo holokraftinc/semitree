@@ -85,7 +85,7 @@ export function GradingPanel({ db, data: { assignment: a }, edits }: { db: Db; d
                 <li key={p}>{p}</li>
               ))}
             </ul>
-            {edits && <ButtonLink size="sm" variant="outline" href={editAssignmentHref(a.id)}>Edit the assignment</ButtonLink>}
+            {edits && <ButtonLink size="sm" variant="outline" href={editAssignmentHref(a.id)}>{a.exam_id ? "Edit the coding task" : "Edit the assignment"}</ButtonLink>}
           </div>
         ) : (
           now.config && (
@@ -112,10 +112,10 @@ export function GradingPanel({ db, data: { assignment: a }, edits }: { db: Db; d
               )}
             </div>
           )}
-          {!now.has_solution && <p className="text-sm text-muted-foreground">Add your solution to the private part of the assignment first.</p>}
+          {!now.has_solution && <p className="text-sm text-muted-foreground">Add your solution to the private part of the {a.exam_id ? "coding task" : "assignment"} first.</p>}
         </div>
       </Panel>
-      <Rules key={JSON.stringify(now.settings)} s={now.settings ?? NO_SETTINGS} max={Number(a.max_marks)} edits={edits} busy={busy} ready={passed && now.problems.length === 0} save={(v, said) => void run(() => saveGrading(db, a.id, v), said)} />
+      <Rules exam={a.exam_id !== null} key={JSON.stringify(now.settings)} s={now.settings ?? NO_SETTINGS} max={Number(a.max_marks)} edits={edits} busy={busy} ready={passed && now.problems.length === 0} save={(v, said) => void run(() => saveGrading(db, a.id, v), said)} />
       {on && passed && (
         <p className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           Work handed in before you turned it on, or tested with older rules, isn&apos;t tested again by itself.
@@ -150,7 +150,7 @@ function WorkerState({ w, queue }: { w: Grading["worker"]; queue: Grading["queue
   );
 }
 
-function Rules({ s, max, edits, busy, ready, save }: { s: GradingSettings; max: number; edits: boolean; busy: boolean; ready: boolean; save: (v: Partial<GradingSettings>, said: string) => void }) {
+function Rules({ exam, s, max, edits, busy, ready, save }: { /** A coding task: the examination says when students see results, and its sections who marks. */ exam: boolean; s: GradingSettings; max: number; edits: boolean; busy: boolean; ready: boolean; save: (v: Partial<GradingSettings>, said: string) => void }) {
   const [v, setV] = useState({ ...s, compile_marks: String(Number(s.compile_marks)) });
   const set = (x: Partial<typeof v>) => setV((o) => ({ ...o, ...x }));
   const values = (): Partial<GradingSettings> => ({ method: v.method, compile_marks: Number(v.compile_marks) || 0, record: v.record, show_compile: v.show_compile, show_results: v.show_results });
@@ -171,6 +171,7 @@ function Rules({ s, max, edits, busy, ready, save }: { s: GradingSettings; max: 
             </select>
           </label>
           <Input label={v.method === "weighted" ? "Weight for compiling" : "Marks for compiling"} type="number" min={0} step="any" value={v.compile_marks} onChange={(e) => set({ compile_marks: e.target.value })} />
+          {!exam && (
           <label className="font-medium">
             The result
             <select value={v.record} onChange={(e) => set({ record: e.target.value as GradingSettings["record"] })} className={select} data-testid="record">
@@ -178,6 +179,8 @@ function Rules({ s, max, edits, busy, ready, save }: { s: GradingSettings; max: 
               <option value="record">goes into the gradebook until I enter marks</option>
             </select>
           </label>
+          )}
+          {!exam && (
           <label className="font-medium">
             Students see score and shown tests
             <select value={v.show_results} onChange={(e) => set({ show_results: e.target.value as GradingSettings["show_results"] })} className={select} data-testid="show-results">
@@ -185,8 +188,9 @@ function Rules({ s, max, edits, busy, ready, save }: { s: GradingSettings; max: 
               <option value="at_once">as soon as the tests have run</option>
             </select>
           </label>
+          )}
         </div>
-        <Check label="Students see at once whether their code compiled, with the compiler's messages about their own files" checked={v.show_compile} onChange={(e) => set({ show_compile: e.target.checked })} />
+        <Check label={exam ? "With the results, students also see whether their code compiled, and the compiler's messages about their own files" : "Students see at once whether their code compiled, with the compiler's messages about their own files"} checked={v.show_compile} onChange={(e) => set({ show_compile: e.target.checked })} />
         <p className="text-muted-foreground">Code that doesn&apos;t compile gets 0. If the worker or the simulator fails, no marks are given and it is tried again. Marks you enter are never replaced.</p>
         {edits && (
           <div className="flex flex-wrap gap-2">
