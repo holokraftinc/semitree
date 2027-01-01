@@ -6,6 +6,7 @@
  * the request; it has no network, no access to the page, and Semitree has no server that could run it.
  * The page can terminate this worker at any time (Cancel, timeout); a new one is started for the next compile.
  */
+import { place } from "@/features/chip-lab/platform/words";
 import { compileWith, type Toolchain } from "./compile-core";
 import { COMPILER_NAME, type WorkerRequest, type WorkerResponse } from "./compiler-types";
 import { createToolLoader } from "./wasm-loader";
@@ -47,7 +48,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         stdout: "",
         stderr: e instanceof Error ? `${e.name}: ${e.message}` : String(e),
         diagnostics: [],
-        message: "The compiler stopped unexpectedly (it may have run out of memory, or failed to download). Your code was not compiled.",
+        message: `The compiler stopped unexpectedly (it may have run out of memory, or failed to ${place.fetch}). Your code was not compiled.`,
         durationMs: Date.now() - started,
         compiler: COMPILER_NAME,
       },

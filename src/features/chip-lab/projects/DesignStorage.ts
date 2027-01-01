@@ -10,6 +10,7 @@
  *  - Save: the same call in 'save' mode, which also adds an entry to the version history.
  */
 import type { EditorFiles } from "@/components/chip-lab/editor/editor-types";
+import { saveBlob } from "../platform/device";
 import { makeZip, safeZipName, type ZipEntry } from "./zip";
 
 // ---------------------------------------------------------------------------------------------- autosave
@@ -278,14 +279,5 @@ export function designZip(d: Parameters<typeof designZipEntries>[0]): Uint8Array
 
 /** Starts a browser download of text or bytes. */
 export function saveToDevice(name: string, data: string | Uint8Array, type = "text/plain"): void {
-  const blob = typeof data === "string" ? new Blob([data], { type }) : new Blob([data.slice().buffer as ArrayBuffer], { type });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  saveBlob(name, typeof data === "string" ? new Blob([data], { type }) : new Blob([data.slice().buffer as ArrayBuffer], { type }));
 }

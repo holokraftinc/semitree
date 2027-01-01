@@ -8,6 +8,7 @@
  *   which starts when the worker reports the first flow step.
  * - Every path resolves with a SynthesisResult; nothing reports success unless Yosys did.
  */
+import { place } from "@/features/chip-lab/platform/words";
 import { SYNTHESIS_LIMITS } from "./synthesis-limits";
 import { validateSynthesisRequest, displayScript } from "./yosys-flow";
 import { brandSynthesisResult } from "../branding";
@@ -94,7 +95,7 @@ export class YosysService {
               "timeout",
               what === "load" ? "load" : "synthesize",
               what === "load"
-                ? `The synthesis engine didn't finish downloading within ${Math.round(ms / 1000)} seconds. Check the connection and try again; once downloaded it is kept in this browser.`
+                ? `The synthesis engine didn't finish ${place.fetching} within ${Math.round(ms / 1000)} seconds. Check the connection and try again; once downloaded it is kept ${place.draftsIn}.`
                 : `Synthesis took longer than ${Math.round(ms / 1000)} seconds, so it was stopped. Large designs, wide multipliers or big memories can do this.`,
               elapsed(),
               request,
@@ -107,7 +108,7 @@ export class YosysService {
       try {
         worker = this.ensureWorker();
       } catch (e) {
-        finish(blank("crashed", "load", "This browser couldn't start synthesis (Web Workers or the browser-based processing engine unavailable).", elapsed(), request, String(e)));
+        finish(blank("crashed", "load", `${place.host} couldn't start synthesis (Web Workers or the browser-based processing engine unavailable).`, elapsed(), request, String(e)));
         return;
       }
       worker.onmessage = (e: MessageEvent<SynthWorkerResponse>) => {

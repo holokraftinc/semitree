@@ -1,0 +1,5 @@
+{
+  "productName": "Semitree Chip Lab Self Test",
+  "identifier": "in.semitree.chiplab.selftest",
+  "app": { "security": { "capabilities": ["main", "self-test"] } }
+}

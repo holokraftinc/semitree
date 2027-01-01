@@ -1,0 +1,69 @@
+# Builds Semitree Chip Lab for macOS (desktop/), checks the parts, and drives the real app with the internet blocked.
+# Needs no secrets and publishes nothing: the app is a signed-in GitHub user's download for two weeks, ad-hoc signed.
+name: Mac app
+
+on:
+  pull_request:
+    paths: ["desktop/**", "src/features/chip-lab/**", "src/components/chip-lab/**", "package-lock.json", ".github/workflows/mac-app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, chip: apple-silicon }
+          - { runner: macos-15-intel, chip: intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            desktop/src-tauri/target
+          key: mac-app-${{ matrix.chip }}-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
+      - run: npm ci
+      - run: npm run desktop:web
+      - run: cargo test --release --locked
+        working-directory: desktop/src-tauri
+      - name: Build the self-test app and keep it aside
+        run: |
+          npm run desktop:build:self-test
+          mv "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app" "$RUNNER_TEMP/"
+      - run: npm run desktop:build
+      - name: Drive the app with the internet blocked
+        run: |
+          sw_vers
+          unblock() { sudo pfctl -d 2>/dev/null || true; }
+          trap unblock EXIT
+          printf 'set skip on lo0\nblock drop out all\n' | sudo pfctl -ef - 2>/dev/null
+          if curl -s -m 5 -o /dev/null https://github.com; then echo "::error::the network isn't blocked"; exit 1; fi
+          desktop/test-app.sh "$RUNNER_TEMP/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results
+      - name: Launch the app people get, and look at it
+        run: desktop/check-app.sh "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app" results
+      - run: ditto -c -k --keepParent "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app" semitree-chip-lab.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semitree-chip-lab-${{ matrix.chip }}
+          path: |
+            semitree-chip-lab.zip
+            results/*.json
+            results/*.log
+            results/*.png
+          retention-days: 14
+          if-no-files-found: ignore

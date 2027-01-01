@@ -9,6 +9,7 @@
  * - The waveform arrives as typed arrays and is kept here (`wave`), outside React state; components read it by
  *   run id. The raw VCD stays in the worker until downloadVcd() asks for it.
  */
+import { place } from "@/features/chip-lab/platform/words";
 import { COMPILER_BASE_PATH } from "../compiler/compiler-types";
 import { validateSimRequest } from "./simulate-core";
 import { SIM_LIMITS } from "./simulation-limits";
@@ -157,7 +158,7 @@ export class SimulationService {
           this.killWorker();
           finish(
             what === "load"
-              ? emptyResult("timeout", `The simulator didn't finish downloading within ${Math.round(ms / 1000)} seconds. Check the connection and try again.`, elapsed())
+              ? emptyResult("timeout", `The simulator didn't finish ${place.fetching} within ${Math.round(ms / 1000)} seconds. ${place.check}`, elapsed())
               : output.into(emptyResult("timeout", `Stopped after ${Math.round(ms / 1000)} seconds.`, elapsed(), { limit: "wall-clock", notes: [limitNote("wall-clock", ms)] }), "The time limit stopped the run"),
             null,
           );
@@ -168,7 +169,7 @@ export class SimulationService {
       try {
         worker = this.ensureWorker();
       } catch (e) {
-        finish(emptyResult("crashed", "This browser couldn't start the simulator (Web Workers or the browser-based processing engine unavailable).", elapsed(), { stdout: String(e) }), null);
+        finish(emptyResult("crashed", `${place.host} couldn't start the simulator (Web Workers or the browser-based processing engine unavailable).`, elapsed(), { stdout: String(e) }), null);
         return;
       }
       worker.onmessage = (e: MessageEvent<SimWorkerResponse>) => {

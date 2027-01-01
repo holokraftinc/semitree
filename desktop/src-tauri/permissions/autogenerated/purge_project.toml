@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-purge-project"
+description = "Enables the purge_project command without any pre-configured scope."
+commands.allow = ["purge_project"]
+
+[[permission]]
+identifier = "deny-purge-project"
+description = "Denies the purge_project command without any pre-configured scope."
+commands.deny = ["purge_project"]

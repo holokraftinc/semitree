@@ -7,6 +7,7 @@
  * limit is enforced inside simulate-core.ts. The waveform is parsed here and sent to the page as typed arrays
  * (transferred, not copied); the raw VCD stays here until the page asks for it (Download) or the next run.
  */
+import { place } from "@/features/chip-lab/platform/words";
 import { createToolLoader } from "../compiler/wasm-loader";
 import { simulateWith, type SimToolchain } from "./simulate-core";
 import type { SimWorkerRequest, SimWorkerResponse, WaveData } from "./simulation-types";
@@ -88,7 +89,7 @@ self.onmessage = async (event: MessageEvent<SimWorkerRequest>) => {
         precisionSeconds: null,
         verdict: noRunVerdict("The simulator didn't start, so nothing was tested."),
         notes: [],
-        message: `The simulation engine stopped unexpectedly or failed to download. Check your connection and try again.`,
+        message: `The simulation engine stopped unexpectedly or failed to ${place.fetch}. ${place.check}`,
         durationMs: Date.now() - started,
         vcdBytes: 0,
         vcdName: null,

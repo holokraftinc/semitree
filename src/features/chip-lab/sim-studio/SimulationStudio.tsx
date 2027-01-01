@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
+import { keys } from "@/features/chip-lab/platform/words";
 import { ConfirmDialog } from "../projects/DesignDialogs";
 import { Dialog } from "../projects/Dialog";
 import { compareRequests, CURRENT } from "../results/freshness";
@@ -129,7 +130,7 @@ export function SimulationStudio(p: SimulationStudioProps) {
                 </option>
               ))}
             </select>
-            <Button size="sm" disabled={p.busy} onClick={() => run(sim)} data-testid="sim-run-button" title="Compile and run this configuration (Ctrl+Enter)">
+            <Button size="sm" disabled={p.busy} onClick={() => run(sim)} data-testid="sim-run-button" title={keys("Compile and run this configuration (Ctrl+Enter)")}>
               Run Simulation
             </Button>
             <Button size="sm" variant={running ? "danger" : "outline"} disabled={!running || p.live?.phase === "saving"} onClick={p.onCancel} data-testid="sim-cancel">

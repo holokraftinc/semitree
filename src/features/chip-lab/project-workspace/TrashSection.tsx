@@ -5,13 +5,12 @@ import { useAuth } from "@/components/auth/context";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "../projects/Dialog";
-import { listTrash, type DesignListRow } from "../projects/DesignRepository";
-import { listDetachedReports, purgeProject, trashProject, type ReportListRow } from "./project-data";
+import { usePlatform } from "../platform/platform";
+import type { TrashRow } from "../platform/project-store";
+import { listDetachedReports, type ReportListRow } from "./project-data";
 import { fileBase } from "./exports";
 import { ReportDownloads } from "./ResultsSection";
 import { inputClass, when } from "./ui";
-
-type TrashRow = DesignListRow & { deleted_at: string | null };
 
 /**
  * The Chip Lab home page's trash: projects moved there can be restored or deleted forever (typing the name, with
@@ -20,6 +19,7 @@ type TrashRow = DesignListRow & { deleted_at: string | null };
  */
 export function TrashSection({ refreshKey, onChanged }: { refreshKey: number; onChanged: () => void }) {
   const { db } = useAuth();
+  const { store, cloud } = usePlatform();
   const [rows, setRows] = useState<TrashRow[]>([]);
   const [reports, setReports] = useState<ReportListRow[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -29,14 +29,15 @@ export function TrashSection({ refreshKey, onChanged }: { refreshKey: number; on
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    if (!db) return;
-    const [t, r] = await Promise.all([listTrash(db), listDetachedReports(db)]);
-    setRows(((t.data ?? []) as TrashRow[]) || []);
-    setReports((r.data ?? []) as ReportListRow[]);
-  }, [db]);
+    if (!store) return;
+    // Reports kept from deleted projects are an account feature.
+    const [t, r] = await Promise.all([store.listTrash(), db ? listDetachedReports(db) : null]);
+    setRows(t.data ?? []);
+    setReports((r?.data ?? []) as ReportListRow[]);
+  }, [store, db]);
   useEffect(() => void load(), [load, refreshKey]);
 
-  if (!db || (rows.length === 0 && reports.length === 0 && !msg)) return null;
+  if (!store || (rows.length === 0 && reports.length === 0 && !msg)) return null;
   return (
     <section aria-labelledby="trash-title" className="space-y-3" data-testid="trash">
       <h2 id="trash-title" className="text-xl font-bold tracking-tight">
@@ -60,7 +61,7 @@ export function TrashSection({ refreshKey, onChanged }: { refreshKey: number; on
                   variant="outline"
                   data-testid="trash-restore"
                   onClick={async () => {
-                    const e = await trashProject(db, r.id, false);
+                    const e = await store.trashDesign(r.id, false);
                     setMsg(e ? { ok: false, text: e } : { ok: true, text: `Restored "${r.name}".` });
                     await load();
                     onChanged();
@@ -87,7 +88,7 @@ export function TrashSection({ refreshKey, onChanged }: { refreshKey: number; on
       ) : (
         <p className="text-sm text-muted-foreground">The trash is empty.</p>
       )}
-      {reports.length > 0 && (
+      {db && reports.length > 0 && (
         <div className="rounded-xl border border-border bg-card p-3" data-testid="trash-reports">
           <p className="mb-1 text-sm font-medium">Verification reports kept from deleted projects</p>
           <ul className="divide-y divide-border text-sm">
@@ -110,7 +111,7 @@ export function TrashSection({ refreshKey, onChanged }: { refreshKey: number; on
             onSubmit={async (e) => {
               e.preventDefault();
               setBusy(true);
-              const r = await purgeProject(db, purging.id, confirm, keepReports);
+              const r = await store.purgeDesign(purging.id, confirm, keepReports);
               setBusy(false);
               if ("error" in r) return setMsg({ ok: false, text: r.error });
               setPurging(null);
@@ -119,13 +120,15 @@ export function TrashSection({ refreshKey, onChanged }: { refreshKey: number; on
             }}
           >
             <p>
-              &ldquo;{purging.name}&rdquo; and everything in it will be deleted: files, saved versions, specifications and their uploaded files, documents, recorded runs with their logs and waveforms, and its share links. This can&apos;t be undone.
+              &ldquo;{purging.name}&rdquo; and everything in it will be deleted: files, saved versions, {cloud && "specifications and their uploaded files, documents, "}recorded runs with their logs and waveforms{cloud && ", and its share links"}. This can&apos;t be undone.
             </p>
-            <p className="text-muted-foreground">A linked GitHub repository is not touched: only the link to it goes.</p>
-            <label className="flex items-start gap-2">
-              <input type="checkbox" checked={keepReports} onChange={(e) => setKeepReports(e.target.checked)} data-testid="purge-keep-reports" />
-              <span>Keep its verification reports (recommended: they are the record of what was verified and how)</span>
-            </label>
+            <p className="text-muted-foreground">{cloud ? "A linked GitHub repository is not touched: only the link to it goes." : "If this project is a folder you opened from this Mac, the folder and its files stay where they are."}</p>
+            {cloud && (
+              <label className="flex items-start gap-2">
+                <input type="checkbox" checked={keepReports} onChange={(e) => setKeepReports(e.target.checked)} data-testid="purge-keep-reports" />
+                <span>Keep its verification reports (recommended: they are the record of what was verified and how)</span>
+              </label>
+            )}
             <label className="block space-y-1">
               <span>
                 Type <strong>{purging.name}</strong> to confirm

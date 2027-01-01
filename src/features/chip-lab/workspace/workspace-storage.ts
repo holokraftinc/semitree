@@ -5,12 +5,14 @@
  * Semitree tool. Keyed "<user id>:<design id>", so two accounts on one browser never see each other's drafts.
  * Nothing here talks to a server: saving to the account is a separate, explicit action (or autosave).
  */
+import { parseDraftBase, type DraftBaseFields } from "@/components/chip-lab/editor/draft-base";
+
 export const WORKSPACE_DB_NAME = "semitree-chip-lab-workspace";
 const STORE = "drafts";
 const DB_VERSION = 1;
 export const WORKSPACE_DRAFT_DEBOUNCE_MS = 700;
 
-export interface WorkspaceDraft {
+export interface WorkspaceDraft extends DraftBaseFields {
   version: 1;
   key: string;
   /** Every file of the project, settings file included. */
@@ -19,8 +21,6 @@ export interface WorkspaceDraft {
   open: string[];
   active: string | null;
   updatedAt: number;
-  /** The saved design's updated_at when editing began. */
-  baseUpdatedAt: string | null;
 }
 
 export const workspaceDraftKey = (userId: string, designId: string) => `${userId}:${designId}`;
@@ -75,7 +75,7 @@ export function parseWorkspaceDraft(v: unknown): WorkspaceDraft | null {
   if (!Object.keys(files).length) return null;
   const open = Array.isArray(d.open) ? d.open.filter((p): p is string => typeof p === "string" && p in files) : [];
   const active = typeof d.active === "string" && open.includes(d.active) ? d.active : (open[0] ?? null);
-  return { version: 1, key: d.key, files, open, active, updatedAt: d.updatedAt, baseUpdatedAt: typeof d.baseUpdatedAt === "string" ? d.baseUpdatedAt : null };
+  return { version: 1, key: d.key, files, open, active, updatedAt: d.updatedAt, ...parseDraftBase(d) };
 }
 
 export async function loadWorkspaceDraft(key: string): Promise<WorkspaceDraft | null> {

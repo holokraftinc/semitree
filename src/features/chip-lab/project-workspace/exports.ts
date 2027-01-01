@@ -3,6 +3,7 @@
  * metadata, as CSV, JSON, plain text or PDF. Every number comes from the stored runs and reports; nothing is
  * estimated, and coverage categories are always listed separately (never added into one percentage).
  */
+import { saveBlob } from "../platform/device";
 import type { DesignRow, VersionListRow } from "../projects/DesignRepository";
 import { makePdf, type PdfLine } from "./pdf-writer";
 import type { ArtifactRow, AssertionCounts, CoverageSummaryRow, ProjectRun, RepoLink, ReportRow, SpecLinkRow, SpecRow, SpecVersionMeta, Judgement } from "./project-data";
@@ -254,16 +255,7 @@ export function projectMetadata(o: {
 
 /** Saves bytes as a file on the device (a download; nothing is opened or shown in the page). */
 export function saveBytes(bytes: Uint8Array | string, name: string, mime: string) {
-  const blob = new Blob([typeof bytes === "string" ? bytes : (bytes as BlobPart)], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  saveBlob(name, new Blob([typeof bytes === "string" ? bytes : (bytes as BlobPart)], { type: mime }));
 }
 
 /** A file-name-safe version of a project name. */

@@ -8,6 +8,7 @@
  * - If the worker dies (crash, out of memory), the compile resolves as "crashed" and the page carries on.
  * - Every path resolves with a CompileResult; nothing reports success unless the worker said so.
  */
+import { place } from "@/features/chip-lab/platform/words";
 import { brandCompileResult } from "../branding";
 import { COMPILE_LIMITS, COMPILER_BASE_PATH, COMPILER_NAME, type CompileRequest, type CompileResult, type WorkerProgress, type WorkerRequest, type WorkerResponse } from "./compiler-types";
 import { validateRequest } from "./compile-core";
@@ -96,7 +97,7 @@ export class CompilerService {
               "timeout",
               what === "load" ? "load" : "compile",
               what === "load"
-                ? `The compiler didn't finish downloading within ${Math.round(ms / 1000)} seconds. Check the connection and try again.`
+                ? `The compiler didn't finish ${place.fetching} within ${Math.round(ms / 1000)} seconds. ${place.check}`
                 : `Compiling took longer than ${Math.round(ms / 1000)} seconds, so it was stopped. Very large designs or deep generate loops can do this.`,
               elapsed(),
             ),
@@ -108,7 +109,7 @@ export class CompilerService {
       try {
         worker = this.ensureWorker();
       } catch (e) {
-        finish(blank("crashed", "load", "This browser couldn't start the compiler (Web Workers or the browser-based processing engine unavailable).", elapsed(), String(e)));
+        finish(blank("crashed", "load", `${place.host} couldn't start the compiler (Web Workers or the browser-based processing engine unavailable).`, elapsed(), String(e)));
         return;
       }
       worker.onmessage = (e: MessageEvent<WorkerResponse>) => {

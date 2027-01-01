@@ -7,6 +7,7 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
+import { keys } from "@/features/chip-lab/platform/words";
 import type { RightView, StudioPreferences } from "./studio-preferences";
 
 export type TopState = { name: string | null; kind: "none" | "missing" | "unchecked" | "stale" | "compiled" };
@@ -72,10 +73,10 @@ export function StudioToolbar(p: StudioToolbarProps) {
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {p.git}
           <div className="hidden items-center gap-1.5 lg:flex">
-            <Button size="sm" disabled={p.running} onClick={p.onCompile} data-testid="ws-compile" title="Compile the project (Ctrl+B)">
+            <Button size="sm" disabled={p.running} onClick={p.onCompile} data-testid="ws-compile" title={keys("Compile the project (Ctrl+B)")}>
               Compile
             </Button>
-            <Button size="sm" variant="outline" disabled={p.running} onClick={p.onSimulate} data-testid="ws-simulate" title="Compile and run the testbench (Ctrl+Enter)">
+            <Button size="sm" variant="outline" disabled={p.running} onClick={p.onSimulate} data-testid="ws-simulate" title={keys("Compile and run the testbench (Ctrl+Enter)")}>
               Run testbench
             </Button>
             {p.running && (

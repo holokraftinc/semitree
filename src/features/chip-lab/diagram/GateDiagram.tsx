@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
+import { saveBlob } from "../platform/device";
 import type { SynthesisStatistics } from "../synthesis/synthesis-types";
 import { DIAGRAM_LIMITS } from "./diagram-limits";
 import { DiagramService, type BuildOutcome } from "./diagram-service";
@@ -280,14 +281,7 @@ export default function GateDiagram(props: GateDiagramProps) {
 
   const download = () => {
     if (!result) return;
-    const url = URL.createObjectURL(new Blob([svgDocument(result.svg, `${top} gate diagram`)], { type: "image/svg+xml" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${top}.${result.mode}.svg`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveBlob(`${top}.${result.mode}.svg`, new Blob([svgDocument(result.svg, `${top} gate diagram`)], { type: "image/svg+xml" }));
   };
 
   // Escape leaves full screen, then clears the selection.
