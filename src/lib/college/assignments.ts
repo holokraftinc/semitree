@@ -5,6 +5,7 @@
 import type { Json, Tables } from "@/lib/supabase/database.types";
 import { ask, PAGE, wrote, type Answer, type Db } from "./api";
 import type { Course } from "./courses";
+import { caseProblem } from "./evaluation";
 import type { Tone } from "./text";
 
 export type Assignment = Tables<"assignments">;
@@ -25,6 +26,13 @@ export interface TestCase {
   expected?: string;
   note?: string;
   marks?: number;
+  /** Private ones only (migration 32): run automatically with this private testbench. */
+  testbench?: string;
+  mode?: "compare" | "self_check";
+  args?: string;
+  seconds?: number;
+  partial?: boolean;
+  show?: boolean;
 }
 export interface PracticeRun {
   verdict: string | null;
@@ -344,6 +352,8 @@ export function checkAssignment(v: AssignmentInput, p: PrivateInput, now: number
     if (Object.keys(files).some((f) => !fileNameOk(f))) add(field, "File names have letters, digits, _, - and dots, such as rtl/counter.v.");
   if (v.sample_tests.some((t) => !t.name.trim())) add("sample_tests", "Give every example a name.");
   if (p.test_cases.some((t) => !t.name.trim())) add("test_cases", "Give every test case a name.");
+  const wrong = p.test_cases.map((t) => caseProblem(t, Object.keys(p.hidden_files))).find(Boolean);
+  if (wrong) add("test_cases", wrong);
   if (!(Number.isInteger(v.max_versions) && v.max_versions >= 1 && v.max_versions <= 50)) add("max_versions", "Enter 1 to 50 attempts.");
   if (!(v.late_penalty >= 0 && v.late_penalty <= 100)) add("late_penalty", "Enter 0 to 100 percent.");
   if (v.due_at && v.available_from && Date.parse(v.due_at) <= Date.parse(v.available_from)) add("due_at", "The due date has to be after the start.");

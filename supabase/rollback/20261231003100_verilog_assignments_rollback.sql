@@ -8,6 +8,7 @@
 do $$
 begin
   if to_regclass('public.assignment_workspaces') is null then raise exception 'Verilog assignments aren''t here. Nothing was changed.'; end if;
+  if to_regclass('public.evaluation_jobs') is not null then raise exception 'Undo automatic evaluation (migration 32) first. Nothing was changed.'; end if;
   if exists (select 1 from public.assignments) and coalesce(current_setting('semitree.delete_assignment_data', true), '') <> 'yes' then
     raise exception 'There are assignments. Nothing was changed. Read the top of this file first.';
   end if;

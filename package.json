@@ -65,7 +65,10 @@
     "e2e:classroom": "node scripts/e2e/classroom.e2e.cjs",
     "e2e:assignments": "node scripts/e2e/assignments.e2e.cjs",
     "e2e:chip-lab-acceptance": "node scripts/e2e/chip-lab-acceptance.e2e.cjs",
-    "perf:chip-lab": "node scripts/perf/chip-lab-perf.cjs"
+    "perf:chip-lab": "node scripts/perf/chip-lab-perf.cjs",
+    "grading:build": "node grading-worker/build.mjs",
+    "grading:test": "tsx grading-worker/test/sandbox.mts",
+    "e2e:evaluation": "node scripts/e2e/evaluation.e2e.cjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.4",

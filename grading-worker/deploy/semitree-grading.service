@@ -1,0 +1,32 @@
+# systemd unit for the evaluation worker. Steps: docs/AUTOMATIC_EVALUATION.md, "Deploying the worker".
+[Unit]
+Description=Semitree evaluation worker
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+User=semitree-grading
+SupplementaryGroups=docker
+EnvironmentFile=/etc/semitree-grading/worker.env
+# The token is readable by root only; systemd hands this service a copy.
+LoadCredential=token:/etc/semitree-grading/token
+Environment=WORKER_TOKEN_FILE=%d/token
+ExecStart=/usr/bin/node /opt/semitree-grading/supervisor.mjs
+Restart=always
+RestartSec=10
+TimeoutStopSec=60
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

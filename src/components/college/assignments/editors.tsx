@@ -10,7 +10,7 @@ import { asFiles, fileNameOk, moduleHeader, readPorts, type Files, type Port, ty
 import { day } from "@/lib/college/text";
 import { cn } from "@/lib/utils/cn";
 import { Dialog } from "../ui";
-import { Textarea } from "../courses/shared";
+import { Check, Textarea } from "../courses/shared";
 
 /** Files with their order kept while they are being renamed. */
 export type FileRow = { path: string; text: string };
@@ -210,7 +210,7 @@ export function PortsField({ name, ports, onChange, error }: { name: string; por
   );
 }
 
-export function CasesField({ label, help, cases, onChange, marks = false, error, testId }: { label: string; help: string; cases: TestCase[]; onChange: (c: TestCase[]) => void; marks?: boolean; error?: string; testId: string }) {
+export function CasesField({ label, help, cases, onChange, marks = false, testbenches = [], error, testId }: { label: string; help: string; cases: TestCase[]; onChange: (c: TestCase[]) => void; marks?: boolean; testbenches?: string[]; error?: string; testId: string }) {
   const set = (i: number, v: Partial<TestCase>) => onChange(cases.map((c, n) => (n === i ? { ...c, ...v } : c)));
   return (
     <fieldset className="space-y-2" data-testid={testId}>
@@ -233,8 +233,9 @@ export function CasesField({ label, help, cases, onChange, marks = false, error,
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Textarea label="Input or steps" rows={3} spellCheck={false} className="font-mono text-xs" value={c.input ?? ""} onChange={(e) => set(i, { input: e.target.value })} />
-            <Textarea label="Expected" rows={3} spellCheck={false} className="font-mono text-xs" value={c.expected ?? ""} onChange={(e) => set(i, { expected: e.target.value })} />
+            <Textarea label="Expected" rows={3} spellCheck={false} className="font-mono text-xs" value={c.expected ?? ""} onChange={(e) => set(i, { expected: e.target.value })} disabled={!!c.testbench && c.mode === "self_check"} help={!c.testbench ? undefined : c.mode === "self_check" ? "Not used: the testbench decides." : "What the testbench prints with a right design, line by line."} />
           </div>
+          {marks && (testbenches.length > 0 || c.testbench) && <AutomaticCase c={c} i={i} testbenches={testbenches} set={(v) => set(i, v)} />}
         </div>
       ))}
       <Button size="sm" variant="outline" onClick={() => onChange([...cases, { name: "" }])} data-testid="add-case">
@@ -242,6 +243,46 @@ export function CasesField({ label, help, cases, onChange, marks = false, error,
       </Button>
       {error && <p className="text-xs text-danger">{error}</p>}
     </fieldset>
+  );
+}
+
+/** How a private test case is run automatically. */
+function AutomaticCase({ c, i, testbenches, set }: { c: TestCase; i: number; testbenches: string[]; set: (v: Partial<TestCase>) => void }) {
+  const options = c.testbench && !testbenches.includes(c.testbench) ? [c.testbench, ...testbenches] : testbenches;
+  const select = cn(fieldBase, "mt-1 h-10 w-full py-1");
+  return (
+    <div className="space-y-3 rounded-lg bg-muted/40 p-3 text-sm" data-testid="automatic-case">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="font-medium">
+          Run automatically with
+          <select aria-label={`Testbench of case ${i + 1}`} value={c.testbench ?? ""} onChange={(e) => set({ testbench: e.target.value || undefined })} className={select}>
+            <option value="">Nothing, I check it myself</option>
+            {options.map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        </label>
+        {c.testbench && (
+          <label className="font-medium">
+            A right answer is
+            <select aria-label={`How case ${i + 1} is checked`} value={c.mode ?? "compare"} onChange={(e) => set({ mode: e.target.value as TestCase["mode"] })} className={select}>
+              <option value="compare">the expected output, line by line</option>
+              <option value="self_check">what the testbench says: PASS and FAIL lines</option>
+            </select>
+          </label>
+        )}
+      </div>
+      {c.testbench && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input label="Argument for the testbench (optional)" placeholder="+CASE=3" spellCheck={false} value={c.args ?? ""} onChange={(e) => set({ args: e.target.value })} />
+            <Input label="Time limit in seconds" type="number" min={1} max={30} value={c.seconds ?? 5} onChange={(e) => set({ seconds: e.target.value === "" ? undefined : Number(e.target.value) })} />
+          </div>
+          <Check label="Give part of the marks for the lines that are right" checked={!!c.partial} onChange={(e) => set({ partial: e.target.checked })} />
+          <Check label="Students see this test's name and result" help="When they see results at all. Never the testbench or the expected output." checked={!!c.show} onChange={(e) => set({ show: e.target.checked })} />
+        </>
+      )}
+    </div>
   );
 }
 

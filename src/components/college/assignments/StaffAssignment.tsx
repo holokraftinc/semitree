@@ -16,11 +16,12 @@ import { cn } from "@/lib/utils/cn";
 import { ConfirmDialog, Panel, StatusBadge, useLoad } from "../ui";
 import { SectionBadge } from "../courses/shared";
 import type { StaffData } from "./AssignmentPage";
+import { GradingPanel } from "./Grading";
 import { ReviewPage } from "./ReviewPage";
 import { Brief, Cases, Facts, FileViewer, rules } from "./shared";
 import { SubmissionsPanel } from "./SubmissionsPanel";
 
-type View = "details" | "submissions" | "private";
+type View = "details" | "submissions" | "private" | "grading";
 
 export function StaffAssignment({ db, data, reload }: { db: Db; data: StaffData; reload: () => void }) {
   const router = useRouter();
@@ -47,7 +48,7 @@ export function StaffAssignment({ db, data, reload }: { db: Db; data: StaffData;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const views: Array<[View, string]> = [["details", "Assignment"], ...(grades && a.status !== "draft" ? ([["submissions", "Submissions"]] as Array<[View, string]>) : []), ...(edits || grades ? ([["private", "Only for teachers"]] as Array<[View, string]>) : [])];
+  const views: Array<[View, string]> = [["details", "Assignment"], ...(grades && a.status !== "draft" ? ([["submissions", "Submissions"]] as Array<[View, string]>) : []), ...(edits || grades ? ([["private", "Only for teachers"], ["grading", "Automatic grading"]] as Array<[View, string]>) : [])];
   const view = views.find(([v]) => v === query.view)?.[0] ?? (grades && a.status !== "draft" ? "submissions" : "details");
   const shown = shownStatus(a, Date.now());
   const to = async (status: string, said: string) => {
@@ -145,6 +146,7 @@ export function StaffAssignment({ db, data, reload }: { db: Db; data: StaffData;
           )}
           {view === "submissions" && <SubmissionsPanel db={db} data={data} open={(student) => go("submissions", student)} />}
           {view === "private" && <PrivatePart db={db} data={data} />}
+          {view === "grading" && <GradingPanel db={db} data={data} edits={edits} />}
         </>
       )}
       <ConfirmDialog

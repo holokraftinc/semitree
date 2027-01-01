@@ -132,3 +132,28 @@ same "migration 31 undone"; verify "migration 31 undone"
 [[ "$(schema)" == "$P3" ]] && echo "ok - after its rollback the whole schema is what it was before migration 31" || { diff <(echo "$P3") <(schema) | head -60; fail "the rollback of migration 31 left something"; }
 run "$S"/migrations/202612310031*.sql || { cat "$WORK/out"; fail "migration 31 again"; }
 echo "ok - migration 31 can be applied again"
+
+# Migration 32 (automatic evaluation) on top, with submissions and private test cases from before it; then its rollback.
+ask "insert into public.assignment_materials (assignment_id, hidden_files, solution_files, test_cases) values ('00000000-0000-4000-8000-0000000000f1', '{\"t.v\": \"module t; endmodule\"}', '{\"a.v\": \"module a; endmodule\"}', '[{\"name\": \"Old test\", \"marks\": 5}]');
+     update public.assignments set top_module = 'a' where id = '00000000-0000-4000-8000-0000000000f1'" >/dev/null
+P4="$(schema)"
+run "$S"/migrations/202612310032*.sql || { cat "$WORK/out"; fail "migration 32"; }
+same "migration 32"; verify "migration 32"
+bad="$(for v in college_onboarding course_classrooms verilog_assignments automatic_evaluation; do psql "$URL" -X -t -A -F '|' -f "$S/verify/verify_$v.sql"; done | grep -v '|OK$' || true)"
+[[ -z "$bad" ]] && echo "ok - migration 32: all check scripts say OK for every row" || fail "migration 32: $bad"
+[[ "$(ask "$WORK31")" == "$HANDED" && "$(ask "select count(*) from public.evaluation_jobs")" == 0 ]] && echo "ok - submissions from before are unchanged, and nothing is evaluated by itself" || fail "old submissions after migration 32"
+if run "$S"/migrations/202612310032*.sql; then fail "a second run of migration 32 was accepted"; fi
+if run "$WORK/undo31.sql"; then fail "migration 31 was undone under migration 32"; fi
+ask "update public.assignment_materials set test_cases = '[{\"name\": \"Old test\", \"marks\": 5, \"testbench\": \"t.v\", \"mode\": \"self_check\", \"seconds\": 3, \"partial\": true, \"show\": true}]';
+     insert into public.assignment_grading (assignment_id, institution_id, course_id, enabled, enabled_at) select id, institution_id, course_id, true, now() from public.assignments where id = '00000000-0000-4000-8000-0000000000f1';
+     select private.evaluation_enqueue('00000000-0000-4000-8000-0000000000f1', (select id from public.submission_versions), 'rerun'); select private.evaluation_add_worker('w')" >/dev/null
+[[ "$(ask "select count(*) from public.evaluation_jobs")" == 1 ]] || fail "no job before the rollback of migration 32"
+if run "$S"/rollback/20261231003200_*.sql; then fail "the rollback of migration 32 ran without being told to"; fi
+echo "ok - a second run, an unconfirmed rollback and undoing in the wrong order are refused"
+{ echo "set local semitree.delete_evaluation_data = 'yes';"; cat "$S"/rollback/20261231003200_*.sql; } > "$WORK/undo32.sql"
+run "$WORK/undo32.sql" || { cat "$WORK/out"; fail "rollback of migration 32"; }
+[[ "$(ask "select test_cases from public.assignment_materials")" == '[{"name": "Old test", "marks": 5}]' && "$(ask "$WORK31")" == "$HANDED" ]] && echo "ok - after its rollback test cases are what migration 31 knows, and submissions are unchanged" || fail "data after the rollback of migration 32"
+same "migration 32 undone"; verify "migration 32 undone"
+[[ "$(schema)" == "$P4" ]] && echo "ok - after its rollback the whole schema is what it was before migration 32" || { diff <(echo "$P4") <(schema) | head -60; fail "the rollback of migration 32 left something"; }
+run "$S"/migrations/202612310032*.sql || { cat "$WORK/out"; fail "migration 32 again"; }
+echo "ok - migration 32 can be applied again"

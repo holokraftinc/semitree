@@ -3411,6 +3411,13 @@ export type Database = {
       academic_hand_in: { Args: { p_assignment: string; p_revision?: number; p_text?: string }; Returns: Json };
       academic_list_assignments: { Args: { p_course: string }; Returns: Json };
       academic_my_assignment: { Args: { p_assignment: string }; Returns: Json };
+      academic_my_evaluations: { Args: { p_assignment?: string }; Returns: Json };
+      academic_grading: { Args: { p_assignment: string }; Returns: Json };
+      academic_save_grading: { Args: { p_assignment: string; p_settings: Json }; Returns: Json };
+      academic_check_solution: { Args: { p_assignment: string }; Returns: Json };
+      academic_evaluate: { Args: { p_assignment: string; p_version?: string }; Returns: number };
+      academic_evaluations: { Args: { p_submission: string }; Returns: Json };
+      academic_evaluation_list: { Args: { p_assignment: string }; Returns: Json };
       academic_my_past_assignments: { Args: Record<PropertyKey, never>; Returns: string };
       academic_review_submission: { Args: { p_submission: string; p_status: string; p_note?: string; p_marks?: number }; Returns: undefined };
       academic_start_assignment: { Args: { p_assignment: string }; Returns: Json };
