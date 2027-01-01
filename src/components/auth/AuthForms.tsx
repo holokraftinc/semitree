@@ -197,8 +197,8 @@ export function SignUpForm({ next, onDone }: { next?: string | null; onDone: (r:
         <input type="checkbox" className="mt-1" checked={agree} onChange={(e) => setAgree(e.target.checked)} data-testid="sign-up-agree" />
         <span>
           I agree that Semitree stores my account details to run my account. My email is never shown to anyone. See the{" "}
-          <Link href="/about/" className="text-brand hover:underline">
-            about page
+          <Link href="/privacy/" className="text-brand hover:underline">
+            privacy notice
           </Link>
           .
         </span>

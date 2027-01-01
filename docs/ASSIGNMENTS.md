@@ -53,6 +53,7 @@ the assignment, the written answer, and which saved state the student confirmed;
   was late. A trigger refuses every change to it.
 * **Late work** is refused unless there is a last date for it. The penalty (% for each started day) is shown to the student and worked
   out for the teacher, who enters the marks: nothing is taken off by itself.
+* **The same work sent twice** (a double click, or the answer got lost on a bad connection) is one version and uses one attempt (migration 36).
 * **Returned for changes:** the student sees the note at once and gets one more attempt if none is left. The dates stay.
 * **The last simulation** is what the student's browser reported. A browser can report anything, so it isn't proof. "Try it in Chip Lab"
   gives the teacher an own copy, with the private testbenches if wanted, to run.

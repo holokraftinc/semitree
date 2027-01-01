@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { Container } from "@/components/ui/Container";
 import { ROUTES } from "@/lib/auth/routes";
-import { CHIP_LAB_ENABLED } from "@/lib/features";
+import { ACADEMIC_ENABLED, CHIP_LAB_ENABLED } from "@/lib/features";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
@@ -16,7 +16,7 @@ const UPDATED = "16 December 2026";
 
 /**
  * The site's privacy notice. Keep it in step with what the database stores (supabase/migrations) and with
- * docs/QUIZ_TRACKING_AND_LOCATION.md. The wording should be reviewed by a qualified professional before it is
+ * docs/QUIZ_TRACKING_AND_LOCATION.md, and the college part with docs/PRIVACY_AND_DATA.md. The wording should be reviewed by a qualified professional before it is
  * relied on (see that doc); it deliberately makes no claim of legal compliance.
  */
 export default function PrivacyPage() {
@@ -101,6 +101,32 @@ export default function PrivacyPage() {
           </li>
         </ul>
       </Section>
+
+      {ACADEMIC_ENABLED && (
+        <Section title="If your college uses Semitree">
+          <p>This part applies to you only if a college invited you, you joined a course with a code, or you registered a college. The college decides what it teaches and marks here; questions about your marks and records go to the college.</p>
+          <ul className="list-disc space-y-2 pl-5">
+            <li>
+              <strong>What the college gives us:</strong> your name, email address, role, department, roll number and academic year, to invite you.
+            </li>
+            <li>
+              <strong>Your course work:</strong> your courses, the materials you marked as done, the work you hand in with its versions and times, automatic test results, quiz and examination answers, marks, feedback and final results. During an examination we also keep a random number that tells this browser from another one, and when you leave the page or full screen, lose the connection, and how much text you paste. We don&apos;t use a camera, a microphone or your screen.
+            </li>
+            <li>
+              <strong>A log of changes:</strong> who changed which mark, course or membership, and when.
+            </li>
+            <li>
+              <strong>Who can see it:</strong> you; the teachers and assistants of your course; your department&apos;s and college&apos;s administrators, as far as their role allows. Other students and other colleges cannot. Your saved Chip Lab designs and public quizzes outside your courses stay private: the college sees only what you hand in or start as its work.
+            </li>
+            <li>
+              <strong>Emails:</strong> invitations and a few notices about your membership are sent through Resend, an email service, which receives your email address and the text of the message.
+            </li>
+            <li>
+              <strong>How long:</strong> the college&apos;s records stay for as long as the college uses Semitree or until it asks us to delete them. If you delete your account, your name, email address and account are taken off them, and the college keeps your work and marks under your roll number. &quot;Download my data&quot; in Settings includes your college records.
+            </li>
+          </ul>
+        </Section>
+      )}
 
       {/* The site's one link to the notices that some software licences require (docs/CHIP_LAB_BRANDING.md). Keep it. */}
       {CHIP_LAB_ENABLED && (

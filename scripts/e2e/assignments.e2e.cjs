@@ -461,7 +461,11 @@ async function shot(page, name) {
     assert(v.length === 2 && v[0].files["rtl/counter.v"] === SOLVED && v[1].files["rtl/counter.v"].endsWith("// second try\n"), JSON.stringify(v).slice(0, 300));
     await until("both versions in the history", async () => (await asha.locator(id("version")).count()) === 2);
     assert((await asha.locator(id("submit-assignment")).count()) === 0, "a third attempt of two is offered");
-    const r = await call(asha, "academic_hand_in", { p_assignment: assignmentId, p_revision: (await design(designId)).revision, p_text: null });
+    const handIn = async () => call(asha, "academic_hand_in", { p_assignment: assignmentId, p_revision: (await design(designId)).revision, p_text: null });
+    const same = await handIn();
+    assert(same.ok && same.body.again === true && same.body.version_number === 2, `the same work sent again: ${JSON.stringify(same.body)}`);
+    await sql("update public.chip_lab_designs set files = jsonb_set(files, '{rtl/counter.v}', to_jsonb((files ->> 'rtl/counter.v') || '// third try' || chr(10))) where id = $1", [designId]);
+    const r = await handIn();
     assert(!r.ok && /limit/.test(JSON.stringify(r.body)), `a third version was taken: ${JSON.stringify(r.body)}`);
   });
   await step("the teacher compares versions, marks and writes feedback", async () => {

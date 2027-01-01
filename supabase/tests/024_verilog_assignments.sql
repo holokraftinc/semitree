@@ -216,7 +216,9 @@ select tests.refused($$select public.academic_assignment_submissions(tests.id('a
 select tests.be('asha');
 select tests.ok(public.academic_hand_in(tests.id('a1'), 3) ->> 'version_number' = '2', 'handing in again makes version 2');
 select tests.ok((select string_agg(files ->> 'rtl/counter.v', '|' order by version_number) from public.submission_versions) = 'module counter; /* v1 */ endmodule|module counter; /* v2 */ endmodule', 'next to version 1');
-select tests.ok(tests.says($$select public.academic_hand_in(tests.id('a1'), 3)$$) = 'You have handed this in 2 times, which is the limit.', 'not more often than allowed');
+select tests.ok((select x ->> 'version_number' = '2' and (x ->> 'again')::boolean from (select public.academic_hand_in(tests.id('a1'), 3) as x) t) and (select count(*) = 2 from public.submission_versions), 'the same work sent twice, because an answer got lost, is one version, also at the limit');
+select public.chip_lab_save_design(tests.id('d_asha'), 3, 'save', p_files => '{"rtl/counter.v": "module counter; /* v3 */ endmodule"}');
+select tests.ok(tests.says($$select public.academic_hand_in(tests.id('a1'), 4)$$) = 'You have handed this in 2 times, which is the limit.', 'not more often than allowed');
 
 -- ================================================================ which files, and which format
 select tests.be('tara');
@@ -242,7 +244,7 @@ select tests.ok((public.academic_start_assignment(tests.id('a_s')) ->> 'design_i
 select tests.be('tara');
 update public.assignments set status = 'closed', max_versions = 5 where id = tests.id('a1');
 select tests.be('asha');
-select tests.ok(tests.says($$select public.academic_hand_in(tests.id('a1'), 3)$$) = 'This assignment is closed.', 'and nothing once the teacher closed it');
+select tests.ok(tests.says($$select public.academic_hand_in(tests.id('a1'), 4)$$) = 'This assignment is closed.', 'and nothing once the teacher closed it');
 select tests.be('tara');
 select tests.refused($$update public.assignments set status = 'draft' where id = tests.id('a1')$$, 'a started assignment can''t become a draft again');
 select tests.refused($$update public.assignments set submission_format = 'text' where id = tests.id('a1')$$, 'or ask for something else');
@@ -270,9 +272,9 @@ select tests.refused($$select public.academic_review_submission(tests.id('sub'),
 select public.academic_review_submission(tests.id('sub'), 'returned', 'Reset is missing');
 select tests.be('asha');
 select tests.ok((select x -> 'submission' ->> 'return_note' = 'Reset is missing' and x -> 'submission' ->> 'allowed' = '3' from public.academic_my_assignment(tests.id('a1')) x) and (select count(*) from public.notifications where kind = 'submission_returned') = 1, 'the student sees the note at once and gets one more attempt');
-select tests.ok(tests.says($$select public.academic_hand_in(tests.id('a1'), 3)$$) like 'These files are missing%', 'the same rules apply to it');
-select public.chip_lab_save_design(tests.id('d_asha'), 3, 'save', p_files => '{"rtl/counter.v": "module counter; /* v3 */ endmodule", "tb/counter_tb.v": "module t; endmodule"}');
-select public.academic_hand_in(tests.id('a1'), 4);
+select tests.ok(tests.says($$select public.academic_hand_in(tests.id('a1'), 4)$$) like 'These files are missing%', 'the same rules apply to it');
+select public.chip_lab_save_design(tests.id('d_asha'), 4, 'save', p_files => '{"rtl/counter.v": "module counter; /* v3 */ endmodule", "tb/counter_tb.v": "module t; endmodule"}');
+select public.academic_hand_in(tests.id('a1'), 5);
 select tests.ok((select status = 'submitted' and return_note is null and current_version = 3 from public.assignment_submissions where id = tests.id('sub')), 'then it waits for the teacher again');
 select tests.be('tara');
 select tests.refused($$select public.academic_review_submission(tests.id('sub'), 'reviewed', null, 11)$$, 'no more marks than there are');

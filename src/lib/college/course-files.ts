@@ -1,5 +1,5 @@
 /** Files of a course: which ones may be uploaded, uploading, opening and deleting them, and course pictures. Bucket: course-files. */
-import type { Answer, Db } from "./api";
+import { maybeSaved, type Answer, type Db } from "./api";
 import { deleteMaterialRow, saveCourse, saveMaterial, type Course, type Material, type MaterialInput } from "./courses";
 import { parseCsv } from "./csv";
 import { logoInputError, redraw } from "./logo";
@@ -91,7 +91,7 @@ export async function saveWithFile(db: Db, course: Pick<Course, "id" | "institut
   }
   const r = await saveMaterial(db, course, old?.id ?? null, path ? { ...v, file_path: path, file_name: tidyName(file!.name) } : v);
   if (r.error !== null) {
-    if (path) await db.storage.from(COURSE_BUCKET).remove([path]);
+    if (path && !maybeSaved(r.error)) await db.storage.from(COURSE_BUCKET).remove([path]);
     return r.error;
   }
   if (path && old?.file_path) await db.storage.from(COURSE_BUCKET).remove([old.file_path]);
@@ -132,7 +132,7 @@ export async function savePicture(db: Db, course: Pick<Course, "id" | "thumbnail
   }
   const saved = await saveCourse(db, course.id, { thumbnail_path: path });
   if (saved.error !== null) {
-    if (path) await db.storage.from(COURSE_BUCKET).remove([path]);
+    if (path && !maybeSaved(saved.error)) await db.storage.from(COURSE_BUCKET).remove([path]);
     return saved.error;
   }
   if (course.thumbnail_path) await db.storage.from(COURSE_BUCKET).remove([course.thumbnail_path]);

@@ -255,3 +255,18 @@ same "migration 35 undone"; verify "migration 35 undone"
 [[ "$(schema)" == "$P7" ]] && echo "ok - after its rollback the whole schema is what it was before migration 35" || { diff <(echo "$P7") <(schema) | head -60; fail "the rollback of migration 35 left something"; }
 run "$S"/migrations/20270101003500*.sql || { cat "$WORK/out"; fail "migration 35 again"; }
 echo "ok - migration 35 can be applied again"
+
+# Migration 36 (production readiness) on top: same totals, nothing changed; then its rollback.
+SUMS36="select md5(string_agg(s::text, '' order by c.id, s.enrolment_id)) from public.courses c cross join lateral private.academic_standing(c.id, array(select id from public.course_enrolments where course_id = c.id), false) s"
+P8="$(schema)"; SUMS="$(ask "$SUMS36")"; [[ -n "$SUMS" ]] || fail "no totals before migration 36"
+run "$S"/migrations/20270101003600*.sql || { cat "$WORK/out"; fail "migration 36"; }
+same "migration 36"; verify "migration 36"
+bad="$(for v in college_onboarding course_classrooms verilog_assignments automatic_evaluation course_quizzes examinations gradebook production_readiness; do psql "$URL" -X -t -A -F '|' -f "$S/verify/verify_$v.sql"; done | grep -v '|OK$' | grep -v '|TO DO$' || true)"
+# This database was made without migration 10, as the live one seems to be; the check has to notice.
+[[ "$bad" == *"but not project_progress|FAIL" && "$(wc -l <<<"$bad")" == 1 ]] && echo "ok - migration 36: all check scripts say OK, and the missing migration 10 is found" || fail "migration 36: $bad"
+[[ "$(ask "$SUMS36")" == "$SUMS" && "$(ask "$MARKS35")" == "$MARKED" && "$(ask "$WORK31")" == "$HANDED" ]] && echo "ok - every total and mark is what it was" || fail "totals after migration 36"
+run "$S"/migrations/20270101003600*.sql || { cat "$WORK/out"; fail "a second run of migration 36"; }
+run "$S"/rollback/20270101003600_*.sql || { cat "$WORK/out"; fail "rollback of migration 36"; }
+[[ "$(schema)" == "$P8" && "$(ask "$SUMS36")" == "$SUMS" ]] && echo "ok - after its rollback the whole schema is what it was before migration 36" || { diff <(echo "$P8") <(schema) | head -60; fail "the rollback of migration 36 left something"; }
+run "$S"/migrations/20270101003600*.sql || { cat "$WORK/out"; fail "migration 36 again"; }
+echo "ok - migration 36 can be applied again"

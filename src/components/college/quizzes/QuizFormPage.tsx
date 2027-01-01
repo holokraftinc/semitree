@@ -96,7 +96,7 @@ async function load(db: Db, q: { course: string; id: string }): Promise<{ data: 
 
 export function QuizFormPage() {
   return (
-    <RequireAccount>
+    <RequireAccount keep>
       <Loader />
     </RequireAccount>
   );

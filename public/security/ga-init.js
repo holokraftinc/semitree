@@ -10,7 +10,10 @@
   }
   window.gtag = window.gtag || gtag;
   gtag("js", new Date());
-  gtag("config", id);
+  /* The address of an invitation or of a sign-in link holds a secret: Google Analytics gets the page without it. */
+  var l = window.location;
+  var secret = /[#?&](t|code|token|token_hash|access_token|refresh_token)=/.test(l.search + l.hash);
+  gtag("config", id, secret ? { page_location: l.origin + l.pathname } : {});
   /* Events tracked before this file ran are waiting for it (src/lib/analytics.ts). */
   window.dispatchEvent(new Event("semitree:analytics-ready"));
 })();

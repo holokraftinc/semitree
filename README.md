@@ -39,6 +39,6 @@ npm test
   - [PRODUCT.md](docs/PRODUCT.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md),
     [DATA_MODEL.md](docs/DATA_MODEL.md), [CALCULATIONS.md](docs/CALCULATIONS.md),
     [ROADMAP.md](docs/ROADMAP.md), [QA.md](docs/QA.md),
-    [DEPLOYMENT.md](docs/DEPLOYMENT.md)
+    [DEPLOYMENT.md](docs/DEPLOYMENT.md), college platform: [PRODUCTION_DEPLOYMENT.md](docs/PRODUCTION_DEPLOYMENT.md)
 
 Product source of truth: `Microfluidics_Tools_and_Learning_Site_Plan.md`.
