@@ -1697,6 +1697,1245 @@ export type Database = {
         };
         Relationships: [];
       };
+      academic_audit_log: {
+        Row: {
+          id: number;
+          occurred_at: string;
+          institution_id: string;
+          course_id: string | null;
+          actor_id: string | null;
+          action: string;
+          entity: string;
+          entity_id: string;
+          detail: Json;
+        };
+        Insert: {
+          id: number;
+          occurred_at?: string;
+          institution_id: string;
+          course_id?: string | null;
+          actor_id?: string | null;
+          action: string;
+          entity: string;
+          entity_id: string;
+          detail?: Json;
+        };
+        Update: {
+          id?: number;
+          occurred_at?: string;
+          institution_id?: string;
+          course_id?: string | null;
+          actor_id?: string | null;
+          action?: string;
+          entity?: string;
+          entity_id?: string;
+          detail?: Json;
+        };
+        Relationships: [];
+      };
+      academic_terms: {
+        Row: {
+          id: string;
+          institution_id: string;
+          academic_year: string;
+          name: string;
+          starts_on: string;
+          ends_on: string;
+          status: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          academic_year: string;
+          name: string;
+          starts_on: string;
+          ends_on: string;
+          status?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          academic_year?: string;
+          name?: string;
+          starts_on?: string;
+          ends_on?: string;
+          status?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "academic_terms_institution_id_fkey"; columns: ["institution_id"]; isOneToOne: false; referencedRelation: "institutions"; referencedColumns: ["id"] },
+        ];
+      };
+      assessment_answers: {
+        Row: {
+          attempt_id: string;
+          enrolment_id: string;
+          question_id: string;
+          response: Json;
+          saved_at: string;
+        };
+        Insert: {
+          attempt_id: string;
+          enrolment_id: string;
+          question_id: string;
+          response: Json;
+          saved_at?: string;
+        };
+        Update: {
+          attempt_id?: string;
+          enrolment_id?: string;
+          question_id?: string;
+          response?: Json;
+          saved_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "assessment_answers_attempt_id_enrolment_id_fkey"; columns: ["attempt_id", "enrolment_id"]; isOneToOne: false; referencedRelation: "assessment_attempts"; referencedColumns: ["id", "enrolment_id"] },
+        ];
+      };
+      assessment_attempts: {
+        Row: {
+          id: string;
+          institution_id: string;
+          course_id: string;
+          assessment_id: string;
+          enrolment_id: string;
+          attempt_number: number;
+          status: string;
+          started_at: string;
+          deadline_at: string | null;
+          submitted_at: string | null;
+          paper: Json;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          course_id: string;
+          assessment_id: string;
+          enrolment_id: string;
+          attempt_number: number;
+          status?: string;
+          started_at?: string;
+          deadline_at?: string | null;
+          submitted_at?: string | null;
+          paper: Json;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          course_id?: string;
+          assessment_id?: string;
+          enrolment_id?: string;
+          attempt_number?: number;
+          status?: string;
+          started_at?: string;
+          deadline_at?: string | null;
+          submitted_at?: string | null;
+          paper?: Json;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "assessment_attempts_course_id_assessment_id_fkey"; columns: ["course_id", "assessment_id"]; isOneToOne: false; referencedRelation: "assessments"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "assessment_attempts_course_id_enrolment_id_fkey"; columns: ["course_id", "enrolment_id"]; isOneToOne: false; referencedRelation: "course_enrolments"; referencedColumns: ["course_id", "id"] },
+        ];
+      };
+      assessment_items: {
+        Row: {
+          id: string;
+          institution_id: string;
+          assessment_id: string;
+          question_id: string;
+          position: number;
+          marks: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          assessment_id: string;
+          question_id: string;
+          position?: number;
+          marks?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          assessment_id?: string;
+          question_id?: string;
+          position?: number;
+          marks?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "assessment_items_institution_id_assessment_id_fkey"; columns: ["institution_id", "assessment_id"]; isOneToOne: false; referencedRelation: "assessments"; referencedColumns: ["institution_id", "id"] },
+          { foreignKeyName: "assessment_items_institution_id_question_id_fkey"; columns: ["institution_id", "question_id"]; isOneToOne: false; referencedRelation: "bank_questions"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
+      assessment_marks: {
+        Row: {
+          attempt_id: string;
+          enrolment_id: string;
+          assessment_id: string;
+          question_id: string;
+          marks: number;
+          max_marks: number;
+          source: string;
+          marked_by: string | null;
+          marked_at: string;
+        };
+        Insert: {
+          attempt_id: string;
+          enrolment_id: string;
+          assessment_id: string;
+          question_id: string;
+          marks: number;
+          max_marks: number;
+          source: string;
+          marked_by?: string | null;
+          marked_at?: string;
+        };
+        Update: {
+          attempt_id?: string;
+          enrolment_id?: string;
+          assessment_id?: string;
+          question_id?: string;
+          marks?: number;
+          max_marks?: number;
+          source?: string;
+          marked_by?: string | null;
+          marked_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "assessment_marks_assessment_id_fkey"; columns: ["assessment_id"]; isOneToOne: false; referencedRelation: "assessments"; referencedColumns: ["id"] },
+          { foreignKeyName: "assessment_marks_attempt_id_enrolment_id_fkey"; columns: ["attempt_id", "enrolment_id"]; isOneToOne: false; referencedRelation: "assessment_attempts"; referencedColumns: ["id", "enrolment_id"] },
+        ];
+      };
+      assessments: {
+        Row: {
+          id: string;
+          institution_id: string;
+          course_id: string;
+          section_id: string | null;
+          kind: string;
+          title: string;
+          instructions: string;
+          status: string;
+          opens_at: string | null;
+          closes_at: string | null;
+          duration_minutes: number | null;
+          max_attempts: number;
+          shuffle_questions: boolean;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          course_id: string;
+          section_id?: string | null;
+          kind: string;
+          title: string;
+          instructions?: string;
+          status?: string;
+          opens_at?: string | null;
+          closes_at?: string | null;
+          duration_minutes?: number | null;
+          max_attempts?: number;
+          shuffle_questions?: boolean;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          course_id?: string;
+          section_id?: string | null;
+          kind?: string;
+          title?: string;
+          instructions?: string;
+          status?: string;
+          opens_at?: string | null;
+          closes_at?: string | null;
+          duration_minutes?: number | null;
+          max_attempts?: number;
+          shuffle_questions?: boolean;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "assessments_course_id_section_id_fkey"; columns: ["course_id", "section_id"]; isOneToOne: false; referencedRelation: "course_sections"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "assessments_institution_id_course_id_fkey"; columns: ["institution_id", "course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
+      assignment_materials: {
+        Row: {
+          assignment_id: string;
+          institution_id: string;
+          course_id: string;
+          hidden_files: Json;
+          solution_files: Json;
+          marking_notes: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          assignment_id: string;
+          institution_id: string;
+          course_id: string;
+          hidden_files?: Json;
+          solution_files?: Json;
+          marking_notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          assignment_id?: string;
+          institution_id?: string;
+          course_id?: string;
+          hidden_files?: Json;
+          solution_files?: Json;
+          marking_notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "assignment_materials_assignment_id_fkey"; columns: ["assignment_id"]; isOneToOne: false; referencedRelation: "assignments"; referencedColumns: ["id"] },
+          { foreignKeyName: "assignment_materials_course_id_assignment_id_fkey"; columns: ["course_id", "assignment_id"]; isOneToOne: false; referencedRelation: "assignments"; referencedColumns: ["course_id", "id"] },
+        ];
+      };
+      assignment_submissions: {
+        Row: {
+          id: string;
+          institution_id: string;
+          course_id: string;
+          assignment_id: string;
+          enrolment_id: string;
+          current_version: number;
+          submitted_at: string | null;
+          is_late: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          course_id: string;
+          assignment_id: string;
+          enrolment_id: string;
+          current_version?: number;
+          submitted_at?: string | null;
+          is_late?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          course_id?: string;
+          assignment_id?: string;
+          enrolment_id?: string;
+          current_version?: number;
+          submitted_at?: string | null;
+          is_late?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "assignment_submissions_course_id_assignment_id_fkey"; columns: ["course_id", "assignment_id"]; isOneToOne: false; referencedRelation: "assignments"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "assignment_submissions_course_id_enrolment_id_fkey"; columns: ["course_id", "enrolment_id"]; isOneToOne: false; referencedRelation: "course_enrolments"; referencedColumns: ["course_id", "id"] },
+        ];
+      };
+      assignments: {
+        Row: {
+          id: string;
+          institution_id: string;
+          course_id: string;
+          section_id: string | null;
+          kind: string;
+          title: string;
+          instructions: string;
+          starter_files: Json;
+          top_module: string | null;
+          max_marks: number;
+          max_versions: number;
+          status: string;
+          available_from: string | null;
+          due_at: string | null;
+          late_until: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          course_id: string;
+          section_id?: string | null;
+          kind?: string;
+          title: string;
+          instructions?: string;
+          starter_files?: Json;
+          top_module?: string | null;
+          max_marks: number;
+          max_versions?: number;
+          status?: string;
+          available_from?: string | null;
+          due_at?: string | null;
+          late_until?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          course_id?: string;
+          section_id?: string | null;
+          kind?: string;
+          title?: string;
+          instructions?: string;
+          starter_files?: Json;
+          top_module?: string | null;
+          max_marks?: number;
+          max_versions?: number;
+          status?: string;
+          available_from?: string | null;
+          due_at?: string | null;
+          late_until?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "assignments_course_id_section_id_fkey"; columns: ["course_id", "section_id"]; isOneToOne: false; referencedRelation: "course_sections"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "assignments_institution_id_course_id_fkey"; columns: ["institution_id", "course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
+      bank_question_keys: {
+        Row: {
+          question_id: string;
+          institution_id: string;
+          key: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          question_id: string;
+          institution_id: string;
+          key: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          question_id?: string;
+          institution_id?: string;
+          key?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "bank_question_keys_question_id_fkey"; columns: ["question_id"]; isOneToOne: false; referencedRelation: "bank_questions"; referencedColumns: ["id"] },
+        ];
+      };
+      bank_questions: {
+        Row: {
+          id: string;
+          institution_id: string;
+          bank_id: string;
+          kind: string;
+          prompt: string;
+          body: Json;
+          topic: string | null;
+          difficulty: string | null;
+          default_marks: number;
+          status: string;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          bank_id: string;
+          kind: string;
+          prompt: string;
+          body?: Json;
+          topic?: string | null;
+          difficulty?: string | null;
+          default_marks?: number;
+          status?: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          bank_id?: string;
+          kind?: string;
+          prompt?: string;
+          body?: Json;
+          topic?: string | null;
+          difficulty?: string | null;
+          default_marks?: number;
+          status?: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "bank_questions_institution_id_bank_id_fkey"; columns: ["institution_id", "bank_id"]; isOneToOne: false; referencedRelation: "question_banks"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
+      course_announcements: {
+        Row: {
+          id: string;
+          institution_id: string;
+          course_id: string;
+          section_id: string | null;
+          title: string;
+          body: string;
+          status: string;
+          publish_at: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          course_id: string;
+          section_id?: string | null;
+          title: string;
+          body?: string;
+          status?: string;
+          publish_at?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          course_id?: string;
+          section_id?: string | null;
+          title?: string;
+          body?: string;
+          status?: string;
+          publish_at?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "course_announcements_course_id_section_id_fkey"; columns: ["course_id", "section_id"]; isOneToOne: false; referencedRelation: "course_sections"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "course_announcements_institution_id_course_id_fkey"; columns: ["institution_id", "course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
+      course_enrolments: {
+        Row: {
+          id: string;
+          institution_id: string;
+          course_id: string;
+          section_id: string | null;
+          membership_id: string;
+          status: string;
+          source: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          course_id: string;
+          section_id?: string | null;
+          membership_id: string;
+          status?: string;
+          source?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          course_id?: string;
+          section_id?: string | null;
+          membership_id?: string;
+          status?: string;
+          source?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "course_enrolments_course_id_section_id_fkey"; columns: ["course_id", "section_id"]; isOneToOne: false; referencedRelation: "course_sections"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "course_enrolments_institution_id_course_id_fkey"; columns: ["institution_id", "course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["institution_id", "id"] },
+          { foreignKeyName: "course_enrolments_institution_id_membership_id_fkey"; columns: ["institution_id", "membership_id"]; isOneToOne: false; referencedRelation: "institution_memberships"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
+      course_join_codes: {
+        Row: {
+          id: string;
+          institution_id: string;
+          course_id: string;
+          section_id: string | null;
+          code: string;
+          status: string;
+          requires_approval: boolean;
+          max_uses: number | null;
+          uses: number;
+          expires_at: string;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          course_id: string;
+          section_id?: string | null;
+          code: string;
+          status?: string;
+          requires_approval?: boolean;
+          max_uses?: number | null;
+          uses?: number;
+          expires_at: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          course_id?: string;
+          section_id?: string | null;
+          code?: string;
+          status?: string;
+          requires_approval?: boolean;
+          max_uses?: number | null;
+          uses?: number;
+          expires_at?: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "course_join_codes_course_id_section_id_fkey"; columns: ["course_id", "section_id"]; isOneToOne: false; referencedRelation: "course_sections"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "course_join_codes_institution_id_course_id_fkey"; columns: ["institution_id", "course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
+      course_resources: {
+        Row: {
+          id: string;
+          institution_id: string;
+          course_id: string;
+          section_id: string | null;
+          kind: string;
+          title: string;
+          body: string | null;
+          url: string | null;
+          lesson_id: string | null;
+          position: number;
+          status: string;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          course_id: string;
+          section_id?: string | null;
+          kind: string;
+          title: string;
+          body?: string | null;
+          url?: string | null;
+          lesson_id?: string | null;
+          position?: number;
+          status?: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          course_id?: string;
+          section_id?: string | null;
+          kind?: string;
+          title?: string;
+          body?: string | null;
+          url?: string | null;
+          lesson_id?: string | null;
+          position?: number;
+          status?: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "course_resources_course_id_section_id_fkey"; columns: ["course_id", "section_id"]; isOneToOne: false; referencedRelation: "course_sections"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "course_resources_institution_id_course_id_fkey"; columns: ["institution_id", "course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
+      course_sections: {
+        Row: {
+          id: string;
+          institution_id: string;
+          course_id: string;
+          name: string;
+          room: string | null;
+          capacity: number | null;
+          status: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          course_id: string;
+          name: string;
+          room?: string | null;
+          capacity?: number | null;
+          status?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          course_id?: string;
+          name?: string;
+          room?: string | null;
+          capacity?: number | null;
+          status?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "course_sections_institution_id_course_id_fkey"; columns: ["institution_id", "course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
+      course_staff: {
+        Row: {
+          id: string;
+          institution_id: string;
+          course_id: string;
+          section_id: string | null;
+          membership_id: string;
+          role: string;
+          permissions: string[];
+          status: string;
+          assigned_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          course_id: string;
+          section_id?: string | null;
+          membership_id: string;
+          role: string;
+          permissions?: string[];
+          status?: string;
+          assigned_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          course_id?: string;
+          section_id?: string | null;
+          membership_id?: string;
+          role?: string;
+          permissions?: string[];
+          status?: string;
+          assigned_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "course_staff_course_id_section_id_fkey"; columns: ["course_id", "section_id"]; isOneToOne: false; referencedRelation: "course_sections"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "course_staff_institution_id_course_id_fkey"; columns: ["institution_id", "course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["institution_id", "id"] },
+          { foreignKeyName: "course_staff_institution_id_membership_id_fkey"; columns: ["institution_id", "membership_id"]; isOneToOne: false; referencedRelation: "institution_memberships"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
+      courses: {
+        Row: {
+          id: string;
+          institution_id: string;
+          department_id: string | null;
+          term_id: string | null;
+          code: string;
+          title: string;
+          description: string | null;
+          status: string;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          department_id?: string | null;
+          term_id?: string | null;
+          code: string;
+          title: string;
+          description?: string | null;
+          status?: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          department_id?: string | null;
+          term_id?: string | null;
+          code?: string;
+          title?: string;
+          description?: string | null;
+          status?: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "courses_institution_id_department_id_fkey"; columns: ["institution_id", "department_id"]; isOneToOne: false; referencedRelation: "departments"; referencedColumns: ["institution_id", "id"] },
+          { foreignKeyName: "courses_institution_id_fkey"; columns: ["institution_id"]; isOneToOne: false; referencedRelation: "institutions"; referencedColumns: ["id"] },
+          { foreignKeyName: "courses_institution_id_term_id_fkey"; columns: ["institution_id", "term_id"]; isOneToOne: false; referencedRelation: "academic_terms"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
+      departments: {
+        Row: {
+          id: string;
+          institution_id: string;
+          name: string;
+          code: string;
+          status: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          name: string;
+          code: string;
+          status?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          name?: string;
+          code?: string;
+          status?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "departments_institution_id_fkey"; columns: ["institution_id"]; isOneToOne: false; referencedRelation: "institutions"; referencedColumns: ["id"] },
+        ];
+      };
+      grade_entries: {
+        Row: {
+          id: string;
+          institution_id: string;
+          course_id: string;
+          grade_item_id: string;
+          enrolment_id: string;
+          marks: number | null;
+          status: string;
+          source: string;
+          graded_by: string | null;
+          graded_at: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          course_id: string;
+          grade_item_id: string;
+          enrolment_id: string;
+          marks?: number | null;
+          status?: string;
+          source?: string;
+          graded_by?: string | null;
+          graded_at?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          course_id?: string;
+          grade_item_id?: string;
+          enrolment_id?: string;
+          marks?: number | null;
+          status?: string;
+          source?: string;
+          graded_by?: string | null;
+          graded_at?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "grade_entries_course_id_enrolment_id_fkey"; columns: ["course_id", "enrolment_id"]; isOneToOne: false; referencedRelation: "course_enrolments"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "grade_entries_course_id_grade_item_id_fkey"; columns: ["course_id", "grade_item_id"]; isOneToOne: false; referencedRelation: "grade_items"; referencedColumns: ["course_id", "id"] },
+        ];
+      };
+      grade_items: {
+        Row: {
+          id: string;
+          institution_id: string;
+          course_id: string;
+          section_id: string | null;
+          assignment_id: string | null;
+          assessment_id: string | null;
+          title: string;
+          max_marks: number;
+          weight: number;
+          position: number;
+          released_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          course_id: string;
+          section_id?: string | null;
+          assignment_id?: string | null;
+          assessment_id?: string | null;
+          title: string;
+          max_marks: number;
+          weight?: number;
+          position?: number;
+          released_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          course_id?: string;
+          section_id?: string | null;
+          assignment_id?: string | null;
+          assessment_id?: string | null;
+          title?: string;
+          max_marks?: number;
+          weight?: number;
+          position?: number;
+          released_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "grade_items_course_id_assessment_id_fkey"; columns: ["course_id", "assessment_id"]; isOneToOne: false; referencedRelation: "assessments"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "grade_items_course_id_assignment_id_fkey"; columns: ["course_id", "assignment_id"]; isOneToOne: false; referencedRelation: "assignments"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "grade_items_course_id_section_id_fkey"; columns: ["course_id", "section_id"]; isOneToOne: false; referencedRelation: "course_sections"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "grade_items_institution_id_course_id_fkey"; columns: ["institution_id", "course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
+      institution_invitations: {
+        Row: {
+          id: string;
+          institution_id: string;
+          email: string;
+          role: string;
+          department_id: string | null;
+          display_name: string | null;
+          roll_number: string | null;
+          status: string;
+          expires_at: string;
+          membership_id: string | null;
+          invited_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          email: string;
+          role: string;
+          department_id?: string | null;
+          display_name?: string | null;
+          roll_number?: string | null;
+          status?: string;
+          expires_at?: string;
+          membership_id?: string | null;
+          invited_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          email?: string;
+          role?: string;
+          department_id?: string | null;
+          display_name?: string | null;
+          roll_number?: string | null;
+          status?: string;
+          expires_at?: string;
+          membership_id?: string | null;
+          invited_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "institution_invitations_institution_id_department_id_fkey"; columns: ["institution_id", "department_id"]; isOneToOne: false; referencedRelation: "departments"; referencedColumns: ["institution_id", "id"] },
+          { foreignKeyName: "institution_invitations_institution_id_fkey"; columns: ["institution_id"]; isOneToOne: false; referencedRelation: "institutions"; referencedColumns: ["id"] },
+          { foreignKeyName: "institution_invitations_institution_id_membership_id_fkey"; columns: ["institution_id", "membership_id"]; isOneToOne: false; referencedRelation: "institution_memberships"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
+      institution_memberships: {
+        Row: {
+          id: string;
+          institution_id: string;
+          user_id: string | null;
+          role: string;
+          department_id: string | null;
+          status: string;
+          display_name: string | null;
+          roll_number: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          user_id?: string | null;
+          role: string;
+          department_id?: string | null;
+          status?: string;
+          display_name?: string | null;
+          roll_number?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          user_id?: string | null;
+          role?: string;
+          department_id?: string | null;
+          status?: string;
+          display_name?: string | null;
+          roll_number?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "institution_memberships_institution_id_department_id_fkey"; columns: ["institution_id", "department_id"]; isOneToOne: false; referencedRelation: "departments"; referencedColumns: ["institution_id", "id"] },
+          { foreignKeyName: "institution_memberships_institution_id_fkey"; columns: ["institution_id"]; isOneToOne: false; referencedRelation: "institutions"; referencedColumns: ["id"] },
+        ];
+      };
+      institutions: {
+        Row: {
+          id: string;
+          name: string;
+          email_domain: string | null;
+          address: string | null;
+          country: string;
+          website: string | null;
+          logo_url: string | null;
+          status: string;
+          status_note: string | null;
+          reviewed_at: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          email_domain?: string | null;
+          address?: string | null;
+          country: string;
+          website?: string | null;
+          logo_url?: string | null;
+          status?: string;
+          status_note?: string | null;
+          reviewed_at?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          email_domain?: string | null;
+          address?: string | null;
+          country?: string;
+          website?: string | null;
+          logo_url?: string | null;
+          status?: string;
+          status_note?: string | null;
+          reviewed_at?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      question_banks: {
+        Row: {
+          id: string;
+          institution_id: string;
+          course_id: string | null;
+          section_id: string | null;
+          department_id: string | null;
+          name: string;
+          description: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          course_id?: string | null;
+          section_id?: string | null;
+          department_id?: string | null;
+          name: string;
+          description?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          course_id?: string | null;
+          section_id?: string | null;
+          department_id?: string | null;
+          name?: string;
+          description?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "question_banks_course_id_section_id_fkey"; columns: ["course_id", "section_id"]; isOneToOne: false; referencedRelation: "course_sections"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "question_banks_institution_id_course_id_fkey"; columns: ["institution_id", "course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["institution_id", "id"] },
+          { foreignKeyName: "question_banks_institution_id_department_id_fkey"; columns: ["institution_id", "department_id"]; isOneToOne: false; referencedRelation: "departments"; referencedColumns: ["institution_id", "id"] },
+          { foreignKeyName: "question_banks_institution_id_fkey"; columns: ["institution_id"]; isOneToOne: false; referencedRelation: "institutions"; referencedColumns: ["id"] },
+        ];
+      };
+      submission_versions: {
+        Row: {
+          id: string;
+          submission_id: string;
+          enrolment_id: string;
+          version_number: number;
+          files: Json;
+          top_module: string | null;
+          answer_text: string | null;
+          design_id: string | null;
+          design_revision: number | null;
+          content_sha256: string;
+          is_late: boolean;
+          submitted_at: string;
+        };
+        Insert: {
+          id?: string;
+          submission_id: string;
+          enrolment_id: string;
+          version_number: number;
+          files?: Json;
+          top_module?: string | null;
+          answer_text?: string | null;
+          design_id?: string | null;
+          design_revision?: number | null;
+          content_sha256: string;
+          is_late: boolean;
+          submitted_at?: string;
+        };
+        Update: {
+          id?: string;
+          submission_id?: string;
+          enrolment_id?: string;
+          version_number?: number;
+          files?: Json;
+          top_module?: string | null;
+          answer_text?: string | null;
+          design_id?: string | null;
+          design_revision?: number | null;
+          content_sha256?: string;
+          is_late?: boolean;
+          submitted_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "submission_versions_submission_id_enrolment_id_fkey"; columns: ["submission_id", "enrolment_id"]; isOneToOne: false; referencedRelation: "assignment_submissions"; referencedColumns: ["id", "enrolment_id"] },
+        ];
+      };
+      teacher_feedback: {
+        Row: {
+          id: string;
+          institution_id: string;
+          course_id: string;
+          grade_item_id: string;
+          enrolment_id: string;
+          submission_version_id: string | null;
+          attempt_id: string | null;
+          body: string;
+          status: string;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          course_id: string;
+          grade_item_id: string;
+          enrolment_id: string;
+          submission_version_id?: string | null;
+          attempt_id?: string | null;
+          body: string;
+          status?: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          course_id?: string;
+          grade_item_id?: string;
+          enrolment_id?: string;
+          submission_version_id?: string | null;
+          attempt_id?: string | null;
+          body?: string;
+          status?: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "teacher_feedback_attempt_id_fkey"; columns: ["attempt_id"]; isOneToOne: false; referencedRelation: "assessment_attempts"; referencedColumns: ["id"] },
+          { foreignKeyName: "teacher_feedback_course_id_enrolment_id_fkey"; columns: ["course_id", "enrolment_id"]; isOneToOne: false; referencedRelation: "course_enrolments"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "teacher_feedback_course_id_grade_item_id_fkey"; columns: ["course_id", "grade_item_id"]; isOneToOne: false; referencedRelation: "grade_items"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "teacher_feedback_submission_version_id_fkey"; columns: ["submission_version_id"]; isOneToOne: false; referencedRelation: "submission_versions"; referencedColumns: ["id"] },
+        ];
+      };
     };
     Views: {
       quiz_attempt_summary: {
@@ -1766,6 +3005,41 @@ export type Database = {
       start_quiz_attempt: { Args: { p_quiz_id: string; p_fresh?: boolean }; Returns: Json };
       submit_quiz_attempt: { Args: { p_quiz_id: string; p_answers: Json; p_seconds?: number }; Returns: Json } | { Args: { p_attempt_id: string; p_answers: Json; p_timed?: boolean }; Returns: Json };
       username_available: { Args: { p_username: string }; Returns: boolean };
+      academic_add_role: { Args: { p_membership: string; p_role: string; p_department?: string }; Returns: string };
+      academic_answer_invitation: { Args: { p_invitation: string; p_accept: boolean }; Returns: string };
+      academic_apply_institution: { Args: { p_name: string; p_country: string; p_email_domain?: string; p_address?: string; p_website?: string }; Returns: string };
+      academic_assign_staff: { Args: { p_course: string; p_membership: string; p_role: string; p_section?: string; p_permissions?: string[] }; Returns: string };
+      academic_can: { Args: { p_course: string; p_section: string | null; p_capability: string }; Returns: boolean };
+      academic_course_people: { Args: Record<PropertyKey, never>; Returns: string };
+      academic_courses_with: { Args: { p_capability: string }; Returns: string };
+      academic_create_join_code: { Args: { p_course: string; p_section?: string; p_expires_at?: string; p_max_uses?: number; p_requires_approval?: boolean }; Returns: string };
+      academic_enrol_student: { Args: { p_course: string; p_membership: string; p_section?: string }; Returns: string };
+      academic_enrolments_with: { Args: { p_capability: string }; Returns: string };
+      academic_export_my_data: { Args: Record<PropertyKey, never>; Returns: Json };
+      academic_invite_member: { Args: { p_institution: string; p_email: string; p_role: string; p_department?: string; p_display_name?: string; p_roll_number?: string }; Returns: string };
+      academic_is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      academic_join_course: { Args: { p_code: string }; Returns: Json };
+      academic_managed_departments: { Args: Record<PropertyKey, never>; Returns: string };
+      academic_mark_answer: { Args: { p_attempt: string; p_question: string; p_marks: number }; Returns: undefined };
+      academic_my_courses: { Args: Record<PropertyKey, never>; Returns: string };
+      academic_my_enrolments: { Args: Record<PropertyKey, never>; Returns: string };
+      academic_my_institutions: { Args: { p_roles?: string[] }; Returns: string };
+      academic_my_invitations: { Args: Record<PropertyKey, never>; Returns: { id: string | null; institution_id: string | null; institution_name: string | null; role: string | null; department_name: string | null; expires_at: string | null }[] };
+      academic_my_sections: { Args: Record<PropertyKey, never>; Returns: string };
+      academic_question_banks: { Args: { p_write?: boolean }; Returns: string };
+      academic_record_grade: { Args: { p_grade_item: string; p_enrolment: string; p_marks: number | null; p_status?: string }; Returns: undefined };
+      academic_release_grades: { Args: { p_grade_item: string; p_released?: boolean }; Returns: undefined };
+      academic_released_items: { Args: Record<PropertyKey, never>; Returns: string };
+      academic_remove_staff: { Args: { p_staff: string }; Returns: undefined };
+      academic_review_institution: { Args: { p_institution: string; p_status: string; p_note?: string }; Returns: undefined };
+      academic_revoke_invitation: { Args: { p_invitation: string }; Returns: undefined };
+      academic_revoke_join_code: { Args: { p_code_id: string }; Returns: undefined };
+      academic_save_answers: { Args: { p_attempt: string; p_answers: Json }; Returns: Json };
+      academic_start_attempt: { Args: { p_assessment: string }; Returns: Json };
+      academic_submit_assignment: { Args: { p_assignment: string; p_design?: string; p_files?: Json; p_top_module?: string; p_text?: string }; Returns: Json };
+      academic_submit_attempt: { Args: { p_attempt: string; p_answers?: Json }; Returns: Json };
+      academic_update_enrolment: { Args: { p_enrolment: string; p_status?: string; p_section?: string }; Returns: undefined };
+      academic_update_membership: { Args: { p_membership: string; p_status?: string; p_display_name?: string; p_roll_number?: string }; Returns: undefined };
     };
     Enums: {
       experience_level: "beginner" | "intermediate" | "advanced" | "expert";

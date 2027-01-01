@@ -22,6 +22,8 @@ create table if not exists auth.users (
   id uuid primary key default gen_random_uuid(),
   email text unique,
   raw_user_meta_data jsonb default '{}'::jsonb,
+  -- Supabase leaves this empty until the address is confirmed; here an account is confirmed unless a test says otherwise.
+  email_confirmed_at timestamptz default now(),
   created_at timestamptz default now()
 );
 -- Same behaviour as Supabase: the caller's identity comes from the JWT claims set per request.
