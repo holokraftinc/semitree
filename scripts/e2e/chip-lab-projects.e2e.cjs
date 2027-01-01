@@ -304,6 +304,39 @@ function readZip(buf) {
     await waitStatus(page, "saved");
   });
 
+  await run("old draft: reopened after another device saved, it is a conflict and can't replace the newer copy", async () => {
+    const stored = async () => (await designRow(designId)).files["and_gate.v"];
+    const reopen = async () => {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForSelector("[data-testid=verilog-editor][data-ready=true]", { timeout: 20000 });
+    };
+    await page.uncheck("[data-testid=design-autosave]");
+    await appendLine(page, "// old draft");
+    await waitStatus(page, "draft");
+    await sql(`update public.chip_lab_designs set files = jsonb_set(files, '{and_gate.v}', to_jsonb((files->>'and_gate.v') || E'\\n// newer, from another device\\n')), client_updated_at = now() where id = $1`, [designId]);
+    assert((await stored()).includes("from another device"), "test set-up: the other device's save didn't land");
+    await reopen();
+    await page.waitForSelector("[data-testid=design-conflict]", { timeout: 10000 });
+    await waitStatus(page, "conflict");
+    assert((await docText(page)).includes("// old draft"), "draft lost");
+    await page.check("[data-testid=design-autosave]");
+    await appendLine(page, "// one more edit");
+    await page.waitForTimeout(6000); // longer than the autosave delay
+    assert((await stored()).includes("from another device") && !(await stored()).includes("// old draft"), "autosave replaced the newer copy");
+    await reopen();
+    await page.waitForSelector("[data-testid=design-conflict]", { timeout: 10000 });
+    await page.click("[data-testid=editor-save]");
+    await page.waitForTimeout(1500);
+    assert(!(await stored()).includes("// old draft"), "Save replaced the newer copy without asking");
+    await page.click("[data-testid=conflict-load-theirs]");
+    await waitStatus(page, "saved");
+    assert((await docText(page)).includes("from another device"), "newer copy not loaded");
+    await page.click("[data-testid=editor-undo]");
+    assert((await docText(page)).includes("// one more edit"), "undo didn't bring the draft back");
+    await page.click("[data-testid=editor-redo]");
+    await waitStatus(page, "saved");
+  });
+
   await run("rename from the design page", async () => {
     await page.click("[data-testid=design-rename]");
     await page.fill("[data-testid=rename-name]", "Two-input AND");

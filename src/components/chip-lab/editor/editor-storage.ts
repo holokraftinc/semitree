@@ -6,6 +6,7 @@
  * - Per user and design: the key is "<user id>:<design id>", so two accounts on one browser never mix drafts.
  * - Debounced: typing schedules one write after a short pause; leaving the page flushes it at once.
  */
+import { parseDraftBase } from "./draft-base";
 import type { EditorDraft, EditorFileKind, EditorFiles } from "./editor-types";
 
 export const EDITOR_DB_NAME = "semitree-chip-lab-editor";
@@ -67,7 +68,7 @@ export function parseDraft(v: unknown): EditorDraft | null {
   const files = d.files as Partial<EditorFiles> | undefined;
   if (!files || !isFile(files.design) || !isFile(files.testbench)) return null;
   const active: EditorFileKind = d.active === "testbench" ? "testbench" : "design";
-  return { version: 1, key: d.key, files: { design: files.design, testbench: files.testbench }, active, updatedAt: d.updatedAt, baseUpdatedAt: typeof d.baseUpdatedAt === "string" ? d.baseUpdatedAt : null };
+  return { version: 1, key: d.key, files: { design: files.design, testbench: files.testbench }, active, updatedAt: d.updatedAt, ...parseDraftBase(d) };
 }
 
 export async function loadDraft(key: string): Promise<EditorDraft | null> {

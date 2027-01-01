@@ -4,6 +4,7 @@
  * The editor keeps its own state: nothing here is shared with the 3D labs, the learning platform or any other
  * Semitree tool, and its browser drafts live in their own IndexedDB database (see editor-storage.ts).
  */
+import type { DraftBaseFields } from "./draft-base";
 
 /** The two source files a Chip Lab design has, each in its own tab. */
 export type EditorFileKind = "design" | "testbench";
@@ -25,7 +26,7 @@ export type EditorFiles = Record<EditorFileKind, { path: string; text: string }>
  * A draft kept in this browser (IndexedDB), so a refresh or an accidental close loses nothing.
  * Never sent to a server: saving to the account is a separate, explicit action.
  */
-export interface EditorDraft {
+export interface EditorDraft extends DraftBaseFields {
   /** Bumped when the stored shape changes; older shapes are ignored. */
   version: 1;
   /** Storage key: user id + design id, so two accounts on one browser never see each other's drafts. */
@@ -35,8 +36,6 @@ export interface EditorDraft {
   active: EditorFileKind;
   /** When the draft was written (ms since epoch). */
   updatedAt: number;
-  /** The saved design's updated_at when editing began, to spot a newer save from another device. */
-  baseUpdatedAt: string | null;
 }
 
 /** Where the work stands, shown next to the toolbar. */
