@@ -125,7 +125,7 @@ async function shot(page, name) {
     await page.waitForSelector("[data-testid=new-design-form]", { timeout: 20000 });
     // The location question (asked once after sign-up) would cover the screenshots: decline it.
     const decline = page.locator("[data-testid=location-decline]");
-    if (await decline.isVisible().catch(() => false)) await decline.click();
+    if (await decline.isVisible().catch(() => false)) await decline.click({ timeout: 2000 }).catch(() => {}); // answerLocation may have been faster
   }
   const ready = (page) => page.waitForSelector("[data-testid=hdl-workspace][data-ready=true]", { timeout: 30000 });
   async function createDesign(page, name, template = "") {
@@ -245,7 +245,7 @@ async function shot(page, name) {
     await go(page, "/chip-lab/");
     await page.waitForSelector(T("new-design-form"), { timeout: 20000 });
     const decline = page.locator(T("location-decline"));
-    if (await decline.isVisible().catch(() => false)) await decline.click();
+    if (await decline.isVisible().catch(() => false)) await decline.click({ timeout: 2000 }).catch(() => {}); // answerLocation may have been faster
     const tools = await page.$$eval("[data-testid^=tool-] h3", (e) => e.map((x) => x.textContent));
     for (const t of ["RTL Studio", "Project files", "Compilation results", "Simulation Studio", "Simulation history"]) assert(tools.includes(t), `${t} isn't on the home page: ${tools}`);
     const body = await page.innerText("main, body");
