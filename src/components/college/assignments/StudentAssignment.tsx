@@ -13,6 +13,7 @@ import type { Db } from "@/lib/college/api";
 import { asFiles, handedIn, handIn, lateBy, missingFiles, readVersion, span, startAssignment, stateOf, type Files, type MyAssignment, type MyVersion, type Version } from "@/lib/college/assignments";
 import { courseHref } from "@/lib/college/routes";
 import { moment } from "@/lib/college/text";
+import { FeedbackTag } from "../grades/shared";
 import { Dialog, Panel } from "../ui";
 import { count, Textarea } from "../courses/shared";
 import { MyEvaluations } from "./MyEvaluations";
@@ -156,6 +157,7 @@ export function StudentAssignment({ db, userId, data, reload }: { db: Db; userId
                   const v = data.versions.find((x) => x.id === f.version_id);
                   return (
                     <div key={f.id} className="text-sm" data-testid="feedback">
+                      <FeedbackTag f={f} />
                       <p className="whitespace-pre-line break-words">{f.body}</p>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {moment(f.at)}

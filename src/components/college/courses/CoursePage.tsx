@@ -15,6 +15,8 @@ import { StatusBadge, useLoad } from "../ui";
 import { AssignmentsTab } from "../assignments/AssignmentsTab";
 import { QuestionsTab } from "../quizzes/QuestionsTab";
 import { QuizzesTab } from "../quizzes/QuizzesTab";
+import { CourseAnalyticsTab } from "../grades/CourseAnalyticsTab";
+import { GradebookTab } from "../grades/GradebookTab";
 import { ActivityTab } from "./ActivityTab";
 import { AnnouncementsTab } from "./AnnouncementsTab";
 import { MaterialsTab } from "./MaterialsTab";
@@ -36,6 +38,8 @@ const TABS: Array<{ id: TabId; label: string; when: (r: Rights) => boolean }> = 
   { id: "quizzes", label: "Quizzes", when: () => true },
   { id: "exams", label: "Examinations", when: () => true },
   { id: "questions", label: "Question bank", when: (r) => canSomewhere(r, "manage_activities") },
+  { id: "gradebook", label: "Gradebook", when: (r) => canSomewhere(r, "grade") },
+  { id: "analytics", label: "Analytics", when: (r) => canSomewhere(r, "grade") },
   { id: "announcements", label: "Announcements", when: () => true },
   { id: "activity", label: "Activity", when: (r) => r.course.includes("manage_course") },
   { id: "settings", label: "Details and settings", when: (r) => r.course.includes("manage_course") },
@@ -127,6 +131,8 @@ function CourseView() {
           {current === "quizzes" && <QuizzesTab {...props} />}
           {current === "exams" && <QuizzesTab key="exams" kind="exam" {...props} />}
           {current === "questions" && <QuestionsTab {...props} />}
+          {current === "gradebook" && <GradebookTab {...props} />}
+          {current === "analytics" && <CourseAnalyticsTab {...props} />}
           {current === "announcements" && <AnnouncementsTab {...props} />}
           {current === "activity" && <ActivityTab {...props} />}
           {current === "settings" && <SettingsTab {...props} />}

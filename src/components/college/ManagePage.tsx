@@ -13,6 +13,7 @@ import { collegeStatus } from "@/lib/college/text";
 import { cn } from "@/lib/utils/cn";
 import { CourseList } from "./courses/CourseList";
 import { ActivityTab } from "./manage/ActivityTab";
+import { AnalyticsTab } from "./manage/AnalyticsTab";
 import { DepartmentsTab } from "./manage/DepartmentsTab";
 import { InvitationsTab } from "./manage/InvitationsTab";
 import { OverviewTab } from "./manage/OverviewTab";
@@ -39,6 +40,7 @@ const TABS = [
   { id: "staff", label: "Teachers and staff", whole: false },
   { id: "courses", label: "Courses", whole: false },
   { id: "invitations", label: "Invitations", whole: false },
+  { id: "analytics", label: "Analytics", whole: false },
   { id: "departments", label: "Departments", whole: true },
   { id: "terms", label: "Academic years", whole: true },
   { id: "activity", label: "Activity", whole: true },
@@ -169,6 +171,7 @@ function Manage() {
         </Panel>
       )}
       {current === "invitations" && <InvitationsTab {...college} />}
+      {current === "analytics" && <AnalyticsTab {...college} />}
       {current === "departments" && <DepartmentsTab {...college} />}
       {current === "terms" && <TermsTab {...college} />}
       {current === "activity" && <ActivityTab {...college} />}

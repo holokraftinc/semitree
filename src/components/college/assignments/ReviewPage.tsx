@@ -30,6 +30,7 @@ import {
 } from "@/lib/college/assignments";
 import { moment } from "@/lib/college/text";
 import { ConfirmDialog, Dialog, Panel, useLoad } from "../ui";
+import { FeedbackFields, FeedbackTag, metaRow, NEEDS_REASON, NO_META, Reason } from "../grades/shared";
 import { Check, count, Textarea } from "../courses/shared";
 import type { StaffData } from "./AssignmentPage";
 import { EvaluationPanel } from "./Grading";
@@ -39,6 +40,8 @@ interface Loaded {
   row: SubmissionRow;
   item: string;
   released: boolean;
+  /** The marks are final, so changing them needs a reason. */
+  fixed: boolean;
   versions: Version[];
   feedback: Feedback[];
   materials: Materials | null;
@@ -48,10 +51,13 @@ async function load(db: Db, assignment: string, enrolment: string): Promise<Answ
   if (l.error !== null) return l;
   const row = l.data.rows.find((r) => r.id === enrolment);
   if (!row?.submission_id) return { data: null, error: null };
-  const [v, f, m] = await Promise.all([listVersions(db, row.submission_id), listFeedback(db, l.data.grade_item_id, enrolment), readMaterials(db, assignment)]);
-  const bad = v.error ?? f.error ?? m.error;
+  const [v, f, m, g] = await Promise.all([
+    listVersions(db, row.submission_id), listFeedback(db, l.data.grade_item_id, enrolment), readMaterials(db, assignment),
+    db.from("grade_entries").select("status").eq("grade_item_id", l.data.grade_item_id).eq("enrolment_id", enrolment).maybeSingle(),
+  ]);
+  const bad = v.error ?? f.error ?? m.error ?? g.error?.message ?? null;
   if (bad !== null) return { data: null, error: bad };
-  return { data: { row, item: l.data.grade_item_id, released: !!l.data.released_at, versions: v.data!, feedback: f.data!, materials: m.data }, error: null };
+  return { data: { row, item: l.data.grade_item_id, released: !!l.data.released_at, fixed: g.data?.status === "final", versions: v.data!, feedback: f.data!, materials: m.data }, error: null };
 }
 
 /** One student's work: every version, the last simulation their browser reported, marks, feedback and returning it. */
@@ -213,10 +219,12 @@ export function Key({ m }: { m: Materials }) {
 function Marking({ db, data, loaded, version, suggested, reload }: { db: Db; data: StaffData; loaded: Loaded; version: Version; suggested: { marks: number; of: number } | null; reload: () => void }) {
   const { user, notify } = useAuth();
   const { assignment: a, opened } = data;
-  const { row, item, released, feedback, versions } = loaded;
+  const { row, item, released, fixed, feedback, versions } = loaded;
   const max = Number(a.max_marks);
   const [marks, setMarks] = useState(row.marks === null ? "" : String(Number(row.marks)));
   const [text, setText] = useState("");
+  const [meta, setMeta] = useState(NO_META);
+  const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [returning, setReturning] = useState(false);
   const [editing, setEditing] = useState<Feedback | null>(null);
@@ -224,22 +232,26 @@ function Marking({ db, data, loaded, version, suggested, reload }: { db: Db; dat
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const over = Date.now() > Date.parse(a.late_until ?? a.due_at ?? "9999-01-01") || a.status === "closed";
+  // Final marks aren't replaced without a reason.
+  const replaces = fixed && row.marks !== null && marks.trim() !== "" && Number(marks) !== Number(row.marks);
   const save = async () => {
     const n = marks.trim() === "" ? undefined : Number(marks);
     if (n !== undefined && !(n >= 0 && n <= max)) return setError(`Enter marks from 0 to ${max}.`);
+    if (replaces && reason.trim().length < 3) return setError(NEEDS_REASON);
     setBusy(true);
     setError(null);
     // The feedback first: the marks close the review.
     if (text.trim()) {
-      const f = await (editing ? editFeedback(db, editing.id, text.trim()) : addFeedback(db, opened.course, { grade_item_id: item, enrolment_id: row.id, submission_version_id: version.id, body: text.trim() }));
+      const f = await (editing ? editFeedback(db, editing.id, text.trim()) : addFeedback(db, opened.course, { grade_item_id: item, enrolment_id: row.id, submission_version_id: version.id, body: text.trim(), ...metaRow(meta) }));
       if (f.error !== null) {
         setBusy(false);
         return setError(f.error);
       }
       setText("");
+      setMeta(NO_META);
       setEditing(null);
     }
-    const r = await review(db, row.submission_id!, "reviewed", { marks: n });
+    const r = await review(db, row.submission_id!, "reviewed", { marks: n, reason });
     setBusy(false);
     if (r.error !== null) {
       reload();
@@ -262,6 +274,7 @@ function Marking({ db, data, loaded, version, suggested, reload }: { db: Db; dat
             <ul className="space-y-3">
               {feedback.map((f) => (
                 <li key={f.id} className="rounded-lg bg-muted/50 p-3 text-sm" data-testid="feedback">
+                  <FeedbackTag f={f} />
                   <p className="whitespace-pre-line break-words">{f.body}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {moment(f.updated_at)}
@@ -301,6 +314,8 @@ function Marking({ db, data, loaded, version, suggested, reload }: { db: Db; dat
               )}
             </div>
           )}
+          {replaces && <Reason value={reason} onChange={setReason} was={`${Number(row.marks)} marks`} />}
+          {!editing && <FeedbackFields value={meta} onChange={setMeta} files={Object.keys(asFiles(version.files))} />}
           <Textarea label={editing ? "Edit the feedback" : "Feedback"} name="feedback" rows={5} maxLength={20000} value={text} onChange={(e) => setText(e.target.value)} help={editing ? undefined : `About version ${version.version_number}.`} />
           {error && <Alert variant="danger">{error}</Alert>}
           <Button className="w-full" disabled={busy} onClick={() => void save()} data-testid="save-review">

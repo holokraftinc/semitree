@@ -299,7 +299,7 @@ reset role;
 select tests.claim('j'); select tests.answer('j', tests.ran('SECRET 1', 'FAIL'));
 select tests.ok(tests.marks(tests.id('att'), tests.id('task')) = '6.00 automatic' and tests.score(tests.id('att')) = '8.00/20.00 waiting 2 parts 2.00,0.00,0,6.00', 'their marks go to the attempt');
 set local role authenticated;
-select public.academic_mark_answer(tests.id('att'), tests.id('task'), 9), public.academic_mark_answer(tests.id('att'), tests.id('q_text'), 3), public.academic_mark_answer(tests.id('att'), tests.id('q_calc'), 1);
+select public.academic_mark_answer(tests.id('att'), tests.id('task'), 9, 'Read by hand'), public.academic_mark_answer(tests.id('att'), tests.id('q_text'), 3), public.academic_mark_answer(tests.id('att'), tests.id('q_calc'), 1, 'Read by hand');
 select tests.ok(public.academic_evaluate(tests.id('task')) = 1, 'run once more');
 reset role;
 select tests.claim('j'); select tests.answer('j', tests.ran('SECRET 1', 'PASS'));
@@ -378,7 +378,7 @@ do $$ declare j jsonb; begin loop j := tests.claim('j'); exit when j is null; pe
 select tests.ok(tests.marks(tests.id('att4'), tests.id('t_p2')) = '4.00 automatic provisional' and tests.marks(tests.id('att4'), tests.id('t_p3')) is null and tests.score(tests.id('att4')) = '4.00/20.00 waiting 2 parts 4.00,0', 'marks of tests that cover part of a task wait for a teacher, and in a section by hand they are only a suggestion');
 set local role authenticated;
 select tests.be('tara');
-select public.academic_mark_answer(tests.id('att4'), tests.id('t_p2'), 4), public.academic_mark_answer(tests.id('att4'), tests.id('t_p3'), 7);
+select public.academic_mark_answer(tests.id('att4'), tests.id('t_p2'), 4, 'Read by hand'), public.academic_mark_answer(tests.id('att4'), tests.id('t_p3'), 7, 'Read by hand');
 select tests.ok(tests.score(tests.id('att4')) = '11.00/20.00 waiting 0 parts 4.00,7.00', 'the teacher confirms or changes them');
 select tests.ok((select count(*) = 4 from public.submission_versions), 'what was handed in stays, whatever happened to its marks');
 

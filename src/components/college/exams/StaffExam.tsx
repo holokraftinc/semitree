@@ -312,7 +312,7 @@ function Monitor({ db, data: { quiz: q, opened }, open }: { db: Db; data: StaffQ
                     </td>
                     <td className="whitespace-nowrap px-2 py-2.5 tabular-nums">
                       {s.marks !== null && of(s.marks)}
-                      {s.marks_source === "manual" && <span className="block text-xs text-muted-foreground">entered by hand</span>}
+                      {s.marks_source === "teacher" && <span className="block text-xs text-muted-foreground">entered by hand</span>}
                     </td>
                   </tr>
                 ))}

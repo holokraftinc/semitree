@@ -2089,6 +2089,128 @@ export type Database = {
           { foreignKeyName: "assessment_parts_institution_id_assessment_id_fkey"; columns: ["institution_id", "assessment_id"]; isOneToOne: false; referencedRelation: "assessments"; referencedColumns: ["institution_id", "id"] },
         ];
       };
+      course_grading: {
+        Row: {
+          course_id: string;
+          institution_id: string;
+          method: string;
+          total_marks: number;
+          weight_assignment: number;
+          weight_quiz: number;
+          weight_exam: number;
+          weight_practical: number;
+          weight_internal: number;
+          passing_marks: number | null;
+          boundaries: Json;
+          bonus_max: number;
+          missing_zero: boolean;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          course_id: string;
+          institution_id: string;
+          method?: string;
+          total_marks?: number;
+          weight_assignment?: number;
+          weight_quiz?: number;
+          weight_exam?: number;
+          weight_practical?: number;
+          weight_internal?: number;
+          passing_marks?: number | null;
+          boundaries?: Json;
+          bonus_max?: number;
+          missing_zero?: boolean;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          course_id?: string;
+          institution_id?: string;
+          method?: string;
+          total_marks?: number;
+          weight_assignment?: number;
+          weight_quiz?: number;
+          weight_exam?: number;
+          weight_practical?: number;
+          weight_internal?: number;
+          passing_marks?: number | null;
+          boundaries?: Json;
+          bonus_max?: number;
+          missing_zero?: boolean;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "course_grading_institution_id_course_id_fkey"; columns: ["institution_id", "course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
+      course_results: {
+        Row: {
+          id: string;
+          institution_id: string;
+          course_id: string;
+          enrolment_id: string;
+          revision: number;
+          total: number;
+          total_marks: number;
+          percent: number;
+          grade: string | null;
+          passed: boolean | null;
+          rules: Json;
+          breakdown: Json;
+          reason: string | null;
+          approved_by: string | null;
+          approved_at: string;
+          released_by: string | null;
+          released_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          course_id: string;
+          enrolment_id: string;
+          revision: number;
+          total: number;
+          total_marks: number;
+          percent: number;
+          grade?: string | null;
+          passed?: boolean | null;
+          rules: Json;
+          breakdown: Json;
+          reason?: string | null;
+          approved_by?: string | null;
+          approved_at?: string;
+          released_by?: string | null;
+          released_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          course_id?: string;
+          enrolment_id?: string;
+          revision?: number;
+          total?: number;
+          total_marks?: number;
+          percent?: number;
+          grade?: string | null;
+          passed?: boolean | null;
+          rules?: Json;
+          breakdown?: Json;
+          reason?: string | null;
+          approved_by?: string | null;
+          approved_at?: string;
+          released_by?: string | null;
+          released_at?: string | null;
+        };
+        Relationships: [
+          { foreignKeyName: "course_results_course_id_enrolment_id_fkey"; columns: ["course_id", "enrolment_id"]; isOneToOne: false; referencedRelation: "course_enrolments"; referencedColumns: ["course_id", "id"] },
+          { foreignKeyName: "course_results_institution_id_course_id_fkey"; columns: ["institution_id", "course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
       attempt_events: {
         Row: {
           id: number;
@@ -3111,6 +3233,8 @@ export type Database = {
           graded_at: string;
           created_at: string;
           updated_at: string;
+          reviewed_by: string | null;
+          reviewed_at: string | null;
         };
         Insert: {
           id?: string;
@@ -3125,6 +3249,8 @@ export type Database = {
           graded_at?: string;
           created_at?: string;
           updated_at?: string;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
         };
         Update: {
           id?: string;
@@ -3139,6 +3265,8 @@ export type Database = {
           graded_at?: string;
           created_at?: string;
           updated_at?: string;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
         };
         Relationships: [
           { foreignKeyName: "grade_entries_course_id_enrolment_id_fkey"; columns: ["course_id", "enrolment_id"]; isOneToOne: false; referencedRelation: "course_enrolments"; referencedColumns: ["course_id", "id"] },
@@ -3160,6 +3288,7 @@ export type Database = {
           released_at: string | null;
           created_at: string;
           updated_at: string;
+          category: string | null;
         };
         Insert: {
           id?: string;
@@ -3175,6 +3304,7 @@ export type Database = {
           released_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          category?: string | null;
         };
         Update: {
           id?: string;
@@ -3190,6 +3320,7 @@ export type Database = {
           released_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          category?: string | null;
         };
         Relationships: [
           { foreignKeyName: "grade_items_course_id_assessment_id_fkey"; columns: ["course_id", "assessment_id"]; isOneToOne: false; referencedRelation: "assessments"; referencedColumns: ["course_id", "id"] },
@@ -3557,6 +3688,9 @@ export type Database = {
           created_by: string | null;
           created_at: string;
           updated_at: string;
+          kind: string;
+          file: string | null;
+          line: number | null;
         };
         Insert: {
           id?: string;
@@ -3571,6 +3705,9 @@ export type Database = {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          kind?: string;
+          file?: string | null;
+          line?: number | null;
         };
         Update: {
           id?: string;
@@ -3585,6 +3722,9 @@ export type Database = {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          kind?: string;
+          file?: string | null;
+          line?: number | null;
         };
         Relationships: [
           { foreignKeyName: "teacher_feedback_attempt_id_fkey"; columns: ["attempt_id"]; isOneToOne: false; referencedRelation: "assessment_attempts"; referencedColumns: ["id"] },
@@ -3707,14 +3847,14 @@ export type Database = {
       academic_is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       academic_join_course: { Args: { p_code: string }; Returns: Json };
       academic_managed_departments: { Args: Record<PropertyKey, never>; Returns: string };
-      academic_mark_answer: { Args: { p_attempt: string; p_question: string; p_marks: number }; Returns: undefined };
+      academic_mark_answer: { Args: { p_attempt: string; p_question: string; p_marks: number; p_reason?: string }; Returns: undefined };
       academic_my_courses: { Args: Record<PropertyKey, never>; Returns: string };
       academic_my_enrolments: { Args: Record<PropertyKey, never>; Returns: string };
       academic_my_institutions: { Args: { p_roles?: string[] }; Returns: string };
       academic_my_invitations: { Args: Record<PropertyKey, never>; Returns: { id: string | null; institution_id: string | null; institution_name: string | null; role: string | null; department_name: string | null; expires_at: string | null }[] };
       academic_my_sections: { Args: Record<PropertyKey, never>; Returns: string };
       academic_question_banks: { Args: { p_write?: boolean }; Returns: string };
-      academic_record_grade: { Args: { p_grade_item: string; p_enrolment: string; p_marks: number | null; p_status?: string }; Returns: undefined };
+      academic_record_grade: { Args: { p_grade_item: string; p_enrolment: string; p_marks: number | null; p_status?: string; p_reason?: string }; Returns: undefined };
       academic_release_grades: { Args: { p_grade_item: string; p_released?: boolean }; Returns: undefined };
       academic_released_items: { Args: Record<PropertyKey, never>; Returns: string };
       academic_remove_staff: { Args: { p_staff: string }; Returns: undefined };
@@ -3736,6 +3876,19 @@ export type Database = {
       academic_submit_code: { Args: { p_attempt: string; p_task: string; p_revision: number }; Returns: Json };
       academic_exam_of_design: { Args: { p_design: string }; Returns: Json };
       academic_report_events: { Args: { p_attempt: string; p_client: string; p_events?: Json }; Returns: undefined };
+      academic_mark_reviewed: { Args: { p_grade_item: string; p_enrolments: string[]; p_reviewed?: boolean }; Returns: number };
+      academic_use_calculated: { Args: { p_grade_item: string; p_enrolment: string; p_reason: string }; Returns: undefined };
+      academic_save_rules: { Args: { p_course: string; p_rules: Json }; Returns: Json };
+      academic_gradebook: { Args: { p_course: string; p_section?: string; p_search?: string; p_limit?: number; p_offset?: number; p_enrolment?: string }; Returns: Json };
+      academic_export_gradebook: { Args: { p_course: string; p_section?: string }; Returns: Json };
+      academic_approve_results: { Args: { p_course: string; p_enrolments: string[]; p_reason?: string }; Returns: Json };
+      academic_release_results: { Args: { p_course: string; p_enrolments: string[] }; Returns: number };
+      academic_grade_history: { Args: { p_course: string; p_enrolment?: string; p_grade_item?: string; p_before?: number; p_limit?: number }; Returns: Json };
+      academic_my_performance: { Args: { p_course?: string }; Returns: Json };
+      academic_my_results: { Args: Record<PropertyKey, never>; Returns: Json };
+      academic_course_analytics: { Args: { p_course: string; p_section?: string }; Returns: Json };
+      academic_college_analytics: { Args: { p_institution: string; p_term?: string }; Returns: Json };
+      academic_export_college: { Args: { p_institution: string; p_term?: string }; Returns: Json };
       academic_exam_watch: { Args: { p_exam: string }; Returns: Json };
       academic_review_exam: { Args: { p_attempt: string }; Returns: Json };
       academic_my_quiz: { Args: { p_quiz: string }; Returns: Json };
@@ -3756,7 +3909,7 @@ export type Database = {
       academic_evaluations: { Args: { p_submission: string }; Returns: Json };
       academic_evaluation_list: { Args: { p_assignment: string }; Returns: Json };
       academic_my_past_assignments: { Args: Record<PropertyKey, never>; Returns: string };
-      academic_review_submission: { Args: { p_submission: string; p_status: string; p_note?: string; p_marks?: number }; Returns: undefined };
+      academic_review_submission: { Args: { p_submission: string; p_status: string; p_note?: string; p_marks?: number; p_reason?: string }; Returns: undefined };
       academic_start_assignment: { Args: { p_assignment: string }; Returns: Json };
       academic_student_assignments: { Args: { p_course?: string }; Returns: Json };
       academic_submit_assignment: { Args: { p_assignment: string; p_design?: string; p_files?: Json; p_top_module?: string; p_text?: string }; Returns: Json };

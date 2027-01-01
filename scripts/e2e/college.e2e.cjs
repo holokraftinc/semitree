@@ -554,7 +554,7 @@ function makePng(w = 64, h = 48) {
     await hod.click("text=Manage the college");
     await hod.waitForSelector("text=No students yet");
     const tabs = await hod.locator(`${id("manage-nav")} button`).allTextContents();
-    assert(tabs.join() === "Students,Teachers and staff,Courses,Invitations", `tabs: ${tabs}`);
+    assert(tabs.join() === "Students,Teachers and staff,Courses,Invitations,Analytics", `tabs: ${tabs}`);
     assert(!(await call(hod, "academic_overview", { p_institution: collegeId })).ok, "a department administrator reads the college's numbers");
     const r = await call(hod, "academic_create_invitation", { p_institution: collegeId, p_email: "z@mail.test", p_role: "institution_admin" });
     assert(!r.ok, "a department administrator invited a college administrator");

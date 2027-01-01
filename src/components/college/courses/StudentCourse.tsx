@@ -10,11 +10,13 @@ import { LoadingState } from "@/components/ui/Loading";
 import { studentAssignments } from "@/lib/college/assignments";
 import { CATEGORIES, categoryLabel } from "@/lib/college/course-files";
 import { listAnnouncements, listDone, markDone, studentCourses, studentItems } from "@/lib/college/courses";
+import { myPerformance } from "@/lib/college/grades";
 import { studentQuizzes } from "@/lib/college/quizzes";
 import { assignmentHref, examHref, quizHref } from "@/lib/college/routes";
 import { moment } from "@/lib/college/text";
 import { StudentAssignments } from "../assignments/StudentAssignments";
 import { StudentQuizzes } from "../quizzes/StudentQuizzes";
+import { MyCourseMarks } from "../grades/MyMarks";
 import { FilterSelect, Panel, SearchBox, useLoad } from "../ui";
 import { MaterialBody, matches } from "./MaterialBody";
 import { loadContents } from "./MaterialsTab";
@@ -23,10 +25,10 @@ import { people, Progress, type CourseProps } from "./shared";
 /** A course as its students see it: what is new, what is due, and the materials by topic. */
 export function StudentCourse({ db, course, tab }: CourseProps & { tab: string | null }) {
   const contents = useLoad(async () => {
-    const [c, d, n, i, mine, work, quizzes, exams] = await Promise.all([loadContents(db, course.id), listDone(db, course.id), listAnnouncements(db, course.id), studentItems(db, course.id), studentCourses(db), studentAssignments(db, course.id), studentQuizzes(db, course.id), studentQuizzes(db, course.id, "exam")]);
-    const bad = c.error ?? d.error ?? n.error ?? i.error ?? mine.error ?? work.error ?? quizzes.error ?? exams.error;
+    const [c, d, n, i, mine, work, quizzes, exams, marks] = await Promise.all([loadContents(db, course.id), listDone(db, course.id), listAnnouncements(db, course.id), studentItems(db, course.id), studentCourses(db), studentAssignments(db, course.id), studentQuizzes(db, course.id), studentQuizzes(db, course.id, "exam"), myPerformance(db, course.id)]);
+    const bad = c.error ?? d.error ?? n.error ?? i.error ?? mine.error ?? work.error ?? quizzes.error ?? exams.error ?? marks.error;
     if (bad !== null) return { data: null, error: bad };
-    return { data: { ...c.data!, done: d.data!.map((x) => x.resource_id), announcements: n.data!, items: i.data!, work: work.data!, quizzes: quizzes.data!, exams: exams.data!, mine: mine.data!.courses.find((x) => x.id === course.id) ?? null }, error: null };
+    return { data: { ...c.data!, done: d.data!.map((x) => x.resource_id), announcements: n.data!, items: i.data!, work: work.data!, quizzes: quizzes.data!, exams: exams.data!, marks: marks.data!.courses[0] ?? null, mine: mine.data!.courses.find((x) => x.id === course.id) ?? null }, error: null };
   }, course.id);
   const [done, setDone] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
@@ -39,7 +41,7 @@ export function StudentCourse({ db, course, tab }: CourseProps & { tab: string |
   }, [data]);
   const ready = !!data;
   useEffect(() => {
-    if (ready && (tab === "announcements" || tab === "materials" || tab === "assignments" || tab === "quizzes" || tab === "exams")) document.getElementById(tab)?.scrollIntoView();
+    if (ready && (tab === "announcements" || tab === "materials" || tab === "assignments" || tab === "quizzes" || tab === "exams" || tab === "marks")) document.getElementById(tab)?.scrollIntoView();
   }, [ready, tab]);
   const groups = useMemo(() => {
     if (!data) return [];
@@ -147,6 +149,11 @@ export function StudentCourse({ db, course, tab }: CourseProps & { tab: string |
         {data.exams.length > 0 && (
           <div id="exams" className="scroll-mt-24">
             <StudentQuizzes rows={data.exams} title="Examinations" exams />
+          </div>
+        )}
+        {data.marks && (
+          <div id="marks" className="scroll-mt-24">
+            <MyCourseMarks c={data.marks} heading={false} />
           </div>
         )}
         <div id="materials" className="scroll-mt-24">

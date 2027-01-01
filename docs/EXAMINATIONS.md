@@ -145,4 +145,4 @@ marks and events**, so it refuses to run until its first lines are confirmed. Qu
 
 ## Not in Phase 7
 
-A gradebook page, analytics, certificates, and supervising with a camera or a locked browser.
+A gradebook page and analytics (they came in Phase 8, [GRADEBOOK.md](./GRADEBOOK.md)), certificates, and supervising with a camera or a locked browser.

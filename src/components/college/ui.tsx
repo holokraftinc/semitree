@@ -215,6 +215,16 @@ export function LinkResult({ db, link }: { db: Db; link: NewLink }) {
   );
 }
 
+/** Saves a file that was made in the browser. */
+export function saveFile(name: string, data: BlobPart, type: string) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /** A button that saves a text file made in the browser. */
 export function DownloadButton({ name, text, children, variant = "outline", testId }: { name: string; text: () => string; children: ReactNode; variant?: "outline" | "primary"; testId?: string }) {
   return (
@@ -222,14 +232,7 @@ export function DownloadButton({ name, text, children, variant = "outline", test
       size="sm"
       variant={variant}
       data-testid={testId}
-      onClick={() => {
-        const url = URL.createObjectURL(new Blob([text()], { type: `text/${name.endsWith(".csv") ? "csv" : "plain"};charset=utf-8` }));
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = name;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }}
+      onClick={() => saveFile(name, text(), `text/${name.endsWith(".csv") ? "csv" : "plain"};charset=utf-8`)}
     >
       {children}
     </Button>

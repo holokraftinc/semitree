@@ -7,6 +7,7 @@ with migration 29, came in Phase 2: see [COLLEGE_ONBOARDING.md](./COLLEGE_ONBOAR
 Automatic evaluation, with migration 32 and a separate worker, came in Phase 5: see [AUTOMATIC_EVALUATION.md](./AUTOMATIC_EVALUATION.md).
 Question banks and course quizzes, with migration 33, came in Phase 6: see [COURSE_QUIZZES.md](./COURSE_QUIZZES.md).
 Examinations, with migration 34, came in Phase 7: see [EXAMINATIONS.md](./EXAMINATIONS.md).
+The gradebook, final results and analytics, with migration 35, came in Phase 8: see [GRADEBOOK.md](./GRADEBOOK.md).
 
 | What | Where |
 |---|---|

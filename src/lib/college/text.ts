@@ -1,5 +1,5 @@
 /** The words of the academic platform: roles, statuses, notifications and the activity log. */
-import { assignmentHref, examHref, quizHref } from "./routes";
+import { assignmentHref, courseHref, examHref, quizHref } from "./routes";
 import type { ActivityItem, NotificationRow } from "./api";
 
 export const ROLES = ["institution_admin", "department_admin", "faculty", "teaching_assistant", "student"] as const;
@@ -110,6 +110,8 @@ export function notificationText(n: Pick<NotificationRow, "kind" | "data">): str
       return `New examination: ${d.quiz ?? "open it in your course"}${d.opens_at ? `, ${moment(d.opens_at)}` : ""}.`;
     case "exam_released":
       return `Results are out for the examination ${d.quiz ?? "of your course"}.`;
+    case "result_released":
+      return d.corrected ? `Your final result in ${d.course ?? "a course"} was corrected.` : `Your final result in ${d.course ?? "a course"} is out.`;
     case "quiz_released":
       return `Results are out for ${d.quiz ?? "a quiz"}.`;
     default:
@@ -120,7 +122,7 @@ export function notificationText(n: Pick<NotificationRow, "kind" | "data">): str
 /** Where a notification leads. */
 export function notificationHref(n: Pick<NotificationRow, "data"> & { kind?: string }): string | null {
   const d = (n.data ?? {}) as Record<string, unknown>;
-  return typeof d.assignment_id === "string" ? assignmentHref(d.assignment_id) : typeof d.quiz_id === "string" ? (n.kind?.startsWith("exam_") ? examHref : quizHref)(d.quiz_id) : null;
+  return typeof d.assignment_id === "string" ? assignmentHref(d.assignment_id) : typeof d.quiz_id === "string" ? (n.kind?.startsWith("exam_") ? examHref : quizHref)(d.quiz_id) : n.kind === "result_released" && typeof d.course_id === "string" ? courseHref(d.course_id, "marks") : null;
 }
 
 const THING: Record<string, string> = {
@@ -141,6 +143,7 @@ const THING: Record<string, string> = {
   assessment_attempts: "an attempt at",
   grade_items: "a gradebook column",
   grade_entries: "a mark",
+  course_grading: "the grading rules of",
 };
 
 /** One line of the activity: who did what. */
@@ -195,6 +198,11 @@ export function activityText(a: ActivityItem): string {
     if (now.status === "submitted") return `${who} put ${about || "a submission"} back on the list to review`;
   }
   if (a.entity === "grade_items" && a.action === "update" && "released_at" in now) return `${who} ${now.released_at ? "released" : "hid"} the marks${about ? ` of ${about}` : ""}`;
+  if (a.entity === "grade_export") return `${who} exported marks${about ? ` of ${about}` : ""}`;
+  if (a.entity === "course_results") return a.action === "insert" ? `${who} approved ${Number(now.revision) > 1 ? "a corrected" : "the"} final result of ${about || "a student"}` : `${who} released the final result of ${about || "a student"}`;
+  if (a.entity === "grade_entries" && "reviewed" in now) return now.reviewed ? `${who} reviewed the work of ${about || "a student"}` : `${who} put the work of ${about || "a student"} back on the list to review`;
+  if ((a.entity === "grade_entries" || a.entity === "assessment_marks") && a.action === "update" && now.source === "teacher") return `${who} changed marks of ${about || "a student's work"}`;
+  if (a.entity === "assessment_marks") return `${who} marked a question of ${about || "a student's work"}`;
   if (a.entity === "grade_entries") return `${who} marked ${about || "a student's work"}`;
   if (a.entity === "teacher_feedback") return `${who} ${a.action === "insert" ? "wrote" : a.action === "delete" ? "deleted" : "changed"} feedback on ${about || "a student's work"}`;
   // "Quiz 1, Asha": whoever looks at the quiz can be the one whose visit closes an attempt whose time is over.
