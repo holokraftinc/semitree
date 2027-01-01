@@ -1,0 +1,17 @@
+/** The pages of the academic platform. Ids travel in the query: the site is a static export, so there are no dynamic routes. */
+export const COLLEGE = {
+  /** A person's colleges, invitations, applications and notifications. */
+  home: "/college/",
+  register: "/college/register/",
+  application: "/college/application/",
+  /** An invitation link (#t=<secret>). The one college page that says something before signing in. */
+  invitation: "/college/invitation/",
+  manage: "/college/manage/",
+  /** Approving colleges: for Semitree administrators. */
+  review: "/college/review/",
+} as const;
+
+export const manageHref = (institution: string, tab?: string) => `${COLLEGE.manage}?id=${encodeURIComponent(institution)}${tab ? `&tab=${tab}` : ""}`;
+export const applicationHref = (institution: string) => `${COLLEGE.application}?id=${encodeURIComponent(institution)}`;
+/** The link an invited person opens. In the fragment, so it is never sent to a server or to analytics by the browser. */
+export const invitationLink = (origin: string, token: string) => `${origin}${COLLEGE.invitation}#t=${token}`;

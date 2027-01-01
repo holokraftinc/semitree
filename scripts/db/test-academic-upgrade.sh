@@ -63,3 +63,24 @@ same "undone"
 [[ "$(schema)" == "$CLEAN" ]] && echo "ok - after the rollback the whole schema is what it was before" || { diff <(echo "$CLEAN") <(schema) | head -30; fail "the rollback left something"; }
 run "$WORK/all.sql" || { cat "$WORK/out"; fail "applying again"; }
 same "applied again"; verify "applied again"
+
+# Migration 29 (college onboarding) on top, with a waiting and an approved college from before it; then its rollback.
+ask "insert into public.institutions (id, name, country, status, created_by) values ('00000000-0000-4000-8000-0000000000c1', 'Old College', 'India', 'approved', '00000000-0000-4000-8000-00000000ab01'), ('00000000-0000-4000-8000-0000000000c2', 'Waiting College', 'India', 'pending', '00000000-0000-4000-8000-00000000ab02');
+     insert into public.institution_memberships (institution_id, user_id, role) values ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-00000000ab01', 'institution_admin'), ('00000000-0000-4000-8000-0000000000c2', '00000000-0000-4000-8000-00000000ab02', 'institution_admin')" >/dev/null
+P1="$(schema)"
+run "$S"/migrations/202612310029*.sql || { cat "$WORK/out"; fail "migration 29"; }
+same "migration 29"; verify "migration 29"
+bad="$(psql "$URL" -X -t -A -F '|' -f "$S/verify/verify_college_onboarding.sql" | grep -v '|OK$' || true)"
+[[ -z "$bad" ]] && echo "ok - migration 29: its check script says OK for every row" || fail "migration 29: $bad"
+[[ "$(ask "select string_agg(status, ',' order by institution_id) from public.institution_memberships")" == "active,removed" ]] && echo "ok - an approved college keeps its administrator, a waiting one has none" || fail "memberships after migration 29"
+if run "$S"/migrations/202612310029*.sql; then fail "a second run of migration 29 was accepted"; fi
+if run "$S"/rollback/20261231002900_*.sql; then fail "the rollback of migration 29 ran without being told to"; fi
+{ echo "set local semitree.delete_academic_data = 'yes';"; cat "$S"/rollback/20261231002800_*.sql; } > "$WORK/undo.sql"
+if run "$WORK/undo.sql"; then fail "migrations 26 to 28 were undone under migration 29"; fi
+echo "ok - a second run, an unconfirmed rollback and undoing in the wrong order are refused"
+{ echo "set local semitree.delete_onboarding_data = 'yes';"; cat "$S"/rollback/20261231002900_*.sql; } > "$WORK/undo29.sql"
+run "$WORK/undo29.sql" || { cat "$WORK/out"; fail "rollback of migration 29"; }
+same "migration 29 undone"; verify "migration 29 undone"
+[[ "$(schema)" == "$P1" ]] && echo "ok - after its rollback the whole schema is what it was before migration 29" || { diff <(echo "$P1") <(schema) | head -40; fail "the rollback of migration 29 left something"; }
+run "$S"/migrations/202612310029*.sql || { cat "$WORK/out"; fail "migration 29 again"; }
+echo "ok - migration 29 can be applied again"

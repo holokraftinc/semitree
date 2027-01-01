@@ -15,7 +15,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 const OUT = path.resolve(process.argv[2] ?? "out");
-const SECTIONS = ["opportunities", "projects/industry"];
+// college: the academic platform, off until NEXT_PUBLIC_ACADEMIC_ENABLED=true (docs/COLLEGE_ONBOARDING.md).
+const SECTIONS = ["opportunities", "projects/industry", "college"];
 
 let removed = 0;
 function prune(dir) {

@@ -19,7 +19,7 @@ Nothing here is applied to a hosted project until the steps in
 | Browser client | `src/lib/supabase/client.ts` (`@supabase/ssr` `createBrowserClient`) |
 | Explorations and quiz results | `src/lib/supabase/explorations.ts`, `src/lib/supabase/recorder.ts` |
 | Local CLI config | `supabase/config.toml` |
-| Colleges, courses, exams and grades | [ACADEMIC_PLATFORM.md](./ACADEMIC_PLATFORM.md) (migrations 26 to 28) |
+| Colleges, courses, exams and grades | [ACADEMIC_PLATFORM.md](./ACADEMIC_PLATFORM.md) (migrations 26 to 28); college pages, invitations and email: [COLLEGE_ONBOARDING.md](./COLLEGE_ONBOARDING.md) (migration 29) |
 | CI | `.github/workflows/db-tests.yml` (tests on every change), `db-migrate.yml` (manual apply) |
 
 ## Tables and relationships

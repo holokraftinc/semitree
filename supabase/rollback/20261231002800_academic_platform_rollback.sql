@@ -7,6 +7,9 @@
 do $$
 declare n bigint;
 begin
+  if to_regclass('public.institution_contacts') is not null then
+    raise exception 'Undo migration 29 first (20261231002900_college_onboarding_rollback.sql). Nothing was changed.';
+  end if;
   if to_regclass('public.institutions') is not null then
     execute 'select count(*) from public.institutions' into n;
     if n > 0 and coalesce(current_setting('semitree.delete_academic_data', true), '') <> 'yes' then

@@ -55,6 +55,8 @@ const FOOTER_SECTIONS = [
     title: "Platform",
     links: [
       { href: "/chip-lab", label: "Chip Lab" },
+      // Shown only while the academic platform is switched on (visibleLink).
+      { href: "/college/register", label: "For colleges" },
       { href: "/semiconductors/tools", label: "Calculators and tools" },
     ],
   },

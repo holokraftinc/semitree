@@ -43,6 +43,8 @@ jobs:
           # Chip Lab (/chip-lab, sign-in required). Switched on 2026-12-14 after the SQL in docs/CHIP_LAB_AUTH.md
           # and docs/CHIP_LAB_PROJECTS.md (22-25) was applied. Set to "false" to hide it again.
           NEXT_PUBLIC_CHIP_LAB_ENABLED: "true"
+          # The academic platform for colleges (/college). Off: to switch it on, follow docs/COLLEGE_ONBOARDING.md, then uncomment.
+          # NEXT_PUBLIC_ACADEMIC_ENABLED: "true"
           # Opportunities is hidden for now (2026-12-23). To bring it back, uncomment (docs/OPPORTUNITIES_HIDDEN.md).
           # NEXT_PUBLIC_OPPORTUNITIES_ENABLED: "true"
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
