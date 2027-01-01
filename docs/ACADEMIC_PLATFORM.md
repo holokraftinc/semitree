@@ -5,6 +5,7 @@ is the database only, so nothing on the site changes when it is applied. The pag
 with migration 29, came in Phase 2: see [COLLEGE_ONBOARDING.md](./COLLEGE_ONBOARDING.md). Courses and classrooms, with migration 30, came in Phase 3: see
 [COURSES_AND_CLASSROOMS.md](./COURSES_AND_CLASSROOMS.md). Verilog assignments, with migration 31, came in Phase 4: see [ASSIGNMENTS.md](./ASSIGNMENTS.md).
 Automatic evaluation, with migration 32 and a separate worker, came in Phase 5: see [AUTOMATIC_EVALUATION.md](./AUTOMATIC_EVALUATION.md).
+Question banks and course quizzes, with migration 33, came in Phase 6: see [COURSE_QUIZZES.md](./COURSE_QUIZZES.md).
 
 | What | Where |
 |---|---|

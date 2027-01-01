@@ -7,6 +7,7 @@
 --     set local semitree.delete_evaluation_data = 'yes';
 do $$
 begin
+  if to_regclass('public.assessment_pools') is not null then raise exception 'Undo the quizzes of courses (migration 33) first. Nothing was changed.'; end if;
   if to_regclass('public.evaluation_jobs') is null then raise exception 'Automatic evaluation isn''t here. Nothing was changed.'; end if;
   if (exists (select 1 from public.evaluation_jobs) or exists (select 1 from public.assignment_grading)) and coalesce(current_setting('semitree.delete_evaluation_data', true), '') <> 'yes' then
     raise exception 'There are evaluations. Nothing was changed. Read the top of this file first.';

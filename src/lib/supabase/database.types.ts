@@ -1811,6 +1811,8 @@ export type Database = {
           submitted_at: string | null;
           paper: Json;
           updated_at: string;
+          assessment_version: number;
+          flagged: string[];
         };
         Insert: {
           id?: string;
@@ -1825,6 +1827,8 @@ export type Database = {
           submitted_at?: string | null;
           paper: Json;
           updated_at?: string;
+          assessment_version?: number;
+          flagged?: string[];
         };
         Update: {
           id?: string;
@@ -1839,6 +1843,8 @@ export type Database = {
           submitted_at?: string | null;
           paper?: Json;
           updated_at?: string;
+          assessment_version?: number;
+          flagged?: string[];
         };
         Relationships: [
           { foreignKeyName: "assessment_attempts_course_id_assessment_id_fkey"; columns: ["course_id", "assessment_id"]; isOneToOne: false; referencedRelation: "assessments"; referencedColumns: ["course_id", "id"] },
@@ -1853,6 +1859,7 @@ export type Database = {
           question_id: string;
           position: number;
           marks: number;
+          negative_marks: number;
           created_at: string;
         };
         Insert: {
@@ -1862,6 +1869,7 @@ export type Database = {
           question_id: string;
           position?: number;
           marks?: number;
+          negative_marks?: number;
           created_at?: string;
         };
         Update: {
@@ -1871,6 +1879,7 @@ export type Database = {
           question_id?: string;
           position?: number;
           marks?: number;
+          negative_marks?: number;
           created_at?: string;
         };
         Relationships: [
@@ -1917,6 +1926,108 @@ export type Database = {
           { foreignKeyName: "assessment_marks_attempt_id_enrolment_id_fkey"; columns: ["attempt_id", "enrolment_id"]; isOneToOne: false; referencedRelation: "assessment_attempts"; referencedColumns: ["id", "enrolment_id"] },
         ];
       };
+      assessment_pools: {
+        Row: {
+          id: string;
+          institution_id: string;
+          assessment_id: string;
+          bank_id: string;
+          pick: number;
+          marks: number;
+          negative_marks: number;
+          position: number;
+          subject: string | null;
+          topic: string | null;
+          difficulty: string | null;
+          kind: string | null;
+          tag: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          institution_id: string;
+          assessment_id: string;
+          bank_id: string;
+          pick: number;
+          marks?: number;
+          negative_marks?: number;
+          position?: number;
+          subject?: string | null;
+          topic?: string | null;
+          difficulty?: string | null;
+          kind?: string | null;
+          tag?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          institution_id?: string;
+          assessment_id?: string;
+          bank_id?: string;
+          pick?: number;
+          marks?: number;
+          negative_marks?: number;
+          position?: number;
+          subject?: string | null;
+          topic?: string | null;
+          difficulty?: string | null;
+          kind?: string | null;
+          tag?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "assessment_pools_institution_id_assessment_id_fkey"; columns: ["institution_id", "assessment_id"]; isOneToOne: false; referencedRelation: "assessments"; referencedColumns: ["institution_id", "id"] },
+          { foreignKeyName: "assessment_pools_institution_id_bank_id_fkey"; columns: ["institution_id", "bank_id"]; isOneToOne: false; referencedRelation: "question_banks"; referencedColumns: ["institution_id", "id"] },
+        ];
+      };
+      assessment_results: {
+        Row: {
+          attempt_id: string;
+          enrolment_id: string;
+          assessment_id: string;
+          score: number;
+          total_marks: number;
+          correct: number;
+          partly: number;
+          incorrect: number;
+          unanswered: number;
+          waiting: number;
+          seconds: number;
+          updated_at: string;
+        };
+        Insert: {
+          attempt_id: string;
+          enrolment_id: string;
+          assessment_id: string;
+          score: number;
+          total_marks: number;
+          correct: number;
+          partly: number;
+          incorrect: number;
+          unanswered: number;
+          waiting: number;
+          seconds: number;
+          updated_at?: string;
+        };
+        Update: {
+          attempt_id?: string;
+          enrolment_id?: string;
+          assessment_id?: string;
+          score?: number;
+          total_marks?: number;
+          correct?: number;
+          partly?: number;
+          incorrect?: number;
+          unanswered?: number;
+          waiting?: number;
+          seconds?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "assessment_results_assessment_id_fkey"; columns: ["assessment_id"]; isOneToOne: false; referencedRelation: "assessments"; referencedColumns: ["id"] },
+          { foreignKeyName: "assessment_results_attempt_id_enrolment_id_fkey"; columns: ["attempt_id", "enrolment_id"]; isOneToOne: false; referencedRelation: "assessment_attempts"; referencedColumns: ["id", "enrolment_id"] },
+        ];
+      };
       assessments: {
         Row: {
           id: string;
@@ -1932,6 +2043,15 @@ export type Database = {
           duration_minutes: number | null;
           max_attempts: number;
           shuffle_questions: boolean;
+          description: string;
+          passing_marks: number | null;
+          shuffle_options: boolean;
+          negative_marking: boolean;
+          release_mode: string;
+          release_at: string | null;
+          release_level: string;
+          version: number;
+          published_at: string | null;
           created_by: string | null;
           created_at: string;
           updated_at: string;
@@ -1950,6 +2070,15 @@ export type Database = {
           duration_minutes?: number | null;
           max_attempts?: number;
           shuffle_questions?: boolean;
+          description?: string;
+          passing_marks?: number | null;
+          shuffle_options?: boolean;
+          negative_marking?: boolean;
+          release_mode?: string;
+          release_at?: string | null;
+          release_level?: string;
+          version?: number;
+          published_at?: string | null;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -1968,6 +2097,15 @@ export type Database = {
           duration_minutes?: number | null;
           max_attempts?: number;
           shuffle_questions?: boolean;
+          description?: string;
+          passing_marks?: number | null;
+          shuffle_options?: boolean;
+          negative_marking?: boolean;
+          release_mode?: string;
+          release_at?: string | null;
+          release_level?: string;
+          version?: number;
+          published_at?: string | null;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -2267,6 +2405,50 @@ export type Database = {
           { foreignKeyName: "bank_question_keys_question_id_fkey"; columns: ["question_id"]; isOneToOne: false; referencedRelation: "bank_questions"; referencedColumns: ["id"] },
         ];
       };
+      bank_question_versions: {
+        Row: {
+          question_id: string;
+          version: number;
+          institution_id: string;
+          kind: string;
+          prompt: string;
+          body: Json;
+          key: Json | null;
+          image_path: string | null;
+          image_alt: string | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          question_id: string;
+          version: number;
+          institution_id: string;
+          kind: string;
+          prompt: string;
+          body: Json;
+          key?: Json | null;
+          image_path?: string | null;
+          image_alt?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          question_id?: string;
+          version?: number;
+          institution_id?: string;
+          kind?: string;
+          prompt?: string;
+          body?: Json;
+          key?: Json | null;
+          image_path?: string | null;
+          image_alt?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "bank_question_versions_question_id_fkey"; columns: ["question_id"]; isOneToOne: false; referencedRelation: "bank_questions"; referencedColumns: ["id"] },
+        ];
+      };
       bank_questions: {
         Row: {
           id: string;
@@ -2279,6 +2461,11 @@ export type Database = {
           difficulty: string | null;
           default_marks: number;
           status: string;
+          subject: string;
+          tags: string[];
+          negative_marks: number;
+          image_path: string | null;
+          image_alt: string | null;
           created_by: string | null;
           created_at: string;
           updated_at: string;
@@ -2294,6 +2481,11 @@ export type Database = {
           difficulty?: string | null;
           default_marks?: number;
           status?: string;
+          subject?: string;
+          tags?: string[];
+          negative_marks?: number;
+          image_path?: string | null;
+          image_alt?: string | null;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -2309,6 +2501,11 @@ export type Database = {
           difficulty?: string | null;
           default_marks?: number;
           status?: string;
+          subject?: string;
+          tags?: string[];
+          negative_marks?: number;
+          image_path?: string | null;
+          image_alt?: string | null;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -3406,6 +3603,21 @@ export type Database = {
       academic_revoke_invitation: { Args: { p_invitation: string }; Returns: undefined };
       academic_revoke_join_code: { Args: { p_code_id: string }; Returns: undefined };
       academic_save_answers: { Args: { p_attempt: string; p_answers: Json }; Returns: Json };
+      academic_save_question: { Args: { p_bank: string; p_question: string | null; p_data: Json }; Returns: Json };
+      academic_save_quiz: { Args: { p_course: string; p_quiz: string | null; p_data: Json }; Returns: string };
+      academic_list_questions: { Args: { p_institution: string; p_filter?: Json; p_limit?: number; p_offset?: number }; Returns: Json };
+      academic_count_questions: { Args: { p_pool: Json }; Returns: number };
+      academic_list_quizzes: { Args: { p_course: string }; Returns: Json };
+      academic_quiz_results: { Args: { p_quiz: string; p_state?: string; p_section?: string; p_search?: string; p_limit?: number; p_offset?: number }; Returns: Json };
+      academic_quiz_questions: { Args: { p_quiz: string }; Returns: Json };
+      academic_review_attempt: { Args: { p_attempt: string }; Returns: Json };
+      academic_remark_question: { Args: { p_quiz: string; p_question: string }; Returns: number };
+      academic_student_quizzes: { Args: { p_course?: string }; Returns: Json };
+      academic_my_quiz: { Args: { p_quiz: string }; Returns: Json };
+      academic_attempt_result: { Args: { p_attempt: string }; Returns: Json };
+      academic_flag_questions: { Args: { p_attempt: string; p_questions: string[] }; Returns: undefined };
+      academic_may_write_question_image: { Args: { p_path: string; p_new: boolean }; Returns: boolean };
+      academic_may_see_question_image: { Args: { p_path: string }; Returns: boolean };
       academic_start_attempt: { Args: { p_assessment: string }; Returns: Json };
       academic_assignment_submissions: { Args: { p_assignment: string; p_state?: string; p_section?: string; p_search?: string; p_limit?: number; p_offset?: number }; Returns: Json };
       academic_hand_in: { Args: { p_assignment: string; p_revision?: number; p_text?: string }; Returns: Json };

@@ -10,9 +10,11 @@ import { LoadingState } from "@/components/ui/Loading";
 import { studentAssignments } from "@/lib/college/assignments";
 import { CATEGORIES, categoryLabel } from "@/lib/college/course-files";
 import { listAnnouncements, listDone, markDone, studentCourses, studentItems } from "@/lib/college/courses";
-import { assignmentHref } from "@/lib/college/routes";
+import { studentQuizzes } from "@/lib/college/quizzes";
+import { assignmentHref, quizHref } from "@/lib/college/routes";
 import { moment } from "@/lib/college/text";
 import { StudentAssignments } from "../assignments/StudentAssignments";
+import { StudentQuizzes } from "../quizzes/StudentQuizzes";
 import { FilterSelect, Panel, SearchBox, useLoad } from "../ui";
 import { MaterialBody, matches } from "./MaterialBody";
 import { loadContents } from "./MaterialsTab";
@@ -21,10 +23,10 @@ import { people, Progress, type CourseProps } from "./shared";
 /** A course as its students see it: what is new, what is due, and the materials by topic. */
 export function StudentCourse({ db, course, tab }: CourseProps & { tab: string | null }) {
   const contents = useLoad(async () => {
-    const [c, d, n, i, mine, work] = await Promise.all([loadContents(db, course.id), listDone(db, course.id), listAnnouncements(db, course.id), studentItems(db, course.id), studentCourses(db), studentAssignments(db, course.id)]);
-    const bad = c.error ?? d.error ?? n.error ?? i.error ?? mine.error ?? work.error;
+    const [c, d, n, i, mine, work, quizzes] = await Promise.all([loadContents(db, course.id), listDone(db, course.id), listAnnouncements(db, course.id), studentItems(db, course.id), studentCourses(db), studentAssignments(db, course.id), studentQuizzes(db, course.id)]);
+    const bad = c.error ?? d.error ?? n.error ?? i.error ?? mine.error ?? work.error ?? quizzes.error;
     if (bad !== null) return { data: null, error: bad };
-    return { data: { ...c.data!, done: d.data!.map((x) => x.resource_id), announcements: n.data!, items: i.data!, work: work.data!, mine: mine.data!.courses.find((x) => x.id === course.id) ?? null }, error: null };
+    return { data: { ...c.data!, done: d.data!.map((x) => x.resource_id), announcements: n.data!, items: i.data!, work: work.data!, quizzes: quizzes.data!, mine: mine.data!.courses.find((x) => x.id === course.id) ?? null }, error: null };
   }, course.id);
   const [done, setDone] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
@@ -37,7 +39,7 @@ export function StudentCourse({ db, course, tab }: CourseProps & { tab: string |
   }, [data]);
   const ready = !!data;
   useEffect(() => {
-    if (ready && (tab === "announcements" || tab === "materials" || tab === "assignments")) document.getElementById(tab)?.scrollIntoView();
+    if (ready && (tab === "announcements" || tab === "materials" || tab === "assignments" || tab === "quizzes")) document.getElementById(tab)?.scrollIntoView();
   }, [ready, tab]);
   const groups = useMemo(() => {
     if (!data) return [];
@@ -96,8 +98,8 @@ export function StudentCourse({ db, course, tab }: CourseProps & { tab: string |
             <ul className="space-y-3 text-sm">
               {data.items.upcoming.map((u) => (
                 <li key={u.id}>
-                  {u.kind === "assignment" ? (
-                    <Link href={assignmentHref(u.id)} className="font-medium hover:underline">
+                  {u.kind !== "exam" ? (
+                    <Link href={u.kind === "quiz" ? quizHref(u.id) : assignmentHref(u.id)} className="font-medium hover:underline">
                       {u.title}
                     </Link>
                   ) : (
@@ -142,6 +144,9 @@ export function StudentCourse({ db, course, tab }: CourseProps & { tab: string |
         </div>
         <div id="assignments" className="scroll-mt-24">
           <StudentAssignments rows={data.work} />
+        </div>
+        <div id="quizzes" className="scroll-mt-24">
+          <StudentQuizzes rows={data.quizzes} />
         </div>
         <div id="materials" className="scroll-mt-24">
           <Panel title="Materials" testId="materials">

@@ -13,6 +13,8 @@ import { COLLEGE } from "@/lib/college/routes";
 import { cn } from "@/lib/utils/cn";
 import { StatusBadge, useLoad } from "../ui";
 import { AssignmentsTab } from "../assignments/AssignmentsTab";
+import { QuestionsTab } from "../quizzes/QuestionsTab";
+import { QuizzesTab } from "../quizzes/QuizzesTab";
 import { ActivityTab } from "./ActivityTab";
 import { AnnouncementsTab } from "./AnnouncementsTab";
 import { MaterialsTab } from "./MaterialsTab";
@@ -31,6 +33,8 @@ const TABS: Array<{ id: TabId; label: string; when: (r: Rights) => boolean }> = 
   { id: "students", label: "Students", when: (r) => canSomewhere(r, "view_students") },
   { id: "materials", label: "Topics and materials", when: () => true },
   { id: "assignments", label: "Assignments", when: () => true },
+  { id: "quizzes", label: "Quizzes", when: () => true },
+  { id: "questions", label: "Question bank", when: (r) => canSomewhere(r, "manage_activities") },
   { id: "announcements", label: "Announcements", when: () => true },
   { id: "activity", label: "Activity", when: (r) => r.course.includes("manage_course") },
   { id: "settings", label: "Details and settings", when: (r) => r.course.includes("manage_course") },
@@ -119,6 +123,8 @@ function CourseView() {
           {current === "students" && <StudentsTab {...props} />}
           {current === "materials" && <MaterialsTab {...props} />}
           {current === "assignments" && <AssignmentsTab {...props} />}
+          {current === "quizzes" && <QuizzesTab {...props} />}
+          {current === "questions" && <QuestionsTab {...props} />}
           {current === "announcements" && <AnnouncementsTab {...props} />}
           {current === "activity" && <ActivityTab {...props} />}
           {current === "settings" && <SettingsTab {...props} />}

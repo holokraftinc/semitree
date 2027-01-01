@@ -424,7 +424,7 @@ select tests.refused($$select public.academic_submit_attempt(tests.id('att'))$$,
 select tests.be('teacher1');
 select tests.refused($$select public.academic_mark_answer(tests.id('att'), tests.id('q3'), 5)$$, 'a paper can''t be marked while it is being written');
 select tests.refused($$update public.assessment_items set marks = 50 where assessment_id = tests.id('exam')$$, 'its marks can''t change once somebody has started');
-select tests.refused($$update public.bank_questions set prompt = 'Changed' where id = tests.id('q1')$$, 'and neither can its questions');
+select tests.refused($$update public.bank_questions set kind = 'multi' where id = tests.id('q1')$$, 'and a question on it keeps its type');
 select tests.be('asha');
 select tests.ok(public.academic_submit_attempt(tests.id('att'), jsonb_build_object(tests.id('q2'), 8)) ? 'status' and not (public.academic_submit_attempt(tests.id('att')) ? 'marks'), 'handing in says nothing about marks, and twice is safe');
 select tests.ok(public.academic_save_answers(tests.id('att'), jsonb_build_object(tests.id('q1'), 0)) ->> 'status' = 'closed' and (select response from public.assessment_answers where question_id = tests.id('q1')) = '1', 'nothing can be changed after handing in');
@@ -457,6 +457,7 @@ insert into public.course_topics (course_id, title) values (tests.id('c1'), 'Top
 reset role;
 insert into public.course_resource_progress (enrolment_id, resource_id, course_id) select tests.id('e_asha'), r.id, r.course_id from public.course_resources r where r.course_id = tests.id('c1') limit 1;
 insert into public.assignment_workspaces (institution_id, course_id, assignment_id, enrolment_id) values (tests.id('A'), tests.id('c1'), tests.id('as1'), tests.id('e_asha'));
+insert into public.assessment_pools (institution_id, assessment_id, bank_id, pick) values (tests.id('A'), tests.id('later'), tests.id('bank'), 1);
 create table tests.a_rows (t text, id_col text, n bigint);
 grant all on tests.a_rows to authenticated, anon;
 do $$
@@ -476,7 +477,7 @@ begin
     if n = 0 then raise exception 'FAIL: the test has no college A row in %', t; end if;
     insert into tests.a_rows values (t, own, n);
   end loop;
-  if (select count(*) from tests.a_rows) <> 32 then raise exception 'FAIL: % academic tables, expected 32', (select count(*) from tests.a_rows); end if;
+  if (select count(*) from tests.a_rows) <> 35 then raise exception 'FAIL: % academic tables, expected 35', (select count(*) from tests.a_rows); end if;
   if exists (select 1 from unnest(array['assignment_grading', 'evaluation_configs', 'evaluation_jobs', 'evaluation_log', 'submission_evaluations']) x, unnest(array['anon', 'authenticated']) w
               where has_any_column_privilege(w, 'public.' || x, 'select, insert, update') or has_table_privilege(w, 'public.' || x, 'select, insert, update, delete')) then
     raise exception 'FAIL: an evaluation table is open to the API';
@@ -497,7 +498,7 @@ begin
       end loop;
     end loop;
   end loop;
-  raise notice 'ok - an administrator, teacher and student of another college, and somebody without one, read, change and delete nothing in 31 tables';
+  raise notice 'ok - an administrator, teacher and student of another college, and somebody without one, read, change and delete nothing in 34 tables';
 end $$;
 -- The functions, with college A's ids, called by college B's administrator and teacher.
 do $$

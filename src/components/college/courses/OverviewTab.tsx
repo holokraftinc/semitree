@@ -28,6 +28,7 @@ export function OverviewTab({ db, course, rights, go, reload }: CourseProps) {
     ["Teachers and assistants", n.teachers, "teachers"],
     ["Published materials", n.materials, "materials"],
     ["Open and closed assignments", n.assignments, "assignments"],
+    ["Open and closed quizzes", n.quizzes, "quizzes"],
     ["Published announcements", n.announcements, "announcements"],
   ];
   const todo = (
@@ -36,6 +37,7 @@ export function OverviewTab({ db, course, rights, go, reload }: CourseProps) {
       ["Add your students", "Choose them from the college's list, paste their roll numbers, or give them a joining code.", "students", n.students > 0],
       ["Add materials", "Notes, slides, Verilog files and links, sorted by topic.", "materials", n.materials > 0],
       ["Write an assignment", "Students solve it in Chip Lab and hand it in here.", "assignments", n.assignments > 0],
+      ["Write a quiz", "Questions from your bank, marked by themselves where that is possible.", "quizzes", n.quizzes > 0],
     ] as Array<[string, string, TabId, boolean]>
   ).filter((t) => !t[3]);
   const publish = async () => {

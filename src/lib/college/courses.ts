@@ -161,6 +161,7 @@ export interface CourseNumbers {
   materials: number;
   announcements: number;
   assignments: number;
+  quizzes: number;
 }
 export const courseNumbers = (db: Db, id: string) => ask<CourseNumbers>(db.rpc("academic_course_overview", { p_course: id }));
 export const courseActivity = (db: Db, id: string, before?: number, limit = 30) => ask<ActivityItem[]>(db.rpc("academic_course_activity", { p_course: id, p_before: before, p_limit: limit }));
