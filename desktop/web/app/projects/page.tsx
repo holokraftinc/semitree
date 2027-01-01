@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Container } from "@/components/ui/Container";
 import { TrashSection } from "@/features/chip-lab/project-workspace/TrashSection";
 import { DesignList } from "@/features/chip-lab/projects/DesignList";
+import { CloudProjects } from "../../components/CloudProjects";
 import { useDesktop } from "../../components/Shell";
 
 /** Every project on this Mac, the new-project form and the trash. */
@@ -37,6 +38,7 @@ export default function Projects() {
         </section>
         <NewDesignForm onImport={importArchive} note="Kept on this Mac only. Nothing is uploaded." />
       </div>
+      <CloudProjects />
       <TrashSection refreshKey={changes} onChanged={changed} />
     </Container>
   );

@@ -229,6 +229,45 @@ impl Store {
         Ok(Self { db, root: root.to_path_buf() })
     }
 
+    /// How many projects a folder's records hold, the trash included, without opening them for use.
+    pub fn count_in(root: &Path) -> i64 {
+        let flags = rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY;
+        Connection::open_with_flags(root.join("chip-lab.sqlite3"), flags).and_then(|db| db.query_row("select count(*) from projects", [], |r| r.get(0))).unwrap_or(0)
+    }
+
+    /// Moves every project of `from` here: records, versions, runs and files. Each project is copied into these records
+    /// before it leaves the others, so an interruption can leave one in both places but never in neither.
+    pub fn take_all(&self, from: &Store) -> Result<usize> {
+        let ids: Vec<String> = {
+            let mut q = from.db.prepare("select id from projects").map_err(sql)?;
+            let rows = q.query_map([], |r| r.get(0)).map_err(sql)?;
+            rows.collect::<rusqlite::Result<_>>().map_err(sql)?
+        };
+        let here: i64 = self.db.query_row("select count(*) from projects", [], |r| r.get(0)).map_err(sql)?;
+        if here + ids.len() as i64 > MAX_PROJECTS {
+            return Err("Together that is more than 200 designs, the most an account can keep. Delete some first.".into());
+        }
+        self.db.execute("attach database ? as other", [from.root.join("chip-lab.sqlite3").to_str()]).map_err(sql)?;
+        let moved = ids.iter().try_for_each(|id| {
+            // Takes in changes made outside the app first, so the copied record matches the files.
+            from.current(id).or_else(|e| if from.find(id)?.is_some_and(|p| p.folder.is_some()) { Ok(None) } else { Err(e) })?;
+            let copy = |table: &str, column: &str| format!("insert or ignore into main.{table} select * from other.{table} where {column} = '{id}';");
+            let id = &checked_id(id)?;
+            self.db
+                .execute_batch(&format!("begin; {} {} {} commit;", copy("projects", "id"), copy("versions", "project_id"), copy("runs", "project_id")))
+                .map_err(|e| {
+                    let _ = self.db.execute_batch("rollback");
+                    sql(e)
+                })?;
+            if from.project_dir(id).exists() && !self.project_dir(id).exists() {
+                fs::rename(from.project_dir(id), self.project_dir(id)).map_err(io)?;
+            }
+            from.db.execute("delete from projects where id = ?", [id]).map(|_| ()).map_err(sql)
+        });
+        self.db.execute("detach database other", []).map_err(sql)?;
+        moved.map(|()| ids.len())
+    }
+
     // ------------------------------------------------------------------------------------------------ projects
 
     fn project_dir(&self, id: &str) -> PathBuf {
@@ -368,8 +407,10 @@ impl Store {
     /// same project.
     pub fn open_folder(&self, folder: &Path, only: Option<Vec<String>>) -> Result<(String, Vec<String>)> {
         let folder = folder.canonicalize().map_err(io)?;
-        let own = self.root.canonicalize().map_err(io)?;
-        if folder.starts_with(&own) || own.starts_with(&folder) {
+        // An account's records are in <the app's folder>/accounts/<id>: no account's can be opened as a folder from another.
+        let root = self.root.canonicalize().map_err(io)?;
+        let own = root.parent().filter(|p| p.ends_with("accounts")).and_then(Path::parent).unwrap_or(&root);
+        if folder.starts_with(own) || own.starts_with(&folder) {
             return Err("That folder holds Chip Lab's own records. Open the project from the Projects page instead.".into());
         }
         let only_json = only.as_ref().map(|o| json!(o).to_string());
@@ -878,6 +919,32 @@ mod tests {
         assert_eq!(s.assertions(last).unwrap()[0]["file"], "a.v");
         assert!(s.coverage(Some(&id), None).unwrap()[0].get("items").is_none());
         assert!(s.coverage(None, Some(last)).unwrap()[0].get("items").is_some());
+    }
+
+    #[test]
+    fn accounts_are_apart_and_projects_move_whole() {
+        let dir = tempfile::tempdir().unwrap();
+        let none = Store::open(dir.path()).unwrap();
+        let a = Store::open(&dir.path().join("accounts").join("a")).unwrap();
+        let b = Store::open(&dir.path().join("accounts").join("b")).unwrap();
+        let id = none.create(new(&[("a.v", "one")])).unwrap();
+        none.save(&id, 1, SaveMode::Save, patch(&[("a.v", "two")])).unwrap();
+        let run = Uuid::new_v4().to_string();
+        none.put_run_file(&id, &run, RunFile::Log, b"log").unwrap();
+        none.record_run(&id, &run, Map::new()).unwrap();
+        assert!(a.get(&id).unwrap().is_none() && a.run(&run).unwrap().is_none());
+        assert_eq!(a.save(&id, 2, SaveMode::Overwrite, patch(&[("a.v", "x")])).unwrap()["status"], "not_found");
+        for other in [dir.path().to_path_buf(), dir.path().join("accounts"), dir.path().join("accounts/a/projects"), dir.path().join("projects").join(&id)] {
+            assert!(b.open_folder(&other, None).is_err(), "{other:?}");
+        }
+
+        assert_eq!(a.take_all(&none).unwrap(), 1);
+        assert_eq!(a.get(&id).unwrap().unwrap()["files"]["a.v"], "two");
+        assert_eq!((a.versions(&id).unwrap().len(), a.read_run_file(&run, RunFile::Log).unwrap().unwrap()), (2, b"log".to_vec()));
+        assert_eq!((Store::count_in(dir.path()), Store::count_in(&a.root), Store::count_in(&b.root)), (0, 1, 0));
+        assert!(none.get(&id).unwrap().is_none() && none.runs(&id, 5).unwrap().is_empty());
+        assert!(a.location(&id).unwrap().starts_with(dir.path().join("accounts/a")));
+        assert_eq!(a.take_all(&none).unwrap(), 0);
     }
 
     #[test]

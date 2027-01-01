@@ -1,6 +1,7 @@
 # Semitree Chip Lab for macOS
 
-Phase 1: a standalone app. It never opens semitree.in, has no sign-in, and works without the internet.
+A standalone app that works without the internet. Signing in to a Semitree account is optional and has its own page:
+[CHIP_LAB_MAC_ACCOUNTS.md](CHIP_LAB_MAC_ACCOUNTS.md).
 
 | | |
 | --- | --- |
@@ -25,6 +26,7 @@ desktop/src-tauri                                 the Mac side, in Rust
   store.rs      projects, versions, runs (SQLite) commands.rs  what the pages may call
   folder.rs     source files on disk              windows.rs   windows, closing, quitting, links
   menu.rs       the menu bar                      self_test.rs only in the self-test build
+  account/      sign-in, the session, Keychain
 ```
 
 Shared code asks `usePlatform()` or reads `place`; it doesn't check where it runs. The website's build doesn't include `desktop/`.
@@ -39,9 +41,10 @@ and versions follow the account's rules so that one can be added without convert
 - `chip-lab.sqlite3`: projects, the last 30 versions of each, and the last 100 runs of each.
 - `projects/<id>/files/`: the source files of a project made in the app, as ordinary files.
 - `projects/<id>/runs/<run>/`: a run's log, waveform (the last 20) and exact inputs.
+- `accounts/<id>/`: the same again for each account that has signed in on this Mac. `accounts.json` lists them.
 
-Logs are in `~/Library/Logs/in.semitree.chiplab/` (Help, Show Logs in Finder). They hold no source code. Editor preferences and unsaved
-drafts are in the app's web storage. There is nothing secret to store yet, so the Keychain isn't used.
+Logs are in `~/Library/Logs/in.semitree.chiplab/` (Help, Show Logs in Finder). They hold no source code, address or token. Editor preferences and unsaved
+drafts are in the app's web storage, apart for each account. The session is in the Keychain.
 
 ### Files and folders you open
 
@@ -58,13 +61,13 @@ Limits are the account's: 64 files and 1 MB of text a project, 200 projects.
 
 ## What the pages may do
 
-`capabilities/main.json` lists the 30 commands the pages may call. No file system, shell, dialog, window, event or network permission is
+`capabilities/main.json` lists the 40 commands the pages may call. No file system, shell, dialog, window, event or network permission is
 given. Open and Save dialogs are shown by the Mac side, so a page never names a path. Commands check ids, names, sizes and paths.
 The content policy (`tauri.conf.json`) allows only the app's own files; web links open in the default browser.
 
-## Not in this phase
+## Not here yet
 
-- Sign-in, Cloud Projects, synchronization and share links. The app says that projects are only on this Mac, and shows no empty section.
+- Synchronization and share links. The app lists the account's projects and says that they aren't copied to or from this Mac.
 - Specifications, reports and Git, which need the account.
 - Notifications: nothing runs long enough to need one.
 - Developer ID signing, notarization, automatic updates.

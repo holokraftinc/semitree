@@ -30,6 +30,8 @@ export type AppEvent =
   | "simulate"
   | "licences"
   | "show-in-finder"
+  | "sign-in"
+  | "account"
   | "dropped"
   | "closing";
 

@@ -1,8 +1,7 @@
 /* The page's half of the self-test (src-tauri/src/self_test.rs). It uses the app through its own buttons and menu
-   commands, one list of steps per launch, and carries its place across page loads in sessionStorage. */
+   commands, one list of steps per launch. Its place is kept by the app, because pages and windows come and go. */
 (() => {
   if (window.top !== window) return;
-  const KEY = "self-test";
   const ask = (action, value = null) => window.__TAURI_INTERNALS__.invoke("self_test_report", { action, value });
   const call = (command, args) => window.__TAURI_INTERNALS__.invoke(command, args);
   const el = (id) => document.querySelector(`[data-testid="${id}"]`);
@@ -38,8 +37,169 @@
     if (!ok) throw new Error(text);
   };
 
+  const account = () => call("account_status");
+  const inState = (name) => wait(`the state ${name}`, async () => (await account()).state === name);
+  const server = (path, body = {}) => ask("server", { path, body });
+  const lastCode = async (to) => (await server("/__test/emails")).filter((m) => m.to === to && m.kind === "otp").pop().code;
+  const go = (href) => location.assign(href);
+  const names = async () => (await call("list_projects", { trash: false })).map((p) => p.name).join();
+  const LEARNER = "new.learner@example.test";
+  const GOOGLE = "google.learner@example.test";
+  const cloudRow = (email) => server("/__test/sql", { sql: `insert into public.chip_lab_designs (user_id, client_id, name, kind, files) select id, 'self-test', 'Cloud of ${email}', 'hdl', '{}' from auth.users where email = '${email}' returning id` });
+  /** Kept from one step to later ones. */
+  let vars = {};
+
   /** Steps marked `moves` end by leaving the page; the next one starts on the new page. */
   const PHASES = {
+    accounts: [
+      ["works without an account", async () => {
+        await wait("the account", () => el("nav-account"));
+        assert((await account()).state === "not-signed-in", "a state");
+        vars.id = await call("create_project", { project: { name: "Before signing in", language: "verilog", files: { "a.v": "module a; endmodule\n" }, top: "a" } });
+        localStorage.setItem("private", "nobody");
+        assert(await refused("plugin:shell|open", {}), "a shell command");
+        await call("cloud_projects").then(() => assert(false, "a cloud list with nobody signed in"), () => {});
+      }],
+      ["Semitree Account in the menu opens the sign-in page", () => ask("menu", "sign-in"), true],
+      ["an address without an account isn't made into one by itself", async () => {
+        fill(await need("code-email"), LEARNER);
+        await press("email-send-code");
+        await need("code-unknown");
+        assert(!(await server("/__test/sql", { sql: "select id from auth.users" })).length, "a user was made");
+      }],
+      ["a wrong code is refused and said", async () => {
+        await press("code-create");
+        const input = await need("code-input");
+        const right = await lastCode(LEARNER);
+        fill(input, right === "000000" ? "111111" : "000000");
+        await press("email-verify");
+        assert(/wrong or has expired/.test((await need("code-error")).textContent), el("code-error").textContent);
+        assert(el("code-resend").disabled, "a new code can be sent at once");
+      }],
+      ["the emailed code signs in, in a new window", async () => {
+        fill(el("code-input"), await lastCode(LEARNER));
+        await press("email-verify");
+      }, true],
+      ["the account starts with its own, empty projects", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        const s = await account();
+        assert(s.state === "online" && s.account.email === LEARNER && s.withoutAccount === 1, JSON.stringify(s));
+        assert((await names()) === "" && (await call("get_project", { id: vars.id })) === null, "another workspace's project shows");
+        assert(localStorage.getItem("private") === null, "the pages' own data is shared");
+        assert((await ask("windows")) === 1, "windows");
+        assert(!JSON.stringify(s).match(/token|eyJ/), "a token reached the page");
+      }],
+      ["Settings shows the account", () => ask("menu", "settings"), true],
+      ["projects made without an account move in when asked", async () => {
+        await press("account-move-button");
+        await wait("the project", async () => (await names()) === "Before signing in");
+        assert((await call("get_project", { id: vars.id })).files["a.v"].startsWith("module a"), "its files");
+        await wait("nothing left to move", () => !el("account-move"));
+        localStorage.setItem("private", LEARNER);
+      }],
+      ["signing out closes the account's projects", async () => press("account-sign-out"), true],
+      ["nothing of the account is left to see", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        const s = await account();
+        assert(s.state === "logged-out" && !s.account && s.others[0].projects === 1, JSON.stringify(s));
+        assert((await names()) === "" && (await call("get_project", { id: vars.id })) === null, "its project shows");
+        assert(localStorage.getItem("private") === "nobody", "its pages' data shows");
+      }],
+      ["the sign-in page again", () => ask("menu", "sign-in"), true],
+      ["Google signs in through the browser", () => press("google-sign-in"), true],
+      ["the second account sees only its own", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        const s = await account();
+        assert(s.state === "online" && s.account.email === GOOGLE && s.account.name === "Gita Learner", JSON.stringify(s));
+        assert((await names()) === "" && (await call("get_project", { id: vars.id })) === null && localStorage.getItem("private") === null, "the first account's work shows");
+        await call("create_project", { project: { name: "Google's own", language: "verilog", files: { "g.v": "module g; endmodule\n" }, top: "g" } });
+        await cloudRow(LEARNER);
+        await cloudRow(GOOGLE);
+      }],
+      ["the Projects page", () => ask("menu", "projects"), true],
+      ["the cloud list has the account's projects and no others", async () => {
+        await need("cloud-project");
+        const rows = [...document.querySelectorAll('[data-testid="cloud-project"] a')].map((a) => a.textContent.trim());
+        assert(rows.join() === `Cloud of ${GOOGLE}`, rows.join());
+      }],
+      ["the page for another account", () => go("/sign-in/"), true],
+      ["switching needs the other account's own code", async () => {
+        fill(await need("code-email"), LEARNER);
+        await press("email-send-code");
+        fill(await need("code-input"), await lastCode(LEARNER));
+        await press("email-verify");
+      }, true],
+      ["the first account's work is as it was left", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        const s = await account();
+        assert(s.account.email === LEARNER && s.others.length === 1 && s.others[0].email === GOOGLE, JSON.stringify(s));
+        assert((await names()) === "Before signing in" && localStorage.getItem("private") === LEARNER, "not as it was");
+        assert((await server("/__test/sql", { sql: "select id from auth.users" })).length === 2, "a person has two users");
+      }],
+      ["its project opens", () => go(`/chip-lab/design/?id=${vars.id}`), true],
+      ["with the connection gone, editing and compiling go on", async () => {
+        await wait("the editor", editor);
+        await ask("network", "down");
+        await wait("offline", async () => (await call("check_session")).state === "offline");
+        typeAtEnd("\n// saved offline\n");
+        await ask("menu", "save");
+        await saved();
+        await ask("menu", "compile");
+        await wait("success", () => el("ws-compile-class")?.dataset.class === "success", 60000);
+      }],
+    ],
+    offline: [
+      ["starts offline with the account's projects", async () => {
+        await wait("the project", () => el("recent-project"));
+        const s = await account();
+        assert(s.state === "offline" && s.account.email === LEARNER, JSON.stringify(s));
+        vars.id = (await call("list_projects", { trash: false }))[0].id;
+        assert((await call("get_project", { id: vars.id })).files["a.v"].includes("saved offline"), "the offline work");
+      }],
+      ["the project opens offline", () => go(`/chip-lab/design/?id=${vars.id}`), true],
+      ["it is edited and saved offline", async () => {
+        await wait("the editor", editor);
+        typeAtEnd("\n// second time\n");
+        await ask("menu", "save");
+        await saved();
+      }],
+      ["the session is confirmed by itself when the connection is back", async () => {
+        const before = (await account()).account.lastValidated;
+        await ask("network", "up");
+        await inState("online");
+        assert((await account()).account.lastValidated > before, "the time");
+        await wait("the page to say so", () => /^Semitree|: Signed in$/.test(el("nav-account").title) && !/Offline/.test(el("storage-state").textContent));
+      }],
+      ["a session ended elsewhere is noticed, and the work stays open", async () => {
+        await server("/__test/expire-sessions");
+        assert((await call("check_session")).state === "expired", "the state");
+        typeAtEnd("\n// after the session\n");
+        await ask("menu", "save");
+        await saved();
+        await call("cloud_projects").then(() => assert(false, "a cloud list"), (e) => assert(e.code === "session_expired", e.code));
+      }],
+      ["Settings", () => ask("menu", "settings"), true],
+      ["deleting the projects needs the address", async () => {
+        const { account: a } = await account();
+        await call("remove_account", { id: a.id, confirm: "yes" }).then(() => assert(false, "deleted"), (e) => assert(e.code === "not_confirmed", e.code));
+        await press("account-remove");
+        await press("removal-ask");
+        fill(await need("removal-confirm"), "someone@example.test");
+        await new Promise((r) => setTimeout(r, 100));
+        assert(el("removal-delete").disabled, "it can be pressed");
+        fill(el("removal-confirm"), LEARNER);
+        await press("removal-delete");
+      }, true],
+      ["its projects are gone and the other account's are not", async () => {
+        await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
+        const s = await wait("the removal", async () => {
+          const now = await account();
+          return now.others.length === 1 && now;
+        });
+        assert(!s.account && s.others[0].email === GOOGLE && s.others[0].projects === 1, JSON.stringify(s));
+        assert((await names()) === "", "projects");
+      }],
+    ],
     first: [
       ["opens on its own Home screen, from inside the app", async () => {
         await wait("the frame", () => el("app-frame")?.dataset.ready === "true");
@@ -192,10 +352,14 @@
   const start = async () => {
     const phase = await ask("phase");
     if (phase === "hold" || !PHASES[phase]) return;
-    if ((await ask("windows")) > 1 && !sessionStorage.getItem(KEY)) return; // The second window only has to open.
+    const me = window.__TAURI_INTERNALS__.metadata.currentWindow.label;
     const steps = PHASES[phase];
-    const state = JSON.parse(sessionStorage.getItem(KEY) ?? '{"at":0,"results":[],"errors":[]}');
-    const keep = () => sessionStorage.setItem(KEY, JSON.stringify(state));
+    const state = (await ask("recall")) ?? { at: 0, results: [], errors: [], vars: {} };
+    // A second window only has to open. When the first has gone, its successor goes on.
+    if (state.window && state.window !== me && (await ask("windows")) > 1) return;
+    state.window = me;
+    vars = state.vars;
+    const keep = () => ask("keep", state);
     addEventListener("error", (e) => (state.errors.push(String(e.message)), keep()));
     addEventListener("unhandledrejection", (e) => (state.errors.push(String(e.reason)), keep()));
     addEventListener("securitypolicyviolation", (e) => {
@@ -210,7 +374,7 @@
       state.at++;
       if (moves) {
         state.results.push({ name, ok: true });
-        keep();
+        await keep();
         await run();
         await new Promise((r) => setTimeout(r, 20000));
         state.results[state.results.length - 1] = { name, ok: false, note: "the page never changed" };
@@ -220,10 +384,10 @@
         state.results.push({ name, ok: true, note: (await run()) ?? "", ms: Date.now() - from });
       } catch (e) {
         state.results.push({ name, ok: false, note: String(e?.message ?? e), ms: Date.now() - from });
-        keep();
+        await keep();
         break;
       }
-      keep();
+      await keep();
     }
     const passed = state.results.filter((r) => r.ok).length;
     await ask("done", { passed, total: steps.length, page: location.href, errors: state.errors, results: state.results });

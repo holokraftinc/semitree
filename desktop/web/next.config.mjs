@@ -22,7 +22,7 @@ const nextConfig = {
   eslint: { ignoreDuringBuilds: true },
   env: {
     NEXT_PUBLIC_CHIP_LAB_PLACE: "mac",
-    // Nothing in the app may reach an account, analytics or the website's content service.
+    // The pages reach no account, analytics or content service: signing in is on the app's native side (src-tauri/src/account).
     NEXT_PUBLIC_CHIP_LAB_ENABLED: "true",
     NEXT_PUBLIC_ACCOUNTS_ENABLED: "",
     NEXT_PUBLIC_CHIP_LAB_GIT_ENABLED: "",

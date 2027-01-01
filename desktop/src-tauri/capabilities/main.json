@@ -37,6 +37,16 @@
     "allow-show-logs",
     "allow-app-info",
     "allow-project-open",
-    "allow-close-ready"
+    "allow-close-ready",
+    "allow-account-status",
+    "allow-sign-in-google",
+    "allow-cancel-sign-in",
+    "allow-send-code",
+    "allow-verify-code",
+    "allow-check-session",
+    "allow-sign-out",
+    "allow-remove-account",
+    "allow-move-projects-here",
+    "allow-cloud-projects"
   ]
 }

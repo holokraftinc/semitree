@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-send-code"
+description = "Enables the send_code command without any pre-configured scope."
+commands.allow = ["send_code"]
+
+[[permission]]
+identifier = "deny-send-code"
+description = "Denies the send_code command without any pre-configured scope."
+commands.deny = ["send_code"]

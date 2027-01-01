@@ -24,12 +24,17 @@ open "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app"
 The app is ad-hoc signed: it runs on the Mac that built it. A copy downloaded from GitHub is blocked by macOS until you allow it
 under System Settings, Privacy & Security, Open Anyway. A Developer ID certificate and notarization (a later phase) remove that step.
 
+For sign-in, set `SEMITREE_SUPABASE_URL` and `SEMITREE_SUPABASE_ANON_KEY` before `desktop:build`; see
+[docs/CHIP_LAB_MAC_ACCOUNTS.md](../docs/CHIP_LAB_MAC_ACCOUNTS.md), which also has the one setting Google sign-in needs in Supabase.
+
 ## Test it
 
 ```sh
 (cd desktop/src-tauri && cargo test)     # projects, versions, files and limits
+node desktop/test-accounts.mjs           # the same, and sign-in (needs PostgreSQL: brew install postgresql@17)
 npm run desktop:build:self-test          # a separate app that drives itself
 desktop/test-app.sh "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results
+node desktop/test-accounts.mjs --app "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab Self Test.app/Contents/MacOS/semitree-chip-lab" results/accounts
 desktop/check-app.sh "desktop/src-tauri/target/release/bundle/macos/Semitree Chip Lab.app" results
 ```
 

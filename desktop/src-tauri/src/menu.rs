@@ -6,8 +6,9 @@ use tauri::{
 };
 
 /// Menu ids that are sent to the page as they are. `true` for those that need an open project.
-const PAGE_COMMANDS: [(&str, &str, &str, bool); 15] = [
+const PAGE_COMMANDS: [(&str, &str, &str, bool); 16] = [
     ("settings", "Settings…", "Cmd+,", false),
+    ("sign-in", "Semitree Account…", "", false),
     ("new-project", "New Project…", "Cmd+N", false),
     ("open-files", "Open File…", "Cmd+O", false),
     ("open-folder", "Open Folder…", "Shift+Cmd+O", false),
@@ -48,7 +49,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let new_window = MenuItemBuilder::with_id("new-window", "New Window").accelerator("Shift+CmdOrCtrl+N").build(app)?;
     let logs = MenuItemBuilder::with_id("logs", "Show Logs in Finder").build(app)?;
 
-    let app_menu = SubmenuBuilder::new(app, name).about(Some(about)).separator().item(&item("settings")?).separator().services().separator().hide().hide_others().show_all().separator().item(&quit).build()?;
+    let app_menu = SubmenuBuilder::new(app, name).about(Some(about)).separator().item(&item("settings")?).item(&item("sign-in")?).separator().services().separator().hide().hide_others().show_all().separator().item(&quit).build()?;
     let file = SubmenuBuilder::new(app, "File")
         .item(&item("new-project")?)
         .item(&new_window)
