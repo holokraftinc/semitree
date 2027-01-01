@@ -23,6 +23,9 @@ pub struct Cloud {
     agent: Agent,
 }
 
+/// The most one answer may take: 4 MB of text (chip_lab_sync_download), written as JSON.
+const MAX_ANSWER: u64 = 32 * 1024 * 1024;
+
 /// Proof Key for Code Exchange: whoever sees the code in the browser can't use it without the verifier, which stays here.
 pub struct Pkce {
     pub verifier: Secret,
@@ -100,7 +103,7 @@ impl Cloud {
         // The error may name the address, never a token; it is still not logged.
         let mut r = sent.map_err(|_| Failure::unreachable())?;
         let status = r.status();
-        let text = r.body_mut().with_config().limit(8 * 1024 * 1024).read_to_string().map_err(|_| Failure::unreachable())?;
+        let text = r.body_mut().with_config().limit(MAX_ANSWER).read_to_string().map_err(|_| Failure::unreachable())?;
         let body: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
         if status.is_success() {
             return Ok(body);
@@ -110,12 +113,33 @@ impl Cloud {
         Err(Failure { code: if code.is_empty() { "unknown".into() } else { code }, message: word(&["msg", "message", "error_description"]), status: Some(status.as_u16()) })
     }
 
+    /// Calls a database function as the person. An answer { status: "error", code, message } is a failure with that code.
+    pub fn rpc(&self, name: &str, args: &Value, token: &Secret) -> Result<Value> {
+        let out = self.post(&format!("/rest/v1/rpc/{name}"), &[], Some(token), args.clone());
+        match out {
+            Ok(v) if v["status"] == "error" => Err(Failure::new(v["code"].as_str().unwrap_or("unknown"), v["message"].as_str().unwrap_or_default())),
+            Err(e) if e.code == "PGRST202" => Err(Failure::new("unavailable", "Your Semitree account can't synchronize projects yet. They stay on this Mac.")),
+            out => out,
+        }
+    }
+
+    /// For the requests of an upload, which have headers of their own and take longer (sync/upload.rs).
+    pub(crate) fn headers(&self, token: &Secret) -> [(&'static str, String); 2] {
+        [("apikey", self.key.clone()), ("Authorization", format!("Bearer {}", token.expose()))]
+    }
+    pub(crate) fn agent(&self) -> &Agent {
+        &self.agent
+    }
+    pub(crate) fn address(&self, path: &str) -> Url {
+        self.url(path, &[])
+    }
+
     fn post(&self, path: &str, query: &[(&str, &str)], token: Option<&Secret>, body: Value) -> Result<Value> {
         let bearer = format!("Bearer {}", token.map_or(self.key.as_str(), Secret::expose));
         Self::answer(self.agent.post(self.url(path, query).as_str()).header("apikey", &self.key).header("Authorization", &bearer).send_json(body))
     }
 
-    pub(super) fn get(&self, path: &str, query: &[(&str, &str)], token: &Secret) -> Result<Value> {
+    pub(crate) fn get(&self, path: &str, query: &[(&str, &str)], token: &Secret) -> Result<Value> {
         let bearer = format!("Bearer {}", token.expose());
         Self::answer(self.agent.get(self.url(path, query).as_str()).header("apikey", &self.key).header("Authorization", &bearer).call())
     }
@@ -181,11 +205,12 @@ impl Cloud {
         Ok(rows.get(0).cloned().unwrap_or(Value::Null))
     }
 
-    /// The projects kept in the account. No user is named: the database answers with the caller's own rows.
+    /// The projects kept in the account. No user is named: the database answers with the caller's own rows. Working copies for
+    /// courses and examinations are only on the website.
     pub fn projects(&self, access: &Secret) -> Result<Value> {
         self.get(
             "/rest/v1/chip_lab_designs",
-            &[("select", "id,name,language,revision,updated_at"), ("deleted_at", "is.null"), ("order", "updated_at.desc"), ("limit", "200")],
+            &[("select", "id,name,language,revision,updated_at"), ("deleted_at", "is.null"), ("origin", "neq.assignment"), ("order", "updated_at.desc"), ("limit", "200")],
             access,
         )
     }

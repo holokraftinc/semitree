@@ -40,8 +40,8 @@ desktop/src-tauri                                 the Mac side, in Rust
 
 Shared code asks `usePlatform()` or reads `place`; it doesn't check where it runs. The website's build doesn't include `desktop/`.
 
-Processing engines are the website's, loaded from inside the app, each in a process of its own. A synchronization service is not here yet: revisions
-and versions follow the account's rules so that one can be added without converting projects.
+Processing engines are the website's, loaded from inside the app, each in a process of its own. Synchronization with
+the account: [CHIP_LAB_SYNC.md](CHIP_LAB_SYNC.md).
 
 ## Where things are kept
 
@@ -77,7 +77,7 @@ The content policy (`tauri.conf.json`) allows only the app's own files; web link
 
 ## Not here yet
 
-- Synchronization and share links. The app lists the account's projects and says that they aren't copied to or from this Mac.
+- Share links.
 - Specifications and reports, which need the account.
 - Notifications: nothing runs long enough to need one.
 - Developer ID signing, notarization, automatic updates.

@@ -16,7 +16,8 @@ import { Container } from "@/components/ui/Container";
 import { ChipLabHeader } from "@/components/chip-lab/ChipLabWorkspace";
 import { ROUTES } from "@/lib/auth/routes";
 import { designHref, simulationHref } from "../projects/DesignList";
-import { loadProject, filesOf, trashProject, type ProjectData } from "./project-data";
+import { cloudStore } from "../platform/cloud-store";
+import { loadProject, filesOf, type ProjectData } from "./project-data";
 import { parseConfig, PROJECT_FILE } from "../workspace/project-files";
 import { browserSimulator } from "../sim-studio/browser-simulator";
 import { useFreshness } from "../results/useFreshness";
@@ -156,7 +157,7 @@ export function ProjectWorkspace() {
               data-testid="project-restore"
               onClick={async () => {
                 setRestoring(true);
-                const e = await trashProject(db, data.design.id, false);
+                const e = await cloudStore(db, data.design.user_id).trashDesign(data.design.id, false);
                 setRestoring(false);
                 if (e) setError(e);
                 await reload();

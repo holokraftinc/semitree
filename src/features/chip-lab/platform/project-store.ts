@@ -5,6 +5,7 @@
  */
 import type { DesignListRow, DesignRow, NewDesign, SaveMode, SaveResult, VersionListRow, VersionRow } from "../projects/DesignRepository";
 import type { SimulationSummary } from "../projects/DesignStorage";
+import type { MergeConflict } from "../sync/merge";
 import type { NewRun, RecordOutcome, RunAssertionRow, RunCoverageRow, RunFiles, RunListRow } from "../workspace/run-history";
 
 export interface Answer<T> {
@@ -23,6 +24,19 @@ export interface DesignPatch {
   /** null clears the stored summary. */
   simulationSummary?: SimulationSummary | null;
   label?: string;
+  /** Also keeps the copy this one replaces in the version history: the person chose theirs after a conflict. */
+  keepReplaced?: boolean;
+}
+
+/** The account's newest copy of a project next to the one an editor started from (sync/merge.ts). */
+export interface Comparison {
+  /** The newest copy. */
+  latest: DesignRow;
+  /**
+   * Puts an editor's files together with it. Without `prefer`, a file that both sides changed is listed in `conflicts`, and
+   * `files` is only of use when there are none. `moved` are the files that have another name there: { old: new }.
+   */
+  merge(files: Record<string, string>, prefer?: "mine"): { files: Record<string, string>; conflicts: MergeConflict[]; moved: Record<string, string> };
 }
 
 /** Synthesis results, where they are kept. */
@@ -44,7 +58,14 @@ export interface ProjectStore {
   createDesign(design: NewDesign): Promise<Answer<{ id: string }>>;
   /** Saves only if the project is still at `expectedRevision`; otherwise answers "conflict" and writes nothing. */
   saveDesign(id: string, expectedRevision: number, mode: SaveMode, patch: DesignPatch): Promise<SaveResult>;
-  renameDesign(id: string, name: string, description?: string): Promise<{ status: "saved"; revision: number; updated_at: string; name: string } | { status: "not_found" } | { status: "error"; message: string }>;
+  /** `seen` is the name that was shown when the person changed it: if it is another by now, theirs isn't put over it. */
+  renameDesign(id: string, name: string, description?: string, seen?: string): Promise<{ status: "saved"; revision: number; updated_at: string; name: string } | { status: "not_found" } | { status: "error"; message: string }>;
+  /** What changed elsewhere since `baseRevision`. Null when the store can't tell; then the person chooses between whole copies. */
+  compare?(id: string, baseRevision: number): Promise<Comparison | null>;
+  /** The editor renamed a file: it is the same file when it is saved, also if its text changes too. */
+  noteRename?(id: string, from: string, to: string): void;
+  /** Calls `look` when a project may have changed elsewhere (null: any). Only a hint, which may be missed. */
+  watch?(look: (project: { id: string; revision: number } | null) => void): () => void;
   /** Answers with the copy's id. */
   duplicateDesign(id: string): Promise<Answer<string>>;
   /** Moves a project to the trash or back. Answers why it failed, or null. */

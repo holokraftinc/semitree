@@ -90,6 +90,16 @@
     "allow-engine-post",
     "allow-engine-end",
     "allow-engine-jobs",
-    "allow-offline-check"
+    "allow-offline-check",
+    "allow-sync-status",
+    "allow-sync-link",
+    "allow-sync-pause",
+    "allow-sync-now",
+    "allow-sync-resolve",
+    "allow-sync-put-back",
+    "allow-sync-conflict",
+    "allow-sync-copy-here",
+    "allow-sync-runs",
+    "allow-project-files-at"
   ]
 }

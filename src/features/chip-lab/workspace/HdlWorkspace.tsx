@@ -800,8 +800,14 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       await saverRef.current?.flush();
       setStatus({ kind: "saving", auto: mode === "auto" });
       const res = await onSaveRef.current(files, mode).catch((): EditorSaveOutcome => "error");
-      const outcome: SaveOutcome = res === true ? "saved" : res === false ? "error" : res;
       savingRef.current = false;
+      if (res === "rebased") {
+        const again = await persistRef.current(mode);
+        // The account had all of it already.
+        if (again === "skipped" && !dirtyAllRef.current) setStatus({ kind: "saved", auto: mode === "auto" });
+        return again;
+      }
+      const outcome: SaveOutcome = res === true ? "saved" : res === false ? "error" : res;
       setSaveFailed(outcome === "error");
       if (outcome === "saved") {
         savedRef.current = files;
@@ -845,6 +851,49 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         replaceAll(files, false);
         setNotice(message ? { variant: "info", text: message } : null);
       },
+      rebase: (files, saved, moved, message) => {
+        const settings = textsRef.current[PROJECT_FILE];
+        if (activeRef.current && viewRef.current) statesRef.current.set(activeRef.current, viewRef.current.state);
+        const before = new Map(statesRef.current);
+        for (const [from, to] of Object.entries(moved)) {
+          const st = before.get(from);
+          if (st && editorModeFor(to) === editorModeFor(from)) statesRef.current.set(to, st);
+          else statesRef.current.delete(to);
+        }
+        savedRef.current = { ...saved };
+        textsRef.current = { ...files };
+        const at = activeRef.current;
+        const active = at && (at in files && !moved[at] ? at : moved[at] && moved[at] in files ? moved[at] : null);
+        // Only what differs is replaced, so the cursor stays where it was unless the text around it changed.
+        const put = (st: EditorState, text: string) => {
+          const old = st.doc.toString();
+          let from = 0;
+          while (from < old.length && old[from] === text[from]) from++;
+          let end = 0;
+          while (end < Math.min(old.length, text.length) - from && old[old.length - 1 - end] === text[text.length - 1 - end]) end++;
+          return st.update({ changes: { from, to: old.length - end, insert: text.slice(from, text.length - end) } });
+        };
+        for (const [p, st] of [...statesRef.current]) {
+          if (!(p in files)) {
+            statesRef.current.delete(p);
+            scrollRef.current.delete(p);
+          } else if (st.doc.toString() !== files[p]) statesRef.current.set(p, put(st, files[p]).state);
+        }
+        if (at && active === at && viewRef.current && viewRef.current.state.doc.toString() !== files[at]) viewRef.current.dispatch(put(viewRef.current.state, files[at]));
+        if (files[PROJECT_FILE] !== settings) setConfigState(parseConfig(files[PROJECT_FILE]));
+        setPaths(Object.keys(files).sort());
+        const open = [...new Set(tabsRef.current.map((p) => moved[p] ?? p))].filter((p) => p in files);
+        setTabsBoth(open);
+        if (active !== at) {
+          // The text of the file that was shown is in its state or in `files` already.
+          activeRef.current = null;
+          switchTo(active ?? open[0] ?? null);
+        }
+        setStatus({ kind: "unsaved" });
+        afterEditRef.current();
+        if (!dirtyAllRef.current) setStatus({ kind: "saved" });
+        if (message) setNotice({ variant: "info", text: message });
+      },
       markSaved: (files) => {
         savedRef.current = { ...files };
         setStatus({ kind: "saved" });
@@ -869,7 +918,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     return () => {
       if (controllerRef.current === ctl) controllerRef.current = null;
     };
-  }, [controllerRef, currentFiles, replaceAll, storageKey]);
+  }, [controllerRef, currentFiles, replaceAll, switchTo, storageKey]);
 
   // ------------------------------------------------------------------------------------------- leaving with unsaved work
 
@@ -1194,6 +1243,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
       },
       log,
       r.jobId,
+      { project: files },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentFiles, applyMarks]);
@@ -1325,7 +1375,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
         },
         run.log,
         runUuid,
-        { wave: opened?.gz ?? null, inputs },
+        { wave: opened?.gz ?? null, inputs, ...(again ? {} : { project: files }) },
       );
       setSimRun((cur) => (cur?.run.record.runId === runUuid ? { ...cur, saved } : cur));
     } catch (e) {
@@ -1644,6 +1694,7 @@ export default function HdlWorkspace(props: HdlWorkspaceProps) {
     const r = renamePath(before, configRef.current.folders, from, to, type);
     if (typeof r === "string") return r;
     const moved = (p: string) => (isUnder(p, from, type) ? `${to}${p.slice(from.length)}` : null);
+    for (const p of Object.keys(before)) if (moved(p)) store.noteRename?.(designId, p, moved(p)!);
     const states = new Map<string, EditorState>();
     for (const [p, st] of statesRef.current) {
       const np = moved(p);

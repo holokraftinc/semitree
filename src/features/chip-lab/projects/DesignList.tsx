@@ -149,8 +149,8 @@ export function DesignList({
         onClose={() => setRenaming(null)}
         onRename={async (name, description) => {
           if (!store || !renaming) return "Not signed in.";
-          const res = await store.renameDesign(renaming.id, name, description);
-          if (res.status !== "saved") return "The design couldn't be renamed. Please try again.";
+          const res = await store.renameDesign(renaming.id, name, description, renaming.name);
+          if (res.status !== "saved") return res.status === "error" && /^It was renamed/.test(res.message) ? res.message : "The design couldn't be renamed. Please try again.";
           setRenaming(null);
           setMsg({ ok: true, text: `Renamed to "${name}".` });
           onChanged();

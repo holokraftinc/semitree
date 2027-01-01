@@ -59,7 +59,7 @@ export function AccountSection() {
           <dt className="text-muted-foreground">Last confirmed online</dt>
           <dd>{when(account.lastValidated)}</dd>
           <dt className="text-muted-foreground">Synchronized</dt>
-          <dd>{account.lastSynchronized ? when(account.lastSynchronized) : "Not yet: this version keeps projects on this Mac only"}</dd>
+          <dd>{account.lastSynchronized ? when(account.lastSynchronized) : "Not yet"}</dd>
         </dl>
       )}
       {status.keychain && status.state === "online" && <Alert variant="warning">{status.keychain} You will need to sign in again after you quit the app.</Alert>}

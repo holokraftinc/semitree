@@ -16,7 +16,7 @@ union all
 select 'runs are still recorded only through the checked function', case when has_function_privilege('authenticated', 'public.chip_lab_record_run(uuid,jsonb)', 'execute')
   and not has_function_privilege('anon', 'public.chip_lab_record_run(uuid,jsonb)', 'execute')
   and not has_function_privilege('authenticated', 'private.chip_lab_record_run_impl(uuid,jsonb)', 'execute')
-  and pg_get_functiondef('private.chip_lab_record_run_impl(uuid,jsonb)'::regprocedure) like '%removed_inputs%' then 'OK' else 'FAIL' end
+  and pg_get_functiondef(coalesce(to_regprocedure('private.chip_lab_record_run_store(uuid,jsonb)'), 'private.chip_lab_record_run_impl(uuid,jsonb)'::regprocedure)) like '%removed_inputs%' then 'OK' else 'FAIL' end
 union all
 select 'delete forever lists the stored inputs', case when pg_get_functiondef('public.chip_lab_purge_design(uuid,text,boolean)'::regprocedure) like '%inputs_path%'
   and not has_function_privilege('anon', 'public.chip_lab_purge_design(uuid,text,boolean)', 'execute') then 'OK' else 'FAIL' end;

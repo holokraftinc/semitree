@@ -18,7 +18,7 @@ union all
 select 'runs can be kept as evidence; projects have a trash', case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'chip_lab_runs' and column_name = 'kept')
   and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'chip_lab_designs' and column_name = 'deleted_at') then 'OK' else 'FAIL' end
 union all
-select 'the run clean-up skips kept runs', case when pg_get_functiondef('private.chip_lab_record_run_impl(uuid,jsonb)'::regprocedure) like '%not kept%' then 'OK' else 'FAIL' end
+select 'the run clean-up skips kept runs', case when pg_get_functiondef(coalesce(to_regprocedure('private.chip_lab_record_run_store(uuid,jsonb)'), 'private.chip_lab_record_run_impl(uuid,jsonb)'::regprocedure)) like '%not kept%' then 'OK' else 'FAIL' end
 union all
 select 'signed-in users can call the project functions; visitors can''t', case when (select bool_and(has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute')) from unnest(array[
     'public.chip_lab_create_spec(uuid,text,text,text,jsonb)', 'public.chip_lab_add_spec_version(uuid,integer,jsonb)', 'public.chip_lab_update_spec(uuid,text,text,text,text)',

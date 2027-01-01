@@ -72,6 +72,8 @@ export interface RunFiles {
   inputs?: Uint8Array | null;
   /** What synthesis wrote (platform/run-keeper.ts), gzipped. Only where the store keeps synthesis results. */
   netlist?: Uint8Array | null;
+  /** The whole project as it was when the run started, to tie the run to that saved revision. */
+  project?: Record<string, string>;
 }
 
 export function cutLog(text: string): string {
@@ -88,7 +90,7 @@ export type RecordOutcome = { ok: true; id: string; logSaved: boolean; waveSaved
  * paths; deletes the files of runs the per-design limits dropped. waveSaved and inputsSaved are null when there was
  * nothing to save.
  */
-export async function recordRun(db: Client, userId: string, designId: string, run: NewRun, log: string, runId?: string, files: RunFiles = {}): Promise<RecordOutcome> {
+export async function recordRun(db: Client, userId: string, designId: string, run: NewRun, log: string, runId?: string, files: RunFiles = {}, sources: { tree_sha256?: string; device_id?: string } = {}): Promise<RecordOutcome> {
   const { wave: waveGz, inputs } = files;
   const id = runId ?? crypto.randomUUID();
   const path = `${userId}/${designId}/${id}.log`;
@@ -121,7 +123,7 @@ export async function recordRun(db: Client, userId: string, designId: string, ru
   const coverage = (run.coverage ?? []).map((c) => ({ category: c.category, metric: c.metric, covered: c.covered, total: c.total, source: c.source, items: c.items }));
   const { data, error } = await db.rpc("chip_lab_record_run", {
     p_design_id: designId,
-    p_run: { ...columns, ...row, coverage, id, ...(logSaved ? { log_path: path, log_bytes: new TextEncoder().encode(text).length } : {}), ...(wavePath ? { wave_path: wavePath } : {}), ...(inputsPath ? { inputs_path: inputsPath, inputs_bytes: inputs!.length } : {}) } as unknown as Json,
+    p_run: { ...columns, ...row, ...sources, coverage, id, ...(logSaved ? { log_path: path, log_bytes: new TextEncoder().encode(text).length } : {}), ...(wavePath ? { wave_path: wavePath } : {}), ...(inputsPath ? { inputs_path: inputsPath, inputs_bytes: inputs!.length } : {}) } as unknown as Json,
   });
   if (error) {
     if (logSaved) await db.storage.from(LOG_BUCKET).remove([path]).catch(() => {});

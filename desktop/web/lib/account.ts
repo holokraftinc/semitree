@@ -1,5 +1,6 @@
 /** The person's Semitree account, as the app's native side tells it (desktop/src-tauri/src/account). No token ever comes here. */
 import { invoke, isTauri, type InvokeArgs } from "@tauri-apps/api/core";
+import type { ConflictKind } from "@/features/chip-lab/sync/merge";
 import { callbackErrorMessage } from "@/lib/auth/errors";
 import { codeMessage } from "@/lib/auth/provider";
 
@@ -33,6 +34,32 @@ export interface AccountStatus {
   keychain: string | null;
   /** Said once. */
   note: string | null;
+}
+
+/** How a project that is kept in the account too stands (src-tauri/src/sync/records.rs). */
+export interface SyncState {
+  project: string;
+  paused: boolean;
+  status: "waiting" | "synced" | "conflict" | "deleted" | "gone" | "error";
+  message: string | null;
+  syncedAt: string | null;
+  revision: number | null;
+  seenRevision: number | null;
+  conflicts: { file: string; path: string; kind: ConflictKind }[];
+  /** Changed files not sent yet. */
+  waiting: number;
+  sending: boolean;
+  largeFiles: number;
+}
+
+export function syncText(s: SyncState, online: boolean): string {
+  if (s.paused) return "Paused";
+  if (s.status === "conflict") return "Needs your choice";
+  if (s.status === "deleted") return "In the trash there";
+  if (s.status === "gone") return "Deleted from your account";
+  if (s.status === "error") return "Couldn't sync";
+  if (s.status === "synced" && !s.waiting && !s.sending) return "Synced";
+  return online ? "Syncing" : "Waiting for a connection";
 }
 
 export interface CloudProject {

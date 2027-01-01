@@ -4,6 +4,7 @@ use crate::{
     account::{Failure, Session},
     folder,
     store::{NewProject, Patch, RunFile, SaveMode, Store},
+    sync::{Nudge, Sync},
     windows,
 };
 use serde::Serialize;
@@ -94,20 +95,26 @@ pub fn create_project(projects: Projects, project: NewProject) -> Result<String>
     projects.with(|s| s.create(project))
 }
 #[tauri::command(async)]
-pub fn save_project(projects: Projects, id: String, expected: i64, mode: SaveMode, patch: Patch) -> Result<Value> {
-    projects.with(|s| s.save(&id, expected, mode, patch))
+pub fn save_project(sync: State<Sync>, projects: Projects, id: String, expected: i64, mode: SaveMode, patch: Patch) -> Result<Value> {
+    let out = projects.with(|s| s.save(&id, expected, mode, patch));
+    sync.nudge(Nudge::Saved);
+    out
 }
 #[tauri::command(async)]
-pub fn rename_project(projects: Projects, id: String, name: String, description: Option<String>) -> Result<Value> {
-    projects.with(|s| s.rename(&id, &name, description))
+pub fn rename_project(sync: State<Sync>, projects: Projects, id: String, name: String, description: Option<String>) -> Result<Value> {
+    let out = projects.with(|s| s.rename(&id, &name, description));
+    sync.nudge(Nudge::Saved);
+    out
 }
 #[tauri::command(async)]
 pub fn duplicate_project(projects: Projects, id: String) -> Result<Option<String>> {
     projects.with(|s| s.duplicate(&id))
 }
 #[tauri::command(async)]
-pub fn trash_project(projects: Projects, id: String, trash: bool) -> Result<()> {
-    projects.with(|s| s.trash(&id, trash))
+pub fn trash_project(sync: State<Sync>, projects: Projects, id: String, trash: bool) -> Result<()> {
+    let out = projects.with(|s| s.trash(&id, trash));
+    sync.nudge(Nudge::Saved);
+    out
 }
 #[tauri::command(async)]
 pub fn purge_project(projects: Projects, id: String, confirm: String) -> Result<()> {
@@ -122,8 +129,10 @@ pub fn get_version(projects: Projects, id: String) -> Result<Option<Value>> {
     projects.with(|s| s.version(&id))
 }
 #[tauri::command(async)]
-pub fn restore_version(projects: Projects, id: String, expected: i64) -> Result<Value> {
-    projects.with(|s| s.restore(&id, expected))
+pub fn restore_version(sync: State<Sync>, projects: Projects, id: String, expected: i64) -> Result<Value> {
+    let out = projects.with(|s| s.restore(&id, expected));
+    sync.nudge(Nudge::Saved);
+    out
 }
 
 // ---------------------------------------------------------------------------------------------------- runs

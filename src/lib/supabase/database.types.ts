@@ -588,6 +588,10 @@ export type Database = {
           rerun_of: string | null;
           inputs_path: string | null;
           inputs_bytes: number | null;
+          tree_sha256: string | null;
+          manifest_id: string | null;
+          source_client: string | null;
+          device_id: string | null;
         };
         Insert: {
           id?: string;
@@ -631,6 +635,10 @@ export type Database = {
           rerun_of?: string | null;
           inputs_path?: string | null;
           inputs_bytes?: number | null;
+          tree_sha256?: string | null;
+          manifest_id?: string | null;
+          source_client?: string | null;
+          device_id?: string | null;
         };
         Update: {
           id?: string;
@@ -674,10 +682,303 @@ export type Database = {
           rerun_of?: string | null;
           inputs_path?: string | null;
           inputs_bytes?: number | null;
+          tree_sha256?: string | null;
+          manifest_id?: string | null;
+          source_client?: string | null;
+          device_id?: string | null;
         };
         Relationships: [
           { foreignKeyName: "chip_lab_runs_design_id_fkey"; columns: ["design_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },
+          { foreignKeyName: "chip_lab_runs_manifest_id_fkey"; columns: ["manifest_id"]; isOneToOne: false; referencedRelation: "chip_lab_manifests"; referencedColumns: ["id"] },
         ];
+      };
+      chip_lab_devices: {
+        Row: {
+          user_id: string;
+          id: string;
+          platform: string;
+          name: string;
+          app_version: string | null;
+          first_seen_at: string;
+          last_seen_at: string;
+        };
+        Insert: {
+          user_id: string;
+          id: string;
+          platform: string;
+          name: string;
+          app_version?: string | null;
+          first_seen_at?: string;
+          last_seen_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          id?: string;
+          platform?: string;
+          name?: string;
+          app_version?: string | null;
+          first_seen_at?: string;
+          last_seen_at?: string;
+        };
+        Relationships: [];
+      };
+      chip_lab_file_contents: {
+        Row: {
+          project_id: string;
+          sha256: string;
+          user_id: string;
+          content: string;
+          created_at: string;
+        };
+        Insert: {
+          project_id: string;
+          sha256: string;
+          user_id: string;
+          content: string;
+          created_at?: string;
+        };
+        Update: {
+          project_id?: string;
+          sha256?: string;
+          user_id?: string;
+          content?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "chip_lab_file_contents_project_id_fkey"; columns: ["project_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },
+        ];
+      };
+      chip_lab_file_revisions: {
+        Row: {
+          id: string;
+          file_id: string;
+          project_id: string;
+          user_id: string;
+          parent_id: string | null;
+          change: string;
+          path_changed: boolean;
+          content_changed: boolean;
+          path: string;
+          sha256: string;
+          bytes: number;
+          storage_path: string | null;
+          project_revision: number;
+          device_id: string | null;
+          source_client: string;
+          operation_id: string | null;
+          git_commit: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id: string;
+          file_id: string;
+          project_id: string;
+          user_id: string;
+          parent_id?: string | null;
+          change: string;
+          path_changed: boolean;
+          content_changed: boolean;
+          path: string;
+          sha256: string;
+          bytes: number;
+          storage_path?: string | null;
+          project_revision: number;
+          device_id?: string | null;
+          source_client: string;
+          operation_id?: string | null;
+          git_commit?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          file_id?: string;
+          project_id?: string;
+          user_id?: string;
+          parent_id?: string | null;
+          change?: string;
+          path_changed?: boolean;
+          content_changed?: boolean;
+          path?: string;
+          sha256?: string;
+          bytes?: number;
+          storage_path?: string | null;
+          project_revision?: number;
+          device_id?: string | null;
+          source_client?: string;
+          operation_id?: string | null;
+          git_commit?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "chip_lab_file_revisions_file_id_fkey"; columns: ["file_id"]; isOneToOne: false; referencedRelation: "chip_lab_files"; referencedColumns: ["id"] },
+          { foreignKeyName: "chip_lab_file_revisions_project_id_fkey"; columns: ["project_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },
+        ];
+      };
+      chip_lab_files: {
+        Row: {
+          id: string;
+          project_id: string;
+          user_id: string;
+          path: string;
+          head_revision_id: string;
+          sha256: string;
+          bytes: number;
+          storage_path: string | null;
+          deleted_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id: string;
+          project_id: string;
+          user_id: string;
+          path: string;
+          head_revision_id: string;
+          sha256: string;
+          bytes: number;
+          storage_path?: string | null;
+          deleted_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          project_id?: string;
+          user_id?: string;
+          path?: string;
+          head_revision_id?: string;
+          sha256?: string;
+          bytes?: number;
+          storage_path?: string | null;
+          deleted_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "chip_lab_files_project_id_fkey"; columns: ["project_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },
+        ];
+      };
+      chip_lab_manifests: {
+        Row: {
+          id: string;
+          project_id: string;
+          user_id: string;
+          revision: number;
+          parent_id: string | null;
+          reason: string;
+          name: string;
+          description: string;
+          language: string;
+          top_module: string | null;
+          file_revisions: string[];
+          tree_sha256: string;
+          device_id: string | null;
+          source_client: string;
+          operation_id: string | null;
+          git_commit: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          user_id: string;
+          revision: number;
+          parent_id?: string | null;
+          reason: string;
+          name: string;
+          description?: string;
+          language: string;
+          top_module?: string | null;
+          file_revisions: string[];
+          tree_sha256: string;
+          device_id?: string | null;
+          source_client: string;
+          operation_id?: string | null;
+          git_commit?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          project_id?: string;
+          user_id?: string;
+          revision?: number;
+          parent_id?: string | null;
+          reason?: string;
+          name?: string;
+          description?: string;
+          language?: string;
+          top_module?: string | null;
+          file_revisions?: string[];
+          tree_sha256?: string;
+          device_id?: string | null;
+          source_client?: string;
+          operation_id?: string | null;
+          git_commit?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "chip_lab_manifests_project_id_fkey"; columns: ["project_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },
+        ];
+      };
+      chip_lab_sync_cursors: {
+        Row: {
+          user_id: string;
+          device_id: string;
+          project_id: string;
+          revision: number;
+          acked_at: string;
+        };
+        Insert: {
+          user_id: string;
+          device_id: string;
+          project_id: string;
+          revision: number;
+          acked_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          device_id?: string;
+          project_id?: string;
+          revision?: number;
+          acked_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "chip_lab_sync_cursors_project_id_fkey"; columns: ["project_id"]; isOneToOne: false; referencedRelation: "chip_lab_designs"; referencedColumns: ["id"] },
+          { foreignKeyName: "chip_lab_sync_cursors_user_id_device_id_fkey"; columns: ["device_id"]; isOneToOne: false; referencedRelation: "chip_lab_devices"; referencedColumns: ["id"] },
+          { foreignKeyName: "chip_lab_sync_cursors_user_id_device_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "chip_lab_devices"; referencedColumns: ["id"] },
+          { foreignKeyName: "chip_lab_sync_cursors_user_id_device_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "chip_lab_devices"; referencedColumns: ["id"] },
+          { foreignKeyName: "chip_lab_sync_cursors_user_id_device_id_fkey"; columns: ["device_id"]; isOneToOne: false; referencedRelation: "chip_lab_devices"; referencedColumns: ["id"] },
+        ];
+      };
+      chip_lab_sync_operations: {
+        Row: {
+          user_id: string;
+          id: string;
+          project_id: string;
+          device_id: string;
+          kind: string;
+          request_sha256: string;
+          response: Json;
+          created_at: string;
+        };
+        Insert: {
+          user_id: string;
+          id: string;
+          project_id: string;
+          device_id: string;
+          kind: string;
+          request_sha256: string;
+          response: Json;
+          created_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          id?: string;
+          project_id?: string;
+          device_id?: string;
+          kind?: string;
+          request_sha256?: string;
+          response?: Json;
+          created_at?: string;
+        };
+        Relationships: [];
       };
       chip_lab_shares: {
         Row: {
@@ -1727,6 +2028,17 @@ export type Database = {
       chip_lab_restore_version: { Args: { p_version_id: string; p_expected_revision: number }; Returns: Json };
       chip_lab_run_limit: { Args: Record<PropertyKey, never>; Returns: number };
       chip_lab_save_design: { Args: { p_design_id: string; p_expected_revision: number; p_mode?: string; p_name?: string; p_description?: string; p_files?: Json; p_top_module?: string; p_simulation_summary?: Json; p_clear_simulation?: boolean; p_label?: string }; Returns: Json };
+      chip_lab_kept_run_limit: { Args: Record<PropertyKey, never>; Returns: number };
+      chip_lab_source_unused: { Args: { p_path: string }; Returns: boolean };
+      chip_lab_sync_ack: { Args: { p_device: string; p_project: string; p_revision: number }; Returns: Json };
+      chip_lab_sync_changes: { Args: { p_project: string; p_since: number }; Returns: Json };
+      chip_lab_sync_commit: { Args: { p_operation: string; p_device: string; p_project: string; p_base_revision: number; p_changes?: Json; p_settings?: Json }; Returns: Json };
+      chip_lab_sync_create: { Args: { p_operation: string; p_device: string; p_id: string; p_project: Json; p_files: Json }; Returns: Json };
+      chip_lab_sync_download: { Args: { p_project: string; p_revisions: string[] }; Returns: Json };
+      chip_lab_sync_manifest: { Args: { p_project: string; p_revision?: number }; Returns: Json };
+      chip_lab_sync_operation: { Args: { p_operation: string }; Returns: Json };
+      chip_lab_sync_reconcile: { Args: { p_known?: Json }; Returns: Json };
+      chip_lab_sync_register_device: { Args: { p_device: string; p_platform: string; p_name: string; p_app_version?: string }; Returns: Json };
       chip_lab_summary_ok: { Args: { p: Json }; Returns: boolean };
       chip_lab_create_spec: { Args: { p_design: string; p_title: string; p_description: string; p_folder: string; p_version: Json }; Returns: Json };
       chip_lab_add_spec_version: { Args: { p_spec: string; p_expected: number; p_version: Json }; Returns: Json };

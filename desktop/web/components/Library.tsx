@@ -8,6 +8,7 @@ import { DesignList, designHref } from "@/features/chip-lab/projects/DesignList"
 import type { DesignListRow } from "@/features/chip-lab/projects/DesignRepository";
 import { saveOpenTabs } from "@/features/chip-lab/workspace/studio-preferences";
 import { cn } from "@/lib/utils/cn";
+import { callAccount, failureMessage, syncText } from "../lib/account";
 import { call, goTo, messageOf } from "../lib/bridge";
 import type { LocalRow } from "../lib/local-store";
 import { CloudProjects } from "./CloudProjects";
@@ -22,14 +23,14 @@ const VIEWS: { id: View; label: string; empty: string; has: (r: LocalRow) => boo
   { id: "folder", label: "In their own folder", empty: "Folders and files opened in place show here.", has: (r) => !!r.folder && !r.archived_at },
   { id: "imported", label: "Imported", empty: "Projects copied in from a folder or a ZIP show here.", has: (r) => r.origin === "import" && !r.archived_at },
   { id: "modified", label: "Recently modified", empty: "No projects yet.", has: (r) => !r.archived_at },
-  { id: "cloud", label: "Cloud", empty: "", has: () => false },
+  { id: "cloud", label: "In your account", empty: "", has: () => false },
   { id: "archived", label: "Archived", empty: "Archived projects are kept here, out of the way.", has: (r) => !!r.archived_at },
 ];
 const RECENT = 8;
 
 /** The projects on this Mac, by kind, with a search over all of them. */
 export function Library({ start = "recent", onChanged }: { start?: View; onChanged?: () => void }) {
-  const { projects, loadError, reload } = useDesktop();
+  const { projects, loadError, reload, sync, account } = useDesktop();
   const [view, setView] = useState<View>(start);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +102,11 @@ export function Library({ start = "recent", onChanged }: { start?: View; onChang
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                 {r.pinned_at && <Badge>Pinned</Badge>}
                 {r.archived_at && <Badge>Archived</Badge>}
+                {sync[r.id] && (
+                  <span data-testid="sync-badge" data-status={sync[r.id].paused ? "paused" : sync[r.id].status}>
+                    <Badge>{syncText(sync[r.id], account?.state === "online")}</Badge>
+                  </span>
+                )}
                 {r.origin === "import" && <Badge>Imported copy</Badge>}
                 <span>{r.file_count === 1 ? "1 file" : `${r.file_count} files`}</span>
                 {r.folder && (
@@ -123,6 +129,11 @@ export function Library({ start = "recent", onChanged }: { start?: View; onChang
                 <Button size="sm" variant="ghost" onClick={() => act(call("mark_project", { id: r.id, mark: "archived", on: !r.archived_at }))} data-testid="design-archive">
                   {r.archived_at ? "Take out of archive" : "Archive"}
                 </Button>
+                {account?.account && (!sync[r.id] || sync[r.id].paused) && (
+                  <Button size="sm" variant="ghost" title="Keeps this project in your Semitree account too, and the same on every device" onClick={() => act(callAccount("sync_link", { id: r.id }).then((a) => a.failure && Promise.reject(new Error(failureMessage(a.failure)))))} data-testid="design-sync">
+                    Turn on Sync
+                  </Button>
+                )}
                 <ExportButton id={r.id} />
                 <Button size="sm" variant="ghost" onClick={() => act(call("show_project", { id: r.id }))} data-testid="design-reveal">
                   Show in Finder

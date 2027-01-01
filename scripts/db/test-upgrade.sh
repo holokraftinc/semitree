@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rehearses the production upgrade on a throwaway local PostgreSQL: a database at migration 22 with students' data in it gets
-# migrations 23 and 24, then both are rolled back and applied again. The data has to stay the same at every step.
+# migrations 23 and 24, then both are rolled back and applied again. Then the same for migration 25 (synchronization), which gives
+# every existing project its file ids and first revisions. The data has to stay the same at every step.
 #
 #   npm run db:test-upgrade
 set -euo pipefail
@@ -76,3 +77,63 @@ run "$S"/rollback/20261222002300_*.sql; same "23 undone"; record "23 undone"
 sed -n '/^-- -* 3\. recording a run/,$p' "$S"/migrations/20261222002300_*.sql > "$WORK/again.sql"; run "$WORK/again.sql"
 run "$S"/migrations/20261223002400_*.sql; same "both applied again"
 verify verify_chip_lab_simulation_studio.sql; verify verify_chip_lab_release_hardening.sql; record "both applied again"
+
+# ------------------------------------------------------------------ migration 25
+M25="$(ls "$S"/migrations/20261227002500_*.sql)"; R25="$(ls "$S"/rollback/20261227002500_*.sql)"
+q() { psql "$URL" -v ON_ERROR_STOP=1 -X -q -t -A -c "$1"; }
+expect() { if [[ "$(q "$2")" == t ]]; then echo "ok - $1"; else echo "FAILED - $1"; exit 1; fi; }
+# Older and stranger projects: a schematic, one in the trash, one with a share link, two files with the same text, an empty file, other alphabets.
+psql "$URL" -v ON_ERROR_STOP=1 -X -q >/dev/null <<'SQL'
+select set_config('request.jwt.claims', '{"sub": "00000000-0000-4000-8000-00000000aa01", "role": "authenticated"}', false);
+insert into public.chip_lab_designs (user_id, client_id, name, kind, language, files) values ('00000000-0000-4000-8000-00000000aa01', 's1', 'Half adder', 'logic-circuit', 'semitree-circuit', '{"circuit.json": "{}"}');
+insert into public.chip_lab_designs (user_id, client_id, name, files, deleted_at) values ('00000000-0000-4000-8000-00000000aa01', 't1', 'In the trash', '{"a.v": "module a; endmodule"}', now());
+insert into public.chip_lab_designs (user_id, client_id, name, files) values ('00000000-0000-4000-8000-00000000aa01', 'u1', 'गिनती', '{"a.v": "same", "b.v": "same", "empty.v": "", "hi.v": "// नमस्ते\r\n"}');
+select public.create_chip_lab_share(id) from public.chip_lab_designs where client_id = 'd1' and user_id = '00000000-0000-4000-8000-00000000aa01' limit 1;
+SQL
+BEFORE="$(print)"; ROWS="$(q "select md5(string_agg(to_jsonb(d)::text, '' order by id)) from public.chip_lab_designs d")"
+rows_same() { [[ "$(q "select md5(string_agg(to_jsonb(d)::text, '' order by id)) from public.chip_lab_designs d")" == "$ROWS" ]] && echo "ok - $1: no project row changed, dates and revisions included" || { echo "FAILED - $1: a project row changed"; exit 1; }; }
+echo "Before migration 25:"; echo "$BEFORE" | cut -d'|' -f1,2 | sed 's/^/  /'
+run "$M25"; same "migration 25"; rows_same "migration 25"; verify verify_chip_lab_sync.sql; record "migration 25"
+expect "every project has one manifest, at the revision it had" "select count(*) = 33 and bool_and(m.reason = 'initial' and m.revision = d.revision) from public.chip_lab_designs d join public.chip_lab_manifests m on m.project_id = d.id"
+expect "every file has an id and one revision with the hash of its bytes" "select count(*) = (select count(*) from public.chip_lab_file_revisions) and bool_and((select r.sha256 = encode(sha256(convert_to(k.value, 'UTF8')), 'hex') and r.bytes = octet_length(k.value) from public.chip_lab_files f join public.chip_lab_file_revisions r on r.id = f.head_revision_id where f.project_id = d.id and f.path = k.key)) from public.chip_lab_designs d, jsonb_each_text(d.files) k"
+IDS="$(q "select md5(string_agg(id::text || head_revision_id::text, '' order by id)) from public.chip_lab_files")"; SCHEMA="$(schema)"
+psql "$URL" -v ON_ERROR_STOP=1 -q -X -1 -f "$M25" >/dev/null 2>&1 || { echo "FAILED - 25 can't be run again"; exit 1; }
+[[ "$(schema)" == "$SCHEMA" && "$(q "select md5(string_agg(id::text || head_revision_id::text, '' order by id)) from public.chip_lab_files")" == "$IDS" ]] && echo "ok - running 25 again changes nothing, and every file keeps its id" || { echo "FAILED - running 25 again changed something"; exit 1; }
+# Migration 25 undone and applied again, with work done in between by the old website.
+run "$R25"; same "25 undone"; rows_same "25 undone"; record "25 undone"; verify verify_chip_lab_simulation_studio.sql; verify verify_chip_lab_release_hardening.sql; verify verify_chip_lab_project_workspace.sql
+expect "nothing of 25 is left" "select count(*) = 0 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.proname ~ 'chip_lab_(sync|source_unused|sha256|manifest_json|add_file_revision)'"
+q "select set_config('request.jwt.claims', '{\"sub\": \"00000000-0000-4000-8000-00000000aa02\", \"role\": \"authenticated\"}', false); select public.chip_lab_save_design(id, revision, 'save', p_files => '{\"z.v\": \"z\"}') from public.chip_lab_designs where user_id = '00000000-0000-4000-8000-00000000aa02' and client_id = 'd1'" >/dev/null
+run "$M25"; verify verify_chip_lab_sync.sql; record "25 applied again after the old website saved"
+
+# ------------------------------------------------------------------ 25 after the college migrations
+# They were run first in production. Both orders have to give the same database, and a working copy for a course stays out of it.
+LATER=(); for f in "$S"/migrations/*.sql; do [[ "$(basename "$f")" > "20261227002500_z" ]] && LATER+=("$f"); done
+if (( ${#LATER[@]} )); then
+  for db in in_order last; do # 25 by its number, and after all the others
+    q "create database $db" >/dev/null
+    (
+      URL="postgresql://postgres@/$db?host=$WORK&port=54331"
+      # The API roles are there already: they belong to the server, not to one database.
+      psql "$URL" -q -X -f "$S/local/supabase-shim.sql" >/dev/null 2>&1
+      for f in "$S"/migrations/*.sql; do [[ "$f" == "$M25" && "$db" == last ]] || run "$f"; done
+      if [[ "$db" == last ]]; then
+        psql "$URL" -v ON_ERROR_STOP=1 -X -q >/dev/null <<'SQL'
+insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-4000-8000-00000000aa01', 'student@example.test', '{}');
+insert into public.chip_lab_designs (user_id, client_id, name, files, origin) values
+  ('00000000-0000-4000-8000-00000000aa01', 'd1', 'Own', '{"a.v": "a"}', 'chip-lab'), ('00000000-0000-4000-8000-00000000aa01', 'a1', 'Exam task', '{"a.v": "a"}', 'assignment');
+SQL
+        run "$M25"
+        expect "run last, 25 records a student's own project and not the copy for a course" "select array_agg(d.client_id) = '{d1}' from public.chip_lab_manifests m join public.chip_lab_designs d on d.id = m.project_id"
+      fi
+      run "$S/seed/course_content.sql"
+      # "TO DO" is what an administrator still has to set up, such as the evaluation worker.
+      for v in "$S"/verify/*.sql; do
+        if psql "$URL" -X -t -A -F "|" -f "$v" | grep -qvE "\|(OK|TO DO)$"; then echo "FAILED - $(basename "$v") with 25 $db"; exit 1; fi
+      done
+      echo "ok - every check script says OK with 25 $db"
+    )
+  done
+  # Columns added to chip_lab_runs, and rights, are listed in the order they came; that order means nothing.
+  of() { "${AS[@]}" "$PG_BIN/pg_dump" -h "$WORK" -p 54331 -U postgres -s "$1" | grep -vE '^\\(un)?restrict' | sed 's/,$//' | sort; }
+  [[ "$(of in_order)" == "$(of last)" ]] && echo "ok - 25 before or after the college migrations gives the same database" || { echo "FAILED - the order of 25 makes a difference"; diff <(of in_order) <(of last) | head -40; exit 1; }
+fi

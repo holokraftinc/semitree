@@ -1,0 +1,23 @@
+[
+  { "name": "nothing changed", "base": ["1 a.v A", "2 b.v B"], "mine": ["1 a.v A", "2 b.v B"], "theirs": ["1 a.v A", "2 b.v B"], "merged": ["1 a.v A", "2 b.v B"], "conflicts": [] },
+  { "name": "different files changed: both are kept", "base": ["1 a.v A", "2 b.v B"], "mine": ["1 a.v A2", "2 b.v B"], "theirs": ["1 a.v A", "2 b.v B2"], "merged": ["1 a.v A2", "2 b.v B2"], "conflicts": [] },
+  { "name": "the same file changed: a conflict", "base": ["1 a.v A"], "mine": ["1 a.v M"], "theirs": ["1 a.v T"], "merged": ["1 a.v T"], "conflicts": ["changed-both a.v"] },
+  { "name": "the same file changed, mine kept", "prefer": "mine", "base": ["1 a.v A", "2 b.v B"], "mine": ["1 a.v M", "2 b.v B"], "theirs": ["1 a.v T", "2 b.v B2"], "merged": ["1 a.v M", "2 b.v B2"], "conflicts": ["changed-both a.v"] },
+  { "name": "both made the same change", "base": ["1 a.v A"], "mine": ["1 a.v X"], "theirs": ["1 a.v X"], "merged": ["1 a.v X"], "conflicts": [] },
+  { "name": "deleted there, unchanged here", "base": ["1 a.v A", "2 b.v B"], "mine": ["1 a.v A", "2 b.v B"], "theirs": ["1 a.v A"], "merged": ["1 a.v A"], "conflicts": [] },
+  { "name": "deleted there, edited here: a conflict", "base": ["1 a.v A", "2 b.v B"], "mine": ["1 a.v A", "2 b.v M"], "theirs": ["1 a.v A"], "merged": ["1 a.v A"], "conflicts": ["deleted-there b.v"] },
+  { "name": "deleted there, edited here, mine kept", "prefer": "mine", "base": ["1 a.v A", "2 b.v B"], "mine": ["1 a.v A", "2 b.v M"], "theirs": ["1 a.v A"], "merged": ["1 a.v A", "2 b.v M"], "conflicts": ["deleted-there b.v"] },
+  { "name": "deleted here, edited there: a conflict", "base": ["1 a.v A", "2 b.v B"], "mine": ["1 a.v A"], "theirs": ["1 a.v A", "2 b.v T"], "merged": ["1 a.v A", "2 b.v T"], "conflicts": ["deleted-here b.v"] },
+  { "name": "deleted on both sides", "base": ["1 a.v A", "2 b.v B"], "mine": ["1 a.v A"], "theirs": ["1 a.v A"], "merged": ["1 a.v A"], "conflicts": [] },
+  { "name": "renamed there, edited here: the edit moves along", "base": ["1 a.v A"], "mine": ["1 a.v M"], "theirs": ["1 rtl/a.v A"], "merged": ["1 rtl/a.v M"], "conflicts": [] },
+  { "name": "edited there, renamed here", "base": ["1 a.v A"], "mine": ["1 rtl/a.v A"], "theirs": ["1 a.v T"], "merged": ["1 rtl/a.v T"], "conflicts": [] },
+  { "name": "renamed differently: a conflict", "base": ["1 a.v A"], "mine": ["1 m.v A"], "theirs": ["1 t.v A"], "merged": ["1 t.v A"], "conflicts": ["renamed-both t.v"] },
+  { "name": "renamed differently, mine kept, with the other's edit", "prefer": "mine", "base": ["1 a.v A"], "mine": ["1 m.v A"], "theirs": ["1 t.v T"], "merged": ["1 m.v T"], "conflicts": ["renamed-both t.v"] },
+  { "name": "renamed there, deleted here: a conflict", "base": ["1 a.v A", "2 b.v B"], "mine": ["1 a.v A"], "theirs": ["1 a.v A", "2 c.v B"], "merged": ["1 a.v A", "2 c.v B"], "conflicts": ["deleted-here c.v"] },
+  { "name": "both added different files", "base": ["1 a.v A"], "mine": ["1 a.v A", "2 m.v M"], "theirs": ["1 a.v A", "3 t.v T"], "merged": ["1 a.v A", "2 m.v M", "3 t.v T"], "conflicts": [] },
+  { "name": "both added the same file: one stays, with the account's id", "base": ["1 a.v A"], "mine": ["1 a.v A", "2 n.v N"], "theirs": ["1 a.v A", "3 n.v N"], "merged": ["1 a.v A", "3 n.v N"], "conflicts": [] },
+  { "name": "both added another file with one name: a conflict", "base": ["1 a.v A"], "mine": ["1 a.v A", "2 n.v M"], "theirs": ["1 a.v A", "3 n.v T"], "merged": ["1 a.v A", "3 n.v T"], "conflicts": ["same-name n.v"] },
+  { "name": "both added another file with one name, mine kept", "prefer": "mine", "base": ["1 a.v A"], "mine": ["1 a.v A", "2 n.v M"], "theirs": ["1 a.v A", "3 n.v T"], "merged": ["1 a.v A", "3 n.v M"], "conflicts": ["same-name n.v"] },
+  { "name": "names swapped there, one edited here", "base": ["1 a.v A", "2 b.v B"], "mine": ["1 a.v M", "2 b.v B"], "theirs": ["1 b.v A", "2 a.v B"], "merged": ["2 a.v B", "1 b.v M"], "conflicts": [] },
+  { "name": "added here under a name that was given to another file there", "base": ["1 a.v A"], "mine": ["1 a.v A", "2 n.v M"], "theirs": ["1 n.v A"], "merged": ["1 n.v A"], "conflicts": ["same-name n.v"] }
+]

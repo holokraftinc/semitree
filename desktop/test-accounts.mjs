@@ -18,13 +18,24 @@ import { startGitServer } from "./test-git-server.mjs";
 
 const { startMockSupabase } = createRequire(import.meta.url)("../scripts/e2e/mock-supabase.cjs");
 const here = fileURLToPath(new URL(".", import.meta.url));
+/** A database of its own for the synchronization tests, and the website's own code to be the other device. */
+async function startWebsite() {
+  const cloud = await startMockSupabase(0);
+  const site = spawn(process.execPath, [join(here, "../node_modules/tsx/dist/cli.mjs"), join(here, "test-website-client.mts"), cloud.url], { cwd: join(here, ".."), stdio: ["ignore", "pipe", "inherit"] });
+  const url = await new Promise((ok, no) => (site.stdout.on("data", (d) => ok(String(d).trim())), site.on("exit", (code) => no(new Error(`the website's client ended (${code})`)))));
+  return { env: { SEMITREE_TEST_SYNC_URL: cloud.url, SEMITREE_TEST_WEBSITE_URL: url }, stop: () => (site.removeAllListeners("exit"), site.kill(), cloud.stop()) };
+}
 const run = (program, args, options) => new Promise((r) => spawn(program, args, options).on("exit", (code) => r(code ?? 1)));
 const server = await startMockSupabase(0);
 const git = await startGitServer();
 
 let failed = false;
 if (process.argv[2] === "--app") await testApp(resolve(process.argv[3]), resolve(process.argv[4]));
-else failed = (await run("cargo", ["test", ...process.argv.slice(2)], { cwd: join(here, "src-tauri"), stdio: "inherit", env: { ...process.env, SEMITREE_TEST_SUPABASE_URL: server.url, SEMITREE_TEST_GIT_URL: git.url } })) !== 0;
+else {
+  const website = await startWebsite();
+  failed = (await run("cargo", ["test", ...process.argv.slice(2)], { cwd: join(here, "src-tauri"), stdio: "inherit", env: { ...process.env, ...website.env, SEMITREE_TEST_SUPABASE_URL: server.url, SEMITREE_TEST_GIT_URL: git.url } })) !== 0;
+  await website.stop();
+}
 await server.stop();
 git.stop();
 process.exit(failed ? 1 : 0);
@@ -62,7 +73,7 @@ async function testApp(program, out) {
     } else if (want === "up" && !door.listening) void open(port);
   }, 50);
 
-  const env = { ...process.env, HOME: home, SEMITREE_TEST_SUPABASE_URL: `http://127.0.0.1:${port}`, SEMITREE_TEST_SUPABASE_KEY: "test-anon-key", SEMITREE_TEST_NETWORK: network, SEMITREE_TEST_KEYCHAIN: keychain, SEMITREE_SELF_TEST_SCRIPT: join(here, "self-test/driver.js") };
+  const env = { ...process.env, HOME: home, SEMITREE_TEST_SUPABASE_URL: `http://127.0.0.1:${port}`, SEMITREE_TEST_SERVER_URL: server.url, SEMITREE_TEST_SUPABASE_KEY: "test-anon-key", SEMITREE_TEST_NETWORK: network, SEMITREE_TEST_KEYCHAIN: keychain, SEMITREE_SELF_TEST_SCRIPT: join(here, "self-test/driver.js") };
   for (const name of ["XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"]) delete env[name];
   if (process.platform === "darwin") {
     // A Keychain of the test home's own, so the person's is never touched.

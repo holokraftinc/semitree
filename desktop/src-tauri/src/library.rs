@@ -123,7 +123,7 @@ impl Store {
         Ok(())
     }
     pub(crate) fn settle_conflicts(&self, id: &str, kept: &str) -> Result<()> {
-        self.db.execute("update conflicts set settled_at = ?, kept = ? where project_id = ? and settled_at is null", params![now(), kept, id]).map(|_| ()).map_err(sql)
+        self.db.execute("update conflicts set settled_at = ?, kept = ? where project_id = ? and settled_at is null and other <> 'cloud'", params![now(), kept, id]).map(|_| ()).map_err(sql)
     }
 
     /// Marks the newest revision of each committed file with its commit, where the commit holds exactly that text.

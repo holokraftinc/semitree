@@ -56,6 +56,7 @@ pub fn self_test_report(app: AppHandle, window: WebviewWindow, action: String, v
         "close-others" => windows::pages(&app).into_values().filter(|w| w.label() != window.label()).for_each(|w| drop(w.close())),
         "windows" => return Ok(json!(windows::pages(&app).len())),
         // The execution manager: ends the busy engine's process, or runs a line of the test in an engine's page.
+        "lose-engine" => *crate::engine::LOSE.lock().unwrap_or_else(|e| e.into_inner()) = value.as_str().map(str::to_owned),
         "crash-engine" => return Ok(json!(crate::engine::crash(&app))),
         "in-engine" => {
             let engine = crate::engine::any(&app).ok_or("no engine")?;
@@ -69,7 +70,7 @@ pub fn self_test_report(app: AppHandle, window: WebviewWindow, action: String, v
         // desktop/test-accounts.mjs takes the test copy of Semitree off the network and back.
         "network" => std::fs::write(setting("SEMITREE_TEST_NETWORK").ok_or("no network file")?, value.as_str().unwrap_or_default()).map_err(|e| e.to_string())?,
         "server" => {
-            let url = format!("{}{}", setting("SEMITREE_TEST_SUPABASE_URL").ok_or("no server")?, value["path"].as_str().unwrap_or_default());
+            let url = format!("{}{}", setting("SEMITREE_TEST_SERVER_URL").or_else(|| setting("SEMITREE_TEST_SUPABASE_URL")).ok_or("no server")?, value["path"].as_str().unwrap_or_default());
             return ureq::post(url).send_json(&value["body"]).and_then(|mut r| r.body_mut().read_json()).map_err(|e| e.to_string());
         }
         "title" => return Ok(json!(window.title().map_err(|e| e.to_string())?)),

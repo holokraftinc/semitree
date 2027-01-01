@@ -95,8 +95,7 @@ item; a Developer ID signature ends that.
 The first sign-in needs the internet. After it, opening, editing, saving, compiling and simulating projects on this Mac never wait for the
 session, in any state. **A session that ends doesn't lock the projects on this Mac**; signing out closes them.
 
-There is no cloud operation to queue yet, because this version doesn't synchronize. Every save raises the project's revision, which is what
-a later synchronization compares.
+Changes to projects that Sync is on for wait on this Mac until the session is confirmed again: [CHIP_LAB_SYNC.md](CHIP_LAB_SYNC.md).
 
 ## Accounts apart
 

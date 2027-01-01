@@ -8,9 +8,11 @@ import { cn } from "@/lib/utils/cn";
 import { call, messageOf, onAppEvent } from "../lib/bridge";
 import { GitPanel } from "./GitPanel";
 import { size } from "./ImportPreview";
+import { SyncPanel } from "./SyncPanel";
 
-export type DrawerPart = "git" | "files" | "activity";
+export type DrawerPart = "account" | "git" | "files" | "activity";
 const PARTS: { id: DrawerPart; label: string }[] = [
+  { id: "account", label: "Sync" },
   { id: "git", label: "Git" },
   { id: "files", label: "Other files" },
   { id: "activity", label: "Activity" },
@@ -30,7 +32,7 @@ export function ProjectDrawer({ id, part, onPart, onClose }: { id: string; part:
           ✕
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">{part === "git" ? <GitPanel id={id} /> : part === "files" ? <OtherFiles id={id} /> : <Activity id={id} />}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">{part === "account" ? <SyncPanel id={id} /> : part === "git" ? <GitPanel id={id} /> : part === "files" ? <OtherFiles id={id} /> : <Activity id={id} />}</div>
     </aside>
   );
 }
@@ -41,7 +43,7 @@ function useFolder<T>(id: string, command: string): { data: T | null; error: str
   const read = useCallback(() => void call<T>(command, { id }).then((data) => setState({ data, error: null }), (e) => setState({ data: null, error: messageOf(e) })), [command, id]);
   useEffect(() => {
     read();
-    return onAppEvent((e) => (e === "files-changed" || e === "folder-changed") && read());
+    return onAppEvent((e) => (e === "files-changed" || e === "folder-changed" || e === "sync") && read());
   }, [read]);
   return state;
 }
@@ -101,7 +103,7 @@ interface Entry {
   source: string | null;
   commit: string | null;
 }
-const BY: Record<string, string> = { app: "in Chip Lab", outside: "by another app", restore: "by restoring a version", git: "by Git", cloud: "by your account" };
+const BY: Record<string, string> = { app: "in Chip Lab", outside: "by another app", restore: "by restoring a version", git: "by Git", cloud: "on another device" };
 const DONE: Record<string, string> = {
   created: "Project created",
   imported: "Imported",
@@ -118,6 +120,9 @@ const DONE: Record<string, string> = {
   committed: "Committed",
   switched: "Switched to branch",
   merged: "Merged",
+  "sync-on": "Sync turned on",
+  "sync-off": "Sync paused",
+  "from-account": "Copied from your Semitree account",
 };
 
 function Activity({ id }: { id: string }) {
