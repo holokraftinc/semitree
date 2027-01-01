@@ -35,6 +35,7 @@ import {
   type TestCase,
 } from "@/lib/college/assignments";
 import { can, listTopics, openCourse, type OpenedCourse, type Topic } from "@/lib/college/courses";
+import { testbenchPaths } from "@/lib/college/evaluation";
 import { assignmentHref, COLLEGE, courseHref } from "@/lib/college/routes";
 import { Panel, StatusBadge, useLoad } from "../ui";
 import { sectionOptions, Textarea } from "../courses/shared";
@@ -95,7 +96,8 @@ const LATE = [
 ];
 /** Empty fields of a test case aren't kept. */
 const tidy = (c: TestCase[]): TestCase[] =>
-  c.map((x) => ({ name: x.name.trim(), ...(x.input?.trim() && { input: x.input }), ...(x.expected?.trim() && { expected: x.expected }), ...(x.note?.trim() && { note: x.note }), ...(typeof x.marks === "number" && { marks: x.marks }) }));
+  c.map((x) => ({ name: x.name.trim(), ...(x.input?.trim() && { input: x.input }), ...(x.expected?.trim() && { expected: x.expected }), ...(x.note?.trim() && { note: x.note }), ...(typeof x.marks === "number" && { marks: x.marks }),
+    ...(x.testbench && { testbench: x.testbench, mode: x.mode ?? "compare", ...(x.args?.trim() && { args: x.args.trim() }), ...(x.seconds !== undefined && { seconds: x.seconds }), ...(x.partial && { partial: true }), ...(x.show && { show: true }) }) }));
 
 function Form({ db, opened, topics, types, assignment: a, materials: m }: Loaded & { db: Db }) {
   const router = useRouter();
@@ -272,9 +274,9 @@ function Form({ db, opened, topics, types, assignment: a, materials: m }: Loaded
         </Panel>
         <Panel title="Only for teachers" intro="Private tests, the solution and the answer key are never sent to students, not even after the due date." testId="private-part">
           <div className="space-y-6">
-            <CasesField label="Private test cases" help="What you will check the work against." cases={secret} onChange={setSecret} marks error={wrong("test_cases")} testId="private-cases" />
-            <FilesField db={db} label="Private testbenches" help="When you review, you can open a student's code together with these in Chip Lab." rows={hidden} onChange={setHidden} error={wrong("hidden_files")} testId="hidden-files" />
-            <FilesField db={db} label="Solution" help="Your own version, to compare with." rows={solution} onChange={setSolution} error={wrong("solution_files")} testId="solution-files" />
+            <CasesField label="Private test cases" help="What the work is checked against: by you, or automatically with one of the private testbenches below." cases={secret} testbenches={testbenchPaths(hidden.map((f) => f.path))} onChange={setSecret} marks error={wrong("test_cases")} testId="private-cases" />
+            <FilesField db={db} label="Private testbenches" help="For automatic tests, and to open a student's code together with them in Chip Lab when you review." rows={hidden} onChange={setHidden} error={wrong("hidden_files")} testId="hidden-files" />
+            <FilesField db={db} label="Solution" help="Your own version, to compare with. Automatic tests are tried with it before they are used." rows={solution} onChange={setSolution} error={wrong("solution_files")} testId="solution-files" />
             <div className="grid gap-4 sm:grid-cols-2">
               <Textarea label="Answer key" rows={4} maxLength={50000} help="For a written answer, such as the right simulation output." {...field("answer_key")} />
               <Textarea label="Notes for marking" rows={4} maxLength={50000} {...field("marking_notes")} />

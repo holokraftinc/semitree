@@ -15,6 +15,7 @@ import { courseHref } from "@/lib/college/routes";
 import { moment } from "@/lib/college/text";
 import { Dialog, Panel } from "../ui";
 import { count, Textarea } from "../courses/shared";
+import { MyEvaluations } from "./MyEvaluations";
 import { Brief, Facts, FileViewer, Practice, rules, StateBadge, useServerNow } from "./shared";
 
 /** The written answer, kept in this browser until it is handed in. */
@@ -142,6 +143,7 @@ export function StudentAssignment({ db, userId, data, reload }: { db: Db; userId
               )}
             </div>
           </Panel>
+          <MyEvaluations db={db} assignment={a.id} versions={data.versions.length} />
           <Panel title="Marks and feedback" testId="results">
             {!data.released ? (
               <p className="text-sm text-muted-foreground">{used > 0 ? "Not released yet." : "You see them here once your teacher releases them."}</p>

@@ -465,7 +465,9 @@ begin
   for t in select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
              and (c.relname in ('institutions', 'departments', 'courses', 'academic_terms', 'assignments', 'assessments') or c.relname ~ '^(institution|course|academic|assignment|submission|question|bank|assessment|grade)_' or c.relname = 'teacher_feedback')
              -- The list of kinds of assignment is the same for everybody.
-             and c.relname <> 'assignment_types' loop
+             and c.relname <> 'assignment_types'
+             -- Nobody may use these through the API at all (checked right below, and in test 025).
+             and c.relname not in ('assignment_grading', 'submission_evaluations') loop
     own := case when t = 'institutions' then 'id = tests.id(''A'')'
                 when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = t and column_name = 'institution_id') then 'institution_id = tests.id(''A'')'
                 -- Versions, answers and marks hang on an enrolment.
@@ -475,6 +477,10 @@ begin
     insert into tests.a_rows values (t, own, n);
   end loop;
   if (select count(*) from tests.a_rows) <> 32 then raise exception 'FAIL: % academic tables, expected 32', (select count(*) from tests.a_rows); end if;
+  if exists (select 1 from unnest(array['assignment_grading', 'evaluation_configs', 'evaluation_jobs', 'evaluation_log', 'submission_evaluations']) x, unnest(array['anon', 'authenticated']) w
+              where has_any_column_privilege(w, 'public.' || x, 'select, insert, update') or has_table_privilege(w, 'public.' || x, 'select, insert, update, delete')) then
+    raise exception 'FAIL: an evaluation table is open to the API';
+  end if;
 end $$;
 set local role authenticated;
 do $$

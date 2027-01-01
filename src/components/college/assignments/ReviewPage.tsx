@@ -32,6 +32,7 @@ import { moment } from "@/lib/college/text";
 import { ConfirmDialog, Dialog, Panel, useLoad } from "../ui";
 import { Check, count, Textarea } from "../courses/shared";
 import type { StaffData } from "./AssignmentPage";
+import { EvaluationPanel } from "./Grading";
 import { Cases, Facts, FileViewer, Practice, StateBadge } from "./shared";
 
 interface Loaded {
@@ -58,6 +59,7 @@ export function ReviewPage({ db, data, enrolment, back }: { db: Db; data: StaffD
   const { assignment: a } = data;
   const { data: d, error, loading, reload } = useLoad(() => load(db, a.id, enrolment), `${a.id}:${enrolment}`);
   const [picked, setPicked] = useState<string | null>(null);
+  const [suggested, setSuggested] = useState<{ marks: number; of: number } | null>(null);
   const top = (
     <Button size="sm" variant="ghost" onClick={back} data-testid="back-to-submissions">
       ← All submissions
@@ -127,9 +129,10 @@ export function ReviewPage({ db, data, enrolment, back }: { db: Db; data: StaffD
               )}
             </div>
           </Panel>
+          {Object.keys(files).length > 0 && asCases(m?.test_cases).some((t) => t.testbench) && <EvaluationPanel db={db} assignment={a.id} submission={row.submission_id!} version={v.id} onSuggest={setSuggested} onChange={() => void reload()} />}
           {m && <Key m={m} />}
         </div>
-        <Marking key={`${row.submission_id}:${row.state}:${row.marks}`} db={db} data={data} loaded={d} version={v} reload={() => void reload()} />
+        <Marking key={`${row.submission_id}:${row.state}:${row.marks}`} db={db} data={data} loaded={d} version={v} suggested={suggested} reload={() => void reload()} />
       </div>
     </div>
   );
@@ -207,7 +210,7 @@ function Key({ m }: { m: Materials }) {
   );
 }
 
-function Marking({ db, data, loaded, version, reload }: { db: Db; data: StaffData; loaded: Loaded; version: Version; reload: () => void }) {
+function Marking({ db, data, loaded, version, suggested, reload }: { db: Db; data: StaffData; loaded: Loaded; version: Version; suggested: { marks: number; of: number } | null; reload: () => void }) {
   const { user, notify } = useAuth();
   const { assignment: a, opened } = data;
   const { row, item, released, feedback, versions } = loaded;
@@ -286,6 +289,18 @@ function Marking({ db, data, loaded, version, reload }: { db: Db; data: StaffDat
             </ul>
           )}
           <Input label={`Marks, of ${max}`} name="marks" type="number" min={0} max={max} step="any" value={marks} onChange={(e) => setMarks(e.target.value)} />
+          {suggested && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 p-3 text-sm" data-testid="suggested-marks">
+              <span>
+                Automatic tests: {suggested.marks} of {suggested.of}.{suggested.of < max && ` The other ${Number((max - suggested.of).toFixed(2))} are yours to give.`}
+              </span>
+              {marks !== String(suggested.marks) && (
+                <Button size="sm" variant="outline" onClick={() => setMarks(String(suggested.marks))}>
+                  Fill in {suggested.marks}
+                </Button>
+              )}
+            </div>
+          )}
           <Textarea label={editing ? "Edit the feedback" : "Feedback"} name="feedback" rows={5} maxLength={20000} value={text} onChange={(e) => setText(e.target.value)} help={editing ? undefined : `About version ${version.version_number}.`} />
           {error && <Alert variant="danger">{error}</Alert>}
           <Button className="w-full" disabled={busy} onClick={() => void save()} data-testid="save-review">

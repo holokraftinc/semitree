@@ -45,3 +45,6 @@ supabase/.branches/
 # Yosys (YoWASP) build, copied and checksum-verified from node_modules before dev/build
 /public/chip-lab/yosys/*/
 .layout-work/
+
+# The grading worker's build
+/grading-worker/dist/

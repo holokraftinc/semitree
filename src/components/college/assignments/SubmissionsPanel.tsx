@@ -13,6 +13,7 @@ import { moment } from "@/lib/college/text";
 import { cn } from "@/lib/utils/cn";
 import { ConfirmDialog, FilterSelect, Pager, Panel, SearchBox, useLoad } from "../ui";
 import type { StaffData } from "./AssignmentPage";
+import { EvaluateAll, EvaluationState, useEvaluationList } from "./Grading";
 import { StateBadge } from "./shared";
 
 /** Everybody who can hand in this assignment, with where they are. */
@@ -22,6 +23,7 @@ export function SubmissionsPanel({ db, data: { assignment: a, opened }, open }: 
   const [page, setPage] = useState(0);
   const [asking, setAsking] = useState(false);
   const { data, error, loading, reload } = useLoad(() => listSubmissions(db, a.id, f, page), JSON.stringify([a.id, f, page]));
+  const auto = useEvaluationList(db, a.id);
   if (!data) return error ? <ErrorState title="The submissions couldn't be loaded" description={error} onRetry={() => void reload()} /> : <LoadingState label="Loading submissions…" />;
   const filter = (v: Partial<typeof f>) => {
     setF({ ...f, ...v });
@@ -58,6 +60,7 @@ export function SubmissionsPanel({ db, data: { assignment: a, opened }, open }: 
           </div>
         </Alert>
       )}
+      {auto.on && <EvaluateAll db={db} assignment={a.id} list={auto.list} reload={() => void auto.reload()} />}
       <Panel title="Submissions">
         <div className="mb-4 flex flex-wrap gap-2">
           <SearchBox label="Search by name or roll number" onSearch={(search) => filter({ search })} />
@@ -72,7 +75,7 @@ export function SubmissionsPanel({ db, data: { assignment: a, opened }, open }: 
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border text-xs text-muted-foreground">
                 <tr>
-                  {["Student", "Status", "Versions", "Handed in", "Marks", ""].map((h, i) => (
+                  {["Student", "Status", "Versions", "Handed in", ...(auto.on ? ["Tests"] : []), "Marks", ""].map((h, i) => (
                     <th key={i} scope="col" className={cn("whitespace-nowrap px-2 py-2 font-medium", (h === "Versions" || h === "Handed in") && "hidden sm:table-cell")}>
                       {h || <span className="sr-only">Open</span>}
                     </th>
@@ -91,6 +94,7 @@ export function SubmissionsPanel({ db, data: { assignment: a, opened }, open }: 
                     </td>
                     <td className="hidden px-2 py-2.5 tabular-nums sm:table-cell">{r.versions > 0 ? `${r.versions} of ${r.allowed}` : ""}</td>
                     <td className="hidden whitespace-nowrap px-2 py-2.5 sm:table-cell">{r.submitted_at ? moment(r.submitted_at) : ""}</td>
+                    {auto.on && <td className="px-2 py-2.5"><EvaluationState e={auto.list[r.id]} /></td>}
                     <td className="whitespace-nowrap px-2 py-2.5 tabular-nums">{r.marks !== null ? `${Number(r.marks)} of ${Number(a.max_marks)}` : ""}</td>
                     <td className="px-2 py-2.5 text-right">
                       {r.versions > 0 && (
